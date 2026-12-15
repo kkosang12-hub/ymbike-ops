@@ -234,6 +234,11 @@
       else if (e.key === "Tab" && sel >= 0) { choose(sel); }
     });
     box.addEventListener("mousedown", function (e) {
+      // 입력칸 포커스는 유지하고, 선택은 click에서 처리한다.
+      // mousedown에서 바로 닫으면 뒤에 있던 버튼이 눌릴 수 있다.
+      if (e.target.closest("[data-si]")) e.preventDefault();
+    });
+    box.addEventListener("click", function (e) {
       var node = e.target.closest("[data-si]");
       if (!node) return;
       e.preventDefault();

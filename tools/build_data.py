@@ -121,6 +121,12 @@ def brand(t):
     t = s(t)
     t2 = re.sub(r"\s*\([^)]*\)\s*$", "", t).strip()
     t2 = re.sub(r"^(거|브랜드)\s+", "", t2).strip()
+    # '드 VLLU' · '블루 삼천리' 처럼 앞에 잘린 토막이 붙은 셀을 정리
+    parts = t2.split()
+    if len(parts) == 2 and parts[0] == parts[1]:
+        t2 = parts[0]
+    elif len(parts) >= 2 and len(parts[0]) <= 2:
+        t2 = " ".join(parts[1:])
     return t2 or t
 
 
