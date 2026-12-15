@@ -1417,6 +1417,13 @@
     if (!SET.lock || !SET.pin) return;
     pinBuf = "";
     paintDots();
+    var hint = el("lockHint");
+    if (hint) {
+      var demo = String((CFG.lock || {}).demoPin || "0000");
+      hint.textContent = String(SET.pin) === demo
+        ? "시험판 기본 PIN · " + demo
+        : "PIN을 잊었다면 브라우저 사이트 데이터를 지우면 초기화됩니다";
+    }
     el("lock").hidden = false;
     document.body.style.overflow = "hidden";
   }
