@@ -1105,8 +1105,14 @@
   function viewTask() {
     var groups = SUG.taskGroups || ["1. 진행대기", "3. 진행완료"];
     var scopes = SUG.taskScopes || [];
-    var people = K.uniq((SUG.staff || []).concat(tasksAll().map(function (t) { return t.담당자; })))
-      .filter(Boolean).slice(0, 12);
+    var people = [];
+    (SUG.staff || []).concat(tasksAll().map(function (t) { return t.담당자; })).forEach(function (v) {
+      String(v || "").split(/[,\s·]+/).forEach(function (n) {
+        n = n.trim();
+        if (n && people.indexOf(n) < 0) people.push(n);
+      });
+    });
+    people = people.slice(0, 8);
     return '<div class="view-head"><h1>주기업무</h1><p>마감일과 담당자를 한눈에. 체크하면 완료로 정리됩니다.</p></div>' +
       '<form id="formTask" class="card task-add" autocomplete="off">' +
         '<div class="ta-grid">' +
@@ -1339,10 +1345,11 @@
 
       '<div class="set-block"><h3>화면 잠금</h3>' +
         "<p>4자리 PIN. 켜 두면 앱을 열 때 PIN을 묻습니다. 시험판 기본값은 0000입니다.</p>" +
-        '<div class="set-row"><input class="inp" id="setPin" inputmode="numeric" maxlength="4" placeholder="4자리 PIN" value="' + h(SET.pin || "") + '" />' +
-        '<button class="switch' + (SET.lock ? " on" : "") + '" id="setLock" type="button" aria-label="잠금 사용"></button></div>' +
-        '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="savePin">PIN 저장</button>' +
-        '<button class="btn sm ghost" type="button" data-act="pinDemo">0000 사용</button></div>' +
+        '<div class="set-row"><input class="inp" id="setPin" inputmode="numeric" maxlength="4" placeholder="4자리 PIN" value="' + h(SET.pin || "") + '" /></div>' +
+        '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="savePin">PIN 저장 · 잠금 켜기</button>' +
+        (SET.lock ? '<button class="btn sm ghost" type="button" data-act="lockOff">잠금 끄기</button>' : "") +
+        '<button class="btn sm ghost" type="button" data-act="pinDemo">0000으로</button></div>' +
+        '<p style="margin-top:8px">지금 잠금 <b class="' + (SET.lock ? "lime" : "") + '">' + (SET.lock ? "켜짐" : "꺼짐") + "</b></p>" +
       "</div>" +
 
       '<div class="set-block"><h3>구글 시트 연동</h3>' +
@@ -1370,13 +1377,7 @@
         " · 시트 " + h(((D.meta || {}).sheets || []).join(" · ")) + "</p>" +
       "</div>",
 
-      function () {
-        var sw = el("setLock");
-        if (sw) sw.addEventListener("click", function () {
-          SET.lock = !SET.lock;
-          sw.classList.toggle("on", SET.lock);
-        });
-      }
+      null
     );
   }
 
@@ -1681,13 +1682,19 @@
     if (act === "savePin") {
       var pin = (el("setPin").value || "").replace(/[^\d]/g, "").slice(0, 4);
       if (pin.length !== 4) { toast("PIN 4자리를 넣어 주세요", true); return; }
-      var sw = el("setLock");
       SET.pin = pin;
-      SET.lock = sw ? sw.classList.contains("on") : true;
+      SET.lock = true;
       saveSettings();
       closeSheet();
       updateSync();
-      toast(SET.lock ? "PIN 저장 · 잠금 켜짐 (다음에 열 때 물어봅니다)" : "PIN 저장 · 잠금 꺼짐");
+      toast("PIN 저장 · 잠금 켜짐 (다음에 열 때 물어봅니다)");
+      return;
+    }
+    if (act === "lockOff") {
+      SET.lock = false;
+      saveSettings();
+      openSettings();
+      toast("잠금을 껐습니다");
       return;
     }
     if (act === "pinDemo") {

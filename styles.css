@@ -500,7 +500,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.6); }
   padding: 11px 15px; border-bottom: 1px solid var(--line);
 }
 .task-row:last-child { border-bottom: 0; }
-.task-row .tk-title { font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+.task-row .tk-title { font-size: 13.5px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .task-row .tk-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; gap: 6px; flex-wrap: wrap; }
 .task-row.done .tk-title { color: var(--muted); text-decoration: line-through; }
 .task-row .tk-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
