@@ -84,13 +84,38 @@ def num(v):
 
 
 PHONE_RE = re.compile(r"0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}")
+ADDR_RE = re.compile(
+    r"(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)"
+    r"[^\s]{0,8}\s*(?:[가-힣]{1,5}(?:시|군|구)\s*){1,3}[^\s]{0,10}?(?:로|길|동|읍|면)[^\s]*"
+)
+ROAD_RE = re.compile(r"[가-힣]{2,}(?:로|길)\s*\d+(?:-\d+)?")
+DONG_RE = re.compile(r"[가-힣A-Za-z]{2,}(?:아파트|빌라|오피스텔|맨션|타워)")
+UNIT_RE = re.compile(r"(?<![\d-])\d{1,4}-\d{2,4}(?![\d-])")
 
 
 def mask_pii(text):
-    """메모·견적 등 자유 입력에 섞인 전화번호를 가린다."""
+    """메모·견적 등 자유 입력에 섞인 전화번호를 가리고, 주소가 나오면 그 뒤를 자른다."""
     if not text:
         return text
-    return PHONE_RE.sub(lambda m: mask_phone(m.group(0)), text)
+    out = PHONE_RE.sub(lambda m: mask_phone(m.group(0)), text)
+    cut = None
+    for rx in (ADDR_RE, ROAD_RE, DONG_RE, UNIT_RE):
+        m = rx.search(out)
+        if m and (cut is None or m.start() < cut):
+            cut = m.start()
+    if cut is not None:
+        out = out[:cut].strip(" ,·-/()") + " …"
+    return re.sub(r"\s{2,}", " ", out).strip()
+
+
+def mask_name(v):
+    """고객 이름을 성 + ○○ 로 가린다 (공개 저장소 배포용)."""
+    v = s(v)
+    if not v or v in ("미상", "고객", "기타"):
+        return v
+    if not re.search(r"[가-힣]", v):
+        return (v[:4] + "***") if len(v) > 4 else v
+    return v[0] + ("○" if len(v) <= 2 else "○○")
 
 
 def mask_phone(p):
@@ -163,9 +188,12 @@ def build_sales(rec):
     r["내용"] = mask_pii(clip(rec.get("내용"), 80))
     r["계약일"] = d(rec.get("계약일"))
     r["예정일"] = d(rec.get("예정일"))
-    r["모델명"] = clip(rec.get("모델명"), 80)
+    model = s(rec.get("모델명"))
+    if PUBLIC and " · " in model:
+        model = model.split(" · ")[0]
+    r["모델명"] = clip(model, 60 if PUBLIC else 80)
     r["진행메모"] = mask_pii(clip(rec.get("진행메모"), 160))
-    r["고객명"] = s(rec.get("고객명"))
+    r["고객명"] = mask_name(rec.get("고객명")) if PUBLIC else s(rec.get("고객명"))
     r["전화번호"] = phone(rec.get("전화번호"))
     if PUBLIC and r["전화번호"]:
         r["전화번호"] = mask_phone(r["전화번호"])
@@ -181,13 +209,16 @@ def build_repair(rec):
     r["완료일시"] = d(rec.get("완료일시"))
     r["작업진행사항"] = s(rec.get("작업진행사항"))
     r["수입사"] = brand(rec.get("수입사"))
-    r["모델명"] = clip(rec.get("모델명"), 80)
+    model = s(rec.get("모델명"))
+    if PUBLIC and " · " in model:
+        model = model.split(" · ")[0]
+    r["모델명"] = clip(model, 60 if PUBLIC else 80)
     r["접수내용"] = mask_pii(clip(rec.get("접수내용"), 160))
     r["접수일"] = d(rec.get("접수일"))
     r["완료예정일"] = d(rec.get("완료예정일"))
     r["정비부품"] = mask_pii(clip(rec.get("정비부품"), 120))
     r["견적"] = mask_pii(clip(rec.get("견적"), 200))
-    r["고객명"] = s(rec.get("고객명"))
+    r["고객명"] = mask_name(rec.get("고객명")) if PUBLIC else s(rec.get("고객명"))
     r["전화번호"] = phone(rec.get("전화번호"))
     if PUBLIC and r["전화번호"]:
         r["전화번호"] = mask_phone(r["전화번호"])
@@ -203,7 +234,10 @@ def build_inv(rec):
     r["카테고리"] = s(rec.get("카테고리"))
     r["제조사"] = brand(rec.get("제조사"))
     r["연식"] = s(rec.get("연식"))
-    r["모델명"] = clip(rec.get("모델명"), 80)
+    model = s(rec.get("모델명"))
+    if PUBLIC and " · " in model:
+        model = model.split(" · ")[0]
+    r["모델명"] = clip(model, 60 if PUBLIC else 80)
     r["색상"] = clip(rec.get("색상"), 40)
     r["사이즈"] = clip(rec.get("사이즈"), 30)
     loc = {}
@@ -356,9 +390,8 @@ suggest = {
 }
 
 if PUBLIC:
-    # 공개 빌드: 자동완성 목록에서도 전화번호를 싣지 않는다(가린 번호가 자동 입력되는 혼란 방지)
-    for c in suggest["customers"]:
-        c["p"] = ""
+    # 공개 빌드: 고객 이름·번호는 자동완성에도 싣지 않는다.
+    suggest["customers"] = []
 
 meta = {
     "source": "유명바이크_업무관리_DB.xlsx",

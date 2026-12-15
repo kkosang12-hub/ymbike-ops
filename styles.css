@@ -207,6 +207,7 @@ h1, h2, h3, p { margin: 0; }
 .chip.on { background: var(--lime-soft); border-color: rgba(198, 242, 78, 0.45); color: var(--lime); }
 .chip.tap { background: var(--panel-2); }
 .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.field .chip-row { flex-wrap: wrap; overflow: visible; }
 .chip-row::-webkit-scrollbar { display: none; }
 
 /* ------------------------------------------------------------------ 폼 */
