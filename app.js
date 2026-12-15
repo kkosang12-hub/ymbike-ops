@@ -168,7 +168,7 @@
   function moneyKpi(n) {
     n = K.num(n);
     if (n >= 100000000) return [(n / 100000000).toFixed(1).replace(/\.0$/, ""), "억원"];
-    if (n >= 10000) return [K.comma(Math.round(n / 10000)), "만원"];
+    if (n >= 1000000) return [K.comma(Math.round(n / 10000)), "만원"];
     return [K.comma(n), "원"];
   }
 
