@@ -773,6 +773,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 .switch-row input { width: 17px; height: 17px; accent-color: var(--lime); }
 .stat-seg { display: flex; width: 100%; margin-bottom: 12px; }
 .stat-seg button { flex: 1; height: 34px; font-size: 0.78125rem; }
+.stat-seg button.on { background: var(--lime); color: #fff; }
 .kpis.three { grid-template-columns: repeat(3, 1fr); }
 .kpis.three .kpi { padding: 11px 11px 12px; }
 .kpis.three .k-value { font-size: 1.125rem; }

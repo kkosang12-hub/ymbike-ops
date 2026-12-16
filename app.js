@@ -855,7 +855,7 @@
     var kpi = [
       { cls: "hl", label: "총 매출액", v: total[0], u: total[1], sub: "판매 " + K.man(k.saleTotal) + " · 정비 " + K.man(k.repTotal) },
       { cls: "", label: "수금액", v: collected[0], u: collected[1], sub: "판매 " + K.man(k.salePaid) + " · 정비 " + K.man(k.repPaid) },
-      { cls: "", label: "미수금", v: rest[0], u: rest[1], sub: "잔금+잔액 · " + K.comma(k.count) + "건" }
+      { cls: "", label: "미수금", v: rest[0], u: rest[1], sub: "이 기간 잔금+잔액 · " + K.comma(k.count) + "건" }
     ].map(function (x) {
       return '<article class="kpi ' + x.cls + '"><span class="k-label">' + h(x.label) + '</span>' +
         '<span class="k-value num">' + h(x.v) + "<small>" + h(x.u) + '</small></span>' +
