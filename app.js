@@ -1223,7 +1223,10 @@
     if (hint) {
       var fname = (CUST_FILTERS.filter(function (f) { return f[0] === UI.cust.filter; })[0] || CUST_FILTERS[0])[1];
       var sname = (CUST_SORTS.filter(function (s) { return s[0] === UI.cust.sort; })[0] || CUST_SORTS[0])[1];
-      hint.textContent = (UI.cust.q ? (fname + " 검색 결과 ") : (fname + " ")) + K.comma(list.length) + "명 · 전체 " + K.comma(groups.length) + "명 · " + sname;
+      var totalN = K.comma(groups.length);
+      if (UI.cust.q) hint.textContent = "검색 결과 " + K.comma(list.length) + "명 · 전체 " + totalN + "명 · " + sname;
+      else if (UI.cust.filter === "all") hint.textContent = "전체 " + totalN + "명 · " + sname;
+      else hint.textContent = fname + " " + K.comma(list.length) + "명 · 전체 " + totalN + "명 · " + sname;
     }
     if (!groups.length) {
       box.innerHTML = '<div class="empty"><b>고객 기록이 없습니다</b>' +
