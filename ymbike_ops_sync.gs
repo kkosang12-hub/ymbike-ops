@@ -20,6 +20,16 @@
 
 var TOKEN = ""; // 비워 두면 누구나 읽고 쓸 수 있습니다 (링크를 아는 사람만 접근 가능)
 
+/* 앱이 보내는 type 이름 → 시트 이름 (sale/task 단수형도 받아 준다) */
+var TYPE_ALIAS = {
+  repair: "repair",
+  sales: "sales",
+  sale: "sales",
+  inventory: "inventory",
+  tasks: "tasks",
+  task: "tasks"
+};
+
 var SHEETS = {
   sales: "판매현황",
   repair: "정비현황",
@@ -68,7 +78,7 @@ function doPost(e) {
     }
 
     var type = body.type;
-    var name = SHEETS[type];
+    var name = SHEETS[TYPE_ALIAS[type] || type];
     if (!name) return out({ ok: false, message: "알 수 없는 type: " + type });
     var sheet = SpreadsheetApp.getActive().getSheetByName(name);
     if (!sheet) return out({ ok: false, message: "시트가 없습니다: " + name });
