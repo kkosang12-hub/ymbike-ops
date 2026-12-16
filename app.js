@@ -2060,11 +2060,11 @@
           field({ id: "f_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
           field({ id: "f_memo", key: "memo", label: "메모", opt: "선택", type: "textarea", ph: "특이사항 · 증정 · 연락 메모", wide: true }) +
         "</div>" +
+        quickCheckStrip("repair") +
         '<div class="form-actions">' +
           '<button class="btn lime" type="submit">접수 저장</button>' +
           '<button class="btn ghost" type="button" data-act="resetRepair">비우기</button>' +
         "</div>" +
-        quickCheckStrip("repair") +
       "</form>";
   }
 
@@ -2410,11 +2410,11 @@
           '<div class="set-row"><select class="inp" id="s_deductLoc" style="height:38px">' + options(LOCS, DEF.location || "1층") + "</select>" +
           '<span class="hint" id="s_deductHint">모델을 고르면 차감할 재고가 표시됩니다</span></div>' +
         "</div>" +
+        quickCheckStrip("sale") +
         '<div class="form-actions">' +
           '<button class="btn lime" type="submit">판매 저장</button>' +
           '<button class="btn ghost" type="reset">비우기</button>' +
         "</div>" +
-        quickCheckStrip("sale") +
       "</form>";
   }
 

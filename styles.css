@@ -874,7 +874,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 }
 .quick-check {
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
-  margin-top: 12px; padding: 11px 12px; border-radius: 13px;
+  margin-top: 14px; padding: 11px 12px; border-radius: 13px;
   background: rgba(101, 163, 13, 0.07); border: 1px solid rgba(101, 163, 13, 0.26);
 }
 .qc-i { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
