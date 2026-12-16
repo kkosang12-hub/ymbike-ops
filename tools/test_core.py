@@ -353,7 +353,7 @@ check("월간 요약 평균(총 근무 기준)", js("K.attSummary(A1,'2026-12',1
 check("다른 달 기록 제외", js("K.attSummary(A1,'2026-11').days"), 0)
 check("이벤트 추가", js("K.attAddEvent({날짜:'d',events:[['출근','09:00:00']]},'퇴근','18:00:00').length"), 2)
 
-print("3) 출퇴근 시트 연동 해제 · boot 경량화 (v17 / 앱 v30)")
+print("3) 출퇴근 시트 연동 해제 · boot 경량화 (v17 / 앱 v31)")
 APP = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
 GS = open(os.path.join(ROOT, "ymbike_ops_sync.gs"), encoding="utf-8").read()
 SW = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
@@ -370,8 +370,85 @@ check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops12", 'var CACHE_VER = "ymops12";' in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v30", 'var VERSION = "ymbike-ops-v30";' in SW, True)
-check("index.html 자산 v30", "?v=29" not in IDX and "app.js?v=30" in IDX, True)
+check("sw.js 캐시 v31", 'var VERSION = "ymbike-ops-v31";' in SW, True)
+check("index.html 자산 v31", "?v=30" not in IDX and "app.js?v=31" in IDX and "core.js?v=31" in IDX and "styles.css?v=31" in IDX, True)
+
+print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
+# --- 시트 표시 날짜 형식
+check("날짜 표시: 점 형식", js("K.normDate('2026. 12. 16.')"), "2026-12-16")
+check("날짜 표시: 점+시각", js("K.normDate('2026. 12. 16 오후 6:01:25')"), "2026-12-16")
+check("날짜 표시: 슬래시", js("K.normDate('2026/12/16')"), "2026-12-16")
+check("날짜 표시: 두 자리 연도", js("K.normDate('26. 12. 16')"), "2026-12-16")
+check("날짜 표시: 한글", js("K.normDate('2026년 12월 16일')"), "2026-12-16")
+check("날짜 표시: ISO 시각 포함", js("K.normDate('2026-12-16T09:00:00')"), "2026-12-16")
+check("날짜 표시: 빈 값", js("K.normDate('')"), "")
+check("날짜 표시: 잘못된 월", js("K.normDate('2026. 13. 1')"), "")
+check("월 키: 점 형식", js("K.monthKey('2026. 12. 16.')"), "2026-12")
+check("기간 안: 점 형식 날짜", js("K.inRange('2026. 12. 16.', {start:'2026-12-01', end:'2026-12-31'})"), True)
+
+# --- 시트 표시 숫자(콤마·원)와 글 안의 금액
+check("숫자: 원 붙은 시트 금액", js("K.num('320,000원')"), 320000)
+check("글 금액: 견적 한 줄", js("K.amountFromText('일체형핸들바로 교체 160000')"), 160000)
+check("글 금액: 콤마", js("K.amountFromText('튜브교환 15,000')"), 15000)
+check("글 금액: 여러 줄 합계", js("K.amountFromText('타이어 교환 30,000\\n튜브교환 15,000')"), 45000)
+check("글 금액: 만원 표기", js("K.amountFromText('3만원')"), 30000)
+check("글 금액: 소수 만", js("K.amountFromText('2.5만')"), 25000)
+check("글 금액 아님: 모델명 코드", js("K.amountFromText('시마노 전기자전거배터리 BT-E8020')"), 0)
+check("글 금액 아님: 수량(대)", js("K.amountFromText('폐자전거 수거 13대')"), 0)
+check("글 금액 아님: 날짜", js("K.amountFromText('2026. 7. 16 부품 없어서 주문함')"), 0)
+check("글 금액 아님: 치수", js("K.amountFromText('타이어 700x28c')"), 0)
+
+# --- 정비·판매 금액 읽기 (빈 칸일 때만 다른 칸을 본다)
+check("정비 금액: 결제예정총액(콤마)", js("K.repairAmountOf({결제예정총액:'10,000'})"), 10000)
+check("정비 금액: 무상(0)은 견적을 보지 않는다", js("K.repairAmountOf({결제예정총액:'0', 견적:'튜브교환 15,000원, FREE'})"), 0)
+check("정비 금액: 결제예정총액 비면 견적 글", js("K.repairAmountOf({결제예정총액:'', 견적:'일체형핸들바로 교체 160000'})"), 160000)
+check("정비 금액: 정비금액 대체", js("K.repairAmountOf({결제예정총액:null, 정비금액:25000})"), 25000)
+check("정비 금액: 공임·부품비 대체", js("K.repairAmountOf({결제예정총액:'', 공임:30000, 부품비:5000, 할인:5000})"), 30000)
+check("정비 잔액: 견적 금액 기준", js("K.repairRestOf({결제예정총액:'', 견적:'일체형핸들바로 교체 160000'})"), 160000)
+check("판매 금액: 결제총액(원)", js("K.saleAmountOf({결제총액:'320,000원'})"), 320000)
+check("판매 금액: 판매가-할인 대체", js("K.saleAmountOf({결제총액:'', 판매가:500000, 할인:50000})"), 450000)
+check("판매 잔금: 판매가 기준", js("K.saleRestOf({결제총액:'', 판매가:100000, 입금액:30000})"), 70000)
+
+# --- 오늘 거래: 실제 시트 표시 형식(점 날짜·원 금액·빈 금액+견적 글)로 오늘 합계
+ctx.set("TS", json.dumps([
+    {"계약일": "2026. 12. 16.", "결제총액": "320,000원", "입금액": "100,000원", "잔금": "220,000원", "고객명": "가", "수입사": "스마트", "모델명": "테트라"},
+    {"계약일": "2026. 12. 16", "결제총액": "1,000,000원", "입금액": "1,000,000원", "잔금": "0원", "고객명": "나", "수입사": "트위터", "모델명": "스톰"},
+    {"계약일": "2026. 12. 15", "결제총액": "999,000원", "입금액": "0원", "잔금": "999,000원", "고객명": "어제"}
+], ensure_ascii=False))
+ctx.set("TR", json.dumps([
+    {"접수일": "2026. 12. 16.", "결제예정총액": "", "견적": "일체형핸들바로 교체 160000", "작업진행사항": "4.정비중"},
+    {"접수일": "2026. 12. 16", "결제예정총액": "0", "견적": "튜브교환 15,000원, FREE", "작업진행사항": "7.출고/인수완료"},
+    {"접수일": "2026/12/16", "결제예정총액": "10,000", "선금": "10,000", "잔액": "", "작업진행사항": "7.출고/인수완료"},
+    {"접수일": "2026-12-15", "결제예정총액": "50,000", "작업진행사항": "7.출고/인수완료"}
+], ensure_ascii=False))
+ctx.eval("var TS=JSON.parse(TS), TR=JSON.parse(TR);")
+ctx.eval("var HD=K.onDate(TS,'계약일','2026-12-16'), HR=K.onDate(TR,'접수일','2026-12-16');")
+check("오늘 판매 건수(혼합 날짜 형식)", js("HD.length"), 2)
+check("오늘 정비 건수(혼합 날짜 형식)", js("HR.length"), 3)
+check("오늘 판매 금액", js("HD.reduce(function(s,o){return s+K.saleAmountOf(o)},0)"), 1320000)
+check("오늘 정비 금액(견적 글 포함·무상 제외)", js("HR.reduce(function(s,o){return s+K.repairAmountOf(o)},0)"), 170000)
+check("오늘 거래금액 합계", js("HD.reduce(function(s,o){return s+K.saleAmountOf(o)},0)+HR.reduce(function(s,o){return s+K.repairAmountOf(o)},0)"), 1490000)
+check("매출현황 오늘 KPI 합계", js("K.revenueKpis(TS,TR,{preset:'today',base:'2026-12-16'}).total"), 1490000)
+check("매출현황 오늘 건수", js("K.revenueKpis(TS,TR,{preset:'today',base:'2026-12-16'}).count"), 5)
+check("일별 합계 12/16", js("K.dailySeries(TS,TR,{preset:'month',base:'2026-12-16'}).filter(function(d){return d.date==='2026-12-16'})[0].total"), 1490000)
+check("일별 합계 12/15(다른 날 제외 안 됨)", js("K.dailySeries(TS,TR,{preset:'month',base:'2026-12-16'}).filter(function(d){return d.date==='2026-12-15'})[0].total"), 1049000)
+check("실제 시트 오늘 정비행(견적 160000)", js("K.repairAmountOf({접수일:'2026-12-16', 접수내용:'핸들바교체', 견적:'일체형핸들바로 교체 160000', 결제예정총액:'', 작업진행사항:'4.정비중'})"), 160000)
+
+# --- 홈 화면 간편 개편 · 홈 편집 (화면 코드 정적 확인)
+check("홈: 미니 캘린더 제거", "homeMiniCalendar" not in APP and "mcal-grid" not in APP, True)
+check("홈: 오늘의 주기업무 제거", "오늘의 주기업무" not in APP and "today-task" not in APP, True)
+check("홈: 편집 버튼", 'data-act="homeEdit"' in APP, True)
+check("홈: 오늘 요약 4칸", all(x in APP for x in ['"오늘 거래금액"', '"오늘 정비"', '"오늘 판매"', '"미출고 대기"']), True)
+check("홈: 편집 섹션 켜기/끄기", 'data-act="homeSecToggle"' in APP, True)
+check("홈: 편집 섹션 순서", 'data-act="homeSecUp"' in APP and 'data-act="homeSecDown"' in APP, True)
+check("홈: 빠른 실행 버튼 편집", 'data-act="homeScToggle"' in APP and 'data-act="homeScUp"' in APP and 'data-act="homeScDown"' in APP, True)
+check("홈: 열 수 선택(2·3·4열)", 'data-act="homeCols"' in APP and '[2, 3, 4]' in APP, True)
+check("홈: 기본으로 되돌리기", 'data-act="homeReset"' in APP and '기본 홈으로 되돌렸습니다' in APP, True)
+check("홈: 미출고/최근 내역 접기", 'data-act="homeCollapse"' in APP and 'data-act="homeTab"' in APP, True)
+check("홈: 편집은 localStorage(SET.home)에만 저장", 'SET.home = next' in APP and 'localStorage' in APP, True)
+check("홈: 오늘 합계가 금액 도우미 사용", "K.onDate(sls, \"계약일\", today)" in APP and "K.repairAmountOf(tReps[i])" in APP and "K.saleAmountOf(tSales[i])" in APP, True)
+CSS = open(os.path.join(ROOT, "styles.css"), encoding="utf-8").read()
+check("스타일: 홈/편집 클래스", all(c in CSS for c in ['.hm-head', '.hm-kpis', '.hm-qgrid', '.hm-ed-card', '.hm-switch']), True)
 
 print()
 if fails:

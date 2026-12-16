@@ -13,8 +13,28 @@
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function toISO(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
   function today() { return toISO(new Date()); }
+  /* 시트 표시 날짜를 'yyyy-MM-dd' 로 맞춘다.
+     "2026-12-16" · "2026. 12. 16." · "2026. 12. 15 오후 6:01:25" · "2026/12/16" · "26. 12. 16" · "2026년 12월 16일" */
+  function normDate(v) {
+    if (v == null) return "";
+    if (Object.prototype.toString.call(v) === "[object Date]") return isNaN(v.getTime()) ? "" : toISO(v);
+    var s = String(v).trim();
+    if (!s) return "";
+    var m = /^(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})/.exec(s);
+    if (!m) m = /^(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?/.exec(s);
+    if (!m) {
+      var y = /^(\d{2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})(?:\s|$)/.exec(s);
+      if (y) m = ["", "20" + y[1], y[2], y[3]];
+    }
+    if (!m) return "";
+    var mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+    return m[1] + "-" + pad2(mo) + "-" + pad2(d);
+  }
   function fromISO(iso) {
-    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(iso || ""));
+    var n = normDate(iso);
+    if (!n) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(n);
     if (!m) return null;
     return new Date(+m[1], +m[2] - 1, +m[3]);
   }
@@ -35,7 +55,11 @@
     if (n === 0) return "D-DAY";
     return n > 0 ? "D-" + n : "D+" + -n;
   }
-  function monthKey(iso) { return /^\d{4}-\d{2}/.test(String(iso || "")) ? String(iso).slice(0, 7) : ""; }
+  function monthKey(iso) {
+    if (/^\d{4}-\d{2}$/.test(String(iso || ""))) return String(iso);
+    var n = normDate(iso);
+    return n ? n.slice(0, 7) : "";
+  }
   function monthLabel(key) {
     var p = String(key || "").split("-");
     return p.length === 2 ? (+p[1]) + "월" : String(key || "");
@@ -160,7 +184,7 @@
   function sortList(list, key, f) {
     f = f || {};
     var arr = list.slice();
-    var d = function (o) { return String(o[f.date] || ""); };
+    var d = function (o) { return normDate(o[f.date]); };
     switch (key) {
       case "old":
         arr.sort(function (a, b) { return d(a).localeCompare(d(b)) || (a._ts || 0) - (b._ts || 0); });
@@ -216,8 +240,11 @@
     for (var i = 0; i < list.length; i++) s += num(list[i][f]);
     return s;
   }
+  /* 날짜 칸이 어떤 표시 형식이어도(ISO·점 표시·시각 포함) 같은 날짜만 고른다 */
   function onDate(list, f, iso) {
-    return list.filter(function (o) { return String(o[f] || "").slice(0, 10) === iso; });
+    var day = normDate(iso);
+    if (!day) return [];
+    return list.filter(function (o) { return normDate(o[f]) === day; });
   }
   function monthSeries(records, dateField, valueField, months, baseISO) {
     var base = fromISO(baseISO || today()) || new Date();
@@ -448,22 +475,66 @@
     return { preset: p, start: s, end: e, label: label, base: base };
   }
   function inRange(iso, r) {
-    var d = String(iso == null ? "" : iso).slice(0, 10);
+    var d = normDate(iso);
     if (!d || !r) return false;
-    return d >= r.start && d <= r.end;
+    var s = normDate(r.start), e = normDate(r.end);
+    if (!s || !e) return false;
+    return d >= s && d <= e;
   }
   /* 취소·반품 건인지 (기간 집계에서 뺄 때 쓴다) */
   function isCanceled(o) {
     var s = String((o && (o.상태 || o.구분 || o.작업진행사항)) || "");
     return /취소|반품|환불|무효/.test(s);
   }
+  /* 빈 칸인지 — "0" 은 빈 칸이 아니다(무상 처리 기록 보호) */
+  function isBlankCell(v) { return v === null || v === undefined || String(v).trim() === ""; }
+  /* 무료 텍스트(견적/처리결과)에 적어 둔 금액을 읽는다.
+     "일체형핸들바로 교체 160000" → 160000 · "튜브교환 15,000" → 15000 · "3만원" → 30000
+     금액이 적힌 칸이 비어 있을 때만 쓴다. 모델명(BT-E8020)·날짜(7.16)·수량(13대, 25키로)은 건너뛴다. */
+  function amountFromText(v) {
+    var s = String(v == null ? "" : v);
+    if (!s) return 0;
+    var re = /(^|[\s·:\/(=\[])(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?:\s*(만\s*원?|원))?/g;
+    var total = 0, m;
+    while ((m = re.exec(s))) {
+      var whole = m[2].replace(/,/g, "");
+      var frac = m[3] || "";
+      var unit = m[4] || "";
+      var val;
+      if (unit) {
+        val = Math.round(parseFloat(whole + (frac ? "." + frac : "")) * (/^만/.test(unit) ? 10000 : 1));
+      } else {
+        var next = s.charAt(re.lastIndex);
+        if (next && /[0-9A-Za-z가-힣.,]/.test(next)) continue;
+        val = parseInt(whole, 10) || 0;
+        if (val < 500) continue;
+      }
+      if (val > 0) total += val;
+    }
+    return total;
+  }
+  /* 정비 금액 — 결제예정총액 → 정비금액 → 공임/부품비 → 견적 글 안의 금액 */
+  function repairAmountOf(o) {
+    o = o || {};
+    if (!isBlankCell(o.결제예정총액)) return num(o.결제예정총액);
+    if (!isBlankCell(o.정비금액)) return num(o.정비금액);
+    if (!isBlankCell(o.공임) || !isBlankCell(o.부품비)) return repairTotals(o).total;
+    return amountFromText(o.견적);
+  }
+  /* 판매 금액 — 결제총액 → 판매가-할인 */
+  function saleAmountOf(o) {
+    o = o || {};
+    if (!isBlankCell(o.결제총액)) return num(o.결제총액);
+    if (!isBlankCell(o.판매가)) return saleTotals(o).total;
+    return 0;
+  }
   function saleRestOf(o) {
-    if (o && o.잔금 !== null && o.잔금 !== undefined && o.잔금 !== "") return Math.max(0, num(o.잔금));
-    return Math.max(0, num(o && o.결제총액) - num(o && o.입금액));
+    if (o && !isBlankCell(o.잔금)) return Math.max(0, num(o.잔금));
+    return Math.max(0, saleAmountOf(o) - num(o && o.입금액));
   }
   function repairRestOf(o) {
-    if (o && o.잔액 !== null && o.잔액 !== undefined && o.잔액 !== "") return Math.max(0, num(o.잔액));
-    return Math.max(0, num(o && o.결제예정총액) - num(o && o.선금));
+    if (o && !isBlankCell(o.잔액)) return Math.max(0, num(o.잔액));
+    return Math.max(0, repairAmountOf(o) - num(o && o.선금));
   }
   /* 기간 안의 판매·정비 기록만 고른다 */
   function revenueRows(sales, repairs, opts) {
@@ -487,8 +558,8 @@
   function revenueKpis(sales, repairs, opts) {
     var got = revenueRows(sales, repairs, opts);
     var saleTotal = 0, salePaid = 0, repTotal = 0, repPaid = 0, rest = 0;
-    got.sales.forEach(function (o) { saleTotal += num(o.결제총액); salePaid += num(o.입금액); rest += saleRestOf(o); });
-    got.repairs.forEach(function (o) { repTotal += num(o.결제예정총액); repPaid += num(o.선금); rest += repairRestOf(o); });
+    got.sales.forEach(function (o) { saleTotal += saleAmountOf(o); salePaid += num(o.입금액); rest += saleRestOf(o); });
+    got.repairs.forEach(function (o) { repTotal += repairAmountOf(o); repPaid += num(o.선금); rest += repairRestOf(o); });
     return {
       range: got.range,
       saleTotal: saleTotal, repTotal: repTotal, total: saleTotal + repTotal,
@@ -503,13 +574,13 @@
     var got = (opts && opts.rows) || revenueRows(sales, repairs, opts);
     var map = {}, out = [];
     function hit(d) {
-      var k = String(d || "").slice(0, 10);
+      var k = normDate(d);
       if (!k) return null;
       if (!map[k]) { map[k] = { date: k, sale: 0, repair: 0, total: 0, saleN: 0, repN: 0 }; out.push(map[k]); }
       return map[k];
     }
-    got.sales.forEach(function (o) { var h = hit(o.계약일); if (h) { h.sale += num(o.결제총액); h.saleN++; } });
-    got.repairs.forEach(function (o) { var h = hit(o.접수일); if (h) { h.repair += num(o.결제예정총액); h.repN++; } });
+    got.sales.forEach(function (o) { var h = hit(o.계약일); if (h) { h.sale += saleAmountOf(o); h.saleN++; } });
+    got.repairs.forEach(function (o) { var h = hit(o.접수일); if (h) { h.repair += repairAmountOf(o); h.repN++; } });
     out.forEach(function (x) { x.total = x.sale + x.repair; });
     out.sort(function (a, b) { return a.date.localeCompare(b.date); });
     return out;
@@ -524,8 +595,8 @@
       if (!map[k]) { map[k] = { key: k, label: monthLabel(k), sale: 0, repair: 0, total: 0 }; out.push(map[k]); }
       return map[k];
     }
-    got.sales.forEach(function (o) { var h = hit(o.계약일); if (h) h.sale += num(o.결제총액); });
-    got.repairs.forEach(function (o) { var h = hit(o.접수일); if (h) h.repair += num(o.결제예정총액); });
+    got.sales.forEach(function (o) { var h = hit(o.계약일); if (h) h.sale += saleAmountOf(o); });
+    got.repairs.forEach(function (o) { var h = hit(o.접수일); if (h) h.repair += repairAmountOf(o); });
     out.forEach(function (x) { x.total = x.sale + x.repair; });
     out.sort(function (a, b) { return a.key.localeCompare(b.key); });
     return out;
@@ -574,12 +645,12 @@
     }
     got.sales.forEach(function (o) {
       var label = [o.수입사, o.모델명].filter(Boolean).join(" ").trim() || o.내용 || "판매";
-      add(label, o.결제총액, 1);
+      add(label, saleAmountOf(o), 1);
     });
     got.repairs.forEach(function (o) {
       var tags = tagsFrom(o.접수내용);
       var label = tags.length ? tags[0] : "정비";
-      add(label, o.결제예정총액, 1);
+      add(label, repairAmountOf(o), 1);
     });
     out.sort(function (a, b) { return b.amount - a.amount || b.count - a.count; });
     return out.slice(0, limit);
@@ -623,7 +694,7 @@
       }
       if (!g.name && name) g.name = name;
       if (!g.tel && digits(tel)) g.tel = digits(tel);
-      g[kind].push({ rec: rec, date: String((dateF && rec[dateF]) || "").slice(0, 10) });
+      g[kind].push({ rec: rec, date: dateF ? normDate(rec[dateF]) : "" });
     }
     (sales || []).forEach(function (r) { push("sales", r, "계약일"); });
     (repairs || []).forEach(function (r) { push("repairs", r, "접수일"); });
@@ -639,12 +710,12 @@
       g.consentN = g.consents.length;
       var unpaid = 0, saleTotal = 0, repTotal = 0, dates = [], lastSale = null, lastRep = null;
       g.sales.forEach(function (x) {
-        unpaid += saleRestOf(x.rec); saleTotal += num(x.rec.결제총액);
+        unpaid += saleRestOf(x.rec); saleTotal += saleAmountOf(x.rec);
         if (x.date) dates.push(x.date);
         if (!lastSale || x.date >= (lastSale.date || "")) lastSale = x;
       });
       g.repairs.forEach(function (x) {
-        unpaid += repairRestOf(x.rec); repTotal += num(x.rec.결제예정총액);
+        unpaid += repairRestOf(x.rec); repTotal += repairAmountOf(x.rec);
         if (x.date) dates.push(x.date);
         if (!lastRep || x.date >= (lastRep.date || "")) lastRep = x;
       });
@@ -692,10 +763,10 @@
   function customerTimeline(g) {
     var rows = [];
     (g.sales || []).forEach(function (x) {
-      rows.push({ kind: "sale", date: x.date, rec: x.rec, title: [x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") || "판매", amount: num(x.rec.결제총액), rest: saleRestOf(x.rec) });
+      rows.push({ kind: "sale", date: x.date, rec: x.rec, title: [x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") || "판매", amount: saleAmountOf(x.rec), rest: saleRestOf(x.rec) });
     });
     (g.repairs || []).forEach(function (x) {
-      rows.push({ kind: "repair", date: x.date, rec: x.rec, title: String(x.rec.접수내용 || "정비"), amount: num(x.rec.결제예정총액), rest: repairRestOf(x.rec) });
+      rows.push({ kind: "repair", date: x.date, rec: x.rec, title: String(x.rec.접수내용 || "정비"), amount: repairAmountOf(x.rec), rest: repairRestOf(x.rec) });
     });
     (g.consents || []).forEach(function (x) {
       rows.push({ kind: "consent", date: x.date, rec: x.rec, title: "정비동의서", amount: 0, rest: 0 });
@@ -831,7 +902,7 @@
 
   var api = {
     DAY: DAY, LOCS: LOCS,
-    pad2: pad2, toISO: toISO, today: today, fromISO: fromISO, addDays: addDays,
+    pad2: pad2, toISO: toISO, today: today, normDate: normDate, fromISO: fromISO, addDays: addDays,
     diffDays: diffDays, ddayText: ddayText, monthKey: monthKey, monthLabel: monthLabel,
     weekday: weekday, dateText: dateText, shortDate: shortDate, parseStamp: parseStamp, isAgreed: isAgreed,
     digits: digits, num: num, comma: comma, won: won, wonOrDash: wonOrDash, man: man, phone: phone,
@@ -839,6 +910,7 @@
     search: search, sortList: sortList, cmpText: cmpText,
     stockOf: stockOf, stockSummary: stockSummary,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
+    isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,

@@ -55,6 +55,7 @@
     consent: { q: "", filter: "", sort: "new", page: 1 },
     stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
     cust: { q: "" },
+    homeEdit: false,
     lastMoney: null
   };
   UI.stats.month = K.monthKey(K.today());
@@ -232,12 +233,9 @@
     if (s === "입고대기") return "s2";
     return "grey";
   }
-  function repairAmount(r) { return K.num(r.결제예정총액); }
-  function saleAmount(r) { return K.num(r.결제총액); }
-  function saleRest(r) {
-    if (r.잔금 != null && r.잔금 !== "") return K.num(r.잔금);
-    return Math.max(0, K.num(r.결제총액) - K.num(r.입금액));
-  }
+  function repairAmount(r) { return K.repairAmountOf(r); }
+  function saleAmount(r) { return K.saleAmountOf(r); }
+  function saleRest(r) { return K.saleRestOf(r); }
 
   /* ---------------------------------------------------------- 1-2. 기록 수정 */
   var EDIT = null; /* { kind:"repair"|"sale"|"task", key, orig } 수정 모드 */
@@ -677,92 +675,245 @@
     return list.filter(function (o) { return K.inRange(o[dateField], r); });
   }
 
-  /* 홈 — 오늘 요약 + 이번 달 매출 캘린더 + 빠른 업무 + 오늘의 주기업무 */
+  /* 홈 — 오늘 요약 · 빠른 실행 · 미출고/최근 내역. 배치는 이 기기(localStorage)에만 저장한다 */
+  var HOME_SECTIONS = [
+    { id: "summary", title: "오늘 요약", desc: "오늘 거래금액 · 정비 · 판매 · 미출고 KPI" },
+    { id: "quick", title: "빠른 실행", desc: "자주 쓰는 화면 바로가기 버튼" },
+    { id: "recent", title: "미출고 · 최근 내역", desc: "미출고 대기와 최근 기록 미리보기" }
+  ];
+  var HOME_SHORTCUTS = [
+    { id: "repair", href: "#/repair", nav: "repair", ic: "repair", t: "정비접수" },
+    { id: "sale", href: "#/sale", nav: "sale", ic: "sale", t: "판매등록" },
+    { id: "stock", href: "#/stock", nav: "stock", ic: "stock", t: "재고조정" },
+    { id: "revenue", href: "#/revenue", nav: "revenue", ic: "stats", t: "매출현황" },
+    { id: "customers", href: "#/customers", nav: "customers", ic: "cust", t: "고객조회" },
+    { id: "consent", href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
+    { id: "attendance", href: "#/attendance", nav: "attendance", ic: "clock", t: "출퇴근" },
+    { id: "task", href: "#/task", nav: "task", ic: "hub", t: "주기업무" },
+    { id: "repair-list", href: "#/repair-list", nav: "repair-list", ic: "repair", t: "정비내역" },
+    { id: "sale-list", href: "#/sale-list", nav: "sale-list", ic: "sale", t: "판매내역" }
+  ];
+  function homeDefault() {
+    return {
+      sections: HOME_SECTIONS.map(function (s) { return { id: s.id, on: true }; }),
+      quick: HOME_SHORTCUTS.map(function (q) { return { id: q.id, on: true }; }),
+      cols: 3, tab: "pending", collapsed: false
+    };
+  }
+  /* 저장된 홈 배치를 기본값과 합친다 — 새로 생긴 항목은 뒤에 붙이고, 모르는 항목은 뺀다 */
+  function homeCfg() {
+    var def = homeDefault(), v = SET.home;
+    if (!v || typeof v !== "object") return def;
+    var out = homeDefault();
+    function merge(list, all) {
+      var known = {}, res = [];
+      all.forEach(function (x) { known[x.id] = x; });
+      (list || []).forEach(function (x) {
+        if (!x || !known[x.id]) return;
+        if (res.some(function (r) { return r.id === x.id; })) return;
+        res.push({ id: x.id, on: x.on !== false });
+      });
+      all.forEach(function (x) { if (!res.some(function (r) { return r.id === x.id; })) res.push({ id: x.id, on: true }); });
+      return res;
+    }
+    out.sections = merge(v.sections, def.sections);
+    out.quick = merge(v.quick, def.quick);
+    var c = Number(v.cols);
+    out.cols = (c === 2 || c === 3 || c === 4) ? c : 3;
+    out.tab = v.tab === "recent" ? "recent" : "pending";
+    out.collapsed = !!v.collapsed;
+    return out;
+  }
+  function saveHomeCfg(next) { SET.home = next; saveSettings(); }
+  function homeShortcut(id) {
+    for (var i = 0; i < HOME_SHORTCUTS.length; i++) if (HOME_SHORTCUTS[i].id === id) return HOME_SHORTCUTS[i];
+    return null;
+  }
+  function homeSectionMeta(id) {
+    for (var i = 0; i < HOME_SECTIONS.length; i++) if (HOME_SECTIONS[i].id === id) return HOME_SECTIONS[i];
+    return null;
+  }
+  function homeSwap(list, idx, d) {
+    var j = idx + d;
+    if (j < 0 || j >= list.length) return false;
+    var t = list[j]; list[j] = list[idx]; list[idx] = t;
+    return true;
+  }
+
   function viewHome() {
+    if (UI.homeEdit) return viewHomeEdit();
+    var cfg = homeCfg();
     var today = K.today();
     var reps = repairs(), sls = salesAll();
     var tSales = K.onDate(sls, "계약일", today);
     var tReps = K.onDate(reps, "접수일", today);
     var pendSale = sls.filter(function (r) { return saleStatus(r) !== "출고완료"; });
     var pendRep = reps.filter(function (r) { return repStatus(r) !== "출고완료"; });
-    var st = K.stockSummary(invAll(), S.stock);
-    var tSaleSum = K.sumField(tSales, "결제총액") + K.sumField(tReps, "결제예정총액");
-    var kToday = moneyKpi(tSaleSum);
-    var attRows = attAll().filter(function (r) { return r.날짜 === today; });
-    var inNow = attRows.filter(function (r) { return K.attStatus(r, attNowMin()) === "근무중"; }).length;
+    var tSaleOnly = 0, tRepOnly = 0, i;
+    for (i = 0; i < tSales.length; i++) tSaleOnly += K.saleAmountOf(tSales[i]);
+    for (i = 0; i < tReps.length; i++) tRepOnly += K.repairAmountOf(tReps[i]);
+    var tSum = tSaleOnly + tRepOnly;
+    var kToday = moneyKpi(tSum);
 
+    var body = "";
+    cfg.sections.forEach(function (s) {
+      if (!s.on) return;
+      if (s.id === "summary") body += homeSummarySection(tSales, tReps, tSaleOnly, tRepOnly, kToday, pendSale, pendRep);
+      else if (s.id === "quick") body += homeQuickSection(cfg);
+      else if (s.id === "recent") body += homeRecentSection(cfg, pendSale, pendRep, sls, reps);
+    });
+    if (!body) body = '<section class="card empty hm-none"><b>홈에 표시할 항목이 모두 꺼져 있어요</b>오른쪽 위 <b>홈 편집</b>에서 다시 켤 수 있습니다.</section>';
+    return '<section class="hm-head">' +
+        '<div class="hm-head-txt"><p class="hm-kicker">TODAY</p><h1 class="hm-date">' + h(K.dateText(today)) + '</h1></div>' +
+        '<button type="button" class="hm-edit-btn" data-act="homeEdit" aria-label="홈 편집">' +
+          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/></svg><span>홈 편집</span></button>' +
+      '</section>' + body;
+  }
+
+  function homeSummarySection(tSales, tReps, tSaleOnly, tRepOnly, kToday, pendSale, pendRep) {
     var kpi = [
       { cls: "hl", label: "오늘 거래금액", v: kToday[0], u: kToday[1], sub: "판매 " + tSales.length + " · 정비 " + tReps.length + "건" },
       { cls: "", label: "오늘 정비", v: K.comma(tReps.length), u: "건", sub: "진행 " + K.comma(pendRep.length) + "건" },
-      { cls: "", label: "미출고 대기", v: K.comma(pendSale.length + pendRep.length), u: "건", sub: "잔금 " + K.man(K.sumField(pendSale, "잔금")) + "원" },
-      { cls: "", label: "오늘 출근", v: K.comma(attRows.length), u: "명", sub: inNow ? "근무중 " + inNow + "명" : "재고 " + K.comma(st.total) + "대" }
+      { cls: "", label: "오늘 판매", v: K.comma(tSales.length), u: "건", sub: tSaleOnly ? K.man(tSaleOnly) + "원" : "오늘 판매 없음" },
+      { cls: "", label: "미출고 대기", v: K.comma(pendSale.length + pendRep.length), u: "건", sub: "정비 " + K.comma(pendRep.length) + " · 판매 " + K.comma(pendSale.length) }
     ];
-    var kpiHtml = kpi.map(function (k) {
-      return '<article class="kpi ' + k.cls + '"><span class="k-label">' + h(k.label) + '</span>' +
+    var html = kpi.map(function (k) {
+      return '<article class="hm-kpi ' + k.cls + '"><span class="k-label">' + h(k.label) + '</span>' +
         '<span class="k-value num">' + h(k.v) + "<small>" + h(k.u) + "</small></span>" +
         '<span class="k-sub">' + h(k.sub) + "</span></article>";
     }).join("");
-
-    /* 빠른 업무 — 8개 바로가기 */
-    var quick = [
-      { href: "#/repair", nav: "repair", ic: "repair", t: "정비접수" },
-      { href: "#/sale", nav: "sale", ic: "sale", t: "판매등록" },
-      { href: "#/stock", nav: "stock", ic: "stock", t: "재고조정" },
-      { href: "#/revenue", nav: "revenue", ic: "stats", t: "매출현황" },
-      { href: "#/customers", nav: "customers", ic: "cust", t: "통합조회" },
-      { href: "#/attendance", nav: "attendance", ic: "clock", t: "출퇴근" },
-      { href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
-      { href: "#/task", nav: "task", ic: "hub", t: "주기업무" }
-    ].map(function (q) {
-      return '<a class="qz" href="' + q.href + '" data-nav="' + q.nav + '"><span class="qz-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[q.ic] + "</svg></span><span>" + h(q.t) + "</span></a>";
-    }).join("");
-
-    /* 오늘의 주기업무 */
-    var openTasks = tasksAll().filter(function (t) { return !isTaskDone(t); });
-    openTasks.sort(function (a, b) { return String(a.마감일 || "9999").localeCompare(String(b.마감일 || "9999")); });
-    var todayTasks = openTasks.slice(0, 4).map(function (t) {
-      return '<div class="todo-item"><button type="button" class="tick" data-act="taskToggle" data-key="' + h(t.__key) + '" aria-label="완료"></button>' +
-        '<button type="button" class="st-main" data-act="openTask" data-key="' + h(t.__key) + '"><div class="t-title">' + h(t.진행업무) + '</div>' +
-        '<div class="t-sub">' + h(t.담당자 || "담당 미정") + (t.마감일 ? " · " + h(K.shortDate(t.마감일)) + " (" + h(K.ddayText(t.마감일)) + ")" : "") + "</div></button>" +
-        '<span class="badge grey">' + h((t.구분 || "").replace(/^\d+\.\s*/, "")) + "</span></div>";
-    }).join("");
-
-    return '<section class="hero home-hero">' +
-        '<div><p class="kicker">' + K.dateText(today) + "</p>" +
-          '<h1>오늘 거래 <b class="lime">' + K.won(tSaleSum) + "</b></h1>" +
-          '<p class="hero-sub">판매 <b>' + tSales.length + "건</b> · 정비 <b>" + tReps.length + "건</b> · 미출고 " + (pendSale.length + pendRep.length) + "건</p></div>" +
-      "</section>" +
-      '<div class="kpis four">' + kpiHtml + "</div>" +
-      homeMiniCalendar() +
-      '<p class="sec-label">빠른 업무</p>' +
-      '<div class="qz-grid">' + quick + "</div>" +
-      '<section class="card today-task"><div class="sec-head" style="padding:14px 14px 2px;margin:0"><h2>오늘의 주기업무</h2>' +
-        '<a class="more" href="#/task" data-nav="task">전체 ' + K.comma(openTasks.length) + "건</a></div>" +
-        '<div class="todo" style="padding:0 14px 12px">' + (todayTasks || '<div class="empty" style="padding:14px 0"><b>남은 주기업무가 없습니다</b></div>') + "</div></section>";
-  }
-  /* 홈 미니 캘린더 — 이번 달 매출을 한눈에 · 누르면 매출현황 */
-  function homeMiniCalendar() {
-    var g = K.calendarGrid(K.monthKey(K.today()));
-    var mk = K.revenueKpis(salesAll(), repairs(), { range: { start: g.key + "-01", end: K.monthEnd(g.key) }, excludeCancel: true });
-    var byDate = {};
-    K.dailySeries(null, null, { rows: mk }).forEach(function (d) { byDate[d.date] = d; });
-    var today = K.today();
-    var max = 1;
-    Object.keys(byDate).forEach(function (k) { if (byDate[k].total > max) max = byDate[k].total; });
-    var cells = g.cells.filter(function (c) { return c.inMonth; }).map(function (c) {
-      var d = byDate[c.date];
-      var lv = d ? Math.min(4, Math.ceil((d.total / max) * 4)) : 0;
-      return '<a class="mcal-cell' + (c.date === today ? " today" : "") + (d ? " lv" + lv : "") + '" href="#/revenue" data-nav="revenue">' + c.day + "</a>";
-    }).join("");
-    var heads = ["일", "월", "화", "수", "목", "금", "토"].map(function (w, i) { return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + "</span>"; }).join("");
-    var t = K.revenueKpis(salesAll(), repairs(), { range: { start: K.today(), end: K.today() }, excludeCancel: true });
-    var sum = moneyKpi(mk.total);
-    return '<section class="card home-cal">' +
-      '<div class="sec-head" style="margin:0 0 6px"><h2>' + g.label + ' 매출 <span class="muted" style="font-weight:600">' + h(sum[0] + sum[1]) + "</span></h2>" +
+    return '<section class="hm-sec hm-summary"><div class="hm-sec-head"><h2>오늘 요약</h2>' +
         '<a class="more" href="#/revenue" data-nav="revenue">매출현황 →</a></div>' +
-      '<div class="mcal-head">' + heads + "</div>" +
-      '<div class="mcal-grid">' + cells + "</div>" +
-      '<p class="mcal-foot">오늘 <b>' + h(K.won(t.total)) + "</b> · 판매 " + t.saleCount + " · 정비 " + t.repCount + "건</p></section>";
+      '<div class="hm-kpis">' + html + "</div></section>";
+  }
+
+  function homeQuickSection(cfg) {
+    var items = cfg.quick.filter(function (q) { return q.on; }).map(function (q) {
+      var s = homeShortcut(q.id);
+      if (!s) return "";
+      return '<a class="hm-q" href="' + s.href + '" data-nav="' + s.nav + '">' +
+        '<span class="hm-q-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[s.ic] + "</svg></span>" +
+        '<span class="hm-q-t">' + h(s.t) + "</span></a>";
+    }).join("");
+    if (!items) items = '<div class="hm-empty-line">켜져 있는 빠른 실행 버튼이 없습니다 — 홈 편집에서 켜 보세요.</div>';
+    return '<section class="hm-sec hm-quick"><div class="hm-sec-head"><h2>빠른 실행</h2></div>' +
+      '<div class="hm-qgrid" style="--hm-qcols:' + cfg.cols + '">' + items + "</div></section>";
+  }
+
+  function homeRecentRow(x, showDate) {
+    var r = x.rec, isRep = x.kind === "repair";
+    var amount = isRep ? K.repairAmountOf(r) : K.saleAmountOf(r);
+    var status = isRep ? repStatus(r) : saleStatus(r);
+    var title = isRep ? (r.접수내용 || "정비") : ([r.수입사, r.모델명].filter(Boolean).join(" ") || "판매");
+    var sub = isRep ? [r.고객명, r.모델명].filter(Boolean).join(" · ") : [r.고객명, r.모델명].filter(Boolean).join(" · ");
+    if (!sub) sub = isRep ? "고객 미기재" : "판매";
+    return '<button type="button" class="hm-item" data-act="' + (isRep ? "openRepair" : "openSale") + '" data-key="' + h(r.__key) + '">' +
+        '<span class="hm-item-dot ' + (isRep ? "repair" : "sale") + '"></span>' +
+        '<span class="hm-item-main"><b>' + h(title) + '</b><small>' + h(sub) + "</small></span>" +
+        '<span class="hm-item-right"><b class="num">' + (amount ? K.won(amount) : "–") + "</b><small>" + h(showDate ? K.shortDate(x.date) : status) + "</small></span>" +
+      "</button>";
+  }
+  function homeRecentSection(cfg, pendSale, pendRep, sls, reps) {
+    var collapsed = !!cfg.collapsed;
+    var tab = cfg.tab === "recent" ? "recent" : "pending";
+    var rows = "";
+    if (tab === "pending") {
+      var pend = [];
+      pendRep.forEach(function (r) { pend.push({ kind: "repair", rec: r, date: K.normDate(r.접수일) }); });
+      pendSale.forEach(function (r) { pend.push({ kind: "sale", rec: r, date: K.normDate(r.계약일) }); });
+      pend.sort(function (a, b) {
+        var c = b.date.localeCompare(a.date);
+        if (c) return c;
+        var ra = K.rowOf(a.rec), rb = K.rowOf(b.rec);
+        if (ra !== null && rb !== null && ra !== rb) return rb - ra;
+        return (b.rec._ts || 0) - (a.rec._ts || 0);
+      });
+      rows = pend.slice(0, 5).map(function (x) { return homeRecentRow(x, false); }).join("");
+      if (!pend.length) rows = '<div class="hm-empty-line">미출고 대기가 없습니다</div>';
+    } else {
+      var all = [];
+      reps.forEach(function (r) { all.push({ kind: "repair", rec: r, date: K.normDate(r.접수일) }); });
+      sls.forEach(function (r) { all.push({ kind: "sale", rec: r, date: K.normDate(r.계약일) }); });
+      all.sort(function (a, b) {
+        var c = b.date.localeCompare(a.date);
+        if (c) return c;
+        var ra = K.rowOf(a.rec), rb = K.rowOf(b.rec);
+        if (ra !== null && rb !== null && ra !== rb) return rb - ra;
+        return (b.rec._ts || 0) - (a.rec._ts || 0);
+      });
+      rows = all.slice(0, 5).map(function (x) { return homeRecentRow(x, true); }).join("");
+      if (!all.length) rows = '<div class="hm-empty-line">아직 기록이 없습니다</div>';
+    }
+    return '<section class="hm-sec hm-recent">' +
+        '<div class="hm-sec-head"><h2>미출고 · 최근 내역</h2>' +
+          '<div class="hm-sec-tools">' +
+            '<a class="more" href="#/hub" data-nav="hub">전체 →</a>' +
+            '<button type="button" class="hm-collapse" data-act="homeCollapse" aria-expanded="' + (collapsed ? "false" : "true") + '">' + (collapsed ? "펼치기 ▾" : "접기 ▴") + "</button>" +
+          "</div></div>" +
+        (collapsed ? "" :
+          '<div class="hm-seg">' +
+            '<button type="button" class="' + (tab === "pending" ? "on" : "") + '" data-act="homeTab" data-v="pending">미출고 <b>' + K.comma(pendSale.length + pendRep.length) + "</b></button>" +
+            '<button type="button" class="' + (tab === "recent" ? "on" : "") + '" data-act="homeTab" data-v="recent">최근 내역</button>' +
+          "</div>" +
+          '<div class="hm-list">' + rows + "</div>") +
+      "</section>";
+  }
+
+  /* 홈 편집 화면 — 화면 자체에서 켜고 끄기 · 순서 · 열 수를 바꾼다 */
+  function viewHomeEdit() {
+    var cfg = homeCfg();
+    var total = cfg.sections.length;
+    var secHtml = cfg.sections.map(function (s, i) {
+      var meta = homeSectionMeta(s.id);
+      var head = '<section class="hm-ed-card' + (s.on ? "" : " off") + '">' +
+        '<div class="hm-ed-row">' +
+          '<span class="hm-ed-num">' + (i + 1) + "</span>" +
+          '<div class="hm-ed-info"><b>' + h(meta.title) + "</b><small>" + h(meta.desc) + "</small></div>" +
+          '<div class="hm-ed-ctl">' +
+            '<button type="button" class="hm-ed-arrow" data-act="homeSecUp" data-id="' + s.id + '" aria-label="위로"' + (i === 0 ? " disabled" : "") + ">▲</button>" +
+            '<button type="button" class="hm-ed-arrow" data-act="homeSecDown" data-id="' + s.id + '" aria-label="아래로"' + (i === total - 1 ? " disabled" : "") + ">▼</button>" +
+            '<button type="button" class="hm-switch' + (s.on ? " on" : "") + '" data-act="homeSecToggle" data-id="' + s.id + '" aria-pressed="' + (s.on ? "true" : "false") + '"><i></i>' + (s.on ? "켜짐" : "꺼짐") + "</button>" +
+          "</div>" +
+        "</div>";
+      if (s.id === "quick") head += homeQuickEditor(cfg);
+      return head + "</section>";
+    }).join("");
+
+    return '<section class="hm-head hm-head-edit">' +
+        '<div class="hm-head-txt"><p class="hm-kicker">홈 편집</p><h1 class="hm-date">홈 화면 꾸미기</h1>' +
+          '<p class="hm-edit-sub">항목을 켜고 끄거나 위아래로 옮기면 이 기기에 바로 저장됩니다.</p></div>' +
+        '<button type="button" class="hm-edit-btn done" data-act="homeDone">완료</button>' +
+      "</section>" +
+      '<div class="hm-ed">' + secHtml + "</div>" +
+      '<div class="hm-ed-foot">' +
+        '<button type="button" class="btn ghost" data-act="homeReset">기본으로 되돌리기</button>' +
+        '<button type="button" class="btn lime" data-act="homeDone">완료</button>' +
+      "</div>";
+  }
+
+  function homeQuickEditor(cfg) {
+    var n = cfg.quick.length;
+    var items = cfg.quick.map(function (q, i) {
+      var s = homeShortcut(q.id);
+      if (!s) return "";
+      return '<div class="hm-ed-item' + (q.on ? "" : " off") + '">' +
+          '<span class="hm-ed-item-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[s.ic] + "</svg></span>" +
+          "<b>" + h(s.t) + "</b>" +
+          '<div class="hm-ed-ctl">' +
+            '<button type="button" class="hm-ed-arrow sm" data-act="homeScUp" data-id="' + q.id + '" aria-label="위로"' + (i === 0 ? " disabled" : "") + ">▲</button>" +
+            '<button type="button" class="hm-ed-arrow sm" data-act="homeScDown" data-id="' + q.id + '" aria-label="아래로"' + (i === n - 1 ? " disabled" : "") + ">▼</button>" +
+            '<button type="button" class="hm-switch sm' + (q.on ? " on" : "") + '" data-act="homeScToggle" data-id="' + q.id + '" aria-pressed="' + (q.on ? "true" : "false") + '"><i></i></button>' +
+          "</div>" +
+        "</div>";
+    }).join("");
+    var cols = [2, 3, 4].map(function (c) {
+      return '<button type="button" class="hm-col-btn' + (cfg.cols === c ? " on" : "") + '" data-act="homeCols" data-v="' + c + '" aria-pressed="' + (cfg.cols === c ? "true" : "false") + '">' + c + "열</button>";
+    }).join("");
+    return '<div class="hm-ed-sub">' +
+        '<div class="hm-ed-subhead"><b>빠른 실행 버튼</b><small>켤 버튼과 순서 · 한 줄에 ' + cfg.cols + "개</small></div>" +
+        '<div class="hm-ed-colrow"><span>한 줄 배치</span><div class="hm-colseg">' + cols + "</div></div>" +
+        '<div class="hm-ed-items">' + items + "</div>" +
+      "</div>";
   }
 
   /* 내역·업무 — 월별 차트와 전체 내역·주기업무 입구 */
@@ -2155,7 +2306,7 @@
         TAGS.f_part = K.tagsFrom(cur.정비부품);
         paintTags("f_item"); paintTags("f_part");
         var disc0 = K.num(cur.할인);
-        var total0 = K.num(cur.결제예정총액 || cur.정비금액);
+        var total0 = repairAmount(cur);
         setMoney("f_price", total0 + disc0);
         setMoney("f_disc", disc0);
         setMoney("f_deposit", K.num(cur.선금));
@@ -3912,6 +4063,7 @@
 
   function go(tab) {
     if (TABS.indexOf(tab) < 0) tab = "home";
+    if (tab !== "home") UI.homeEdit = false;
     UI.tab = tab;
     if (location.hash !== "#/" + tab) history.replaceState(null, "", "#/" + tab);
     render();
@@ -3924,6 +4076,7 @@
       e.preventDefault();
       var dest = nav.getAttribute("data-nav");
       if (EDIT && dest !== EDIT.kind) EDIT = null; /* 수정 화면을 벗어나면 수정 모드 해제 */
+      if (dest !== "home") UI.homeEdit = false; /* 홈을 벗어나면 홈 편집도 닫는다 */
       if (dest === "sale" && nav.getAttribute("data-model")) PREFILL.model = nav.getAttribute("data-model");
       if (!el("sheet").hidden) closeSheet();
       go(dest);
@@ -3939,6 +4092,49 @@
     var key = btn.getAttribute("data-key");
 
     if (act === "chart") { UI.chart = btn.getAttribute("data-v"); render(); return; }
+    /* 홈 편집 — 이 기기에만 저장(시트 호출 없음) */
+    if (act === "homeEdit") { UI.homeEdit = true; render(); window.scrollTo(0, 0); return; }
+    if (act === "homeDone") { UI.homeEdit = false; render(); return; }
+    if (act === "homeReset") {
+      delete SET.home;
+      saveSettings();
+      render();
+      toast("기본 홈으로 되돌렸습니다");
+      return;
+    }
+    if (act === "homeSecToggle" || act === "homeSecUp" || act === "homeSecDown") {
+      var hc = homeCfg(), hsid = btn.getAttribute("data-id"), hi = -1;
+      for (var hx = 0; hx < hc.sections.length; hx++) if (hc.sections[hx].id === hsid) { hi = hx; break; }
+      if (hi < 0) return;
+      if (act === "homeSecToggle") hc.sections[hi].on = !hc.sections[hi].on;
+      else homeSwap(hc.sections, hi, act === "homeSecUp" ? -1 : 1);
+      saveHomeCfg(hc); render();
+      return;
+    }
+    if (act === "homeScToggle" || act === "homeScUp" || act === "homeScDown") {
+      var hq = homeCfg(), qid = btn.getAttribute("data-id"), qi = -1;
+      for (var hy = 0; hy < hq.quick.length; hy++) if (hq.quick[hy].id === qid) { qi = hy; break; }
+      if (qi < 0) return;
+      if (act === "homeScToggle") hq.quick[qi].on = !hq.quick[qi].on;
+      else homeSwap(hq.quick, qi, act === "homeScUp" ? -1 : 1);
+      saveHomeCfg(hq); render();
+      return;
+    }
+    if (act === "homeCols") {
+      var hcv = +btn.getAttribute("data-v");
+      if (hcv === 2 || hcv === 3 || hcv === 4) { var hc2 = homeCfg(); hc2.cols = hcv; saveHomeCfg(hc2); render(); }
+      return;
+    }
+    if (act === "homeTab") {
+      var hc3 = homeCfg(); hc3.tab = btn.getAttribute("data-v") === "recent" ? "recent" : "pending"; hc3.collapsed = false;
+      saveHomeCfg(hc3); render();
+      return;
+    }
+    if (act === "homeCollapse") {
+      var hc4 = homeCfg(); hc4.collapsed = !hc4.collapsed;
+      saveHomeCfg(hc4); render();
+      return;
+    }
     /* 매출현황 */
     if (act === "statRange") {
       UI.stats.preset = btn.getAttribute("data-v");
@@ -4246,7 +4442,7 @@
 
   window.addEventListener("hashchange", function () {
     var t = parseHash();
-    if (t !== UI.tab) { UI.tab = t; render(); }
+    if (t !== UI.tab) { UI.tab = t; if (t !== "home") UI.homeEdit = false; render(); }
   });
 
   /* 앱으로 다시 돌아오면(탭 전환·홈 화면에서 복귀) 시트에 고친 내용을 조용히 받아 온다 (25초 쿨다운) */
