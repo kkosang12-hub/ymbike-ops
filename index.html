@@ -4,17 +4,17 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>YMBike OPS · 직원 업무관리 시험판</title>
-<meta name="description" content="유명바이크 직원 업무관리 — 정비 접수·판매 등록·재고·주기업무를 한 화면에서. 자동완성, 자동 금액 계산, 1탭 재고 조정." />
+<meta name="description" content="유명바이크 직원 업무관리 — 홈·정비접수·판매등록·재고조정·내역업무로 나뉜 화면. 자동완성, 자동 금액 계산, 1탭 재고 조정." />
 <meta name="theme-color" content="#080B0F" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="YMBike OPS" />
 <meta name="robots" content="noindex, nofollow" />
-<link rel="manifest" href="./manifest.json?v=6" />
+<link rel="manifest" href="./manifest.json?v=7" />
 <link rel="icon" href="./assets/favicon-32.png" sizes="32x32" />
 <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-<link rel="stylesheet" href="./styles.css?v=6" />
+<link rel="stylesheet" href="./styles.css?v=7" />
 </head>
 <body>
 
@@ -31,9 +31,9 @@
     </div>
 
     <nav class="rail-nav" aria-label="주요 화면">
-      <a class="rail-item" data-nav="dash" href="#/dash">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>
-        <span>대시보드</span>
+      <a class="rail-item" data-nav="home" href="#/home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>
+        <span>홈</span>
       </a>
       <a class="rail-item" data-nav="repair" href="#/repair">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/></svg>
@@ -45,11 +45,11 @@
       </a>
       <a class="rail-item" data-nav="stock" href="#/stock">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/></svg>
-        <span>재고관리</span>
+        <span>재고조정</span>
       </a>
-      <a class="rail-item" data-nav="task" href="#/task">
+      <a class="rail-item" data-nav="hub" href="#/hub">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
-        <span>주기업무</span>
+        <span>내역·업무</span>
       </a>
     </nav>
 
@@ -92,25 +92,25 @@
 
   <!-- 모바일 하단 탭 -->
   <nav class="tabbar" aria-label="주요 화면">
-    <a class="tab" data-nav="dash" href="#/dash">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 8h6V4h-6z"/></svg>
-      <span>대시보드</span>
+    <a class="tab" data-nav="home" href="#/home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>
+      <span>홈</span>
     </a>
     <a class="tab" data-nav="repair" href="#/repair">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/></svg>
-      <span>정비</span>
+      <span>정비접수</span>
     </a>
     <a class="tab" data-nav="sale" href="#/sale">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/></svg>
-      <span>판매</span>
+      <span>판매등록</span>
     </a>
     <a class="tab" data-nav="stock" href="#/stock">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/></svg>
-      <span>재고</span>
+      <span>재고조정</span>
     </a>
-    <a class="tab" data-nav="task" href="#/task">
+    <a class="tab" data-nav="hub" href="#/hub">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
-      <span>업무</span>
+      <span>내역·업무</span>
     </a>
   </nav>
 </div>
@@ -144,9 +144,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./config.js?v=6"></script>
-<script src="./data.js?v=6"></script>
-<script src="./core.js?v=6"></script>
-<script src="./app.js?v=6"></script>
+<script src="./config.js?v=7"></script>
+<script src="./data.js?v=7"></script>
+<script src="./core.js?v=7"></script>
+<script src="./app.js?v=7"></script>
 </body>
 </html>

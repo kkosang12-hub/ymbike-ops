@@ -25,13 +25,20 @@
   var SKEY = "ymbike.ops.settings.v1";
   var DKEY = "ymbike.ops.data.v1";
 
-  var TABS = ["dash", "repair", "sale", "stock", "task"];
+  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task"];
+  /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
+  function navKey(tab) {
+    if (tab === "repair-list") return "repair";
+    if (tab === "sale-list") return "sale";
+    if (tab === "task") return "hub";
+    return tab;
+  }
 
   var S = loadData();
   var SET = loadSettings();
 
   var UI = {
-    tab: "dash",
+    tab: "home",
     chart: "sales",
     repair: { q: "", status: "", brand: "", sort: "new", page: 1 },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1 },
@@ -358,105 +365,86 @@
     return '<span class="badge ' + cls + '">' + K.ddayText(iso) + "</span>";
   }
 
-  /* ---------------------------------------------------------- 6. 화면: 대시보드 */
-  function viewDash() {
+  /* ---------------------------------------------------------- 6. 화면: 홈 */
+  var ICONS = {
+    repair: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/>',
+    sale: '<path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/>',
+    stock: '<path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/>',
+    hub: '<path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/>'
+  };
+  var LOC_COLORS = { "1층": "#C6F24E", "복층": "#5FD0FF", "2층조립": "#A48CFF", "4층박스": "#FFC44D" };
+
+  function setCnt(name, n) {
+    $$('[data-cnt="' + name + '"]').forEach(function (e) { e.textContent = K.comma(n); });
+  }
+
+  /* 홈 — 오늘 요약 4칸 + 페이지 바로가기 카드. 목록·차트는 두지 않는다. */
+  function viewHome() {
     var today = K.today();
-    var reps = repairs(), sls = salesAll(), inv = invAll();
+    var reps = repairs(), sls = salesAll();
     var tSales = K.onDate(sls, "계약일", today);
     var tReps = K.onDate(reps, "접수일", today);
-    var mk = K.monthKey(today);
-    var mSales = sls.filter(function (r) { return K.monthKey(r.계약일) === mk; });
-    var mReps = reps.filter(function (r) { return K.monthKey(r.접수일) === mk; });
     var pendSale = sls.filter(function (r) { return saleStatus(r) !== "출고완료"; });
     var pendRep = reps.filter(function (r) { return repStatus(r) !== "출고완료"; });
-    var pendRest = K.sumField(pendSale, "잔금");
-    var st = K.stockSummary(inv, S.stock);
-
-    var kTodaySale = moneyKpi(K.sumField(tSales, "결제총액"));
-    var kMonthSale = moneyKpi(K.sumField(mSales, "결제총액"));
-    var kMonthRep = K.sumField(mReps, "결제예정총액");
+    var st = K.stockSummary(invAll(), S.stock);
+    var tSaleSum = K.sumField(tSales, "결제총액");
+    var kToday = moneyKpi(tSaleSum);
 
     var kpi = [
-      { cls: "hl", label: "오늘 매출", v: kTodaySale[0], u: kTodaySale[1], sub: tSales.length + "건 · 이번 달 " + mSales.length + "건" },
-      { cls: "", label: "오늘 정비", v: K.comma(tReps.length), u: "건", sub: "이번 달 " + mReps.length + "건 · " + K.man(kMonthRep) + "원" },
-      { cls: "", label: "출고 대기", v: K.comma(pendSale.length), u: "건", sub: "잔금 " + K.man(pendRest) + "원" },
-      { cls: "", label: "이번 달 매출", v: kMonthSale[0], u: kMonthSale[1], sub: "정비 " + mReps.length + "건 포함" },
-      { cls: "", label: "진행 중 정비", v: K.comma(pendRep.length), u: "건", sub: "접수중 " + pendRep.filter(function (r) { return repStatus(r) === "접수중"; }).length + " · 작업중 " + pendRep.filter(function (r) { return repStatus(r) === "작업중"; }).length },
+      { cls: "hl", label: "오늘 매출", v: kToday[0], u: kToday[1], sub: tSales.length + "건" },
+      { cls: "", label: "오늘 정비", v: K.comma(tReps.length), u: "건", sub: "진행 " + K.comma(pendRep.length) + "건" },
+      { cls: "", label: "출고 대기", v: K.comma(pendSale.length), u: "건", sub: "잔금 " + K.man(K.sumField(pendSale, "잔금")) + "원" },
       { cls: "", label: "총 재고", v: K.comma(st.total), u: "대", sub: "모델 " + K.comma(st.models) + "종" }
     ];
-
     var kpiHtml = kpi.map(function (k) {
       return '<article class="kpi ' + k.cls + '"><span class="k-label">' + h(k.label) + '</span>' +
         '<span class="k-value num">' + h(k.v) + "<small>" + h(k.u) + "</small></span>" +
         '<span class="k-sub">' + h(k.sub) + "</span></article>";
     }).join("");
 
-    /* 오늘 할 일 */
-    var open = tasksAll().filter(function (t) { return !isTaskDone(t); });
-    var soon = open.filter(function (t) { var n = K.diffDays(t.마감일); return n !== null && n <= 7; })
-      .sort(function (a, b) { return String(b.마감일).localeCompare(String(a.마감일)); }).slice(0, 4);
-    var todoHtml = soon.map(function (t) {
-      return '<div class="todo-item">' +
-        '<button class="tick" data-act="taskToggle" data-key="' + t.__key + '" aria-label="완료"></button>' +
-        '<div><div class="t-title">' + h(t.진행업무) + '</div><div class="t-sub">' + h(t.담당자 || "담당 미정") + " · " + h(K.shortDate(t.마감일)) + " 마감</div></div>" +
-        dueBadge(t.마감일) + "</div>";
-    }).join("");
-    if (!soon.length) todoHtml = '<div class="empty"><b>마감 임박 업무 없음</b>이번 주 안에 끝낼 주기업무가 없습니다.</div>';
-
-    var pendSaleHtml = pendSale.slice(0, 3).map(function (r) {
-      return '<div class="todo-item">' +
-        '<span class="badge ' + statusClass(saleStatus(r)) + '">' + h(saleStatus(r)) + "</span>" +
-        '<div><div class="t-title">' + h(r.고객명 || "고객 미기재") + "</div><div class=\"t-sub\">" + h(r.모델명 || r.내용) + "</div></div>" +
-        '<span class="badge grey">' + (saleRest(r) ? K.man(saleRest(r)) + "원" : "완납") + "</span></div>";
+    var cards = [
+      { href: "#/repair", nav: "repair", ic: "repair", title: "정비접수", sub: "새 정비 접수", meta: "진행 " + K.comma(pendRep.length) + "건", hl: true },
+      { href: "#/sale", nav: "sale", ic: "sale", title: "판매등록", sub: "새 판매 등록", meta: "출고대기 " + K.comma(pendSale.length) + "건" },
+      { href: "#/stock", nav: "stock", ic: "stock", title: "재고조정", sub: "위치별 1탭 ±", meta: K.comma(st.total) + "대" },
+      { href: "#/hub", nav: "hub", ic: "hub", title: "내역·업무", sub: "주기업무 · 전체 내역", meta: "정비 " + K.comma(reps.length) + " · 판매 " + K.comma(sls.length) }
+    ];
+    var cardHtml = cards.map(function (c) {
+      return '<a class="qa-card' + (c.hl ? " hl" : "") + '" href="' + c.href + '" data-nav="' + c.nav + '">' +
+        '<span class="qa-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[c.ic] + "</svg></span>" +
+        '<span class="qa-txt"><strong>' + h(c.title) + "</strong><small>" + h(c.sub) + "</small></span>" +
+        '<span class="qa-meta num">' + h(c.meta) + "</span></a>";
     }).join("");
 
-    var recentRep = K.sortList(repairs(), "new", { date: "접수일" }).slice(0, 5);
-    var recentSale = K.sortList(salesAll(), "new", { date: "계약일" }).slice(0, 5);
-
-    var locColors = { "1층": "#C6F24E", "복층": "#5FD0FF", "2층조립": "#A48CFF", "4층박스": "#FFC44D" };
-    var stackHtml = LOCS.map(function (l) {
-      var pct = st.total ? (st.byLoc[l] / st.total) * 100 : 0;
-      return '<i style="width:' + pct.toFixed(2) + "%;background:" + locColors[l] + '" title="' + l + " " + st.byLoc[l] + '"></i>';
-    }).join("");
-    var locTiles = LOCS.map(function (l) {
-      return '<div class="loc-tile"><span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + "</span>" +
-        '<span class="lt-value num">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
-    }).join("");
-    var cats = Object.keys(st.byCat).sort(function (a, b) { return st.byCat[b] - st.byCat[a]; }).slice(0, 6);
-    var catHtml = cats.map(function (c) {
-      return '<span class="cat-pill">' + h(c || "기타") + " <b>" + K.comma(st.byCat[c]) + "</b></span>";
-    }).join("");
-
-    return '' +
-      '<section class="hero">' +
+    return '<section class="hero home-hero">' +
         '<div><p class="kicker">' + K.dateText(today) + "</p>" +
-          "<h1>오늘 매출 <b class=\"lime\">" + K.won(K.sumField(tSales, "결제총액")) + "</b> · 정비 <b class=\"lime\">" + tReps.length + "건</b></h1>" +
-          '<p class="hero-sub">진행 중 정비 ' + pendRep.length + "건 · 출고 대기 " + pendSale.length + "건 · 재고 " + K.comma(st.total) + "대</p></div>" +
-        '<div class="hero-actions">' +
-          '<a class="btn lime sm" href="#/repair">정비 접수</a>' +
-          '<a class="btn sm" href="#/sale">판매 등록</a>' +
-          '<a class="btn ghost sm" href="#/stock">재고 조정</a>' +
-        "</div>" +
+          '<h1>오늘 매출 <b class="lime">' + K.won(tSaleSum) + "</b></h1>" +
+          '<p class="hero-sub">오늘 정비 <b>' + tReps.length + "건</b> · 진행 중 정비 " + pendRep.length + "건 · 출고 대기 " + pendSale.length + "건</p></div>" +
       "</section>" +
-      '<div class="kpis">' + kpiHtml + "</div>" +
-      '<div class="grid-2">' +
-        chartCard() +
-        '<section class="card card-pad"><div class="sec-head"><h2>오늘 할 일</h2><a class="more" href="#/task">주기업무 →</a></div>' +
-          '<div class="todo">' + todoHtml + "</div>" +
-          (pendSaleHtml ? '<div class="sec-head" style="margin:14px 0 4px"><h2 style="font-size:13px">출고 대기</h2><a class="more" href="#/sale">판매 →</a></div><div class="todo">' + pendSaleHtml + "</div>" : "") +
-        "</section>" +
-      "</div>" +
-      '<div class="grid-2 even">' +
-        '<section class="card"><div class="sec-head" style="padding:15px 15px 0"><h2>최근 정비</h2><a class="more" href="#/repair">전체 →</a></div>' +
-          '<div class="rows" style="border-top:0;margin-top:8px">' + recentRep.map(function (r) { return repairRow(r); }).join("") + "</div></section>" +
-        '<section class="card"><div class="sec-head" style="padding:15px 15px 0"><h2>최근 판매</h2><a class="more" href="#/sale">전체 →</a></div>' +
-          '<div class="rows" style="border-top:0;margin-top:8px">' + recentSale.map(function (r) { return saleRow(r); }).join("") + "</div></section>" +
-      "</div>" +
-      '<section class="card card-pad"><div class="sec-head"><h2>재고 위치 현황</h2><a class="more" href="#/stock">재고 관리 →</a></div>' +
-        '<div class="stack">' + stackHtml + "</div>" +
-        '<div class="loc-summary">' + locTiles + "</div>" +
-        '<div class="cat-list">' + catHtml + "</div>" +
-      "</section>";
+      '<div class="kpis four">' + kpiHtml + "</div>" +
+      '<p class="sec-label">바로 가기</p>' +
+      '<div class="qa-grid">' + cardHtml + "</div>";
+  }
+
+  /* 내역·업무 — 월별 차트와 전체 내역·주기업무 입구 */
+  function viewHub() {
+    var reps = repairs().length, sls = salesAll().length;
+    var openT = tasksAll().filter(function (t) { return !isTaskDone(t); }).length;
+    var rows = [
+      { href: "#/repair-list", nav: "repair", ic: "repair", title: "정비 내역", sub: "접수·진행·출고 전체", n: K.comma(reps) + "건" },
+      { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
+      { href: "#/task", nav: "hub", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
+    ];
+    var rowHtml = rows.map(function (r) {
+      return '<a class="link-row" href="' + r.href + '" data-nav="' + r.nav + '">' +
+        '<span class="lr-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[r.ic] + "</svg></span>" +
+        '<span class="lr-txt"><strong>' + h(r.title) + "</strong><small>" + h(r.sub) + "</small></span>" +
+        '<span class="lr-n num">' + h(r.n) + "</span>" +
+        '<svg class="lr-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
+    }).join("");
+
+    return '<div class="view-head"><h1>내역 · 업무</h1><p>월별 매출과 전체 내역, 주기업무를 여기서 봅니다.</p></div>' +
+      '<div class="hub-chart">' + chartCard() + "</div>" +
+      '<section class="card link-list">' + rowHtml + "</section>";
   }
 
   function chartCard() {
@@ -526,6 +514,10 @@
     var itemChips = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
 
     return '<div class="view-head"><h1>정비 접수</h1><p>고객명·접수내용만 적으면 금액과 잔액은 자동으로 계산됩니다.</p></div>' +
+      '<a class="page-jump" href="#/repair-list" data-nav="repair-list">' +
+        '<span>정비 내역 보기 <b class="num" data-cnt="repair">' + K.comma(repairs().length) + "</b></span>" +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
+      "</a>" +
       '<form id="formRepair" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "f_date", key: "date", label: "접수일", type: "date", value: today }) +
@@ -571,15 +563,23 @@
           '<button class="btn lime" type="submit">접수 저장</button>' +
           '<button class="btn ghost" type="button" data-act="resetRepair">비우기</button>' +
         "</div>" +
-      "</form>" +
+      "</form>";
+  }
 
+  /* 정비 내역 — 접수 화면과 분리한 전체 기록 */
+  function viewRepairList() {
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/repair" data-nav="repair">← 정비 접수</a>' +
+        "<h1>정비 내역</h1><p>전체 정비 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
       '<section class="card list-card">' +
-        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>정비 기록 <span class="muted" id="repairCount"></span></h2></div>' +
+        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="repairCount"></span></h2></div>' +
           '<div class="tools">' +
             '<div class="row1">' +
               '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
                 '<input id="repairQ" type="search" placeholder="고객 · 모델 · 내용 검색" autocomplete="off" /></div>' +
               '<select class="select-mini" id="repairStatus">' + options(REPAIR_STATUS, "", "상태 전체") + "</select>" +
+            "</div>" +
+            '<div class="row1">' +
               '<select class="select-mini" id="repairBrand">' + options((SUG.brands || []).slice(0, 30), "", "브랜드 전체") + "</select>" +
             "</div>" +
             '<div class="sorts" id="repairSort">' +
@@ -591,7 +591,8 @@
           "</div>" +
         "</div>" +
         '<div id="repairList" class="rows"></div>' +
-      "</section>";
+      "</section>" +
+      '<div class="page-foot"><a class="btn lime block" href="#/repair" data-nav="repair">새 정비 접수</a></div>';
   }
 
   function repairRow(r) {
@@ -620,12 +621,12 @@
       ? shown.map(repairRow).join("") + (list.length > shown.length
         ? '<div class="more-row"><button type="button" data-act="more" data-scope="repair">' + K.comma(list.length - shown.length) + "건 더 보기</button></div>"
         : "")
-      : '<div class="empty"><b>조건에 맞는 기록이 없습니다</b>검색어를 지우거나 위에서 새로 접수해 보세요.</div>';
+      : '<div class="empty"><b>조건에 맞는 기록이 없습니다</b>검색어를 지우거나 새로 접수해 보세요.</div>';
     var cnt = el("repairCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "건";
   }
 
-  function bindRepair() {
+  function bindRepairForm() {
     var form = el("formRepair");
     if (!form) return;
     var cust = el("f_cust"), phone = el("f_phone"), brand = el("f_brand"), model = el("f_model"),
@@ -648,12 +649,13 @@
         recalc(form);
         UI.lastMoney = null;
         $$(".chip.on", form).forEach(function (c) { c.classList.remove("on"); });
-        var hint = el("saleStockHint");
-        if (hint) hint.textContent = "";
       }, 0);
     });
+  }
 
+  function bindRepairList() {
     var q = el("repairQ");
+    if (!q) return;
     var qTimer;
     q.addEventListener("input", function () {
       clearTimeout(qTimer);
@@ -702,17 +704,19 @@
     form.reset();
     recalc(form);
     UI.lastMoney = null;
-    refreshRepairList();
+    setCnt("repair", repairs().length);
     updateSync();
     toast("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
-    var box = el("repairList");
-    if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /* ---------------------------------------------------------- 8. 화면: 판매 */
   function viewSale() {
     var today = K.today();
     return '<div class="view-head"><h1>판매 등록</h1><p>모델명을 고르면 판매가와 보유 재고가 자동으로 채워집니다.</p></div>' +
+      '<a class="page-jump" href="#/sale-list" data-nav="sale-list">' +
+        '<span>판매 내역 보기 <b class="num" data-cnt="sale">' + K.comma(salesAll().length) + "</b></span>" +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
+      "</a>" +
       '<form id="formSale" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "s_date", key: "date", label: "계약일", type: "date", value: today }) +
@@ -760,14 +764,22 @@
           '<button class="btn lime" type="submit">판매 저장</button>' +
           '<button class="btn ghost" type="reset">비우기</button>' +
         "</div>" +
-      "</form>" +
+      "</form>";
+  }
 
+  /* 판매 내역 — 등록 화면과 분리한 전체 기록 */
+  function viewSaleList() {
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/sale" data-nav="sale">← 판매 등록</a>' +
+        "<h1>판매 내역</h1><p>전체 판매 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
       '<section class="card list-card">' +
-        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>판매 기록 <span class="muted" id="saleCount"></span></h2></div>' +
+        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="saleCount"></span></h2></div>' +
           '<div class="tools"><div class="row1">' +
             '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
               '<input id="saleQ" type="search" placeholder="고객 · 모델 · 카드사 검색" autocomplete="off" /></div>' +
             '<select class="select-mini" id="saleStatus">' + options(SALE_STATUS, "", "상태 전체") + "</select>" +
+          "</div>" +
+          '<div class="row1">' +
             '<select class="select-mini" id="saleBrand">' + options((SUG.brands || []).slice(0, 30), "", "브랜드 전체") + "</select>" +
           "</div>" +
           '<div class="sorts" id="saleSort">' +
@@ -778,7 +790,8 @@
           "</div></div>" +
         "</div>" +
         '<div id="saleList" class="rows"></div>' +
-      "</section>";
+      "</section>" +
+      '<div class="page-foot"><a class="btn lime block" href="#/sale" data-nav="sale">새 판매 등록</a></div>';
   }
 
   function saleRow(r) {
@@ -802,12 +815,12 @@
       ? shown.map(saleRow).join("") + (list.length > shown.length
         ? '<div class="more-row"><button type="button" data-act="more" data-scope="sale">' + K.comma(list.length - shown.length) + "건 더 보기</button></div>"
         : "")
-      : '<div class="empty"><b>조건에 맞는 판매가 없습니다</b>검색어를 지우거나 위에서 등록해 보세요.</div>';
+      : '<div class="empty"><b>조건에 맞는 판매가 없습니다</b>검색어를 지우거나 새로 등록해 보세요.</div>';
     var cnt = el("saleCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "건";
   }
 
-  function bindSale() {
+  function bindSaleForm() {
     var form = el("formSale");
     if (!form) return;
     var cust = el("s_cust"), phone = el("s_phone"), brand = el("s_brand"), model = el("s_model"), size = el("s_size");
@@ -839,13 +852,6 @@
         paintSaleStock("");
       }, 0);
     });
-    var q = el("saleQ"), timer;
-    q.addEventListener("input", function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () { UI.sale.q = q.value; UI.sale.page = 1; refreshSaleList(); }, 110);
-    });
-    el("saleStatus").addEventListener("change", function (e) { UI.sale.status = e.target.value; UI.sale.page = 1; refreshSaleList(); });
-    el("saleBrand").addEventListener("change", function (e) { UI.sale.brand = e.target.value; UI.sale.page = 1; refreshSaleList(); });
     if (PREFILL.model) {
       var pm = PREFILL.model;
       PREFILL.model = "";
@@ -858,6 +864,18 @@
       }
       paintSaleStock(pm);
     }
+  }
+
+  function bindSaleList() {
+    var q = el("saleQ");
+    if (!q) return;
+    var timer;
+    q.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { UI.sale.q = q.value; UI.sale.page = 1; refreshSaleList(); }, 110);
+    });
+    el("saleStatus").addEventListener("change", function (e) { UI.sale.status = e.target.value; UI.sale.page = 1; refreshSaleList(); });
+    el("saleBrand").addEventListener("change", function (e) { UI.sale.brand = e.target.value; UI.sale.page = 1; refreshSaleList(); });
     refreshSaleList();
   }
 
@@ -948,7 +966,7 @@
     recalc(form);
     UI.lastMoney = null;
     paintSaleStock("");
-    refreshSaleList();
+    setCnt("sale", salesAll().length);
     updateSync();
     toast("판매 저장 · " + K.won(rec.결제총액) + (rec.잔금 ? " (잔금 " + K.won(rec.잔금) + ")" : "") + (note ? " · " + note : ""));
   }
@@ -964,7 +982,7 @@
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
     }).join("");
 
-    return '<div class="view-head"><h1>재고 관리</h1><p>위치별 <b class="lime">+ −</b> 를 눌러 바로 조정하세요. 총재고가 즉시 바뀝니다.</p></div>' +
+    return '<div class="view-head"><h1>재고조정</h1><p>위치별 <b class="lime">+ −</b> 를 눌러 바로 조정하세요. 총재고가 즉시 바뀝니다.</p></div>' +
       '<section class="card stock-summary">' +
         '<div class="ss-top"><b class="num" id="stockTotal">' + K.comma(st.total) + "</b><span>대 · 모델 " + K.comma(st.models) + "종</span>" +
           '<span style="margin-left:auto" class="muted" id="stockChanged"></span></div>' +
@@ -1113,7 +1131,9 @@
       });
     });
     people = people.slice(0, 8);
-    return '<div class="view-head"><h1>주기업무</h1><p>마감일과 담당자를 한눈에. 체크하면 완료로 정리됩니다.</p></div>' +
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
+        '<h1>주기업무</h1><p>마감일과 담당자를 한눈에. 체크하면 완료로 정리됩니다.</p></div>' +
       '<form id="formTask" class="card task-add" autocomplete="off">' +
         '<div class="ta-grid">' +
           field({ id: "t_title", key: "title", label: "업무", ph: "2층 리퍼 재고 매장 구성하기", wide: true }) +
@@ -1559,21 +1579,38 @@
   }
 
   /* ---------------------------------------------------------- 16. 이벤트 */
-  var VIEWS = { dash: viewDash, repair: viewRepair, sale: viewSale, stock: viewStock, task: viewTask };
-  var BINDS = { repair: bindRepair, sale: bindSale, stock: bindStock, task: bindTask };
+  var VIEWS = {
+    home: viewHome,
+    repair: viewRepair,
+    "repair-list": viewRepairList,
+    sale: viewSale,
+    "sale-list": viewSaleList,
+    stock: viewStock,
+    hub: viewHub,
+    task: viewTask
+  };
+  var BINDS = {
+    repair: bindRepairForm,
+    "repair-list": bindRepairList,
+    sale: bindSaleForm,
+    "sale-list": bindSaleList,
+    stock: bindStock,
+    task: bindTask
+  };
 
   function render() {
     var tab = UI.tab;
-    el("view").innerHTML = (VIEWS[tab] || viewDash)();
+    var key = navKey(tab);
+    el("view").innerHTML = (VIEWS[tab] || viewHome)();
     $$("[data-nav]").forEach(function (a) {
-      a.classList.toggle("active", a.getAttribute("data-nav") === tab);
+      a.classList.toggle("active", a.getAttribute("data-nav") === key);
     });
     if (BINDS[tab]) BINDS[tab]();
     updateSync();
   }
 
   function go(tab) {
-    if (TABS.indexOf(tab) < 0) tab = "dash";
+    if (TABS.indexOf(tab) < 0) tab = "home";
     UI.tab = tab;
     if (location.hash !== "#/" + tab) history.replaceState(null, "", "#/" + tab);
     render();
@@ -1786,8 +1823,11 @@
     if (t !== UI.tab) { UI.tab = t; render(); }
   });
   function parseHash() {
-    var m = /^#\/(\w+)/.exec(location.hash || "");
-    return m && TABS.indexOf(m[1]) >= 0 ? m[1] : UI.tab;
+    var m = /^#\/([\w-]+)/.exec(location.hash || "");
+    if (!m) return UI.tab;
+    var t = m[1];
+    if (t === "dash") t = "home"; // 예전 주소
+    return TABS.indexOf(t) >= 0 ? t : UI.tab;
   }
 
   /* ---------------------------------------------------------- 17. 시작 */
