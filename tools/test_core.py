@@ -370,8 +370,8 @@ check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops13", 'var CACHE_VER = "ymops13";' in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v33", 'var VERSION = "ymbike-ops-v33";' in SW, True)
-check("index.html 자산 v33", "?v=32" not in IDX and "app.js?v=33" in IDX and "core.js?v=33" in IDX and "styles.css?v=33" in IDX, True)
+check("sw.js 캐시 v34", 'var VERSION = "ymbike-ops-v34";' in SW, True)
+check("index.html 자산 v34", "?v=33" not in IDX and "app.js?v=34" in IDX and "core.js?v=34" in IDX and "styles.css?v=34" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -514,6 +514,21 @@ check("버튼은 newEntryBtn 하나로 만든다", APP.count('newEntryBtn("repai
 check("내역 아래쪽 같은 이름 버튼 유지", APP.count('+ 신규 정비접수</a>') == 1 and APP.count('+ 신규 판매등록</a>') == 1, True)
 check("스타일: 신규 버튼", all(c in CSS for c in ['.list-view-row', '.list-view-txt', '.btn-add', '.btn-add .plus']), True)
 check("스타일: 좁은 화면 처리", '@media (max-width: 380px)' in CSS and '.list-view-row .list-view-txt p { display: none; }' in CSS, True)
+
+print()
+print("8) v34: 판매 등록 할인율 원탭 칩 (0·5·10·15·20%)")
+check("할인율 칩 목록", "var SALE_PCTS = [0, 5, 10, 15, 20];" in APP, True)
+check("% 칩 → 할인 금액 계산", APP.count('Math.round(numOf("s_price") * UI.salePct / 100)') >= 1, True)
+check("칩 누르면 바로 계산·재계산", 'data-act="salePct"' in APP and 'if (act === "salePct")' in APP, True)
+check("판매가 고치면 recalc 에서 할인 재계산", APP.count("applySaleDiscPct();") == 1, True)
+check("할인 칸 직접 입력하면 % 해제", 'if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }' in APP, True)
+check("같은 % 칩 다시 누르면 해제", "UI.salePct = (salePctOn() && UI.salePct === pct) ? null : pct;" in APP, True)
+check("화면을 열 때·비우기에서 % 초기화", APP.count("UI.salePct = null;") == 3, True)
+check("할인 칸은 직접 입력 그대로 살아 있음", 'id: "s_disc", key: "disc", label: "할인", money: true' in APP, True)
+check("저장 금액은 할인 칸 값", '할인: numOf("s_disc")' in APP, True)
+check("스타일: % 칩", all(c in CSS for c in ['.pct-row', '.pill.pct', '.pct-hint.on']), True)
+check("10% 할인 계산(320,000 → 288,000)", js("K.saleTotals({판매가:320000, 할인:Math.round(320000*10/100), 입금:0}).total"), 288000)
+check("10% 할인 잔금", js("K.saleTotals({판매가:320000, 할인:Math.round(320000*10/100), 입금:100000}).rest"), 188000)
 
 print()
 if fails:

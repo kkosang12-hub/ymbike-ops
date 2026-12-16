@@ -56,6 +56,7 @@
     stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
     cust: { q: "", filter: "all", sort: "recent" },
     homeEdit: false,
+    salePct: null,           /* 판매 등록 — 지금 켜 둔 할인율(%) 칩. null 이면 직접 적은 금액 */
     lastMoney: null
   };
   UI.stats.month = K.monthKey(K.today());
@@ -593,6 +594,7 @@
         rest.className = "c-value" + (t.change ? " warn" : (t.rest ? "" : " ok"));
       }
     } else if (form.id === "formSale") {
+      applySaleDiscPct(); /* % 칩이 켜져 있으면 판매가에 맞춰 할인 금액을 다시 맞춘다 */
       var s = K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") });
       var st = el("saleTotal"), sr = el("saleRest"), srl = el("saleRestLabel"), sp = el("salePaid");
       if (st) st.textContent = K.won(s.total);
@@ -602,6 +604,7 @@
         sr.textContent = K.won(s.change ? s.change : s.rest);
         sr.className = "c-value" + (s.change ? " warn" : (s.rest ? "" : " ok"));
       }
+      paintSalePct();
     }
     paintQuickCheck(form);
   }
@@ -610,6 +613,8 @@
     if (!t || !t.classList || !t.classList.contains("money")) return;
     var d = K.digits(t.value);
     t.value = d ? K.comma(d) : "";
+    /* 판매 할인 — 손으로 적은 금액이 우선이라 % 칩을 해제한다 */
+    if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }
     recalc(t.form);
   });
   document.addEventListener("input", function (e) {
@@ -2524,6 +2529,36 @@
   }
 
   /* ---------------------------------------------------------- 8. 화면: 판매 */
+  /* 판매 할인율 — 0·5·10·15·20% 칩. 누르면 판매가 × % 로 할인 금액을 계산해 넣고,
+     판매가를 고치면 다시 맞춘다. 할인 칸에 직접 적으면 그 금액이 우선이라 % 는 해제된다. */
+  var SALE_PCTS = [0, 5, 10, 15, 20];
+  function salePctOn() { return UI.salePct !== null && UI.salePct !== undefined; }
+  function salePctChips() {
+    return '<div class="pct-row" id="salePctRow"><span class="pct-label">할인율</span>' +
+      SALE_PCTS.map(function (p) {
+        return '<button type="button" class="pill pct' + (salePctOn() && UI.salePct === p ? " on" : "") +
+          '" data-act="salePct" data-v="' + p + '">' + p + "%</button>";
+      }).join("") +
+      '<span class="pct-hint" id="salePctHint"></span></div>';
+  }
+  function applySaleDiscPct() {
+    if (!salePctOn()) return;
+    setMoney("s_disc", Math.round(numOf("s_price") * UI.salePct / 100));
+  }
+  function paintSalePct() {
+    var row = el("salePctRow"), on = salePctOn();
+    if (!row) return;
+    $$(".pill.pct", row).forEach(function (b) {
+      b.classList.toggle("on", on && String(UI.salePct) === b.getAttribute("data-v"));
+    });
+    var hint = el("salePctHint");
+    if (!hint) return;
+    hint.classList.toggle("on", on);
+    hint.textContent = on
+      ? UI.salePct + "% = " + K.won(Math.round(numOf("s_price") * UI.salePct / 100)) + " 할인"
+      : "할인 금액은 직접 적어도 됩니다";
+  }
+
   function viewSale() {
     var today = K.today();
     var editingSale = !!(EDIT && EDIT.kind === "sale");
@@ -2555,6 +2590,7 @@
             field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
           "</div>" +
+          salePctChips() +
           '<div class="quick">' +
             '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
             '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
@@ -2691,6 +2727,7 @@
   function bindSaleForm() {
     var form = el("formSale");
     if (!form) return;
+    UI.salePct = null; /* 새 화면은 % 칩 없이 시작 (수정 모드는 저장된 할인 금액 그대로) */
     var cust = el("s_cust"), phone = el("s_phone"), brand = el("s_brand"), model = el("s_model"), size = el("s_size");
     suggest(cust, customerList, { onPick: function (it) { if (it && it.phone) phone.value = it.phone; } });
     suggest(brand, brandList);
@@ -2721,6 +2758,7 @@
     });
     form.addEventListener("reset", function () {
       setTimeout(function () {
+        UI.salePct = null;
         recalc(form);
         UI.lastMoney = null;
         paintSaleStock("");
@@ -4409,6 +4447,16 @@
       return;
     }
     if (act === "addMoney") { addMoney(+btn.getAttribute("data-add")); return; }
+    if (act === "salePct") {
+      var saleForm = el("formSale");
+      if (!saleForm) return;
+      var pct = +btn.getAttribute("data-v");
+      /* 같은 % 칩을 다시 누르면 해제 — 그때 계산된 금액은 직접 적은 값으로 남는다 */
+      UI.salePct = (salePctOn() && UI.salePct === pct) ? null : pct;
+      recalc(saleForm);
+      paintSalePct();
+      return;
+    }
     if (act === "chip") {
       var target = el(btn.getAttribute("data-target"));
       var val = btn.getAttribute("data-val");

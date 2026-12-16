@@ -432,6 +432,18 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 }
 .quick button:active { background: var(--lime-soft); color: var(--lime); }
 
+/* 판매 할인율 원탭 칩 — 0 · 5 · 10 · 15 · 20% */
+.pct-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+.pct-row .pct-label { font-size: 0.6875rem; font-weight: 700; color: var(--muted); margin-right: 1px; }
+.pill.pct { height: 30px; padding: 0 12px; font-size: 0.75rem; }
+.pill.pct.on {
+  background: linear-gradient(160deg, var(--lime), var(--lime-2));
+  border-color: transparent; color: #fff;
+  box-shadow: 0 8px 18px -14px rgba(101, 163, 13, 0.9);
+}
+.pct-hint { margin-left: auto; font-size: 0.6875rem; font-weight: 600; color: var(--muted); }
+.pct-hint.on { color: var(--lime); font-weight: 800; }
+
 .calc {
   display: grid; grid-template-columns: 1fr auto; gap: 8px 12px;
   margin-top: 11px; padding-top: 11px; border-top: 1px dashed var(--line-2);
