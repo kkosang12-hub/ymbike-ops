@@ -875,8 +875,9 @@
   }
   /* 여러 개 고르는 입력칸 — 고른 것은 태그로 쌓이고 × 로 지운다 */
   function tagField(cfg) {
-    return '<div class="field wide"><label for="' + cfg.id + '">' + h(cfg.label) +
+    return '<div class="field wide"><div class="field-head"><label for="' + cfg.id + '">' + h(cfg.label) +
         (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + "</label>" +
+        (cfg.head || "") + "</div>" +
       '<div class="tag-box" id="' + cfg.id + '_tags" data-tags="' + cfg.id + '"></div>' +
       '<div class="inp-wrap tag-input"><input class="inp" id="' + cfg.id + '" type="text" placeholder="' + h(cfg.ph || "") + '" autocomplete="off" />' +
         '<button class="tag-add" type="button" data-act="tagAdd" data-target="' + cfg.id + '">+ 추가</button></div>' +
@@ -908,7 +909,7 @@
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5" }) +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips }) +
           tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능 · 단가 자동 합산 · 이름 25000처럼 금액도 함께", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
-            foot: '<div class="chip-row" style="margin-top:6px"><button type="button" class="tag-price-btn" data-act="partPrices">부품 단가 설정</button></div>' }) +
+            head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
 
         '<div class="money-block">' +
@@ -1004,6 +1005,45 @@
     if (cnt) cnt.textContent = K.comma(list.length) + "건";
   }
 
+  /* Enter 키가 다른 입력칸(특히 정비 금액)으로 포커스를 옮기거나 폼을 제출하지 않게 한다.
+     접수 내용·쓰는 부품 칸에서는 Enter 로 태그만 추가하고 그 칸에 그대로 머문다. */
+  function bindEnterKeyGuard(form, tagIds) {
+    if (!form) return;
+    var tags = tagIds || [];
+    function plainInput(t) {
+      if (!t || t.tagName !== "INPUT") return false;
+      var type = String(t.getAttribute("type") || "text").toLowerCase();
+      return ["checkbox", "radio", "button", "submit", "reset", "file", "range", "color"].indexOf(type) < 0;
+    }
+    function keepFocus(t) {
+      if (!t || !document.body.contains(t)) return;
+      if (document.activeElement !== t) {
+        try { t.focus({ preventScroll: true }); } catch (err) { t.focus(); }
+      }
+    }
+    function addTagFrom(t) {
+      if (!t.value) return;
+      addTags(t.id, t.value);
+      t.value = "";
+      if (t.id === "f_part") onPartsChanged();
+    }
+    form.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.keyCode !== 13) return;
+      var t = e.target;
+      if (!plainInput(t)) return;
+      e.preventDefault();
+      if (tags.indexOf(t.id) >= 0 && !e.isComposing && e.keyCode !== 229) addTagFrom(t);
+      setTimeout(function () { keepFocus(t); }, 0);
+    });
+    form.addEventListener("keyup", function (e) {
+      if (e.key !== "Enter" && e.keyCode !== 13) return;
+      var t = e.target;
+      if (!plainInput(t)) return;
+      if (tags.indexOf(t.id) >= 0 && !e.isComposing) addTagFrom(t);
+      setTimeout(function () { keepFocus(t); }, 0);
+    });
+  }
+
   function bindRepairForm() {
     var form = el("formRepair");
     if (!form) return;
@@ -1016,16 +1056,7 @@
     suggest(model, modelList);
     suggest(item, itemList, { onPick: function (it, label) { addTags("f_item", label); item.value = ""; } });
     suggest(part, partList, { onPick: function (it, label) { addTags("f_part", label); part.value = ""; onPartsChanged(); } });
-    [item, part].forEach(function (inp) {
-      if (!inp) return;
-      inp.addEventListener("keydown", function (e) {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        addTags(inp.id, inp.value);
-        inp.value = "";
-        if (inp.id === "f_part") onPartsChanged();
-      });
-    });
+    bindEnterKeyGuard(form, ["f_item", "f_part"]);
     /* 쓰는 부품을 치는 동안에도 정비 금액·잔액이 바로 따라오게 (Enter·+ 추가 전이라도) */
     if (part) part.addEventListener("input", onPartsChanged);
     if (!(EDIT && EDIT.kind === "repair")) resetTags(); /* 새 접수 화면은 태그·부품 합계를 깨끗이 */
@@ -1314,6 +1345,7 @@
     });
     phone.addEventListener("input", function () { phone.value = K.phone(phone.value); });
     model.addEventListener("input", function () { paintSaleStock(model.value.trim()); });
+    bindEnterKeyGuard(form, []);
     el("s_deduct").addEventListener("change", function () { paintSaleStock(model.value.trim()); });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -2036,8 +2068,9 @@
         '<div class="set-row"><input class="inp" id="setStaff" value="' + h(SET.staff || "") + '" /><button class="btn sm" type="button" data-act="saveStaff">저장</button></div>' +
       "</div>" +
 
-      '<div class="set-block"><h3>부품 단가</h3><p>정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0이면 금액에 영향 없이 수기 입력 그대로 씁니다.</p>' +
-        '<div class="sheet-actions"><button class="btn sm" type="button" data-act="partPrices">부품 단가 설정</button></div>' +
+      '<div class="set-block"><h3>부품 단가 수정</h3><p>정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0이면 금액에 영향 없이 수기 입력 그대로 씁니다. 바꾼 값은 이 기기에 저장됩니다.</p>' +
+        '<p class="hint">지금 단가 — ' + h(partPresetList().map(function (p) { return p.label; }).join(" · ")) + "</p>" +
+        '<div class="sheet-actions"><button class="btn lime block" type="button" data-act="partPrices">⚙️ 부품 단가 수정</button></div>' +
       "</div>" +
 
       fontBlock() +
@@ -2070,7 +2103,7 @@
     var rows = names.map(function (n) { return partPriceRowHtml(n, prices[n]); }).join("");
     rows += partPriceRowHtml("", ""); /* 새 부품 단가를 바로 적을 수 있는 빈 줄 */
     openSheet(
-      '<h2 class="sheet-title">부품 단가 설정</h2>' +
+      '<h2 class="sheet-title">부품 단가 수정</h2>' +
       '<p class="sheet-sub">정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0으로 두면 금액을 건드리지 않아 수기 입력 그대로 쓸 수 있습니다. 이 기기에만 저장됩니다.</p>' +
       '<div class="pp-scroll" id="ppList">' + rows + "</div>" +
       '<div class="sheet-actions">' +
