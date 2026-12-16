@@ -1304,7 +1304,7 @@
   }
   function attSetEvents(date, staff, ev, msg) {
     var key = attKey(date, staff);
-    S.att[key] = { events: ev, note: (S.att[key] || {}).note || "" };
+    S.att[key] = { events: ev, note: (S.att[key] || {}).note || "", remove: ev.length === 0 };
     if (!S.attPending) S.attPending = {};
     S.attPending[key] = (Number(S.attPending[key]) || 0) + 1;
     saveData();
@@ -1321,11 +1321,13 @@
     var cut = String(key).indexOf("|");
     var date = String(key).slice(0, cut), staff = String(key).slice(cut + 1);
     var l = S.att[key] || {};
-    return { action: "attendance", date: date, staff: staff, events: l.events || [], note: l.note || "", token: token || "" };
+    var body = { action: "attendance", date: date, staff: staff, events: l.events || [], note: l.note || "", token: token || "" };
+    if (l.remove) body.remove = true;
+    return body;
   }
   /* 시트에 올라간 출퇴근을 화면 값으로 바꾼다 (더 새로운 로컬 기록이 있으면 그대로 둔다) */
   function attApplyServer(key, j, dropLocal) {
-    if (!j || !j.events) return;
+    if (!j || (!j.events && !j.removed)) return;
     var k = String(key);
     var cut = k.indexOf("|");
     var date = k.slice(0, cut), staff = k.slice(cut + 1);
@@ -1333,7 +1335,7 @@
       var rows = (ATT.rows || []).filter(function (r) {
         return !(String(r.날짜 || "").slice(0, 10) === date && r.직원 === staff);
       });
-      rows.push({ 날짜: date, 직원: staff, events: j.events, 근무분: j.minutes || 0, 비고: "", 출처: "앱" });
+      if (!j.removed) rows.push({ 날짜: date, 직원: staff, events: j.events, 근무분: j.minutes || 0, 비고: "", 출처: "앱" });
       ATT.rows = rows;
       ATT.loaded = true;
       if (S.att) delete S.att[k];
@@ -2078,7 +2080,7 @@
         "<h1>정비 내역</h1><p>전체 정비 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="repairCount"></span></h2></div>' +
-          rangePills("repair", pendRepairCount()) + +
+          rangePills("repair", pendRepairCount()) +
           '<div class="tools">' +
             '<div class="row1">' +
               '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
@@ -2428,7 +2430,7 @@
         "<h1>판매 내역</h1><p>전체 판매 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="saleCount"></span></h2></div>' +
-          rangePills("sale", pendSaleCount()) + +
+          rangePills("sale", pendSaleCount()) +
           '<div class="tools"><div class="row1">' +
             '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
               '<input id="saleQ" type="search" placeholder="고객 · 모델 · 카드사 검색" autocomplete="off" /></div>' +

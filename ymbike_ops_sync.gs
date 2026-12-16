@@ -1270,26 +1270,31 @@ function readAttendance() {
   return { staff: staff, cols: ATT_HEAD.concat(["출처", "_row"]), rows: out };
 }
 
-/* 출근·외출·복귀·퇴근 — 같은 날 같은 직원 줄을 찾아 덮어쓰고, 없으면 새 줄 */
+/* 출근·외출·복귀·퇴근 — 같은 날 같은 직원 줄을 찾아 덮어쓰고, 없으면 새 줄.
+   body.remove = true 면 그 날 줄을 지운다(앱에서 기록을 모두 지웠을 때). */
 function saveAttendance(body) {
   var date = normFast(body.date || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return { ok: false, error: "bad_date", message: "날짜가 올바르지 않습니다" };
   var staff = String(body.staff || "").trim();
   if (!staff) return { ok: false, error: "bad_staff", message: "직원 이름이 없습니다" };
-  var ev = attEventsOf(body);
-  if (!ev.length) return { ok: false, error: "bad_events", message: "출퇴근 시각이 없습니다" };
-  var obj = attRowObj(date, staff, ev.map(function (e) { return [e.label, e.time]; }), body.note || "", "앱", null);
-  var row = [obj.날짜, obj.직원, obj.출근, obj.외출, obj.복귀, obj.퇴근, obj.근무분, obj.외출분, obj.이벤트, obj.비고,
-    Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Seoul", "yyyy-MM-dd HH:mm")];
   var sh = attEnsureSheet();
   var last = sh.getLastRow();
   var target = 0;
   if (last >= 2) {
     var keys = sh.getRange(2, 1, last - 1, 2).getDisplayValues();
     for (var i = 0; i < keys.length; i++) {
-      if (normFast(keys[i][0]) === obj.날짜 && String(keys[i][1] || "").trim() === staff) { target = i + 2; break; }
+      if (normFast(keys[i][0]) === date && String(keys[i][1] || "").trim() === staff) { target = i + 2; break; }
     }
   }
+  if (body.remove) {
+    if (target) sh.deleteRow(target);
+    return { ok: true, removed: target ? 1 : 0, date: date, staff: staff };
+  }
+  var ev = attEventsOf(body);
+  if (!ev.length) return { ok: false, error: "bad_events", message: "출퇴근 시각이 없습니다" };
+  var obj = attRowObj(date, staff, ev.map(function (e) { return [e.label, e.time]; }), body.note || "", "앱", null);
+  var row = [obj.날짜, obj.직원, obj.출근, obj.외출, obj.복귀, obj.퇴근, obj.근무분, obj.외출분, obj.이벤트, obj.비고,
+    Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Seoul", "yyyy-MM-dd HH:mm")];
   if (target) {
     sh.getRange(target, 1, 1, row.length).setValues([row]);
   } else {
