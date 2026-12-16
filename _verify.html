@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"/><title>YMBike OPS 검증 하네스 (임시)</title>
+<style>
+html,body{margin:0;padding:0;background:#1e293b;}
+#wrap{display:flex;justify-content:center;}
+iframe{border:0;background:#f4f6f8;display:block;}
+</style></head><body>
+<div id="wrap"></div>
+<script>
+var p = new URLSearchParams(location.search);
+var mode = p.get("mode") || "mobile";
+var target = p.get("url") || "https://raw.githack.com/kkosang12-hub/ymbike-ops/3e48083/index.html";
+var hash = p.get("hash") || "#/repair";
+var w = mode === "desktop" ? 1280 : (mode === "tablet" ? 768 : 390);
+var hh = mode === "desktop" ? 800 : 844;
+var f = document.createElement("iframe");
+f.id = "appFrame";
+f.width = w; f.height = hh;
+f.src = target + hash;
+document.getElementById("wrap").appendChild(f);
+</script></body></html>
