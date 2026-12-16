@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import sys
 
 import quickjs
@@ -37,6 +38,14 @@ for f in FILES:
     except Exception as e:
         fails.append(f"syntax {f}: {e}")
         print(f"  ✗ {f}: {e}")
+
+print("1-2) 공개 배포본에 웹 앱 주소·실제 토큰 없음")
+LEAK_URL = re.compile(r"macros/s/[A-Za-z0-9_-]{20,}")
+LEAK_TOK = re.compile(r"token=[A-Za-z0-9_-]{16,}")
+for f in FILES:
+    src = open(os.path.join(ROOT, f), encoding="utf-8").read()
+    check(f"웹 앱 주소 없음 ({f})", bool(LEAK_URL.search(src)), False)
+    check(f"토큰 값 없음 ({f})", bool(LEAK_TOK.search(src)), False)
 
 print("2) core.js 로드 + 계산 검증")
 ctx.eval("var window = globalThis;")

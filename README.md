@@ -46,20 +46,20 @@
 앱만으로도 내장 데이터 + 이 기기 기록으로 완전히 동작합니다. 시트를 함께 쓰려면:
 
 1. `유명바이크_업무관리_DB.xlsx`를 **구글 시트로 업로드**(시트 이름 그대로 두기: `판매현황` `정비현황` `재고관리` `주기업무`).
-2. 시트에서 **확장 프로그램 → Apps Script** → 이 저장소의 `ymbike_ops_sync.gs` 내용을 붙여넣기.
+2. 시트에서 **확장 프로그램 → Apps Script** → 이 저장소의 `ymbike_ops_sync.gs` 내용을 붙여넣고, 맨 위 `TOKEN` 값을 비밀 문자열로 바꿉니다. **실제 토큰은 이 저장소에 적지 않습니다**(이 파일은 공개입니다).
 3. **배포 → 새 배포 → 웹 앱** / 실행 계정 `나` / 액세스 `링크가 있는 모든 사용자` → 배포 → 나온 `https://script.google.com/macros/s/.../exec` 복사.
-4. 앱 **⚙ 설정 → 구글 시트 연동**에 붙여넣고 `주소 저장` → `지금 동기화`.
+4. 앱 **⚙ 설정 → 구글 시트 연동**에 주소 뒤 `?token=<TOKEN>` 까지 붙여서 붙여넣고 `주소·토큰 저장` → `지금 동기화`. 토큰은 그 기기 브라우저(localStorage)에만 남고, 화면에는 `••••` 로 가려집니다.
 5. 이후 헤더의 `시트 미연결` 칩이 `시트 연결`(또는 `동기화 n건`)로 바뀝니다. 새 기록은 시트에 한 줄씩 추가되고, 앱은 시트 내용을 다시 받아옵니다.
 
-> `ymbike_ops_sync.gs`의 `TOKEN`에 문자열을 넣으면 그 값을 아는 사람만 읽고 쓸 수 있습니다. 이 저장소는 공개이므로 웹 앱 URL을 README에 적지 마세요.
+> **잠금** — `ymbike_ops_sync.gs`는 `?token=`(POST는 본문 `token`도 가능)이 맞지 않으면 시트를 읽기 전에 `{"ok":false,"error":"unauthorized"}` 만 돌려줍니다. `TOKEN`이 비었거나 `REPLACE_WITH_SECRET_TOKEN` 자리표시자 그대로면 **모든 요청을 거부**합니다. 토큰이 필요한 이유: 이 저장소는 공개이고, 예전 버전은 `config.js`에 웹 앱 주소가 그대로 올라가 고객 이름·전화번호가 누구나 열람 가능한 상태였습니다.
 
 ### 현재 상태 (2026-12-16)
 
-- 시트 `유명바이크 업무관리 DB`(`1lwANuf676WQacBC1QXor-HZgne5FReiLClc7kiM4iKE`)에 붙은 Apps Script 프로젝트 **`YMBike OPS 시트연동`** 으로 배포 완료(v3). 배포 주소는 `config.js`의 `sheetApiUrl` 에 있습니다.
+- 시트 `유명바이크 업무관리 DB`(`1lwANuf676WQacBC1QXor-HZgne5FReiLClc7kiM4iKE`)에 붙은 Apps Script 프로젝트 **`YMBike OPS 시트연동`**. 배포 주소는 **공개 저장소에 적지 않습니다**(`config.js`의 `sheetApiUrl`은 빈 값). 쓰는 기기에서 설정 화면에 한 번만 붙여넣습니다.
 - 실행 계정 `01026007046a@gmail.com` / 액세스 `모든 사용자`. 시트는 그 계정에 **편집자**로 공유돼 있습니다.
-- `doGet ?action=all` → `정비 1,014 · 판매 139 · 재고 514 · 업무 18` 행을 `yyyy-MM-dd` 날짜로 돌려줍니다.
-- `doPost` 는 `type` 을 `repair|sale|sales|task|tasks` 모두 받습니다(앱은 단수형으로 보냄).
-- 코드를 고칠 때는 이 저장소의 `ymbike_ops_sync.gs` 를 고친 뒤, Apps Script 편집기에 다시 붙여넣고 **배포 관리 → 수정 → 새 버전** 으로 올려야 라이브에 반영됩니다.
+- `doGet ?token=…&action=all` → `정비 1,014 · 판매 139 · 재고 514 · 업무 18` 행을 `yyyy-MM-dd` 날짜로 돌려줍니다. 토큰 없는 요청은 `unauthorized`.
+- `doPost` 는 `type` 을 `repair|sale|sales|task|tasks` 모두 받습니다(앱은 단수형으로 보냄). 주소의 `?token=` 이나 본문 `token` 중 하나만 맞으면 통과합니다.
+- 코드를 고칠 때는 이 저장소의 `ymbike_ops_sync.gs` 를 고친 뒤, Apps Script 편집기에 다시 붙여넣고 **배포 관리 → 수정 → 새 버전** 으로 올려야 라이브에 반영됩니다. 편집기에 붙여넣을 때 `TOKEN` 값은 편집기에서만 채웁니다.
 
 ## 파일 구성
 

@@ -67,7 +67,7 @@
     try { localStorage.setItem(DKEY, JSON.stringify(S)); } catch (e) { }
   }
   function loadSettings() {
-    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "" };
+    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "" };
     try {
       var raw = localStorage.getItem(SKEY);
       if (raw) {
@@ -77,10 +77,44 @@
     } catch (e) { }
     /* 이 기기에 빈 주소가 저장돼 있어도 config.js 의 연동 주소를 따라간다 */
     if (!o.sheetUrl && CFG.sheetApiUrl) o.sheetUrl = CFG.sheetApiUrl;
+    if (!o.sheetToken && CFG.sheetToken) o.sheetToken = CFG.sheetToken;
+    /* 예전에 주소 뒤에 ?token= 을 붙여 저장해 둔 경우 → 주소와 토큰을 나눠 둔다 */
+    var cut = splitSheetUrl(o.sheetUrl);
+    if (cut.token) o.sheetToken = cut.token;
+    if (cut.url !== o.sheetUrl) o.sheetUrl = cut.url;
     return o;
   }
   function saveSettings() {
     try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) { }
+  }
+
+  /* ---------------------------------------------------------- 시트 주소·잠금 토큰 */
+  /* 붙여넣은 문자열에서 token= 을 떼어 주소와 토큰으로 나눈다 */
+  function splitSheetUrl(raw) {
+    var s = String(raw || "").trim();
+    if (!s) return { url: "", token: "" };
+    var m = /[?&]token=([^&#\s]*)/.exec(s);
+    var token = "";
+    if (m) {
+      token = m[1];
+      try { token = decodeURIComponent(token); } catch (e) { }
+    }
+    var url = s.replace(/([?&])token=[^&#\s]*/g, "").replace(/[?&]+$/, "");
+    if (url.indexOf("?") < 0) url = url.replace("&", "?"); /* 남은 첫 & 를 ? 로 */
+    if (url.charAt(url.length - 1) === "?") url = url.slice(0, -1);
+    return { url: url, token: token };
+  }
+  function sheetConn() {
+    var cut = splitSheetUrl(SET.sheetUrl);
+    return { url: cut.url, token: cut.token || SET.sheetToken || "" };
+  }
+  function withToken(url, token) {
+    if (!token) return url;
+    return url + (url.indexOf("?") >= 0 ? "&" : "?") + "token=" + encodeURIComponent(token);
+  }
+  function maskToken(t) {
+    t = String(t || "");
+    return t ? "••••••••" + t.slice(-4) + " (" + t.length + "자)" : "";
   }
 
   /* ---------------------------------------------------------- 1. 기본 데이터 */
@@ -1362,6 +1396,7 @@
   function openSettings() {
     var localCount = S.repairs.length + S.sales.length + S.tasks.length;
     var st = K.stockSummary(invAll(), S.stock);
+    var conn = sheetConn();
     openSheet(
       '<h2 class="sheet-title">설정</h2><p class="sheet-sub">시험판 v' + h(CFG.version || "1.0") + " · 내장 데이터 " + h(D.meta && D.meta.generated || "") + " 기준</p>" +
 
@@ -1375,10 +1410,12 @@
       "</div>" +
 
       '<div class="set-block"><h3>구글 시트 연동</h3>' +
-        "<p>Apps Script 웹 앱 URL을 넣으면 시트와 주고받습니다. (ymbike_ops_sync.gs)</p>" +
-        '<div class="set-row"><input class="inp" id="setUrl" placeholder="https://script.google.com/macros/s/.../exec" value="' + h(SET.sheetUrl || "") + '" /></div>' +
-        '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="saveUrl">주소 저장</button>' +
-        '<button class="btn sm" type="button" data-act="syncNow">지금 동기화</button></div>' +
+        "<p>Apps Script 웹 앱 주소를 <b>?token=…</b> 까지 한 번에 붙여 넣으세요. 시트는 잠겨 있어 토큰이 없으면 열리지 않고, 토큰은 이 기기에만 저장됩니다.</p>" +
+        '<div class="set-row"><input class="inp" id="setUrl" placeholder="https://script.google.com/macros/s/.../exec?token=..." value="' + h(SET.sheetUrl || "") + '" /></div>' +
+        "<p style=\"margin-top:6px\">잠금 토큰 " + (conn.token ? '<b class="lime">저장됨</b> · ' + h(maskToken(conn.token)) : "<b>없음</b> · 주소만으로는 시트가 열리지 않습니다") + "</p>" +
+        '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="saveUrl">주소·토큰 저장</button>' +
+        '<button class="btn sm" type="button" data-act="syncNow">지금 동기화</button>' +
+        (conn.token ? '<button class="btn sm ghost" type="button" data-act="clearToken">토큰 지우기</button>' : "") + "</div>" +
         '<p id="setSyncState" style="margin-top:8px">' + h(syncText()) + "</p>" +
       "</div>" +
 
@@ -1459,17 +1496,19 @@
     return n;
   }
   function syncText() {
-    var url = (SET.sheetUrl || "").trim();
+    var conn = sheetConn();
     var pend = pendingCount();
-    if (!url) return "시트 미연결 · 내장 데이터와 이 기기 기록으로만 동작합니다.";
+    if (!conn.url) return "시트 미연결 · 내장 데이터와 이 기기 기록으로만 동작합니다.";
+    if (!conn.token) return "주소만 저장됨 · 잠금 토큰(?token=…)을 함께 넣어야 시트가 열립니다.";
     if (pend) return "연결됨 · 보낼 기록 " + pend + "건" + (SET.lastSync ? " · 최근 " + SET.lastSync : "");
     return "연결됨" + (SET.lastSync ? " · 최근 동기화 " + SET.lastSync : " · 아직 동기화 전");
   }
   function updateSync() {
-    var url = (SET.sheetUrl || "").trim();
+    var conn = sheetConn();
+    var linked = !!conn.url && !!conn.token;
     var pend = pendingCount();
-    var cls = url ? (pend ? "warn" : "on") : "";
-    var txt = url ? (pend ? "동기화 " + pend + "건" : "시트 연결") : "시트 미연결";
+    var cls = linked ? (pend ? "warn" : "on") : (conn.url ? "warn" : "");
+    var txt = linked ? (pend ? "동기화 " + pend + "건" : "시트 연결") : (conn.url ? "토큰 필요" : "시트 미연결");
     [
       { chip: el("syncChip"), label: el("syncChipTxt") },
       { chip: el("railSync"), label: el("railSyncTxt") }
@@ -1485,9 +1524,13 @@
 
 
   function syncNow(btn) {
-    var url = (SET.sheetUrl || "").trim();
-    if (!url) {
+    var conn = sheetConn();
+    if (!conn.url) {
       toast("설정에서 시트 주소를 먼저 넣어 주세요", true);
+      return;
+    }
+    if (!conn.token) {
+      toast("잠금 토큰이 없습니다 · 주소 뒤 ?token=… 까지 붙여 주세요", true);
       return;
     }
     if (btn) { btn.disabled = true; btn.textContent = "동기화 중…"; }
@@ -1498,18 +1541,19 @@
       updateSync();
       toast(msg, err);
     };
-    var urlAll = url + (url.indexOf("?") >= 0 ? "&" : "?") + "action=all";
+    var api = withToken(conn.url, conn.token);
+    var urlAll = api + (api.indexOf("?") >= 0 ? "&" : "?") + "action=all";
     var pull = function () {
       return fetch(urlAll, { cache: "no-store" })
         .then(function (res) { return res.json(); })
         .then(function (j) {
-          if (!j || j.ok === false) throw new Error((j && j.message) || "응답 오류");
+          if (!j || j.ok === false) throw new Error((j && (j.message || j.error)) || "응답 오류");
           applySheetData(j);
           return j;
         });
     };
     pull()
-      .then(function () { return pushLocal(url); })
+      .then(function () { return pushLocal(conn); })
       .then(function (n) {
         return pull().then(function () {
           var dropped = dropSynced();
@@ -1545,19 +1589,20 @@
     return n;
   }
 
-  function pushLocal(url) {
+  function pushLocal(conn) {
     var pend = [];
     S.repairs.forEach(function (r) { if (!r.synced) pend.push({ type: "repair", record: r }); });
     S.sales.forEach(function (r) { if (!r.synced) pend.push({ type: "sale", record: r }); });
     S.tasks.forEach(function (r) { if (!r.synced) pend.push({ type: "task", record: r }); });
+    var postUrl = withToken(conn.url, conn.token); /* 주소에도, 본문에도 토큰을 넣어 둔다 */
     var i = 0;
     function step() {
       if (i >= pend.length) return Promise.resolve(pend.length);
       var p = pend[i++];
-      return fetch(url, {
+      return fetch(postUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "add", type: p.type, record: p.record })
+        body: JSON.stringify({ action: "add", type: p.type, record: p.record, token: conn.token || "" })
       }).then(function (res) { return res.json(); }).then(function (j) {
         if (j && j.ok !== false) p.record.synced = true;
         saveData();
@@ -1753,13 +1798,22 @@
       return;
     }
     if (act === "saveUrl") {
-      var urlv = (el("setUrl").value || "").trim();
-      SET.sheetUrl = urlv;
+      var cut = splitSheetUrl(el("setUrl").value || "");
+      SET.sheetUrl = cut.url;
+      if (cut.token) SET.sheetToken = cut.token;
+      if (!cut.url) SET.sheetToken = ""; /* 주소를 비우면 토큰도 같이 비운다 */
       saveSettings();
       updateSync();
-      var sst = el("setSyncState");
-      if (sst) sst.textContent = syncText();
-      toast(urlv ? "시트 주소를 저장했습니다" : "시트 주소를 비웠습니다");
+      openSettings(); /* 토큰 저장 여부가 화면에 바로 보이게 */
+      toast(!cut.url ? "시트 주소를 비웠습니다" : (cut.token ? "시트 주소와 잠금 토큰을 저장했습니다" : "주소만 저장했습니다 · 잠금 토큰이 없습니다"), !!cut.url && !cut.token);
+      return;
+    }
+    if (act === "clearToken") {
+      SET.sheetToken = "";
+      saveSettings();
+      updateSync();
+      openSettings();
+      toast("이 기기에서 잠금 토큰을 지웠습니다");
       return;
     }
     if (act === "syncNow") { syncNow(btn); return; }
@@ -1800,10 +1854,10 @@
     showLock();
   });
   el("syncChip").addEventListener("click", function () {
-    if (!(SET.sheetUrl || "").trim()) openSettings(); else syncNow(null);
+    if (!sheetConn().url) openSettings(); else syncNow(null);
   });
   el("railSync").addEventListener("click", function () {
-    if (!(SET.sheetUrl || "").trim()) openSettings(); else syncNow(null);
+    if (!sheetConn().url) openSettings(); else syncNow(null);
   });
 
   /* 설치 배너 */

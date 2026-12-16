@@ -18,12 +18,17 @@ window.YMBIKE_OPS_CONFIG = {
   /* 구글 시트 연동 (선택)
      --------------------------------------------------------
      1) 업무관리 DB 시트(유명바이크_업무관리_DB)를 구글 시트로 업로드
-     2) 확장 프로그램 → Apps Script 에 ymbike_ops_sync.gs 붙여넣기
+     2) 확장 프로그램 → Apps Script 에 ymbike_ops_sync.gs 붙여넣고 TOKEN 값을 정하기
      3) 배포 → 새 배포 → 웹 앱 (실행: 나 / 액세스: 링크가 있는 모든 사용자)
-     4) 나온 웹 앱 URL(https://script.google.com/macros/s/.../exec)을
-        아래 sheetApiUrl 에 넣고 저장하면 앱이 시트와 2-way로 붙습니다.
-     비워 두면 내장 데이터(data.js)로만 동작합니다. */
-  sheetApiUrl: "https://script.google.com/macros/s/AKfycbxiUzc2EynprOq2hufxDZFctVQ0q6tdCobMTC89XLTqRBmV3eTvlSMEhNlLgzhFyi11KA/exec",
+     4) 나온 웹 앱 URL 뒤에 ?token=<TOKEN> 을 붙여
+        앱 설정 → 구글 시트 연동 에 한 번 붙여넣으면 그 기기에만 저장됩니다.
+     여기에 주소를 적지 마세요. 이 파일은 공개 저장소에 올라가므로
+     적어 두면 고객 이름·전화번호가 그대로 열립니다. 비워 두면 앱은
+     내장 데이터(data.js)로만 동작합니다. */
+  sheetApiUrl: "",
+
+  /* 잠금 토큰은 코드에 두지 않습니다. 설정 화면에서 주소와 함께 한 번만 붙여넣습니다. */
+  sheetToken: "",
 
   /* 잠금 — 시험판은 기본 해제. 설정에서 PIN을 정하면 그때부터 잠깁니다. */
   lock: {
