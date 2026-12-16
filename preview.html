@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>YMBike OPS · 검증 미리보기</title>
+<meta name="description" content="유명바이크 직원 업무관리 — 홈·정비접수·판매등록·재고조정·내역업무로 나뉜 화면. 자동완성, 자동 금액 계산, 1탭 재고 조정." />
+<meta name="theme-color" content="#ECEAE4" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="YMBike OPS" />
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
+
+<link rel="icon" href="./assets/favicon-32.png" sizes="32x32" />
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+<link rel="stylesheet" href="./styles.css?v=39&cb=1" />
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- 데스크톱 좌측 레일 -->
+  <aside class="rail">
+    <div class="rail-brand">
+      <span class="mark" aria-hidden="true">YM</span>
+      <span class="rail-brand-txt">
+        <strong>YMBike OPS</strong>
+        <small>직원 업무관리</small>
+      </span>
+    </div>
+
+    <nav class="rail-nav" aria-label="주요 화면">
+      <a class="rail-item" data-nav="home" href="#/home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>
+        <span>홈</span>
+      </a>
+      <a class="rail-item" data-nav="repair" href="#/repair">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/></svg>
+        <span>정비접수</span>
+      </a>
+      <a class="rail-item" data-nav="sale" href="#/sale">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/></svg>
+        <span>판매등록</span>
+      </a>
+      <a class="rail-item" data-nav="stock" href="#/stock">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/></svg>
+        <span>재고조정</span>
+      </a>
+      <a class="rail-item" data-nav="customers" href="#/customers">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/></svg>
+        <span>통합조회</span>
+      </a>
+      <a class="rail-item" data-nav="attendance" href="#/attendance">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+        <span>출퇴근</span>
+      </a>
+      <a class="rail-item" data-nav="hub" href="#/hub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
+        <span>내역·업무</span>
+      </a>
+    </nav>
+
+    <div class="rail-foot">
+      <button class="rail-sync" id="railSync" type="button">
+        <i class="dot"></i><span id="railSyncTxt">시트 미연결</span>
+      </button>
+      <p class="rail-meta" id="railMeta">시험판 v1.0</p>
+    </div>
+  </aside>
+
+  <!-- 본문 -->
+  <div class="main">
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">YM</span>
+        <span class="brand-txt">
+          <strong>YMBike OPS</strong>
+          <small id="brandSub">유명바이크 · 직원 업무관리</small>
+        </span>
+      </div>
+      <div class="top-actions">
+        <button class="chip sync-chip" id="syncChip" type="button" title="구글 시트 동기화">
+          <i class="dot"></i><span id="syncChipTxt">시트 미연결</span>
+        </button>
+        <button class="icon-btn" id="installBtn" type="button" title="앱 설치" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+        </button>
+        <button class="icon-btn" id="lockBtn" type="button" title="화면 잠금">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        </button>
+        <button class="icon-btn" id="settingsBtn" type="button" title="설정">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.3H7a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.7 7V7a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1A2 2 0 1 1 19.8 7l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="view" class="view" role="main"></main>
+  </div>
+
+  <!-- 모바일 하단 탭 -->
+  <nav class="tabbar" aria-label="주요 화면">
+    <a class="tab" data-nav="home" href="#/home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.8V20h11V9.8"/></svg>
+      <span>홈</span>
+    </a>
+    <a class="tab" data-nav="repair" href="#/repair">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/></svg>
+      <span>정비접수</span>
+    </a>
+    <a class="tab" data-nav="sale" href="#/sale">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/></svg>
+      <span>판매등록</span>
+    </a>
+    <a class="tab" data-nav="stock" href="#/stock">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/></svg>
+      <span>재고조정</span>
+    </a>
+    <a class="tab" data-nav="customers" href="#/customers">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/></svg>
+      <span>통합조회</span>
+    </a>
+    <a class="tab" data-nav="attendance" href="#/attendance">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <span>출퇴근</span>
+    </a>
+    <a class="tab" data-nav="hub" href="#/hub">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
+      <span>내역·업무</span>
+    </a>
+  </nav>
+</div>
+
+<!-- 상세 시트 / 설정 시트 -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-back" data-close="1"></div>
+  <div class="sheet-body" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-grab"></div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<!-- PIN 잠금 -->
+<div class="lock" id="lock" hidden>
+  <div class="lock-box">
+    <div class="lock-mark">YM</div>
+    <p class="lock-title">YMBike OPS</p>
+    <p class="lock-sub" id="lockSub">4자리 PIN을 입력하세요</p>
+    <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" class="pad-fn" data-k="clear">비우기</button><button type="button" data-k="0">0</button>
+      <button type="button" class="pad-fn" data-k="del">⌫</button>
+    </div>
+    <p class="lock-hint" id="lockHint">시험판 기본 PIN · 0000</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./config.js?v=39&cb=1"></script>
+<script src="./data.js?v=39&cb=1"></script>
+<script src="./core.js?v=39&cb=1"></script>
+<script src="./app.js?v=39&cb=1"></script>
+</body>
+</html>
