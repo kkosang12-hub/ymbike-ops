@@ -27,12 +27,18 @@
   var SHEETKEY = "ymbike.ops.sheet.v1"; /* 마지막으로 받은 시트 스냅샷 (localStorage) */
   var fullSyncAt = 0; /* 마지막 전체(action=all) 받기 시각 */
 
-  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task"];
+  /* 정비동의서 — 공개 data.js 에는 절대 넣지 않고, 토큰으로 연결된 시트 응답/localStorage 에만 둔다 */
+  var CONSENT_COLS = ["타임스탬프", "동의", "고객명", "전화번호", "연령대", "방문일", "비고", "참고2", "참고3", "참고4", "참고5", "참고1", "레코드ID"];
+  var consentFull = false;   /* 전체(action=all 또는 tab=consent)를 받았는지 */
+  var consentBusy = false;   /* 지금 불러오는 중인지 */
+  var PICKER_KIND = "";      /* 열려 있는 동의서 선택 시트의 대상 폼(repair/sale) */
+
+  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task", "consent"];
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
   function navKey(tab) {
     if (tab === "repair-list") return "repair";
     if (tab === "sale-list") return "sale";
-    if (tab === "task") return "hub";
+    if (tab === "task" || tab === "consent") return "hub";
     return tab;
   }
 
@@ -46,6 +52,7 @@
     sale: { q: "", status: "", brand: "", sort: "new", page: 1 },
     stock: { q: "", cat: "", brand: "", loc: "", sort: "stock", page: 1 },
     task: { group: "", who: "" },
+    consent: { q: "", filter: "", sort: "new", page: 1 },
     lastMoney: null
   };
 
@@ -150,7 +157,8 @@
     repair: keyed(toObjs(COLS.repair || [], D.repair), "b"),
     sales: keyed(toObjs(COLS.sales || [], D.sales), "b"),
     inventory: keyed(toObjs(COLS.inventory || [], D.inventory), "b"),
-    tasks: keyed(toObjs(COLS.tasks || [], D.tasks), "t")
+    tasks: keyed(toObjs(COLS.tasks || [], D.tasks), "t"),
+    consent: []
   };
 
   S.repairs.forEach(function (r) { if (!r.__key) r.__key = r.id || "r" + (r._ts || Date.now()); });
@@ -625,7 +633,8 @@
     repair: '<path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/>',
     sale: '<path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/>',
     stock: '<path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/>',
-    hub: '<path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/>'
+    hub: '<path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/>',
+    consent: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/>'
   };
   var LOC_COLORS = { "1층": "#65a30d", "복층": "#0284c7", "2층조립": "#7c3aed", "4층박스": "#d97706" };
 
@@ -687,17 +696,18 @@
     var rows = [
       { href: "#/repair-list", nav: "repair", ic: "repair", title: "정비 내역", sub: "접수·진행·출고 전체", n: K.comma(reps) + "건" },
       { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
+      { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() },
       { href: "#/task", nav: "task", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
     ];
     var rowHtml = rows.map(function (r) {
       return '<a class="link-row" href="' + r.href + '" data-nav="' + r.nav + '">' +
         '<span class="lr-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[r.ic] + "</svg></span>" +
         '<span class="lr-txt"><strong>' + h(r.title) + "</strong><small>" + h(r.sub) + "</small></span>" +
-        '<span class="lr-n num">' + h(r.n) + "</span>" +
+        '<span class="lr-n num"' + (r.nav === "consent" ? ' data-consent-hub="1"' : "") + ">" + h(r.n) + "</span>" +
         '<svg class="lr-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
     }).join("");
 
-    return '<div class="view-head"><h1>내역 · 업무</h1><p>월별 매출과 전체 내역, 주기업무를 여기서 봅니다.</p></div>' +
+    return '<div class="view-head"><h1>내역 · 업무</h1><p>월별 매출과 전체 내역, 정비동의서, 주기업무를 여기서 봅니다.</p></div>' +
       '<div class="hub-chart">' + chartCard() + "</div>" +
       '<section class="card link-list">' + rowHtml + "</section>";
   }
@@ -725,6 +735,375 @@
       '<div class="bars">' + bars + "</div>" +
       '<div class="bar-axis">' + axis + "</div>" +
       "</section>";
+  }
+
+
+  /* ---------------------------------------------------------- 6-2. 정비동의서 (QR 제출) */
+  function prepConsent(list) {
+    (list || []).forEach(function (r) {
+      var p = K.parseStamp(r.타임스탬프);
+      r._pdate = p ? p.date : "";
+      r._ptime = p && p.time ? p.time : "";
+      r._ts = p ? p.ts : 0;
+    });
+    return list || [];
+  }
+  function sortConsent(list, key) {
+    var arr = (list || []).slice();
+    if (key === "old") arr.sort(function (a, b) { return (a._ts || 0) - (b._ts || 0); });
+    else if (key === "name") arr.sort(function (a, b) { return K.cmpText(a.고객명, b.고객명) || (b._ts || 0) - (a._ts || 0); });
+    else arr.sort(function (a, b) { return (b._ts || 0) - (a._ts || 0); });
+    return arr;
+  }
+  function consentCountText() {
+    if (consentFull) return K.comma((BASE.consent || []).length) + "건";
+    if ((BASE.consent || []).length) return "최근 " + K.comma(BASE.consent.length) + "건";
+    var conn = sheetConn();
+    return (conn.url && conn.token) ? "불러오기" : "시트 연결 후";
+  }
+  /* 비고·참고 칸에서 사람이 읽을 메모만 모은다 (날짜만 든 비고는 메모로 치지 않는다) */
+  function consentMemoParts(r) {
+    var out = [];
+    var m = String((r && r.비고) || "").trim();
+    if (m) {
+      var p = K.parseStamp(m);
+      if (!(p && !p.time)) out.push(m);
+    }
+    ["참고1", "참고2", "참고3", "참고4", "참고5"].forEach(function (k) {
+      var v = String((r && r[k]) || "").trim();
+      if (v) out.push(v);
+    });
+    return out;
+  }
+  function consentMemoText(r) { return consentMemoParts(r).join(" · "); }
+  function consentRowMeta(r) {
+    var parts = [];
+    if (r.전화번호) parts.push(K.phone(r.전화번호));
+    if (r.연령대) parts.push(r.연령대);
+    var memo = consentMemoText(r);
+    if (memo) parts.push(memo);
+    return parts.join(" · ");
+  }
+  function linkify(v) {
+    var s = h(v);
+    return s.replace(/(https?:\/\/[^\s<]+)/g, function (u) {
+      var clean = u.replace(/[).,;]+$/, "");
+      var tail = u.slice(clean.length);
+      return '<a href="' + clean + '" target="_blank" rel="noopener noreferrer">' + clean + "</a>" + tail;
+    });
+  }
+  function consentSummary() {
+    var all = BASE.consent || [], yes = 0, no = 0, recent = 0, cut = Date.now() - 30 * K.DAY;
+    all.forEach(function (r) { if (K.isAgreed(r.동의)) yes++; else no++; if ((r._ts || 0) >= cut) recent++; });
+    return { total: all.length, yes: yes, no: no, recent: recent };
+  }
+  function paintConsentStats() {
+    var pair = [
+      ["csTotal", consentFull ? K.comma((BASE.consent || []).length) : ((BASE.consent || []).length ? "최근 " + K.comma(BASE.consent.length) : "…")],
+      ["csYes", consentFull ? K.comma(consentSummary().yes) : "…"],
+      ["csNo", consentFull ? K.comma(consentSummary().no) : "…"],
+      ["csRecent", consentFull ? K.comma(consentSummary().recent) : "…"]
+    ];
+    pair.forEach(function (x) { var n = el(x[0]); if (n) n.textContent = x[1]; });
+  }
+
+  /* 폼 위의 최근 동의서 칩 + 검색 선택 시트 */
+  function consentQuickCard(kind) {
+    var label = kind === "sale" ? "판매 등록" : "정비 접수";
+    return '<section class="card consent-quick" id="consentQuick">' +
+      '<div class="cq-head">' +
+        '<div class="cq-txt"><strong>📋 동의서에서 불러오기</strong>' +
+          '<small>QR로 제출된 최근 동의서를 누르면 고객명·전화번호·메모가 ' + h(label) + ' 폼에 자동으로 채워집니다</small></div>' +
+        '<div class="cq-actions">' +
+          '<button class="btn sm ghost" type="button" data-act="consentRefresh" title="새로 제출된 동의서 바로 불러오기">↻ 새로고침</button>' +
+          '<button class="btn sm lime" type="button" data-act="openConsentPicker" data-kind="' + kind + '">검색</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="chip-row cq-chips" id="consentChips"></div>' +
+    '</section>';
+  }
+  function paintConsentChips(kind) {
+    var box = el("consentChips");
+    if (!box) return;
+    var all = BASE.consent || [];
+    if (!all.length) {
+      var conn = sheetConn();
+      var linked = !!(conn.url && conn.token);
+      box.innerHTML = consentBusy
+        ? '<span class="tag-empty">동의서를 불러오는 중…</span>'
+        : '<span class="tag-empty">' + (linked ? '최근 동의서가 없습니다 · <b>검색</b>으로 전체 보기' : '시트를 연결하면 최근 동의서가 여기 표시됩니다') + '</span>';
+      return;
+    }
+    var recent = sortConsent(all, "new").slice(0, 6);
+    box.innerHTML = recent.map(function (r) {
+      var p = K.parseStamp(r.타임스탬프);
+      var sub = p ? (K.shortDate(p.date) + (p.time ? " " + p.time : "")) : "";
+      var ok = K.isAgreed(r.동의);
+      return '<button type="button" class="chip tap consent-chip" data-act="pickConsent" data-kind="' + h(kind) + '" data-key="' + h(r.__key) + '">' +
+        '<b>' + h(r.고객명 || "이름 없음") + '</b>' + (ok ? "" : '<i class="cc-no">미동의</i>') +
+        '<span>' + h(sub) + '</span></button>';
+    }).join("");
+  }
+  function pickerRow(r, kind) {
+    var p = K.parseStamp(r.타임스탬프);
+    var ok = K.isAgreed(r.동의);
+    return '<button class="pkr-row" type="button" data-act="pickConsent" data-kind="' + h(kind) + '" data-key="' + h(r.__key) + '">' +
+      '<span class="pkr-main"><strong>' + h(r.고객명 || "이름 없음") + (ok ? "" : ' <span class="badge grey">미동의</span>') + '</strong>' +
+        '<small>' + h(consentRowMeta(r) || "연락처 없음") + '</small></span>' +
+      '<span class="pkr-date">' + h(p ? (K.shortDate(p.date) + (p.time ? " " + p.time : "")) : "") + '</span></button>';
+  }
+  function renderPickerList(kind) {
+    var box = el("pickerList");
+    if (!box) return;
+    var hint = el("pickerHint");
+    var all = BASE.consent || [];
+    var conn = sheetConn();
+    if (!consentFull && !all.length) {
+      if (consentBusy) { box.innerHTML = '<div class="empty"><b>동의서를 불러오는 중…</b></div>'; if (hint) hint.textContent = ""; return; }
+      if (!(conn.url && conn.token)) {
+        box.innerHTML = '<div class="empty"><b>시트 연결이 필요합니다</b>설정에서 시트 주소·토큰을 넣으면 동의서를 불러올 수 있습니다.</div>';
+        if (hint) hint.textContent = "";
+        return;
+      }
+      box.innerHTML = '<div class="empty"><b>동의서를 불러오는 중…</b></div>';
+      return;
+    }
+    var q = el("pickerQ") ? el("pickerQ").value : "";
+    var list = K.search(all, q, ["고객명", "전화번호", "연령대", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID", "타임스탬프"]);
+    list = sortConsent(list, "new");
+    var total = list.length, limit = 40;
+    var shown = list.slice(0, limit);
+    if (hint) hint.textContent = consentFull
+      ? (q ? "검색 결과 " + K.comma(total) + "건" : "전체 " + K.comma(total) + "건 · 최신순")
+      : (consentBusy ? "전체 동의서를 불러오는 중… (최근 " + K.comma(all.length) + "건 먼저 표시)" : "최근 " + K.comma(all.length) + "건 표시 · 검색하면 전체를 불러옵니다");
+    box.innerHTML = shown.length
+      ? shown.map(function (r) { return pickerRow(r, kind); }).join("") +
+        (total > limit ? '<div class="more-row"><span class="muted">검색어를 좁혀 ' + K.comma(total - limit) + '건 더 있습니다</span></div>' : "")
+      : '<div class="empty"><b>조건에 맞는 동의서가 없습니다</b>다른 이름·번호로 검색해 보세요.</div>';
+  }
+  function openConsentPicker(kind) {
+    PICKER_KIND = kind;
+    var label = kind === "sale" ? "판매등록" : "정비접수";
+    openSheet(
+      '<h2 class="sheet-title">📋 동의서에서 불러오기</h2>' +
+      '<p class="sheet-sub">고객명·전화번호로 검색해 고르면 ' + h(label) + ' 폼에 자동으로 채워집니다.</p>' +
+      '<div class="picker-tools">' +
+        '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="pickerQ" type="search" placeholder="고객명 · 전화번호 · 비고 검색" autocomplete="off" /></div>' +
+        '<button class="btn sm ghost" type="button" data-act="consentRefresh" title="새로 제출된 동의서 바로 불러오기">↻</button>' +
+      '</div>' +
+      '<p class="hint" id="pickerHint" style="margin:7px 0 8px"></p>' +
+      '<div id="pickerList" class="picker-list"></div>',
+      function (root) {
+        var q = el("pickerQ");
+        if (q) {
+          var timer;
+          q.addEventListener("input", function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+              if (!consentFull && !consentBusy && q.value.trim()) ensureConsent();
+              renderPickerList(kind);
+            }, 110);
+          });
+        }
+        renderPickerList(kind);
+        ensureConsent();
+      });
+  }
+  function paintConsentWidgets() {
+    if (UI.tab === "repair" || UI.tab === "sale") paintConsentChips(UI.tab);
+    if (el("pickerList") && PICKER_KIND) renderPickerList(PICKER_KIND);
+  }
+  /* 동의서 → 폼 칸 채우기 (지금 열려 있는 폼에 바로) */
+  function applyConsentToForm(kind, rec) {
+    if (!rec) return;
+    var name = String(rec.고객명 || "").trim();
+    var tel = String(rec.전화번호 || "").trim();
+    var memo = consentMemoText(rec);
+    if (kind === "sale") {
+      var sc = el("s_cust"), sp = el("s_phone"), sm = el("s_memo");
+      if (!sc) return;
+      if (name) sc.value = name;
+      if (tel) sp.value = K.phone(tel);
+      if (memo) sm.value = memo;
+    } else {
+      var rc = el("f_cust"), rp = el("f_phone"), rm = el("f_memo");
+      if (!rc) return;
+      if (name) rc.value = name;
+      if (tel) rp.value = K.phone(tel);
+      if (memo) rm.value = memo;
+    }
+    toast((name || "고객") + "님 동의서 정보를 " + (kind === "sale" ? "판매등록" : "정비접수") + " 폼에 채웠습니다");
+  }
+  function setPrefillFromConsent(kind, rec) {
+    if (!rec) return;
+    var name = String(rec.고객명 || "").trim();
+    PREFILL.cust = name;
+    PREFILL.phone = String(rec.전화번호 || "").trim();
+    PREFILL.memo = consentMemoText(rec);
+    PREFILL.model = "";
+    if (EDIT) EDIT = null;
+    closeSheet();
+    go(kind);
+    toast((name || "고객") + "님 동의서 정보를 " + (kind === "sale" ? "판매등록" : "정비접수") + " 폼에 채웠습니다");
+    PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = "";
+  }
+  function refreshConsentFromSheet(btn) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) { toast("시트 연결(주소·토큰)이 필요합니다", true); return; }
+    if (consentBusy) return;
+    consentBusy = true;
+    if (btn) btn.disabled = true;
+    paintConsentWidgets();
+    if (UI.tab === "consent") refreshConsentList();
+    pullConsentTab(conn, true).then(function () {
+      consentBusy = false;
+      paintConsentWidgets();
+      if (UI.tab === "consent") refreshConsentList();
+      toast("동의서 최신 내용을 불러왔습니다 · " + K.comma((BASE.consent || []).length) + "건");
+    }).catch(function (err) {
+      consentBusy = false;
+      paintConsentWidgets();
+      if (UI.tab === "consent") refreshConsentList();
+      toast("동의서 새로고침 실패 · " + (err && err.message ? err.message : "연결을 확인하세요"), true);
+    });
+  }
+
+  function viewConsent() {
+    var kpi = [
+      { label: "전체 동의서", id: "csTotal", sub: "QR·매장 접수" },
+      { label: "동의함", id: "csYes", sub: "고객확인란 동의", hl: true },
+      { label: "미동의", id: "csNo", sub: "확인 필요" },
+      { label: "최근 30일", id: "csRecent", sub: "새 제출" }
+    ].map(function (k) {
+      return '<article class="kpi' + (k.hl ? " hl" : "") + '"><span class="k-label">' + h(k.label) + '</span>' +
+        '<span class="k-value num"><span id="' + k.id + '">…</span></span>' +
+        '<span class="k-sub">' + h(k.sub) + '</span></article>';
+    }).join("");
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
+        '<h1>정비동의서</h1><p>QR로 제출된 고객 동의 기록을 검색하고, 정비접수·판매등록 폼으로 바로 불러옵니다.</p></div>' +
+      '<div class="kpis four consent-kpis">' + kpi + '</div>' +
+      '<section class="card list-card">' +
+        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>동의 기록 <span class="muted" id="consentCount"></span></h2>' +
+          '<span class="muted" id="consentState" style="font-size:.7rem;font-weight:600"></span></div>' +
+          '<div class="tools"><div class="row1">' +
+            '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+              '<input id="consentQ" type="search" placeholder="고객명 · 전화번호 · 비고 검색" autocomplete="off" /></div>' +
+            '<select class="select-mini" id="consentFilter">' +
+              '<option value="">동의 전체</option><option value="yes">동의함</option><option value="no">미동의</option></select>' +
+          '</div>' +
+          '<div class="sorts" id="consentSort">' +
+            '<button type="button" class="sort-btn on" data-act="sort" data-scope="consent" data-v="new">최신순</button>' +
+            '<button type="button" class="sort-btn" data-act="sort" data-scope="consent" data-v="old">오래된순</button>' +
+            '<button type="button" class="sort-btn" data-act="sort" data-scope="consent" data-v="name">이름순</button>' +
+          '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="consentList" class="rows"></div>' +
+      '</section>';
+  }
+  function consentRow(r) {
+    var agreed = K.isAgreed(r.동의);
+    var p = K.parseStamp(r.타임스탬프);
+    var meta = consentRowMeta(r);
+    return '<button class="row" type="button" data-act="openConsent" data-key="' + h(r.__key) + '">' +
+      '<div style="min-width:0">' +
+        '<div class="r-top"><span class="r-name">' + h(r.고객명 || "이름 없음") + "</span>" +
+          (agreed ? '<span class="badge s5">동의</span>' : '<span class="badge grey">미동의</span>') + "</div>" +
+        '<div class="r-meta">' + h(meta || "–") + "</div>" +
+      "</div>" +
+      '<div class="r-right">' +
+        '<span class="r-amount consent-date">' + h(p ? (K.shortDate(p.date) + " " + K.weekday(p.date)) : "–") + "</span>" +
+        '<span class="r-date">' + h(p && p.time ? p.time : "") + "</span>" +
+      "</div></button>";
+  }
+  function refreshConsentList() {
+    var box = el("consentList");
+    if (!box) return;
+    paintConsentStats();
+    var cnt = el("consentCount"), state = el("consentState");
+    var conn = sheetConn(), linked = !!(conn.url && conn.token);
+    if (!consentFull) {
+      if (consentBusy) {
+        box.innerHTML = '<div class="empty"><b>정비동의서를 불러오는 중…</b>시트에서 기록을 가져오고 있습니다.</div>';
+        if (cnt) cnt.textContent = "";
+        if (state) state.textContent = "";
+        return;
+      }
+      if (!linked && !(BASE.consent || []).length) {
+        box.innerHTML = '<div class="empty"><b>시트 연결이 필요합니다</b>정비동의서에는 고객 개인정보가 있어 토큰으로 연결된 기기에서만 불러옵니다.' +
+          '<div style="margin-top:12px"><button class="btn sm lime" type="button" data-act="openSettings">시트 연결 설정</button></div></div>';
+        if (cnt) cnt.textContent = "";
+        if (state) state.textContent = "";
+        return;
+      }
+    }
+    var list = BASE.consent || [];
+    list = K.search(list, UI.consent.q, ["고객명", "전화번호", "연령대", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID", "타임스탬프", "동의"]);
+    if (UI.consent.filter === "yes") list = list.filter(function (r) { return K.isAgreed(r.동의); });
+    if (UI.consent.filter === "no") list = list.filter(function (r) { return !K.isAgreed(r.동의); });
+    list = sortConsent(list, UI.consent.sort);
+    var limit = UI.consent.page * 30;
+    var shown = list.slice(0, limit);
+    box.innerHTML = shown.length
+      ? shown.map(consentRow).join("") + (list.length > shown.length
+        ? '<div class="more-row"><button type="button" data-act="more" data-scope="consent">' + K.comma(list.length - shown.length) + "건 더 보기</button></div>"
+        : "")
+      : '<div class="empty"><b>조건에 맞는 동의서가 없습니다</b>검색어를 지우거나 다른 이름·번호로 찾아보세요.</div>';
+    if (cnt) cnt.textContent = K.comma(list.length) + "건";
+    if (state) state.textContent = consentFull ? "전체 " + K.comma(BASE.consent.length) + "건" : "최근 " + K.comma(BASE.consent.length) + "건 표시 중";
+  }
+  function bindConsent() {
+    var q = el("consentQ");
+    if (!q) return;
+    var timer;
+    q.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        UI.consent.q = q.value; UI.consent.page = 1;
+        if (!consentFull && q.value.trim()) ensureConsent();
+        refreshConsentList();
+      }, 110);
+    });
+    var f = el("consentFilter");
+    if (f) f.addEventListener("change", function (e) { UI.consent.filter = e.target.value; UI.consent.page = 1; refreshConsentList(); });
+    refreshConsentList();
+    ensureConsent();
+  }
+  function openConsentDetail(key) {
+    var r = (BASE.consent || []).filter(function (x) { return x.__key === key; })[0];
+    if (!r) return;
+    var agreed = K.isAgreed(r.동의);
+    var p = K.parseStamp(r.타임스탬프);
+    var tel = String(r.전화번호 || "").replace(/[^\d]/g, "");
+    var memo = String(r.비고 || "").trim();
+    var extras = [["참고 1열", r.참고1], ["참고 2열", r.참고2], ["참고 3열", r.참고3], ["참고 4열", r.참고4], ["참고 5열", r.참고5]]
+      .filter(function (x) { return String(x[1] || "").trim(); });
+    openSheet(
+      '<h2 class="sheet-title">' + h(r.고객명 || "이름 없음") + '</h2>' +
+      '<p class="sheet-sub">' + h(p ? (K.dateText(p.date) + (p.time ? " " + p.time : "")) : (r.타임스탬프 || "일시 없음")) + "</p>" +
+      '<dl class="kv">' +
+        "<dt>동의</dt><dd>" + (agreed ? '<span class="badge s5">동의합니다</span>' : '<span class="badge grey">' + h(r.동의 || "미확인") + "</span>") + "</dd>" +
+        "<dt>연락처</dt><dd>" + (r.전화번호 ? '<a href="tel:' + h(tel) + '">' + h(K.phone(r.전화번호)) + "</a>" : "–") + "</dd>" +
+        (r.연령대 ? "<dt>연령대</dt><dd>" + h(r.연령대) + "</dd>" : "") +
+        (r.방문일 ? "<dt>방문일</dt><dd>" + linkify(r.방문일) + "</dd>" : "") +
+        (memo ? "<dt>비고</dt><dd>" + linkify(memo) + "</dd>" : "") +
+        extras.map(function (x) { return "<dt>" + h(x[0]) + "</dt><dd>" + linkify(x[1]) + "</dd>"; }).join("") +
+        (r.레코드ID ? '<dt>레코드 ID</dt><dd class="rid">' + linkify(r.레코드ID) + "</dd>" : "") +
+        "<dt>시트 행</dt><dd>" + h(K.rowOf(r) || "–") + "</dd>" +
+      "</dl>" +
+      '<p class="kicker" style="margin-bottom:7px">이 동의서로 폼 채우기</p>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="consentToRepair" data-key="' + h(key) + '">정비접수로 채우기</button>' +
+        '<button class="btn" type="button" data-act="consentToSale" data-key="' + h(key) + '">판매등록으로 채우기</button>' +
+      "</div>" +
+      '<div class="sheet-actions">' +
+        (tel ? '<a class="btn" href="tel:' + h(tel) + '">전화</a><a class="btn" href="sms:' + h(tel) + '">문자</a>' : "") +
+        (r.전화번호 ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
+        '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+      "</div>"
+    );
   }
 
   /* ---------------------------------------------------------- 7. 화면: 정비 */
@@ -894,7 +1273,10 @@
     var today = K.today();
     var itemChips = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
 
-    return '<div class="view-head"><h1>정비 접수</h1><p>고객명·접수내용만 적으면 금액과 잔액은 자동으로 계산됩니다.</p></div>' +
+    var editing = !!(EDIT && EDIT.kind === "repair");
+    return '<div class="view-head"><h1>' + (editing ? "정비 수정" : "정비 접수") + '</h1><p>' +
+        (editing ? "등록된 정비 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "고객명·접수내용만 적으면 금액과 잔액은 자동으로 계산됩니다.") + '</p></div>' +
+      (editing ? "" : consentQuickCard("repair")) +
       '<a class="page-jump" href="#/repair-list" data-nav="repair-list">' +
         '<span>정비 내역 보기 <b class="num" data-cnt="repair">' + K.comma(repairs().length) + "</b></span>" +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -1063,6 +1445,11 @@
     paintTags("f_item");
     paintTags("f_part");
     phone.addEventListener("input", function () { phone.value = K.phone(phone.value); });
+    if (!(EDIT && EDIT.kind === "repair")) {
+      paintConsentChips("repair");
+      var cc = sheetConn();
+      if (!consentFull && !consentBusy && cc.url && cc.token && !(BASE.consent || []).length) ensureConsent();
+    }
 
     /* 수정 모드 — 등록된 정비 기록을 폼에 그대로 채워 넣는다 */
     if (EDIT && EDIT.kind === "repair") {
@@ -1092,6 +1479,14 @@
         var rs = $('button[type="submit"]', form); if (rs) rs.textContent = "수정 저장";
         var rc = $('[data-act="resetRepair"]', form); if (rc) { rc.setAttribute("data-act", "cancelEdit"); rc.textContent = "취소"; }
       }
+    }
+
+    /* 동의서에서 넘어온 고객 정보 채우기 (정비 수정 모드가 아닐 때만) */
+    if (!(EDIT && EDIT.kind === "repair") && (PREFILL.cust || PREFILL.phone || PREFILL.memo)) {
+      if (PREFILL.cust) cust.value = PREFILL.cust;
+      if (PREFILL.phone) phone.value = K.phone(PREFILL.phone);
+      if (PREFILL.memo) el("f_memo").value = PREFILL.memo;
+      PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = "";
     }
 
     form.addEventListener("submit", function (e) {
@@ -1216,7 +1611,10 @@
   /* ---------------------------------------------------------- 8. 화면: 판매 */
   function viewSale() {
     var today = K.today();
-    return '<div class="view-head"><h1>판매 등록</h1><p>모델명을 고르면 판매가와 보유 재고가 자동으로 채워집니다.</p></div>' +
+    var editingSale = !!(EDIT && EDIT.kind === "sale");
+    return '<div class="view-head"><h1>' + (editingSale ? "판매 수정" : "판매 등록") + '</h1><p>' +
+        (editingSale ? "등록된 판매 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "모델명을 고르면 판매가와 보유 재고가 자동으로 채워집니다.") + '</p></div>' +
+      (editingSale ? "" : consentQuickCard("sale")) +
       '<a class="page-jump" href="#/sale-list" data-nav="sale-list">' +
         '<span>판매 내역 보기 <b class="num" data-cnt="sale">' + K.comma(salesAll().length) + "</b></span>" +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -1347,6 +1745,11 @@
     model.addEventListener("input", function () { paintSaleStock(model.value.trim()); });
     bindEnterKeyGuard(form, []);
     el("s_deduct").addEventListener("change", function () { paintSaleStock(model.value.trim()); });
+    if (!(EDIT && EDIT.kind === "sale")) {
+      paintConsentChips("sale");
+      var cc = sheetConn();
+      if (!consentFull && !consentBusy && cc.url && cc.token && !(BASE.consent || []).length) ensureConsent();
+    }
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       saveSale(form, { cust: cust, phone: phone, brand: brand, model: model, size: size });
@@ -1392,6 +1795,13 @@
         var ss = $('button[type="submit"]', form); if (ss) ss.textContent = "수정 저장";
         var sc = $('button[type="reset"]', form); if (sc) { sc.type = "button"; sc.setAttribute("data-act", "cancelEdit"); sc.textContent = "취소"; }
       }
+    }
+    /* 동의서에서 넘어온 고객 정보 채우기 (판매 수정 모드가 아닐 때만) */
+    if (!(EDIT && EDIT.kind === "sale") && (PREFILL.cust || PREFILL.phone || PREFILL.memo)) {
+      if (PREFILL.cust) cust.value = PREFILL.cust;
+      if (PREFILL.phone) phone.value = K.phone(PREFILL.phone);
+      if (PREFILL.memo) el("s_memo").value = PREFILL.memo;
+      PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = "";
     }
     if (PREFILL.model) {
       var pm = PREFILL.model;
@@ -1887,7 +2297,7 @@
   }
 
   /* ---------------------------------------------------------- 11. 상세 시트 */
-  var PREFILL = { model: "" };
+  var PREFILL = { model: "", cust: "", phone: "", memo: "" };
 
   function openSheet(html, onBind) {
     var sheet = el("sheet");
@@ -1900,6 +2310,7 @@
     el("sheet").hidden = true;
     el("sheetContent").innerHTML = "";
     document.body.style.overflow = "";
+    PICKER_KIND = "";
   }
 
   function openRepairDetail(key) {
@@ -2239,7 +2650,8 @@
     try {
       localStorage.setItem(SHEETKEY, JSON.stringify({
         at: Date.now(), fullAt: fullSyncAt,
-        repair: BASE.repair, sales: BASE.sales, inventory: BASE.inventory, tasks: BASE.tasks
+        repair: BASE.repair, sales: BASE.sales, inventory: BASE.inventory, tasks: BASE.tasks,
+        consent: BASE.consent, consentFull: consentFull
       }));
     } catch (e) { /* 용량 부족 등으로 못 써도 앱은 그대로 동작 */ }
   }
@@ -2254,6 +2666,8 @@
       BASE.sales = keyed(o.sales, "b");
       BASE.inventory = keyed(o.inventory, "b");
       BASE.tasks = keyed(o.tasks, "b");
+      BASE.consent = prepConsent(keyed(o.consent || [], "c"));
+      consentFull = !!o.consentFull;
       fullSyncAt = Number(o.fullAt) || 0;
       return true;
     } catch (e) { return false; }
@@ -2360,7 +2774,7 @@
       });
   }
 
-  function fromSheet(list, cols) {
+  function fromSheet(list, cols, prefix) {
     var items = list || [];
     var rows = items.map(function (o) {
       return cols.map(function (c) { return o[c] == null ? "" : o[c]; });
@@ -2368,21 +2782,26 @@
     if (!rows.length) return null;
     var objs = toObjs(cols, rows);
     items.forEach(function (o, i) { if (o && o._row != null) objs[i]._row = o._row; });
-    return keyed(objs, "b");
+    return keyed(objs, prefix || "b");
   }
   /* 압축 형식 {cols, rows} 또는 예전 형식 [{...}, …] 둘 다 받는다 */
-  function fromAny(src, cols) {
+  function fromAny(src, cols, prefix) {
     if (!src) return null;
     if (src.cols && src.rows) {
-      return src.rows.length ? keyed(toObjs(src.cols, src.rows), "b") : null;
+      return src.rows.length ? keyed(toObjs(src.cols, src.rows), prefix || "b") : null;
     }
-    return fromSheet(src, cols);
+    return fromSheet(src, cols, prefix);
   }
   function applySheetData(j) {
     var r = fromAny(j.repair, COLS.repair); if (r) BASE.repair = r;
     var s = fromAny(j.sales, COLS.sales); if (s) BASE.sales = s;
     var v = fromAny(j.inventory, COLS.inventory); if (v) BASE.inventory = v;
     var t = fromAny(j.tasks, COLS.tasks); if (t) BASE.tasks = t;
+    if (j.consent) {
+      var c = fromAny(j.consent, CONSENT_COLS, "c");
+      BASE.consent = prepConsent(c || []);
+      consentFull = true;
+    }
     applyPendingEdits();
   }
   /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다 */
@@ -2401,8 +2820,52 @@
     mergeOne("repair", COLS.repair);
     mergeOne("sales", COLS.sales);
     mergeOne("tasks", COLS.tasks);
+    if (j.consent) {
+      var cin = fromAny(j.consent, CONSENT_COLS, "c");
+      if (cin) {
+        var cres = K.mergeByRow(BASE.consent, cin);
+        if (cres.ok) {
+          BASE.consent = prepConsent(cres.list);
+          if (cres.changed) any = true;
+        }
+      }
+    }
     applyPendingEdits();
     return any;
+  }
+  /* 정비동의서 전체(action=tab&tab=consent) — #/consent 나 동의서 검색을 열 때만 불러온다 */
+  function pullConsentTab(conn, fresh) {
+    var api = withToken(conn.url, conn.token);
+    var url = api + (api.indexOf("?") >= 0 ? "&" : "?") + "action=tab&compact=1&tab=consent" + (fresh ? "&fresh=1" : "");
+    return fetchJson(url).then(function (r) {
+      var got = r.data && r.data.data;
+      var list = fromAny(got, CONSENT_COLS, "c");
+      BASE.consent = prepConsent(list || []);
+      consentFull = true;
+      saveSheetCache();
+      return r;
+    });
+  }
+  /* 연결돼 있고 아직 전체 동의서를 안 받았을 때만 조용히 한 번 불러온다 */
+  function ensureConsent() {
+    if (consentFull || consentBusy) return;
+    var conn = sheetConn();
+    if (!conn.url || !conn.token || navigator.onLine === false) { paintConsentWidgets(); return; }
+    consentBusy = true;
+    paintConsentWidgets();
+    if (UI.tab === "consent") refreshConsentList();
+    pullConsentTab(conn, false).then(function () {
+      consentBusy = false;
+      paintConsentWidgets();
+      if (UI.tab === "consent") refreshConsentList();
+      var hubN = document.querySelector("[data-consent-hub]");
+      if (hubN) hubN.textContent = consentCountText();
+    }).catch(function (err) {
+      consentBusy = false;
+      paintConsentWidgets();
+      if (UI.tab === "consent") refreshConsentList();
+      toast("정비동의서를 불러오지 못했습니다 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+    });
   }
   function dropSynced() {
     var n = 0;
@@ -2543,7 +3006,7 @@
   }
   /* 지금 화면이 보여 주는 데이터의 지문 — 받아 온 뒤와 비교해 "바뀌었을 때만" 다시 그린다 */
   function dataSig() {
-    return hashStr(JSON.stringify([BASE.repair, BASE.sales, BASE.inventory, BASE.tasks]));
+    return hashStr(JSON.stringify([BASE.repair, BASE.sales, BASE.inventory, BASE.tasks, BASE.consent, consentFull]));
   }
   /* 전체(action=all)는 이 간격으로만 — 그 사이에는 boot/recent 로 빠르게 맞춘다 */
   var FULL_SYNC_GAP = 180000;
@@ -2583,9 +3046,10 @@
         var st = el("setSyncState");
         if (st) st.textContent = syncText();
         updateSync();
-        if (!changed && !pushed && !dropped) return;
+        if (!changed && !pushed && !dropped) { paintConsentWidgets(); return; }
         var safe = autoRenderSafe();
         if (safe) render();
+        if (!safe) paintConsentWidgets();
         if (!safe) return; /* 입력 중이면 화면은 그대로 두고, 다음 화면 이동 때 최신 데이터로 그린다 */
         toast(pushed > 0
           ? "시트 최신 반영 완료 · " + pushed + "건 전송"
@@ -2640,7 +3104,8 @@
     "sale-list": viewSaleList,
     stock: viewStock,
     hub: viewHub,
-    task: viewTask
+    task: viewTask,
+    consent: viewConsent
   };
   var BINDS = {
     repair: bindRepairForm,
@@ -2648,7 +3113,8 @@
     sale: bindSaleForm,
     "sale-list": bindSaleList,
     stock: bindStock,
-    task: bindTask
+    task: bindTask,
+    consent: bindConsent
   };
 
   function render() {
@@ -2695,6 +3161,26 @@
     if (act === "openSale") { openSaleDetail(key); return; }
     if (act === "openStock") { openStockDetail(key); return; }
     if (act === "openTask") { openTaskDetail(key); return; }
+    if (act === "openConsent") { openConsentDetail(key); return; }
+    if (act === "openConsentPicker") { openConsentPicker(btn.getAttribute("data-kind") || "repair"); return; }
+    if (act === "consentRefresh") { refreshConsentFromSheet(btn); return; }
+    if (act === "pickConsent") {
+      var pk = btn.getAttribute("data-kind") || "repair";
+      var kr = btn.getAttribute("data-key");
+      var rc = (BASE.consent || []).filter(function (x) { return x.__key === kr; })[0];
+      if (!rc) return;
+      if (!el("sheet").hidden) closeSheet();
+      applyConsentToForm(pk, rc);
+      return;
+    }
+    if (act === "consentToRepair" || act === "consentToSale") {
+      var ck = btn.getAttribute("data-key");
+      var cr = (BASE.consent || []).filter(function (x) { return x.__key === ck; })[0];
+      if (!cr) return;
+      setPrefillFromConsent(act === "consentToSale" ? "sale" : "repair", cr);
+      return;
+    }
+    if (act === "openSettings") { openSettings(); return; }
     if (act === "setStatus") {
       var stv = btn.getAttribute("data-v");
       var skind = btn.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair");
@@ -2739,6 +3225,7 @@
       if (scope === "repair") refreshRepairList();
       if (scope === "sale") refreshSaleList();
       if (scope === "stock") refreshStockList();
+      if (scope === "consent") refreshConsentList();
       return;
     }
     if (act === "more") {
@@ -2747,6 +3234,7 @@
       if (sc === "repair") refreshRepairList();
       if (sc === "sale") refreshSaleList();
       if (sc === "stock") refreshStockList();
+      if (sc === "consent") refreshConsentList();
       return;
     }
     if (act === "addMoney") { addMoney(+btn.getAttribute("data-add")); return; }
@@ -2947,8 +3435,9 @@
     state: function () { return S; },
     settings: function () { return SET; },
     counts: function () {
-      return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, stock: K.stockSummary(invAll(), S.stock).total };
+      return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, consent: (BASE.consent || []).length, stock: K.stockSummary(invAll(), S.stock).total };
     },
+    consent: function () { return { full: consentFull, busy: consentBusy, rows: (BASE.consent || []).slice(0, 3) }; },
     go: go,
     autoSync: function () { autoSyncFromSheet(true); },
     syncedAt: function () { return autoSyncAt; },
@@ -2958,7 +3447,7 @@
         var raw = localStorage.getItem(SHEETKEY);
         if (!raw) return "none";
         var o = JSON.parse(raw);
-        return { size: raw.length, repair: (o.repair || []).length, sales: (o.sales || []).length, tasks: (o.tasks || []).length, inv: (o.inventory || []).length, firstRow: o.repair && o.repair[0] && o.repair[0]._row, fullAt: o.fullAt, canFast: hasRowIndex() };
+        return { size: raw.length, repair: (o.repair || []).length, sales: (o.sales || []).length, tasks: (o.tasks || []).length, inv: (o.inventory || []).length, consent: (o.consent || []).length, consentFull: !!o.consentFull, firstRow: o.repair && o.repair[0] && o.repair[0]._row, fullAt: o.fullAt, canFast: hasRowIndex() };
       } catch (e) { return "err:" + e; }
     }
   };

@@ -13,6 +13,7 @@
  *    판매  sales      ← '자전거판매 현황표'  (내   용, 모델명 (사이즈,규격), 진행 메모, 성명 …)
  *    재고  inventory  ← '재고관리표 ver2'    (모델, MY, 1층재고·복층재고·2층조립·4층박스 …)
  *    업무  tasks      ← '업무리포트'         (진행 업무, 시작(예정일), 마감(예정일), 비고(근무자 코맨트) …)
+ *    동의  consent    ← '정비동의서'         (타임스탬프, 고객확인란, 성명, 연락처, 연령대, 비고 … · 읽기 전용)
  *    · 시트 헤더는 띄어쓰기·줄바꿈을 무시하고 찾는다. 열 순서가 바뀌어도, 중간에 열이 끼어도 된다.
  *    · 앱이 쓰는 열 이름(모델명·고객명·1층 …)은 그대로 두고, 시트 쪽 이름만 아래 TYPES 에서 맞춘다.
  *
@@ -21,6 +22,7 @@
  *          GET  .../exec?token=...&action=recent&compact=1 (최근 정비 80 + 최근 판매 50 + 업무 전체 — 빠른 반영용)
  *          GET  .../exec?token=...&action=boot&compact=1   (앱 시작용 · 최근 정비 60 + 최근 판매 40 + 업무 전체, 재고 없음)
  *          GET  .../exec?token=...&action=tab&tab=inventory&compact=1 (탭 하나만 — 뒤에서 재고만 갱신할 때)
+ *          GET  .../exec?token=...&action=tab&tab=consent&compact=1  (정비동의서 전체 — 필요할 때만 불러온다)
  *          fresh=1 을 붙이면 캐시를 건너뛰고 시트에서 새로 읽는다.
  *  쓰기  : POST .../exec?token=...   {action:"add", type:"repair"|"sale"|"task", record:{...}, token:"..."}
  *          POST .../exec?token=...   {action:"update", type:"repair"|"sale"|"task", row:<시트 행>,
@@ -55,13 +57,14 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops9";
+var CACHE_VER = "ymops10";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
 var RECENT_SALES = 50;
 var BOOT_REPAIR = 60;
 var BOOT_SALES = 40;
+var RECENT_CONSENT = 30;
 
 /* 앱이 보내는 type 이름 → 탭 정의 (sale/task 단수형도 받아 준다) */
 var TYPE_ALIAS = {
@@ -70,7 +73,10 @@ var TYPE_ALIAS = {
   sale: "sales",
   inventory: "inventory",
   tasks: "tasks",
-  task: "tasks"
+  task: "tasks",
+  consent: "consent",
+  agreement: "consent",
+  agreements: "consent"
 };
 
 /*
@@ -189,6 +195,36 @@ var TYPES = {
     bounds: ["진행업무", "범주", "시작일", "마감일", "진행메모", "담당자", "비고"],
     keyCols: ["진행업무"],
     resid: null
+  },
+
+  /* 정비동의서 — 구글 폼 응답 원본 그대로 읽기 전용.
+     헤더: 타임스탬프 · 고객확인란 · 성명 · 연락처 · 연령대 · 정비 접수 방문 일자 · 비고 · 2열 · 3열 · 4열 · 5열 · 1열 · V3 레코드 ID
+     전화번호의 앞 0 이 사라지지 않도록 text:true (숫자 변환 안 함) */
+  consent: {
+    tab: "정비동의서",
+    cols: [
+      { k: "타임스탬프", h: ["타임스탬프"] },
+      { k: "동의", h: ["고객확인란", "동의여부"] },
+      { k: "고객명", h: ["성명", "고객명"] },
+      { k: "전화번호", h: ["연락처", "전화번호"] },
+      { k: "연령대", h: ["연령대"] },
+      { k: "방문일", h: ["정비 접수 방문 일자", "방문일"] },
+      { k: "비고", h: ["비고"] },
+      { k: "참고2", h: ["2열"] },
+      { k: "참고3", h: ["3열"] },
+      { k: "참고4", h: ["4열"] },
+      { k: "참고5", h: ["5열"] },
+      { k: "참고1", h: ["1열"] },
+      { k: "레코드ID", h: ["V3 레코드 ID", "V3레코드ID", "레코드ID"] }
+    ],
+    date: [],
+    need: [],
+    scanSkip: [],
+    bounds: ["타임스탬프", "동의", "고객명", "전화번호", "연령대", "방문일", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID"],
+    keyCols: ["타임스탬프", "고객명"],
+    resid: null,
+    text: true,
+    readOnly: true
   }
 };
 
@@ -245,7 +281,8 @@ function doGet(e) {
         book: BOOK_ID,
         repair: boot.repair,
         sales: boot.sales,
-        tasks: boot.tasks
+        tasks: boot.tasks,
+        consent: boot.consent
       });
     }
     if (action === "recent") {
@@ -258,7 +295,8 @@ function doGet(e) {
         book: BOOK_ID,
         repair: rec.repair,
         sales: rec.sales,
-        tasks: rec.tasks
+        tasks: rec.tasks,
+        consent: rec.consent
       });
     }
     if (action === "tab") {
@@ -290,7 +328,8 @@ function doGet(e) {
         repair: all.repair,
         sales: all.sales,
         inventory: all.inventory,
-        tasks: all.tasks
+        tasks: all.tasks,
+        consent: all.consent
       });
     }
 
@@ -302,7 +341,8 @@ function doGet(e) {
       repair: legacyRows(all.repair),
       sales: legacyRows(all.sales),
       inventory: legacyRows(all.inventory),
-      tasks: legacyRows(all.tasks)
+      tasks: legacyRows(all.tasks),
+      consent: legacyRows(all.consent)
     });
   } catch (err) {
     return out({ ok: false, message: String(err) });
@@ -340,6 +380,7 @@ function doPost(e) {
     var type = TYPE_ALIAS[body.type] || body.type;
     var def = TYPES[type];
     if (!def) return out({ ok: false, message: "알 수 없는 type: " + body.type });
+    if (def.readOnly) return out({ ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab });
     var sheet = tabOf(def);
     if (!sheet) return out({ ok: false, message: "시트가 없습니다: " + def.tab });
 
@@ -379,6 +420,7 @@ function updateRow(body) {
   var type = TYPE_ALIAS[body.type] || body.type;
   var def = TYPES[type];
   if (!def) return { ok: false, message: "알 수 없는 type: " + body.type };
+  if (def.readOnly) return { ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab };
   var sheet = tabOf(def);
   if (!sheet) return { ok: false, message: "시트가 없습니다: " + def.tab };
 
@@ -542,7 +584,7 @@ function readCompact(type, maxRows) {
 
     var row = [], blank = true;
     for (var k2 = 0; k2 < cols.length; k2++) {
-      var v = take[k2] === undefined ? "" : normFast(src2[take[k2]]);
+      var v = cellVal(def, src2, take[k2]);
       if (v !== "" && v !== 0) blank = false;
       row.push(v);
     }
@@ -627,7 +669,7 @@ function buildCompactRows(values, start, def, ix, cols, take) {
     if (!content) continue;
     var row = [], blank = true;
     for (var k = 0; k < cols.length; k++) {
-      var v = take[k] === undefined ? "" : normFast(src[take[k]]);
+      var v = cellVal(def, src, take[k]);
       if (v !== "" && v !== 0) blank = false;
       row.push(v);
     }
@@ -911,7 +953,8 @@ function getAllCompact(fresh) {
     repair: readSheetCompact("repair"),
     sales: readSheetCompact("sales"),
     inventory: readSheetCompact("inventory"),
-    tasks: readSheetCompact("tasks")
+    tasks: readSheetCompact("tasks"),
+    consent: readSheetCompact("consent")
   };
   cachePutJSON(cache, base, data);
   /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
@@ -919,7 +962,8 @@ function getAllCompact(fresh) {
   cachePutJSON(cache, cacheBase("fast"), {
     repair: sliceTail(data.repair, RECENT_REPAIR),
     sales: sliceTail(data.sales, RECENT_SALES),
-    tasks: data.tasks
+    tasks: data.tasks,
+    consent: sliceTail(data.consent, RECENT_CONSENT)
   });
   return data;
 }
@@ -936,7 +980,8 @@ function getFastCompact(fresh) {
   var data = {
     repair: readTailCompact("repair", RECENT_REPAIR + 10),
     sales: readTailCompact("sales", RECENT_SALES + 10),
-    tasks: readSheetCompact("tasks")
+    tasks: readSheetCompact("tasks"),
+    consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT)
   };
   /* 읽어 온 최근 행을 최종 개수로 자른다 (빈 서식 줄이 섞였을 때를 대비해 +10 여유) */
   data.repair = sliceTail(data.repair, RECENT_REPAIR);
@@ -953,7 +998,9 @@ function getBootCompact(fresh) {
   return {
     repair: sliceTail(fast.repair, BOOT_REPAIR),
     sales: sliceTail(fast.sales, BOOT_SALES),
-    tasks: fast.tasks
+    tasks: fast.tasks,
+    /* 최근 동의서 30건(약 4~6KB)만 — 앱 시작 속도를 지키면서 방금 QR 접수된 동의서를 바로 보여 준다 */
+    consent: sliceTail(fast.consent, RECENT_CONSENT)
   };
 }
 function getRecentCompact(fresh) {
@@ -1009,6 +1056,15 @@ function sameNum(a, b) {
 }
 
 /* ---------------------------------------------------------- 도구 */
+/* 셀 값 하나를 앱이 쓰는 형식으로. def.text 탭(정비동의서 등)은 숫자 변환 없이 글자 그대로 둔다
+   (전화번호 010… 의 앞 0 이 사라지지 않게). */
+function cellVal(def, src, at) {
+  if (at === undefined) return "";
+  var raw = src[at];
+  if (def && def.text) return raw == null ? "" : String(raw).trim();
+  return normFast(raw);
+}
+
 /* 표시값(문자열)을 앱이 쓰는 형식으로 — Date 변환 없이 문자열만 다룬다 */
 function normFast(v) {
   if (v === null || v === undefined) return "";

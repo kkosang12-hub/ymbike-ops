@@ -228,6 +228,19 @@ check("붙여쓴 금액 아님: 타이어700x28c", js("K.parsePartTagPrice('타�
 check("붙여쓴 금액 아님: 내부튜브27.5", js("K.parsePartTagPrice('내부튜브27.5',PP)"), 0)
 check("붙여쓴 금액 섞인 합계", js("K.partsTotal(PP,['타이어25000','튜브','페달2.5만'])"), 65000)
 
+# --- 정비동의서 타임스탬프 해석 · 동의 판별
+check("동의서 시각: 오후 6시", js("K.parseStamp('2026. 12. 15 오후 6:01:25').timeFull"), "18:01:25")
+check("동의서 날짜", js("K.parseStamp('2026. 12. 15 오후 6:01:25').date"), "2026-12-15")
+check("동의서 시각: 오전 9시", js("K.parseStamp('2026. 5. 21 오전 9:05').time"), "09:05")
+check("동의서 시각: 오전 12시 = 00시", js("K.parseStamp('2026. 5. 21 오전 12:05:00').timeFull"), "00:05:00")
+check("동의서 시각: 오후 12시 = 12시", js("K.parseStamp('2026. 5. 21 오후 12:30:00').timeFull"), "12:30:00")
+check("동의서 시각: ISO 날짜만", js("K.parseStamp('2026-12-15 00:00:00').date"), "2026-12-15")
+check("동의서 시각: 잘못된 값", js("K.parseStamp('')"), None)
+check("동의 판별: 동의합니다", js("K.isAgreed('동의합니다')"), True)
+check("동의 판별: 빈칸", js("K.isAgreed('')"), False)
+check("동의 판별: 미동의", js("K.isAgreed('미동의')"), False)
+check("공개 data.js 에 동의서 고객정보 없음", js("!D.consent"), True)
+
 print()
 if fails:
     print(f"실패 {len(fails)} / 검사 {checks}")

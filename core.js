@@ -53,6 +53,36 @@
     var d = fromISO(iso);
     return d ? (d.getMonth() + 1) + "/" + d.getDate() : "";
   }
+  /* 정비동의서 타임스탬프(시트 표시 문자열) 해석
+     "2026. 12. 15 오후 6:01:25" / "2026. 5. 21 오전 9:05" / "2026-12-15 00:00:00" → {date, time, timeFull, ts} */
+  function parseStamp(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return null;
+    var m = /^(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\.?(?:\s*(오전|오후)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?)?/.exec(s);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    var hh = 0, mi = 0, ss = 0, hasTime = false;
+    if (m[5] !== undefined) {
+      hasTime = true;
+      hh = +m[5]; mi = +m[6] || 0; ss = +m[7] || 0;
+      if (m[4] === "오후" && hh < 12) hh += 12;
+      if (m[4] === "오전" && hh === 12) hh = 0;
+      if (hh > 23 || mi > 59 || ss > 59) return null;
+    }
+    var date = y + "-" + pad2(mo) + "-" + pad2(d);
+    return {
+      date: date,
+      time: hasTime ? pad2(hh) + ":" + pad2(mi) : "",
+      timeFull: hasTime ? pad2(hh) + ":" + pad2(mi) + ":" + pad2(ss) : "",
+      ts: new Date(y, mo - 1, d, hh, mi, ss).getTime()
+    };
+  }
+  /* 고객확인란 값이 동의인지 — 빈 칸이나 "미동의"는 아니다 */
+  function isAgreed(v) {
+    var s = String(v == null ? "" : v).replace(/\s+/g, "");
+    return s.indexOf("동의") >= 0 && s.indexOf("미동의") < 0 && s.indexOf("비동의") < 0;
+  }
 
   /* ---------------------------------------------------------- 숫자·금액 */
   function digits(v) { return String(v == null ? "" : v).replace(/[^\d]/g, ""); }
@@ -379,7 +409,7 @@
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, fromISO: fromISO, addDays: addDays,
     diffDays: diffDays, ddayText: ddayText, monthKey: monthKey, monthLabel: monthLabel,
-    weekday: weekday, dateText: dateText, shortDate: shortDate,
+    weekday: weekday, dateText: dateText, shortDate: shortDate, parseStamp: parseStamp, isAgreed: isAgreed,
     digits: digits, num: num, comma: comma, won: won, wonOrDash: wonOrDash, man: man, phone: phone,
     repairTotals: repairTotals, saleTotals: saleTotals,
     search: search, sortList: sortList, cmpText: cmpText,
