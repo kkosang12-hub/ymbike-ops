@@ -53,6 +53,14 @@
 
 > `ymbike_ops_sync.gs`의 `TOKEN`에 문자열을 넣으면 그 값을 아는 사람만 읽고 쓸 수 있습니다. 이 저장소는 공개이므로 웹 앱 URL을 README에 적지 마세요.
 
+### 현재 상태 (2026-12-16)
+
+- 시트 `유명바이크 업무관리 DB`(`1lwANuf676WQacBC1QXor-HZgne5FReiLClc7kiM4iKE`)에 붙은 Apps Script 프로젝트 **`YMBike OPS 시트연동`** 으로 배포 완료(v3). 배포 주소는 `config.js`의 `sheetApiUrl` 에 있습니다.
+- 실행 계정 `01026007046a@gmail.com` / 액세스 `모든 사용자`. 시트는 그 계정에 **편집자**로 공유돼 있습니다.
+- `doGet ?action=all` → `정비 1,014 · 판매 139 · 재고 514 · 업무 18` 행을 `yyyy-MM-dd` 날짜로 돌려줍니다.
+- `doPost` 는 `type` 을 `repair|sale|sales|task|tasks` 모두 받습니다(앱은 단수형으로 보냄).
+- 코드를 고칠 때는 이 저장소의 `ymbike_ops_sync.gs` 를 고친 뒤, Apps Script 편집기에 다시 붙여넣고 **배포 관리 → 수정 → 새 버전** 으로 올려야 라이브에 반영됩니다.
+
 ## 파일 구성
 
 ```
