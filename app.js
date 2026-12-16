@@ -782,8 +782,9 @@
   var PARTS_SUM = 0; /* 지금 고른 정비 부품들의 단가 합계 */
   function tagList(id) { if (!TAGS[id]) TAGS[id] = []; return TAGS[id]; }
   function addTags(id, raw) {
-    String(raw || "").split(/[,，]/).forEach(function (v) {
-      v = v.trim();
+    /* "타이어 25,000" 처럼 숫자 사이에 쓴 콤마는 태그 구분자로 보지 않는다 */
+    String(raw || "").replace(/(\d),(?=\d)/g, "$1\u0000").split(/[,，]/).forEach(function (v) {
+      v = v.replace(/\u0000/g, ",").trim();
       if (v && tagList(id).indexOf(v) < 0) tagList(id).push(v);
     });
     paintTags(id);
@@ -801,7 +802,7 @@
       ? l.map(function (v) {
           var extra = "";
           if (id === "f_part") {
-            var pr = K.partPrice(SET.partPrices, v);
+            var pr = K.parsePartTagPrice(v, SET.partPrices);
             if (pr) extra = '<span class="tag-price">' + h(K.comma(pr)) + "</span>";
           }
           return '<span class="tag">' + h(v) + extra +
@@ -889,7 +890,7 @@
           brandField("f_brand", "수입사 · 브랜드", "삼천리") +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5" }) +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips }) +
-          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능 · 단가 자동 합산", ph: "내부튜브 27.5", presets: partPresetList(),
+          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능 · 단가 자동 합산 · 이름 25000처럼 금액도 함께", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
             foot: '<div class="chip-row" style="margin-top:6px"><button type="button" class="tag-price-btn" data-act="partPrices">부품 단가 설정</button></div>' }) +
         "</div>" +
 

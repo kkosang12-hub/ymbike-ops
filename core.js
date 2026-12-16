@@ -231,9 +231,10 @@
   }
 
   /* ---------------------------------------------------------- 기록 수정·시트 행(_row) */
-  /* 태그 문자열("튜브교환, 변속세팅") ↔ 배열 */
+  /* 태그 문자열("튜브교환, 변속세팅") ↔ 배열 — "25,000"처럼 숫자 사이 콤마는 나누지 않는다 */
   function tagsFrom(v) {
-    return String(v == null ? "" : v).split(/[,，\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var s = String(v == null ? "" : v).replace(/(\d),(?=\d)/g, "$1\u0000");
+    return s.split(/[,，\n]/).map(function (x) { return x.replace(/\u0000/g, ",").trim(); }).filter(Boolean);
   }
   function tagsJoin(list) {
     return uniq((list || []).map(function (s) { return String(s == null ? "" : s).trim(); }).filter(Boolean)).join(", ");
@@ -298,9 +299,34 @@
     }
     return 0;
   }
+  /* 태그 끝에 직접 적은 금액("타이어 25000", "페달 2.5만원")을 읽는다.
+     앞부분과 공백·가운뎃점(·)·콜론(:)으로 나뉜 끝 금액만 본다.
+     - 만/만원/원이 붙으면 금액으로 본다 (3만→30000, 2.5만→25000, 25000원→25000)
+     - 접미사 없는 정수·콤마 숫자는 500 이상일 때만 금액 (타이어 25000→25000)
+     - 소수(27.5)·치수(700x28c)·작은 수(26)는 치수·개수이므로 금액이 아니다
+     금액을 못 찾으면 partPrices 의 설정 단가를 쓴다. */
+  function parsePartTagPrice(tag, partPrices) {
+    var raw = String(tag == null ? "" : tag).trim();
+    if (!raw) return 0;
+    var re = /^(.+?)[\s·:]+(?:(\d+(?:\.\d+)?)\s*만\s*원?|(\d{1,3}(?:,\d{3})+|\d+)\s*원|(\d{1,3}(?:,\d{3})+|\d+))$/;
+    var m = re.exec(raw);
+    if (m) {
+      var v = 0;
+      if (m[2] !== undefined) {
+        v = Math.round(parseFloat(m[2]) * 10000);
+      } else if (m[3] !== undefined) {
+        v = num(m[3]);
+      } else if (m[4] !== undefined) {
+        v = num(m[4]);
+        if (v < 500) v = 0;
+      }
+      if (v > 0) return v;
+    }
+    return partPrice(partPrices, raw);
+  }
   function partsTotal(prices, tags) {
     var s = 0;
-    (tags || []).forEach(function (t) { s += partPrice(prices, t); });
+    (tags || []).forEach(function (t) { s += parsePartTagPrice(t, prices); });
     return s;
   }
   /* 앱 상태 → 시트에 실제로 들어가야 하는 표기.
@@ -357,7 +383,7 @@
     stockOf: stockOf, stockSummary: stockSummary,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
-    partPrice: partPrice, partsTotal: partsTotal,
+    partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
     updatePayload: updatePayload
   };
