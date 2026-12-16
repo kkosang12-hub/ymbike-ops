@@ -610,6 +610,7 @@
       paintSalePct();
     }
     paintQuickCheck(form);
+    paintRequired(form);
   }
   document.addEventListener("input", function (e) {
     var t = e.target;
@@ -623,12 +624,12 @@
   document.addEventListener("input", function (e) {
     var t = e.target;
     if (!t || !t.form) return;
-    if (t.form.id === "formRepair" || t.form.id === "formSale") paintQuickCheck(t.form);
+    if (t.form.id === "formRepair" || t.form.id === "formSale") { paintQuickCheck(t.form); paintRequired(t.form); }
   });
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t || !t.form) return;
-    if (t.form.id === "formRepair" || t.form.id === "formSale") paintQuickCheck(t.form);
+    if (t.form.id === "formRepair" || t.form.id === "formSale") { paintQuickCheck(t.form); paintRequired(t.form); }
   });
   document.addEventListener("focusin", function (e) {
     var t = e.target;
@@ -666,7 +667,7 @@
     cust: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
   };
-  var LOC_COLORS = { "1층": "#65a30d", "복층": "#0284c7", "2층조립": "#7c3aed", "4층박스": "#d97706" };
+  var LOC_COLORS = { "1층": "#55cbcd", "복층": "#a2e1db", "2층조립": "#ffdbcc", "4층박스": "#fcb9aa" };
 
   function setCnt(name, n) {
     $$('[data-cnt="' + name + '"]').forEach(function (e) { e.textContent = K.comma(n); });
@@ -888,7 +889,7 @@
           '<p class="hm-edit-sub">항목을 켜고 끄거나 위아래로 옮기면 이 기기에 바로 저장됩니다.</p></div>' +
         '<button type="button" class="hm-edit-btn done" data-act="homeDone">완료</button>' +
       "</section>" +
-      '<div class="hm-ed">' + secHtml + "</div>" +
+      '<div class="hm-ed">' + homeFontBlock() + secHtml + "</div>" +
       '<div class="hm-ed-foot">' +
         '<button type="button" class="btn ghost" data-act="homeReset">기본으로 되돌리기</button>' +
         '<button type="button" class="btn lime" data-act="homeDone">완료</button>' +
@@ -1740,6 +1741,8 @@
       if (memo) rm.value = memo;
     }
     refreshVisitPanel(kind);
+    var hostForm = el(kind === "sale" ? "formSale" : "formRepair");
+    if (hostForm) { paintQuickCheck(hostForm); paintRequired(hostForm); }
     toast((name || "고객") + "님 동의서 정보를 " + (kind === "sale" ? "판매등록" : "정비접수") + " 폼에 채웠습니다");
   }
   function setPrefillFromConsent(kind, rec) {
@@ -2158,10 +2161,32 @@
   }
 
   /* ---------------------------------------------------------- 7. 화면: 정비 */
+  /* 필수칸 표시 — 비어 있으면 '필수' 알약, 채우면 민트 ✓ 로 바꿔 단다 */
+  function reqMarks() {
+    return '<span class="req-pill">필수</span><span class="req-ok" aria-hidden="true">✓</span>';
+  }
+  /* 필수칸 하나의 지금 값 — 태그칸은 쌓인 태그 + 입력줄에 적힌 것까지 센다 */
+  function reqValueOf(box) {
+    var inp = box.querySelector("input, textarea, select");
+    if (!inp) return "";
+    var typed = String(inp.value || "").trim();
+    var tags = TAGS[inp.id];
+    if (tags && tags.length) return tags.join(", ") + (typed ? ", " + typed : "");
+    return typed;
+  }
+  function paintRequired(form) {
+    if (!form || !form.querySelectorAll) return;
+    var list = form.querySelectorAll(".field.req");
+    for (var i = 0; i < list.length; i++) {
+      var ok = !!reqValueOf(list[i]);
+      list[i].classList.toggle("ok", ok);
+      list[i].classList.toggle("need", !ok);
+    }
+  }
   function field(cfg) {
-    var cls = "field" + (cfg.wide ? " wide" : "");
+    var cls = "field" + (cfg.wide ? " wide" : "") + (cfg.req ? " req need" : "");
     var id = cfg.id;
-    var label = '<label for="' + id + '">' + h(cfg.label) + (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + "</label>";
+    var label = '<label for="' + id + '">' + h(cfg.label) + (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + (cfg.req ? reqMarks() : "") + "</label>";
     var body;
     if (cfg.type === "select") {
       body = '<select class="inp" id="' + id + '" data-key="' + (cfg.key || "") + '">' + cfg.options + "</select>";
@@ -2201,8 +2226,9 @@
       return '<button type="button" class="chip tap" data-act="chip" data-target="' + target + '" data-val="' + h(v) + '">' + h(v) + "</button>";
     }).join("") + "</div>";
   }
-  function brandField(id, label, ph) {
-    return '<div class="field"><label for="' + id + '">' + h(label) + "</label>" +
+  function brandField(id, label, ph, req) {
+    return '<div class="field' + (req ? " req need" : "") + '"><label for="' + id + '">' + h(label) +
+      (req ? reqMarks() : "") + "</label>" +
       '<div class="inp-wrap"><input class="inp" id="' + id + '" type="text" placeholder="' + h(ph) + '" autocomplete="off" /></div>' +
       chips(["삼천리", "엘파마", "스마트"], id) + "</div>";
   }
@@ -2227,6 +2253,7 @@
   function paintTags(id) {
     var box = el(id + "_tags");
     if (!box) return;
+    var hostForm = box.closest ? box.closest("form") : null;
     var l = tagList(id);
     box.innerHTML = l.length
       ? l.map(function (v) {
@@ -2240,6 +2267,7 @@
         }).join("")
       : '<span class="tag-empty">아직 없음 · 아래에서 고르거나 직접 적고 Enter</span>';
     box.classList.toggle("has", !!l.length);
+    if (hostForm) paintRequired(hostForm);
   }
   function tagValue(id) {
     var l = tagList(id).slice();
@@ -2305,8 +2333,8 @@
   }
   /* 여러 개 고르는 입력칸 — 고른 것은 태그로 쌓이고 × 로 지운다 */
   function tagField(cfg) {
-    return '<div class="field wide"><div class="field-head"><label for="' + cfg.id + '">' + h(cfg.label) +
-        (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + "</label>" +
+    return '<div class="field wide' + (cfg.req ? " req need" : "") + '"><div class="field-head"><label for="' + cfg.id + '">' + h(cfg.label) +
+        (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + (cfg.req ? reqMarks() : "") + "</label>" +
         (cfg.head || "") + "</div>" +
       '<div class="tag-box" id="' + cfg.id + '_tags" data-tags="' + cfg.id + '"></div>' +
       '<div class="inp-wrap tag-input"><input class="inp" id="' + cfg.id + '" type="text" placeholder="' + h(cfg.ph || "") + '" autocomplete="off" />' +
@@ -2339,11 +2367,11 @@
         '<div class="form-grid">' +
           field({ id: "f_date", key: "date", label: "접수일", type: "date", value: today }) +
           field({ id: "f_due", key: "due", label: "완료예정일", type: "date", value: today }) +
-          field({ id: "f_cust", key: "cust", label: "고객명", ph: "이름 또는 번호", inputmode: "text" }) +
-          field({ id: "f_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000" }) +
-          brandField("f_brand", "수입사 · 브랜드", "삼천리") +
-          field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5" }) +
-          tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips }) +
+          field({ id: "f_cust", key: "cust", label: "고객명", ph: "이름 또는 번호", inputmode: "text", req: true }) +
+          field({ id: "f_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
+          brandField("f_brand", "수입사 · 브랜드", "삼천리", true) +
+          field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5", req: true }) +
+          tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true }) +
           tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능 · 단가 자동 합산 · 이름 25000처럼 금액도 함께", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
@@ -2730,10 +2758,10 @@
         '<div class="form-grid">' +
           field({ id: "s_date", key: "date", label: "계약일", type: "date", value: today }) +
           field({ id: "s_due", key: "due", label: "인수 예정일", type: "date", value: today }) +
-          field({ id: "s_cust", key: "cust", label: "고객명", ph: "이름 또는 번호" }) +
-          field({ id: "s_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000" }) +
-          brandField("s_brand", "수입사 · 브랜드", "스마트") +
-          field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라" }) +
+          field({ id: "s_cust", key: "cust", label: "고객명", ph: "이름 또는 번호", req: true }) +
+          field({ id: "s_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
+          brandField("s_brand", "수입사 · 브랜드", "스마트", true) +
+          field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라", req: true }) +
           field({ id: "s_size", key: "size", label: "사이즈 · 규격", opt: "선택", ph: "M · 27.5" }) +
           field({ id: "s_qty", key: "qty", label: "수량", opt: "기본 1대", inputmode: "numeric", value: "1" }) +
         "</div>" +
@@ -2742,7 +2770,7 @@
         '<div class="money-block">' +
           '<div class="mb-title">판매 금액 <span class="muted" style="text-transform:none;letter-spacing:0">— 금액만 쓰면 자동 계산</span></div>' +
           '<div class="money-grid">' +
-            field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+            field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
             field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
           "</div>" +
@@ -2767,7 +2795,7 @@
           field({ id: "s_memo", key: "memo", label: "증정 · 메모", opt: "선택", type: "textarea", ph: "번호키 · 자전거끈 증정", wide: true }) +
         "</div>" +
         '<div class="field wide" style="margin-top:10px">' +
-          '<label style="cursor:pointer"><input type="checkbox" id="s_deduct" style="width:18px;height:18px;accent-color:#65a30d" /> 재고에서 차감</label>' +
+          '<label style="cursor:pointer"><input type="checkbox" id="s_deduct" style="width:18px;height:18px;accent-color:#2fa9ab" /> 재고에서 차감</label>' +
           '<div class="set-row"><select class="inp" id="s_deductLoc" style="height:38px">' + options(LOCS, DEF.location || "1층") + "</select>" +
           '<span class="hint" id="s_deductHint">모델을 고르면 차감할 재고가 표시됩니다</span></div>' +
         "</div>" +
@@ -3160,7 +3188,7 @@
     var st = K.stockSummary(invAll(), S.stock);
     var cats = SUG.categories || [];
     var brands = K.uniq(invAll().map(function (r) { return r.제조사; })).filter(Boolean).sort(K.cmpText);
-    var locColors = { "1층": "#65a30d", "복층": "#0284c7", "2층조립": "#7c3aed", "4층박스": "#d97706" };
+    var locColors = { "1층": "#55cbcd", "복층": "#a2e1db", "2층조립": "#ffdbcc", "4층박스": "#fcb9aa" };
     var tiles = LOCS.map(function (l) {
       return '<div class="loc-tile"><span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + "</span>" +
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
@@ -3664,7 +3692,7 @@
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="repair" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         (phone ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
+        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '" style="color:var(--red)">삭제</button>' : "") +
       "</div>",
       function (root) { }
     );
@@ -3696,7 +3724,7 @@
       '<div class="sheet-actions" style="margin-top:14px">' +
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="sale" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
+        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '" style="color:var(--red)">삭제</button>' : "") +
       "</div>"
     );
   }
@@ -3742,7 +3770,7 @@
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="task" data-key="' + h(key) + '">수정</button>' +
         '<button class="btn ' + (done ? "ghost" : "lime") + '" type="button" data-act="taskToggle" data-key="' + h(key) + '">' + (done ? "완료 취소" : "완료로 표시") + "</button>" +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="task" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
+        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="task" data-key="' + h(key) + '" style="color:var(--red)">삭제</button>' : "") +
       "</div>"
     );
   }
@@ -3763,6 +3791,22 @@
     var v = Number(SET.fontScale) || 1;
     document.documentElement.style.setProperty("--fs", String(v));
   }
+  /* 홈 편집 화면의 글씨 크기 — ⚙ 설정과 같은 값(SET.fontScale)을 본다 */
+  function homeFontBlock() {
+    var cur = Number(SET.fontScale) || 1;
+    return '<section class="hm-ed-card hm-ed-font">' +
+        '<div class="hm-ed-row">' +
+          '<span class="hm-ed-num" aria-hidden="true">가</span>' +
+          '<div class="hm-ed-info"><b>글씨 크기</b>' +
+            '<small>앱 전체 글씨가 한 번에 커지고 작아집니다 · ⚙ 설정과 같은 값</small></div>' +
+          '<span class="hm-font-cur">' + h(fontLabel(cur)) + "</span>" +
+        "</div>" +
+        '<div class="font-seg hm-font-seg">' + FONT_STEPS.map(function (f) {
+          return '<button type="button" class="' + (f.v === cur ? "on" : "") + '" data-act="font" data-v="' + f.v + '" aria-pressed="' + (f.v === cur ? "true" : "false") + '">' + h(f.label) + "</button>";
+        }).join("") + "</div>" +
+      "</section>";
+  }
+
   function fontBlock() {
     var cur = Number(SET.fontScale) || 1;
     return '<div class="set-block"><h3>글씨 크기</h3>' +
@@ -3812,7 +3856,7 @@
       '<div class="set-block"><h3>이 기기에 저장된 기록</h3>' +
         "<p>새로 입력 " + localCount + "건 · 재고 조정 " + Object.keys(S.stock).length + "종 · 합계 " + K.comma(st.total) + "대</p>" +
         '<div class="sheet-actions"><button class="btn sm" type="button" data-act="export">JSON 내보내기</button>' +
-        '<button class="btn sm ghost" type="button" data-act="wipe" style="color:#dc2626">기록 비우기</button></div>' +
+        '<button class="btn sm ghost" type="button" data-act="wipe" style="color:var(--red)">기록 비우기</button></div>' +
       "</div>" +
 
       '<div class="set-block"><h3>내장 데이터</h3>' +
@@ -4894,7 +4938,8 @@
       SET.fontScale = Number(btn.getAttribute("data-v")) || 1;
       saveSettings();
       applyFontScale();
-      openSettings();
+      if (btn.closest && btn.closest("#sheet")) openSettings();
+      else render(); /* 홈 편집에서 바꾼 경우 — 같은 화면을 새 배율로 다시 그린다 */
       toast("글씨 크기 · " + fontLabel(SET.fontScale));
       return;
     }
