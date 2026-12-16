@@ -23,7 +23,7 @@ window.YMBIKE_OPS_CONFIG = {
      4) 나온 웹 앱 URL(https://script.google.com/macros/s/.../exec)을
         아래 sheetApiUrl 에 넣고 저장하면 앱이 시트와 2-way로 붙습니다.
      비워 두면 내장 데이터(data.js)로만 동작합니다. */
-  sheetApiUrl: "",
+  sheetApiUrl: "https://script.google.com/macros/s/AKfycbxiUzc2EynprOq2hufxDZFctVQ0q6tdCobMTC89XLTqRBmV3eTvlSMEhNlLgzhFyi11KA/exec",
 
   /* 잠금 — 시험판은 기본 해제. 설정에서 PIN을 정하면 그때부터 잠깁니다. */
   lock: {

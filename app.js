@@ -75,6 +75,8 @@
         for (var k in v) if (v.hasOwnProperty(k)) o[k] = v[k];
       }
     } catch (e) { }
+    /* 이 기기에 빈 주소가 저장돼 있어도 config.js 의 연동 주소를 따라간다 */
+    if (!o.sheetUrl && CFG.sheetApiUrl) o.sheetUrl = CFG.sheetApiUrl;
     return o;
   }
   function saveSettings() {
