@@ -48,6 +48,23 @@ self.addEventListener("fetch", function (e) {
     return;
   }
 
+  /* 코드(자바스크립트·스타일)는 항상 네트워크를 먼저 본다.
+     ?v= 를 올리지 않은 작은 수정도 다음 접속에 바로 반영되고,
+     오프라인일 때만 캐시로 대신한다. */
+  var isCode = req.destination === "script" || req.destination === "style";
+  if (isCode) {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.status === 200) {
+          var copy = res.clone();
+          caches.open(VERSION).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () { return caches.match(req); })
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
