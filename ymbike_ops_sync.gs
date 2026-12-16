@@ -80,6 +80,7 @@ var TYPES = {
     ],
     date: ["접수일", "완료예정일"],
     need: [],
+    scanSkip: ["완료일시"],
     resid: { k: "잔액", a: "결제예정총액", b: "선금", guard: false }
   },
 
@@ -103,6 +104,7 @@ var TYPES = {
     ],
     date: ["계약일", "예정일"],
     need: [],
+    scanSkip: ["완료일시", "잔금"],
     resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }
   },
 
@@ -150,6 +152,7 @@ var TYPES = {
     ],
     date: ["시작일", "마감일"],
     need: [],
+    scanSkip: [],
     resid: null
   }
 };
@@ -252,9 +255,12 @@ function doPost(e) {
       row[at] = v;
     }
 
-    var target = sheet.getLastRow() + 1;
+    var target = nextRow(sheet, ix, def);
     /* 잔액·잔금은 사장님이 시트에서 금액을 고쳐도 맞게 수식으로 넣는다 */
     if (def.resid) applyResid(row, ix, def.resid, target);
+    /* 그 줄에 이미 들어 있는 사장님 수식(완료 일시 미러·잔금 계산)은 지우지 않고 그대로 둔다 */
+    var keep = sheet.getRange(target, 1, 1, row.length).getFormulas()[0];
+    for (var f = 0; f < keep.length; f++) if (keep[f]) row[f] = keep[f];
     sheet.getRange(target, 1, 1, row.length).setValues([row]);
     flushCache(); /* 방금 쓴 행이 다음 읽기에 바로 보이게 */
     return out({ ok: true, sheet: def.tab, row: target });
@@ -362,7 +368,7 @@ function mapOf(sheet, def) {
   var ix = {};
   for (var i = 0; i < def.cols.length; i++) {
     var c = def.cols[i];
-    var found;
+    var found = undefined; /* 매 열마다 반드시 초기화 — var found; 만 쓰면 앞 열의 결과가 남는다 */
     for (var a = 0; a < c.h.length; a++) {
       var want = normHeader(c.h[a]);
       for (var col = 0; col < heads.length; col++) {
@@ -378,6 +384,30 @@ function mapOf(sheet, def) {
   }
   MAP_CACHE[key] = ix;
   return ix;
+}
+
+/* 앱이 쓸 줄 번호 — 표의 마지막 줄 + 1
+   getLastRow() 는 표 밖에 남은 메모·ID 한 칸(예: 자전거판매 현황표 Z1155)이나 미리 깔린 수식 때문에
+   엉뚱하게 큰 값을 주므로, 앱이 쓰는 열에 실제 내용이 있는 마지막 줄을 찾는다. */
+function nextRow(sheet, ix, def) {
+  var skip = def.scanSkip || [];
+  var cols = [];
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    if (skip.indexOf(k) >= 0) continue;
+    if (ix[k] === undefined) continue;
+    cols.push(ix[k]);
+  }
+  var lastRow = sheet.getLastRow();
+  if (!cols.length || lastRow < 2) return Math.max(lastRow, 1) + 1;
+
+  var values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
+  for (var r = values.length - 1; r >= 0; r--) {
+    for (var c = 0; c < cols.length; c++) {
+      if (String(values[r][cols[c]] || "").trim() !== "") return r + 3; /* 시트 줄 = r+2 → 다음 줄 */
+    }
+  }
+  return 2;
 }
 
 /* 잔액·잔금 수식 */
