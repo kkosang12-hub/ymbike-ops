@@ -3229,7 +3229,7 @@
         (r.정비부품 ? "<dt>부품</dt><dd>" + h(r.정비부품) + "</dd>" : "") +
         (r.견적 && r.견적 !== r.접수내용 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
         "<dt>결제예정</dt><dd class=\"big\">" + K.won(repairAmount(r)) + "</dd>" +
-        "<dt>선금·잔액</dt><dd>" + K.won(r.선금 || 0) + " · " + K.won(r.잔액 || 0) + "</dd>" +
+        "<dt>선금·잔액</dt><dd>" + K.won(r.선금 || 0) + " · " + K.won(K.repairRestOf(r)) + "</dd>" +
         (r.결제수단 || r.비고 ? "<dt>결제·비고</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
         "<dt>연락처</dt><dd>" + h(r.전화번호 || "–") + "</dd>" +
       "</dl>" +
