@@ -3,7 +3,7 @@
    앱 껍데기는 캐시해서 오프라인에서도 열리고,
    구글 시트(Apps Script) 호출은 캐시하지 않는다.
    ============================================================ */
-var VERSION = "ymbike-ops-v34";
+var VERSION = "ymbike-ops-v35";
 var SHELL = [
   "./",
   "./index.html",

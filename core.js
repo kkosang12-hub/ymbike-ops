@@ -829,6 +829,69 @@
   }
 
   /* ============================================================
+     이전 방문 이력 — 입력한 고객명·전화번호로 지난 고객 찾기 (v35)
+     ============================================================ */
+  /* 고객명은 공백을 지우고 정확히 같은 이름, 전화번호는 숫자만 비교해 끝자리 일치.
+     - 전화번호는 4자리 이상일 때만 쓴다 (뒤 4자리 또는 전체 번호).
+     - 이름과 번호가 둘 다 있으면 둘 다 맞는 고객을 먼저 찾고,
+       그런 고객이 없으면 이름이 같은 고객을 찾는다 (번호가 바뀌었거나 번호 없는 기록).
+     - 번호만 있으면 번호 끝자리로 찾는다. */
+  function matchCustomers(groups, name, tel) {
+    var list = groups || [];
+    var n = String(name == null ? "" : name).replace(/\s+/g, "").toLowerCase();
+    var t = digits(tel);
+    var useTel = t.length >= 4;
+    if (!n && !useTel) return [];
+    function nameOk(g) { return String(g.name || "").replace(/\s+/g, "").toLowerCase() === n; }
+    function telOf(g) { return digits(g.tel || g.phone || ""); }
+    function telOk(g) {
+      var d = telOf(g);
+      return d.length >= t.length && d.slice(-t.length) === t;
+    }
+    if (n && useTel) {
+      var both = list.filter(function (g) { return nameOk(g) && (telOk(g) || !telOf(g)); });
+      if (both.length) return both;
+      return list.filter(nameOk);
+    }
+    if (n) return list.filter(nameOk);
+    return list.filter(telOk);
+  }
+  /* 고객들의 판매·정비 기록을 최신순으로 합친다 (동의서는 거래 방문이 아니므로 뺀다).
+     취소된 기록은 취소 표시만 하고 미수금은 0으로 둔다. */
+  function visitHistory(groups, limit) {
+    var rows = [];
+    (groups || []).forEach(function (g) {
+      (g.sales || []).forEach(function (x) {
+        var canceled = isCanceled(x.rec);
+        rows.push({ kind: "sale", group: g, date: x.date, rec: x.rec, amount: saleAmountOf(x.rec), rest: canceled ? 0 : saleRestOf(x.rec), canceled: canceled });
+      });
+      (g.repairs || []).forEach(function (x) {
+        var canceled = isCanceled(x.rec);
+        rows.push({ kind: "repair", group: g, date: x.date, rec: x.rec, amount: repairAmountOf(x.rec), rest: canceled ? 0 : repairRestOf(x.rec), canceled: canceled });
+      });
+    });
+    rows.sort(function (a, b) { return newestCompare(a.date, a.rec, b.date, b.rec); });
+    return limit > 0 ? rows.slice(0, limit) : rows;
+  }
+  /* 고객명·전화번호로 찾은 이전 방문 이력 한 묶음 — 화면 패널이 그대로 쓴다 */
+  function customerHistory(groups, name, tel, limit) {
+    var hits = matchCustomers(groups, name, tel);
+    var all = visitHistory(hits);
+    var unpaid = 0, total = 0, saleN = 0, repairN = 0;
+    hits.forEach(function (g) {
+      unpaid += num(g.unpaid);
+      total += num(g.total);
+      saleN += (g.sales || []).length;
+      repairN += (g.repairs || []).length;
+    });
+    return {
+      groups: hits, rows: visitHistory(hits, limit), totalN: all.length,
+      saleN: saleN, repairN: repairN, unpaid: unpaid, total: total,
+      phone: hits.length ? (phone(hits[0].tel || hits[0].phone) || "") : ""
+    };
+  }
+
+  /* ============================================================
      출퇴근 — 이벤트(출근·외출·복귀·퇴근)에서 상태·근무시간
      ============================================================ */
   var ATT_LABELS = ["출근", "외출", "복귀", "퇴근"];
@@ -977,6 +1040,8 @@
     phoneTail: phoneTail, customerKey: customerKey, customerBook: customerBook, findCustomers: findCustomers,
     filterCustomers: filterCustomers, sortCustomers: sortCustomers,
     customerTimeline: customerTimeline, newestCompare: newestCompare, stampMs: stampMs,
+    /* 이전 방문 이력 (v35) */
+    matchCustomers: matchCustomers, visitHistory: visitHistory, customerHistory: customerHistory,
     /* 출퇴근 */
     ATT_LABELS: ATT_LABELS, hm: hm, hmText: hmText, attEvents: attEvents, attMinutes: attMinutes,
     attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent

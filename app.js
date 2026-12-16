@@ -32,6 +32,7 @@
   var consentFull = false;   /* 전체(action=all 또는 tab=consent)를 받았는지 */
   var consentBusy = false;   /* 지금 불러오는 중인지 */
   var PICKER_KIND = "";      /* 열려 있는 동의서 선택 시트의 대상 폼(repair/sale) */
+  var VISIT = { open: true, timer: null }; /* 이전 방문 이력 패널 — 모바일 접기 상태 */
 
   var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task", "consent", "revenue", "customers", "attendance"];
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
@@ -1737,6 +1738,7 @@
       if (tel) rp.value = K.phone(tel);
       if (memo) rm.value = memo;
     }
+    refreshVisitPanel(kind);
     toast((name || "고객") + "님 동의서 정보를 " + (kind === "sale" ? "판매등록" : "정비접수") + " 폼에 채웠습니다");
   }
   function setPrefillFromConsent(kind, rec) {
@@ -2007,7 +2009,146 @@
     closeSheet();
     recalc(el(isSale ? "formSale" : "formRepair"));
     paintQuickCheck(el(isSale ? "formSale" : "formRepair"));
+    refreshVisitPanel(kind);
     toast((g.name || "고객") + "님 최근 기록으로 폼을 채웠습니다");
+  }
+
+  /* ---------------------------------------------------------- 6-6. 이전 방문 이력 패널 (v35)
+     고객명·전화번호가 입력되거나 동의서·기존 고객 검색으로 채워지면
+     그 고객의 지난 정비·판매 기록을 바로 찾아 보여 준다. */
+  function visitPanelHtml(kind) {
+    return '<aside class="card visit-panel" id="visitPanel" data-kind="' + h(kind) + '" aria-live="polite">' +
+      '<div class="vp-head">' +
+        '<div class="vp-title"><strong>🕒 이전 방문 이력</strong>' +
+          '<small id="visitSub">고객명이나 전화번호 뒤 4자리를 입력하면 지난 방문이 여기 표시됩니다</small></div>' +
+        '<button type="button" class="vp-toggle" data-act="visitToggle" aria-expanded="' + (VISIT.open ? "true" : "false") + '">' + (VISIT.open ? "접기" : "보기") + '</button>' +
+      '</div>' +
+      '<div class="vp-body" id="visitBody"></div>' +
+    '</aside>';
+  }
+  /* 방문 한 건 — 날짜 · 구분 · 자전거 · 내용 · 부품/처리 · 금액 · 상태 + 이 자전거 채우기 */
+  function visitRowHtml(x, formKind, showWho) {
+    var rec = x.rec || {};
+    var isSale = x.kind === "sale";
+    var st = x.canceled ? "취소" : (isSale ? saleStatus(rec) : repStatus(rec));
+    var brand = String(rec.수입사 || "").trim();
+    var model = String(rec.모델명 || "").trim();
+    var bike = [brand, model].filter(Boolean).join(" ").trim();
+    var content = isSale
+      ? String(rec.진행메모 || rec.비고 || rec.내용 || "").trim()
+      : String(rec.접수내용 || "").trim();
+    var result = "";
+    if (isSale) {
+      var saleNote = String(rec.비고 || "").trim();
+      if (saleNote && saleNote !== content) result = saleNote;
+    } else {
+      var parts = String(rec.정비부품 || "").trim();
+      var quote = String(rec.견적 || "").trim();
+      if (parts) result = "부품 " + parts;
+      else if (quote && quote !== content) result = "처리 " + quote;
+    }
+    var dateTxt = x.date ? (K.shortDate(x.date) + " " + K.weekday(x.date)) : "–";
+    var badges = '<span class="badge ' + (isSale ? "s5" : "s1") + '">' + (isSale ? "판매" : "정비") + "</span>" +
+      (x.canceled ? '<span class="badge grey">취소</span>' : (st ? '<span class="badge ' + statusClass(st) + '">' + h(st) + "</span>" : ""));
+    var who = showWho ? ' <em class="vp-who">' + h([rec.고객명, rec.전화번호 ? K.phone(rec.전화번호) : ""].filter(Boolean).join(" · ")) + "</em>" : "";
+    var rest = x.rest ? '<span class="vp-rest">미수 ' + K.won(x.rest) + "</span>" : "";
+    var fill = (brand || model) ? '<button type="button" class="vp-fill" data-act="visitBike" data-kind="' + h(formKind) + '" data-brand="' + h(brand) + '" data-model="' + h(model) + '" data-size="' + h(rec.사이즈 || "") + '">이 자전거 채우기</button>' : "";
+    return '<div class="vp-row">' +
+      '<div class="vp-row-top"><span class="vp-date num">' + h(dateTxt) + "</span>" + badges +
+        '<span class="vp-amt num">' + h(x.amount ? K.won(x.amount) : "무상") + "</span></div>" +
+      '<div class="vp-bike">' + h(bike || "자전거 미기재") + who + "</div>" +
+      (content ? '<div class="vp-detail">' + h(content) + "</div>" : "") +
+      (result ? '<div class="vp-sub">' + h(result) + "</div>" : "") +
+      (rest || fill ? '<div class="vp-row-foot">' + rest + fill + "</div>" : "") +
+    "</div>";
+  }
+  function paintVisitPanel(kind) {
+    var panel = el("visitPanel");
+    if (!panel) return;
+    kind = kind || panel.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair");
+    var body = el("visitBody"), sub = el("visitSub"), toggle = $(".vp-toggle", panel);
+    if (!body) return;
+    var isSale = kind === "sale";
+    var cust = el(isSale ? "s_cust" : "f_cust"), phoneInp = el(isSale ? "s_phone" : "f_phone");
+    var name = cust ? cust.value.trim() : "";
+    var tel = phoneInp ? phoneInp.value.trim() : "";
+    var hasQuery = !!(name || tel);
+    panel.classList.toggle("empty", !hasQuery);
+    panel.classList.toggle("collapsed", !VISIT.open);
+    if (toggle) {
+      toggle.hidden = !hasQuery;
+      toggle.textContent = VISIT.open ? "접기" : "보기";
+      toggle.setAttribute("aria-expanded", VISIT.open ? "true" : "false");
+    }
+    if (!hasQuery) {
+      panel.classList.remove("has-hits");
+      if (sub) sub.textContent = "고객명이나 전화번호 뒤 4자리를 입력하면 지난 방문이 여기 표시됩니다";
+      body.innerHTML = "";
+      return;
+    }
+    var hist = K.customerHistory(custGroups(), name, tel);
+    if (!hist.groups.length) {
+      panel.classList.remove("has-hits");
+      if (sub) sub.textContent = "일치하는 기존 고객이 없습니다";
+      body.innerHTML = '<p class="vp-empty"><b>' + h(name || K.phone(tel)) + '</b> 로 찾은 이전 기록이 없습니다 · 신규 고객이면 그대로 저장하세요.</p>';
+      return;
+    }
+    panel.classList.add("has-hits");
+    var g0 = hist.groups[0];
+    var who = (g0.name || "이름 없음") + (hist.groups.length > 1 ? " 외 " + (hist.groups.length - 1) + "명" : "");
+    if (sub) sub.textContent = who + (hist.groups.length === 1 && hist.phone ? " · " + hist.phone : "") + " · 정비 " + hist.repairN + "건 · 판매 " + hist.saleN + "건";
+    var mobile = (window.innerWidth || 1024) < 960;
+    var limit = mobile ? 5 : 8;
+    var rows = hist.rows.slice(0, limit);
+    var html = "";
+    if (hist.unpaid) {
+      html += '<div class="vp-unpaid"><span>⚠ 미수금</span><b class="num">' + K.won(hist.unpaid) + "</b></div>";
+    }
+    html += '<div class="vp-list">' + rows.map(function (x) { return visitRowHtml(x, kind, hist.groups.length > 1); }).join("") + "</div>";
+    if (hist.totalN > rows.length) {
+      html += '<p class="vp-more">최근 ' + rows.length + "건 표시 · " + K.comma(hist.totalN - rows.length) + "건 더 있음</p>";
+    }
+    html += '<a class="vp-all" href="#/customers" data-act="visitAll" data-q="' + h(name || K.phone(tel)) + '">전체 이력 보기' + (hist.totalN ? " (" + K.comma(hist.totalN) + "건)" : "") + " →</a>";
+    body.innerHTML = html;
+  }
+  function scheduleVisitPaint(kind) {
+    clearTimeout(VISIT.timer);
+    VISIT.timer = setTimeout(function () { paintVisitPanel(kind); }, 90);
+  }
+  function refreshVisitPanel(kind) {
+    clearTimeout(VISIT.timer);
+    paintVisitPanel(kind);
+  }
+  function bindVisitPanel(kind) {
+    var isSale = kind === "sale";
+    var cust = el(isSale ? "s_cust" : "f_cust"), phoneInp = el(isSale ? "s_phone" : "f_phone");
+    if (cust) {
+      cust.addEventListener("input", function () { scheduleVisitPaint(kind); });
+      cust.addEventListener("change", function () { refreshVisitPanel(kind); });
+    }
+    if (phoneInp) {
+      phoneInp.addEventListener("input", function () { scheduleVisitPaint(kind); });
+      phoneInp.addEventListener("change", function () { refreshVisitPanel(kind); });
+    }
+    refreshVisitPanel(kind);
+  }
+  /* 과거 방문의 자전거를 지금 폼의 수입사·모델명에 한 번에 채운다 */
+  function fillBikeFromVisit(kind, brand, model, size) {
+    var isSale = kind === "sale";
+    var b = el(isSale ? "s_brand" : "f_brand"), m = el(isSale ? "s_model" : "f_model");
+    if (!b || !m) return;
+    if (brand) b.value = brand;
+    if (model) m.value = model;
+    if (isSale) {
+      var sz = el("s_size");
+      if (size && sz && !sz.value.trim()) sz.value = size;
+      if (model) paintSaleStock(model.trim());
+    }
+    var form = el(isSale ? "formSale" : "formRepair");
+    recalc(form);
+    paintQuickCheck(form);
+    try { m.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { }
+    toast("이 자전거 정보를 폼에 채웠습니다 · " + [brand, model].filter(Boolean).join(" "));
   }
 
   /* ---------------------------------------------------------- 7. 화면: 정비 */
@@ -2178,7 +2319,8 @@
     var itemChips = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
 
     var editing = !!(EDIT && EDIT.kind === "repair");
-    return '<div class="view-head"><h1>' + (editing ? "정비 수정" : "정비 접수") + '</h1><p>' +
+    VISIT.open = true;
+    return '<div class="entry-layout"><div class="view-head"><h1>' + (editing ? "정비 수정" : "정비 접수") + '</h1><p>' +
         (editing ? "등록된 정비 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "고객명·접수내용만 적으면 금액과 잔액은 자동으로 계산됩니다.") + '</p></div>' +
       (editing ? "" : consentQuickCard("repair")) +
       (editing ? "" : customerQuickCard("repair")) +
@@ -2186,6 +2328,7 @@
         '<span>정비 내역 보기 <b class="num" data-cnt="repair">' + K.comma(repairs().length) + "</b></span>" +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
       "</a>" +
+      '<div class="entry-body"><div class="entry-formcol">' +
       '<form id="formRepair" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "f_date", key: "date", label: "접수일", type: "date", value: today }) +
@@ -2230,7 +2373,10 @@
           '<button class="btn lime" type="submit">접수 저장</button>' +
           '<button class="btn ghost" type="button" data-act="resetRepair">비우기</button>' +
         "</div>" +
-      "</form>";
+      "</form>" +
+      "</div>" +
+      visitPanelHtml("repair") +
+      "</div></div>";
   }
 
   /* 내역 화면 제목 줄 오른쪽 — 새 접수·등록 화면으로 바로 가는 버튼 */
@@ -2409,6 +2555,7 @@
       recalc(form);
     }
 
+    bindVisitPanel("repair");
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       saveRepair(form, { cust: cust, phone: phone, brand: brand, model: model, item: item, part: part });
@@ -2419,6 +2566,7 @@
         UI.lastMoney = null;
         resetTags();
         $$(".chip.on", form).forEach(function (c) { c.classList.remove("on"); });
+        refreshVisitPanel("repair");
       }, 0);
     });
   }
@@ -2562,7 +2710,8 @@
   function viewSale() {
     var today = K.today();
     var editingSale = !!(EDIT && EDIT.kind === "sale");
-    return '<div class="view-head"><h1>' + (editingSale ? "판매 수정" : "판매 등록") + '</h1><p>' +
+    VISIT.open = true;
+    return '<div class="entry-layout"><div class="view-head"><h1>' + (editingSale ? "판매 수정" : "판매 등록") + '</h1><p>' +
         (editingSale ? "등록된 판매 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "모델명을 고르면 판매가와 보유 재고가 자동으로 채워집니다.") + '</p></div>' +
       (editingSale ? "" : consentQuickCard("sale")) +
       (editingSale ? "" : customerQuickCard("sale")) +
@@ -2570,6 +2719,7 @@
         '<span>판매 내역 보기 <b class="num" data-cnt="sale">' + K.comma(salesAll().length) + "</b></span>" +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
       "</a>" +
+      '<div class="entry-body"><div class="entry-formcol">' +
       '<form id="formSale" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "s_date", key: "date", label: "계약일", type: "date", value: today }) +
@@ -2620,7 +2770,10 @@
           '<button class="btn lime" type="submit">판매 저장</button>' +
           '<button class="btn ghost" type="reset">비우기</button>' +
         "</div>" +
-      "</form>";
+      "</form>" +
+      "</div>" +
+      visitPanelHtml("sale") +
+      "</div></div>";
   }
 
   /* 판매 내역 — 등록 화면과 분리한 전체 기록 */
@@ -2762,6 +2915,7 @@
         recalc(form);
         UI.lastMoney = null;
         paintSaleStock("");
+        refreshVisitPanel("sale");
       }, 0);
     });
     /* 수정 모드 — 등록된 판매 기록을 폼에 그대로 채워 넣는다 */
@@ -2824,6 +2978,7 @@
       var hq = hashParams();
       if (hq && (hq.model || hq.brand || hq.price)) applySaleLink(hq, form);
     }
+    bindVisitPanel("sale");
     paintQuickCheck(form);
   }
 
@@ -4323,6 +4478,26 @@
     if (act === "custNewSale") { prefillCustomer("sale", key); return; }
     if (act === "openCustPicker") { openCustPicker(btn.getAttribute("data-kind") || "repair"); return; }
     if (act === "pickCust") { applyCustomerToForm(btn.getAttribute("data-kind") || "repair", key); return; }
+    /* 이전 방문 이력 패널 */
+    if (act === "visitToggle") {
+      VISIT.open = !VISIT.open;
+      refreshVisitPanel(btn.closest("#visitPanel") ? btn.closest("#visitPanel").getAttribute("data-kind") : (UI.tab === "sale" ? "sale" : "repair"));
+      return;
+    }
+    if (act === "visitBike") {
+      fillBikeFromVisit(btn.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair"),
+        btn.getAttribute("data-brand") || "", btn.getAttribute("data-model") || "", btn.getAttribute("data-size") || "");
+      return;
+    }
+    if (act === "visitAll") {
+      e.preventDefault();
+      UI.cust.q = btn.getAttribute("data-q") || "";
+      UI.cust.filter = "all";
+      UI.cust.sort = "recent";
+      if (!el("sheet").hidden) closeSheet();
+      go("customers");
+      return;
+    }
     /* 출퇴근 */
     if (act === "attPunch") { attPunch(btn.getAttribute("data-v")); return; }
     if (act === "attStaff") { ATT.me = btn.getAttribute("data-v"); render(); return; }

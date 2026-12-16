@@ -1200,3 +1200,76 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ==========================================================================
+   v35 · 정비접수·판매등록 이전 방문 이력 패널
+   ========================================================================== */
+.entry-body { display: flex; flex-direction: column; gap: 12px; }
+.entry-formcol { min-width: 0; }
+.visit-panel {
+  order: -1; padding: 12px 13px; margin-bottom: 0;
+  border-color: rgba(101, 163, 13, 0.30);
+  background: linear-gradient(160deg, rgba(101, 163, 13, 0.08), rgba(255, 255, 255, 0.97));
+}
+.visit-panel.empty .vp-body,
+.visit-panel.collapsed .vp-body { display: none; }
+.vp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.vp-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.vp-title strong { font-size: 0.875rem; font-weight: 800; letter-spacing: -0.2px; }
+.vp-title small { font-size: 0.6875rem; color: var(--muted); line-height: 1.4; }
+.vp-toggle {
+  flex: none; height: 28px; padding: 0 9px; border-radius: 8px;
+  border: 1px solid var(--line-2); background: var(--panel);
+  font-size: 0.6875rem; font-weight: 700; color: var(--ink-2);
+}
+.vp-toggle[hidden] { display: none; }
+.vp-body { margin-top: 9px; }
+.vp-list { display: flex; flex-direction: column; gap: 7px; }
+.vp-row {
+  display: flex; flex-direction: column; gap: 3px;
+  padding: 9px 10px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel);
+}
+.vp-row-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.vp-date { font-size: 0.6875rem; font-weight: 800; color: var(--ink-2); }
+.vp-amt { margin-left: auto; font-size: 0.78125rem; font-weight: 800; }
+.vp-bike { font-size: 0.78125rem; font-weight: 700; letter-spacing: -0.2px; word-break: break-word; }
+.vp-bike .vp-who { font-style: normal; font-weight: 600; font-size: 0.65625rem; color: var(--muted); margin-left: 4px; }
+.vp-detail { font-size: 0.75rem; color: var(--ink-2); white-space: pre-wrap; word-break: break-word; }
+.vp-sub { font-size: 0.6875rem; color: var(--muted); word-break: break-word; }
+.vp-row-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+.vp-rest { font-size: 0.6875rem; font-weight: 800; color: var(--red); }
+.vp-fill {
+  margin-left: auto; height: 26px; padding: 0 9px; border-radius: 8px;
+  border: 1px solid rgba(101, 163, 13, 0.4); background: var(--lime-soft);
+  color: var(--lime); font-size: 0.6875rem; font-weight: 800; white-space: nowrap;
+}
+.vp-fill:active { transform: scale(0.97); }
+.vp-unpaid {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px; padding: 8px 10px; border-radius: 10px;
+  background: rgba(220, 38, 38, 0.09); border: 1px solid rgba(220, 38, 38, 0.3);
+  color: #b91c1c; font-size: 0.75rem; font-weight: 800;
+}
+.vp-unpaid b { font-size: 0.875rem; }
+.vp-empty { font-size: 0.75rem; color: var(--muted); line-height: 1.45; }
+.vp-more { margin: 7px 0 0; font-size: 0.65625rem; color: var(--muted); font-weight: 600; text-align: center; }
+.vp-all {
+  display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-2);
+  text-align: center; font-size: 0.75rem; font-weight: 800; color: var(--lime);
+}
+@media (min-width: 960px) {
+  .entry-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+  .entry-formcol { grid-column: 1; grid-row: 1; min-width: 0; }
+  .visit-panel {
+    grid-column: 2; grid-row: 1; order: 0; position: sticky; top: 76px;
+    max-height: calc(100vh - 96px); overflow-y: auto; margin-bottom: 0;
+  }
+  .vp-toggle { display: none; }
+  .visit-panel.collapsed .vp-body { display: block; }
+}
+@media (min-width: 1000px) and (max-width: 1279px) {
+  .entry-body .form-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1280px) {
+  .entry-body { grid-template-columns: minmax(0, 1fr) 340px; }
+}
