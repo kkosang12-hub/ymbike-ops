@@ -3,16 +3,18 @@
  *  유명바이크 업무관리 DB · 시트 연동 (Apps Script)
  *  YMBike OPS 앱 ↔ 구글 시트 2-way
  * ============================================================
- *  1) 유명바이크_업무관리_DB.xlsx 를 구글 시트로 업로드 (시트 이름 유지)
- *  2) 시트 메뉴 → 확장 프로그램 → Apps Script → 이 코드를 붙여넣기
- *  3) TOKEN 에 비밀 문자열을 넣는다. 10자 이상 아무 문자열이나 좋다.
- *       · 이 파일은 공개 저장소에 있으므로 실제 토큰은 여기에 적지 않는다.
- *       · 아래 REPLACE_WITH_SECRET_TOKEN 을 편집기에서만 실제 값으로 바꾼다.
- *       · TOKEN 이 비었거나 자리표시자 그대로면 모든 요청을 거부한다 (잠금 기본값).
- *  4) 배포 → 새 배포 → 유형 "웹 앱"
- *       · 실행 계정 : 나
- *       · 액세스 권한 : 링크가 있는 모든 사용자
- *  5) 나온 웹 앱 URL 뒤에 ?token=<TOKEN> 을 붙여 앱 설정 → 시트 연동 주소에 붙여넣기
+ *  연결 시트 (v6 부터)
+ *    · '유명바이크 업무관리 DB 시험판'
+ *      https://docs.google.com/spreadsheets/d/1EwW4cT69Lfk64CPeR99_8BqL3QQ5Itqj1CXgKUpv-ls/edit
+ *    · 아래 BOOK_ID 하나만 바꾸면 다른 시트로도 옮길 수 있다.
+ *
+ *  시트 탭 ↔ 앱 화면 (v6 매핑)
+ *    정비  repair     ← '정비진행관리'      (완료 일시, 수입사(브랜드), 견적 / 처리결과, 성명 …)
+ *    판매  sales      ← '자전거판매 현황표'  (내   용, 모델명 (사이즈,규격), 진행 메모, 성명 …)
+ *    재고  inventory  ← '재고관리표 ver2'    (모델, MY, 1층재고·복층재고·2층조립·4층박스 …)
+ *    업무  tasks      ← '업무리포트'         (진행 업무, 시작(예정일), 마감(예정일), 비고(근무자 코맨트) …)
+ *    · 시트 헤더는 띄어쓰기·줄바꿈을 무시하고 찾는다. 열 순서가 바뀌어도, 중간에 열이 끼어도 된다.
+ *    · 앱이 쓰는 열 이름(모델명·고객명·1층 …)은 그대로 두고, 시트 쪽 이름만 아래 TYPES 에서 맞춘다.
  *
  *  읽기  : GET  .../exec?token=...&action=all              (예전 형식 · 행마다 열 이름)
  *          GET  .../exec?token=...&action=all&compact=1    (압축 형식 · 열 이름은 한 번만: {cols, rows})
@@ -22,9 +24,8 @@
  *
  *  토큰이 없거나 틀리면 시트를 읽기 전에 {ok:false, error:"unauthorized"} 만 돌려준다.
  *
- *  속도 (v5)
+ *  속도 (v5 부터)
  *   · getDisplayValues() 로 읽어 셀마다 Date → 문자열 변환(Utilities.formatDate)을 하지 않는다.
- *     시트의 날짜 서식이 이미 yyyy-MM-dd 라서 표시값을 그대로 쓰면 된다.
  *   · compact=1 이면 열 이름을 행마다 되풀이하지 않는다(응답 크기 1/4 수준).
  *   · 같은 내용은 15초 동안 CacheService 에 담아 두고 바로 돌려준다(읽기만 캐시, 쓰기 즉시 무효화).
  * ============================================================
@@ -32,10 +33,13 @@
 
 var TOKEN = "REPLACE_WITH_SECRET_TOKEN"; // 편집기에서만 실제 값으로 바꿀 것. 자리표시자면 전부 거부.
 
+/* 연결할 스프레드시트 ID. 비우면 이 스크립트가 붙어 있는 시트를 쓴다. */
+var BOOK_ID = "1EwW4cT69Lfk64CPeR99_8BqL3QQ5Itqj1CXgKUpv-ls";
+
 /* 읽기 캐시 유지 시간(초). 시트를 직접 고쳐도 onEdit 이 즉시 비운다. */
 var CACHE_SEC = 15;
 
-/* 앱이 보내는 type 이름 → 시트 이름 (sale/task 단수형도 받아 준다) */
+/* 앱이 보내는 type 이름 → 탭 정의 (sale/task 단수형도 받아 준다) */
 var TYPE_ALIAS = {
   repair: "repair",
   sales: "sales",
@@ -45,21 +49,127 @@ var TYPE_ALIAS = {
   task: "tasks"
 };
 
-var SHEETS = {
-  sales: "판매현황",
-  repair: "정비현황",
-  inventory: "재고관리",
-  tasks: "주기업무"
+/*
+  TYPES — 시트 탭과 열 매핑
+    tab    : 시트 탭 이름 (정확히 이 이름의 탭을 찾는다)
+    cols   : 앱이 쓰는 열 이름 k / 시트에서 찾을 이름 후보 h (앞에서부터 먼저 맞는 것)
+             pos 가 있으면 헤더 글자가 비어 있는 열도 위치로 잡는다 (예: 재고관리표 A열)
+    date   : 앱이 'yyyy-MM-dd' 로 보내는 값을 시트에는 진짜 날짜로 넣을 열
+    need   : 이 열이 비어 있는 행은 목록에서 뺀다 (재고: 모델 없는 빈 줄 제외)
+    resid  : 앱이 계산한 잔액·잔금을 시트 수식으로 넣는다 (사장님이 금액을 고치면 자동 재계산)
+*/
+var TYPES = {
+  repair: {
+    tab: "정비진행관리",
+    cols: [
+      { k: "완료일시", h: ["완료일시"] },
+      { k: "작업진행사항", h: ["작업진행사항"] },
+      { k: "수입사", h: ["수입사(브랜드)", "수입사"] },
+      { k: "모델명", h: ["모델명"] },
+      { k: "접수내용", h: ["접수내용"] },
+      { k: "접수일", h: ["접수일"] },
+      { k: "완료예정일", h: ["완료예정일"] },
+      { k: "정비부품", h: ["정비부품"] },
+      { k: "견적", h: ["견적/처리결과", "견적"] },
+      { k: "고객명", h: ["성명", "고객명"] },
+      { k: "전화번호", h: ["전화번호"] },
+      { k: "결제예정총액", h: ["결제예정총액"] },
+      { k: "선금", h: ["선금"] },
+      { k: "잔액", h: ["잔액"] },
+      { k: "비고", h: ["비고"] }
+    ],
+    date: ["접수일", "완료예정일"],
+    need: [],
+    resid: { k: "잔액", a: "결제예정총액", b: "선금", guard: false }
+  },
+
+  sales: {
+    tab: "자전거판매 현황표",
+    cols: [
+      { k: "완료일시", h: ["완료일시"] },
+      { k: "구분", h: ["구분"] },
+      { k: "수입사", h: ["수입사"] },
+      { k: "내용", h: ["내용"] },
+      { k: "계약일", h: ["계약일"] },
+      { k: "예정일", h: ["예정일"] },
+      { k: "모델명", h: ["모델명(사이즈,규격)", "모델명"] },
+      { k: "진행메모", h: ["진행메모"] },
+      { k: "고객명", h: ["성명", "고객명"] },
+      { k: "전화번호", h: ["전화번호"] },
+      { k: "결제총액", h: ["결제총액"] },
+      { k: "입금액", h: ["입금액"] },
+      { k: "잔금", h: ["잔금"] },
+      { k: "비고", h: ["비고"] }
+    ],
+    date: ["계약일", "예정일"],
+    need: [],
+    resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }
+  },
+
+  inventory: {
+    tab: "재고관리표 ver2",
+    cols: [
+      { k: "카테고리", h: ["카테고리", "대분류"], pos: 0 },
+      { k: "제조사", h: ["제조사"] },
+      { k: "연식", h: ["MY", "연식"] },
+      { k: "모델명", h: ["모델", "모델명"] },
+      { k: "색상", h: ["색상"] },
+      { k: "사이즈", h: ["사이즈"] },
+      { k: "1층", h: ["1층재고", "1층"] },
+      { k: "복층", h: ["복층재고", "복층"] },
+      { k: "2층조립", h: ["2층조립"] },
+      { k: "4층박스", h: ["4층박스"] },
+      { k: "총재고", h: ["총재고"] },
+      { k: "권장소비자가격", h: ["권장소비자가격", "권장 소비자가"] },
+      { k: "프레임", h: ["옵션1(프레임)", "옵션1(프레임&포크)", "프레임"] },
+      { k: "변속", h: ["옵션2(변속)", "변속"] },
+      { k: "브레이크", h: ["옵션3(브레이크)", "브레이크"] },
+      { k: "무게", h: ["옵션4(무게,비고)", "무게"] },
+      { k: "권장키", h: ["옵션5(권장키)", "권장키"] },
+      { k: "비고", h: ["비고"] },
+      { k: "관련링크", h: ["관련링크"] }
+    ],
+    date: [],
+    need: ["모델명"],
+    resid: null,
+    /* 시트에 총재고 열이 없으면 위치별 합계로 채운다 */
+    sum: { k: "총재고", parts: ["1층", "복층", "2층조립", "4층박스"] }
+  },
+
+  tasks: {
+    tab: "업무리포트",
+    cols: [
+      { k: "구분", h: ["구분"] },
+      { k: "범주", h: ["범주"] },
+      { k: "진행업무", h: ["진행업무"] },
+      { k: "시작일", h: ["시작(예정일)", "시작일"] },
+      { k: "마감일", h: ["마감(예정일)", "마감일"] },
+      { k: "진행메모", h: ["진행메모"] },
+      { k: "담당자", h: ["담당자"] },
+      { k: "비고", h: ["비고(근무자코맨트)", "비고(근무자코멘트)", "비고"] }
+    ],
+    date: ["시작일", "마감일"],
+    need: [],
+    resid: null
+  }
 };
 
-/* 시트 헤더 → 앱이 쓰는 키 */
-var KEY = {
-  "모델명(사이즈/규격)": "모델명",
-  "수입사(브랜드)": "수입사",
-  "견적/처리결과": "견적",
-  "시작(예정일)": "시작일",
-  "마감(예정일)": "마감일"
-};
+/* 예전 이름 (다른 코드에서 참고할 때) */
+var SHEETS = {};
+
+/* ---------------------------------------------------------- 시트 열기 */
+function book() {
+  if (BOOK_ID) {
+    try {
+      return SpreadsheetApp.openById(BOOK_ID);
+    } catch (err) {
+      /* 열 수 없으면 아래 getActive 로 넘어간다 */
+    }
+  }
+  var active = SpreadsheetApp.getActive();
+  if (active) return active;
+  throw new Error("시트를 열 수 없습니다. BOOK_ID 와 공유 권한을 확인하세요: " + BOOK_ID);
+}
 
 /* ---------------------------------------------------------- 잠금 */
 function tokenOk(given) {
@@ -86,10 +196,11 @@ function doGet(e) {
       ok: true,
       generatedAt: iso(new Date()),
       compact: compact,
-      repair: readCached(SHEETS.repair, compact),
-      sales: readCached(SHEETS.sales, compact),
-      inventory: readCached(SHEETS.inventory, compact),
-      tasks: readCached(SHEETS.tasks, compact)
+      book: BOOK_ID,
+      repair: readCached("repair", compact),
+      sales: readCached("sales", compact),
+      inventory: readCached("inventory", compact),
+      tasks: readCached("tasks", compact)
     };
     return out(payload);
   } catch (err) {
@@ -120,23 +231,33 @@ function doPost(e) {
       return out({ ok: true, updated: n });
     }
 
-    var type = body.type;
-    var name = SHEETS[TYPE_ALIAS[type] || type];
-    if (!name) return out({ ok: false, message: "알 수 없는 type: " + type });
-    var sheet = SpreadsheetApp.getActive().getSheetByName(name);
-    if (!sheet) return out({ ok: false, message: "시트가 없습니다: " + name });
+    var type = TYPE_ALIAS[body.type] || body.type;
+    var def = TYPES[type];
+    if (!def) return out({ ok: false, message: "알 수 없는 type: " + body.type });
+    var sheet = tabOf(def);
+    if (!sheet) return out({ ok: false, message: "시트가 없습니다: " + def.tab });
 
-    var headers = headersOf(sheet);
+    var ix = mapOf(sheet, def);           /* 앱 열 이름 → 시트 열 번호(0부터) */
     var rec = body.record || {};
-    var row = headers.map(function (header) {
-      var key = KEY[header] || header;
-      var v = rec[key];
+    var last = sheet.getLastColumn();
+    var row = [];
+    for (var c = 0; c < last; c++) row.push("");
+    for (var i = 0; i < def.cols.length; i++) {
+      var k = def.cols[i].k;
+      var at = ix[k];
+      if (at === undefined) continue;
+      var v = rec[k];
       if (v === undefined || v === null) v = "";
-      return v;
-    });
-    sheet.appendRow(row);
+      if (def.date && def.date.indexOf(k) >= 0 && v !== "") v = toDate(v);
+      row[at] = v;
+    }
+
+    var target = sheet.getLastRow() + 1;
+    /* 잔액·잔금은 사장님이 시트에서 금액을 고쳐도 맞게 수식으로 넣는다 */
+    if (def.resid) applyResid(row, ix, def.resid, target);
+    sheet.getRange(target, 1, 1, row.length).setValues([row]);
     flushCache(); /* 방금 쓴 행이 다음 읽기에 바로 보이게 */
-    return out({ ok: true, sheet: name, row: sheet.getLastRow() });
+    return out({ ok: true, sheet: def.tab, row: target });
   } catch (err) {
     return out({ ok: false, message: String(err) });
   } finally {
@@ -150,8 +271,8 @@ function onEdit() {
 }
 
 /* 예전 형식: 행마다 열 이름을 붙인 객체 배열 */
-function readSheet(name) {
-  var got = readSheetCompact(name);
+function readSheet(type) {
+  var got = readSheetCompact(type);
   var rows = got.rows.map(function (r) {
     var o = {};
     for (var c = 0; c < got.cols.length; c++) o[got.cols[c]] = r[c];
@@ -161,35 +282,131 @@ function readSheet(name) {
 }
 
 /* 압축 형식: { cols:[...], rows:[[...], ...] } — 열 이름을 한 번만 보낸다 */
-function readSheetCompact(name) {
-  var sheet = SpreadsheetApp.getActive().getSheetByName(name);
+function readSheetCompact(type) {
+  var def = TYPES[type];
   var empty = { cols: [], rows: [] };
+  if (!def) return empty;
+  var sheet = tabOf(def);
   if (!sheet) return empty;
+
+  var ix = mapOf(sheet, def);
+  var cols = [], take = [];
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    cols.push(k);
+    take.push(ix[k]); /* 없으면 undefined → 빈 값 */
+  }
 
   /* 표시값을 그대로 읽는다 → 셀마다 Date 변환(formatDate)을 하지 않아 훨씬 빠르다 */
   var values = sheet.getDataRange().getDisplayValues();
   if (values.length < 2) return empty;
 
-  var headers = values[0].map(function (h) { return String(h).trim(); });
-  var cols = [], take = [];
-  for (var c = 0; c < headers.length; c++) {
-    if (!headers[c]) continue;
-    cols.push(KEY[headers[c]] || headers[c]);
-    take.push(c);
-  }
-
+  var needAt = (def.need || []).map(function (k) { return ix[k]; });
   var rows = [];
-  for (var i = 1; i < values.length; i++) {
-    var src = values[i];
+  for (var r = 1; r < values.length; r++) {
+    var src = values[r];
+    var skip = false;
+    for (var n = 0; n < needAt.length; n++) {
+      if (needAt[n] === undefined) continue;
+      if (String(src[needAt[n]] || "").trim() === "") { skip = true; break; }
+    }
+    if (skip) continue;
+
     var row = [], blank = true;
     for (var t = 0; t < take.length; t++) {
-      var v = normFast(src[take[t]]);
+      var v = take[t] === undefined ? "" : normFast(src[take[t]]);
       if (v !== "" && v !== 0) blank = false;
       row.push(v);
     }
-    if (!blank) rows.push(row);
+    if (blank) continue;
+
+    /* 총재고 열이 시트에 없으면 위치별 합계로 채운다 */
+    if (def.sum && ix[def.sum.k] === undefined) {
+      var pos = cols.indexOf(def.sum.k), total = 0;
+      for (var s = 0; s < def.sum.parts.length; s++) total += Number(row[cols.indexOf(def.sum.parts[s])]) || 0;
+      if (pos >= 0) row[pos] = total;
+    }
+    rows.push(row);
   }
   return { cols: cols, rows: rows };
+}
+
+/* ---------------------------------------------------------- 탭·열 찾기 */
+function normHeader(v) {
+  return String(v == null ? "" : v).replace(/[\s\u00a0"'`]/g, "");
+}
+
+/* 탭 이름으로 시트를 찾는다. 띄어쓰기·대소문자가 조금 달라도 찾는다. */
+function tabOf(def) {
+  var ss = book();
+  var want = normHeader(def.tab);
+  var byName = ss.getSheetByName(def.tab);
+  if (byName) return byName;
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    if (normHeader(sheets[i].getName()) === want) return sheets[i];
+  }
+  return null;
+}
+
+/* 앱 열 이름 → 시트 열 번호(0부터). 같은 자리에서 다시 계산하지 않도록 캐시해 둔다. */
+var MAP_CACHE = {};
+function mapOf(sheet, def) {
+  var key = sheet.getSheetId() + "|" + def.tab;
+  if (MAP_CACHE[key]) return MAP_CACHE[key];
+
+  var last = Math.max(sheet.getLastColumn(), 1);
+  var raw = sheet.getRange(1, 1, 1, last).getValues()[0];
+  var heads = raw.map(normHeader);
+
+  var ix = {};
+  for (var i = 0; i < def.cols.length; i++) {
+    var c = def.cols[i];
+    var found;
+    for (var a = 0; a < c.h.length; a++) {
+      var want = normHeader(c.h[a]);
+      for (var col = 0; col < heads.length; col++) {
+        if (heads[col] === want) { found = col; break; }
+      }
+      if (found !== undefined) break;
+    }
+    /* 헤더 글자가 비어 있는 열(예: 재고관리표 A열)은 위치로 잡는다 */
+    if (found === undefined && c.pos !== undefined && (heads[c.pos] === "" || heads[c.pos] === undefined)) {
+      found = c.pos;
+    }
+    if (found !== undefined) ix[c.k] = found;
+  }
+  MAP_CACHE[key] = ix;
+  return ix;
+}
+
+/* 잔액·잔금 수식 */
+function applyResid(row, ix, spec, target) {
+  var at = ix[spec.k], a = ix[spec.a], b = ix[spec.b];
+  if (at === undefined || a === undefined || b === undefined) return;
+  var A = colName(a) + target, B = colName(b) + target;
+  row[at] = spec.guard
+    ? '=if(' + A + '<>"",' + A + "-" + B + ',"")'
+    : "=" + A + "-" + B;
+}
+
+/* 0 → A, 26 → AA */
+function colName(i) {
+  var s = "";
+  i = Number(i) + 1;
+  while (i > 0) {
+    var m = (i - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    i = Math.floor((i - 1) / 26);
+  }
+  return s;
+}
+
+/* 'yyyy-MM-dd' → 시트 날짜 셀에 들어갈 Date (그 시트의 시간대 기준 0시) */
+function toDate(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
+  if (!m) return v;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
 /* ---------------------------------------------------------- 캐시 */
@@ -204,19 +421,19 @@ function tokenTag() {
     return s;
   } catch (ignore) { return "x"; }
 }
-function cacheKey(name, compact) {
-  return "ymops:" + tokenTag() + ":" + name + (compact ? ":c" : ":f");
+function cacheKey(type, compact) {
+  return "ymops6:" + tokenTag() + ":" + type + (compact ? ":c" : ":f");
 }
-function readCached(name, compact) {
+function readCached(type, compact) {
   var cache = scriptCache();
-  var key = cacheKey(name, compact);
+  var key = cacheKey(type, compact);
   if (cache) {
     try {
       var hit = cache.get(key);
       if (hit) return JSON.parse(hit);
     } catch (ignore) { }
   }
-  var got = compact ? readSheetCompact(name) : readSheet(name);
+  var got = compact ? readSheetCompact(type) : readSheet(type);
   if (cache) {
     try {
       var txt = JSON.stringify(got);
@@ -229,52 +446,52 @@ function flushCache() {
   var cache = scriptCache();
   if (!cache) return;
   var keys = [];
-  Object.keys(SHEETS).forEach(function (k) {
-    keys.push(cacheKey(SHEETS[k], true));
-    keys.push(cacheKey(SHEETS[k], false));
+  Object.keys(TYPES).forEach(function (k) {
+    keys.push(cacheKey(k, true));
+    keys.push(cacheKey(k, false));
   });
   try { cache.removeAll(keys); } catch (ignore) { }
 }
 
-function headersOf(sheet) {
-  var last = sheet.getLastColumn();
-  var row = sheet.getRange(1, 1, 1, last).getValues()[0];
-  return row.map(function (h) { return String(h).trim(); });
-}
-
 /* ---------------------------------------------------------- 재고 위치 맞추기 */
 function setStock(body) {
-  var sheet = SpreadsheetApp.getActive().getSheetByName(SHEETS.inventory);
-  if (!sheet) throw new Error("재고관리 시트가 없습니다");
-  var headers = headersOf(sheet);
-  var ix = {};
-  headers.forEach(function (h, i) { ix[h] = i; });
-  if (ix["모델명"] === undefined) throw new Error("모델명 열이 없습니다");
+  var def = TYPES.inventory;
+  var sheet = tabOf(def);
+  if (!sheet) throw new Error("재고 탭이 없습니다: " + def.tab);
+
+  var ix = mapOf(sheet, def);
+  if (ix["모델명"] === undefined) throw new Error("모델 열이 없습니다: " + def.tab);
 
   var data = sheet.getDataRange().getValues();
   var count = 0;
+  var locs = body.locations || {};
   for (var r = 1; r < data.length; r++) {
     var model = String(data[r][ix["모델명"]] || "").trim();
     if (model !== String(body.model || "").trim()) continue;
-    if (body.color && String(data[r][ix["색상"]] || "").trim() !== String(body.color).trim()) continue;
-    if (body.size && ix["사이즈"] !== undefined && String(data[r][ix["사이즈"]] || "").trim() !== String(body.size).trim()) continue;
+    if (body.color && ix["색상"] !== undefined && String(data[r][ix["색상"]] || "").trim() !== String(body.color).trim()) continue;
+    if (body.size && ix["사이즈"] !== undefined && !sameNum(data[r][ix["사이즈"]], body.size)) continue;
 
-    var locs = body.locations || {};
-    Object.keys(locs).forEach(function (loc) {
-      if (ix[loc] === undefined) return;
-      sheet.getRange(r + 1, ix[loc] + 1).setValue(Number(locs[loc]) || 0);
-    });
-    if (ix["총재고"] !== undefined) {
-      var total = 0;
-      ["1층", "복층", "2층조립", "4층박스"].forEach(function (loc) {
-        if (ix[loc] === undefined) return;
-        total += Number(locs[loc] !== undefined ? locs[loc] : data[r][ix[loc]]) || 0;
-      });
-      sheet.getRange(r + 1, ix["총재고"] + 1).setValue(total);
+    var total = 0;
+    for (var i = 0; i < def.sum.parts.length; i++) {
+      var loc = def.sum.parts[i];
+      var at = ix[loc];
+      if (at === undefined) continue;
+      var next = locs[loc] !== undefined ? Number(locs[loc]) || 0 : Number(data[r][at]) || 0;
+      if (locs[loc] !== undefined) sheet.getRange(r + 1, at + 1).setValue(next);
+      total += next;
     }
+    var totAt = ix["총재고"];
+    if (totAt !== undefined) sheet.getRange(r + 1, totAt + 1).setValue(total);
     count++;
   }
   return count;
+}
+
+/* 사이즈 비교 — 380 / '380.0' / '380 ' 을 같은 값으로 본다 */
+function sameNum(a, b) {
+  var x = String(a == null ? "" : a).replace(/[,\s]/g, "").replace(/\.0+$/, "");
+  var y = String(b == null ? "" : b).replace(/[,\s]/g, "").replace(/\.0+$/, "");
+  return x === y;
 }
 
 /* ---------------------------------------------------------- 도구 */
@@ -288,8 +505,11 @@ function normFast(v) {
   /* 2026-01-05 / 2026. 1. 5 / 2026/1/5 → yyyy-MM-dd */
   var m = /^(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/.exec(s);
   if (m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]);
-  /* 2026-01-05T09:00:00… → 날짜만 */
-  var t = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}/.exec(s);
+  /* 26. 6. 8 (시트 표시 서식 'yy. mm. dd') → 2026-06-08 */
+  var y = /^(\d{2})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/.exec(s);
+  if (y) return "20" + y[1] + "-" + pad2(y[2]) + "-" + pad2(y[3]);
+  /* 2026-01-05T09:00:00… / 2026-01-05 09:00:00 → 날짜만 */
+  var t = /^(\d{4}-\d{2}-\d{2})[T\s]\d{1,2}:\d{2}/.exec(s);
   if (t) return t[1];
   return s;
 }
