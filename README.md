@@ -75,7 +75,7 @@
 
 > **잠금** — `ymbike_ops_sync.gs`는 `?token=`(POST는 본문 `token`도 가능)이 맞지 않으면 시트를 읽기 전에 `{"ok":false,"error":"unauthorized"}` 만 돌려줍니다. `TOKEN`이 비었거나 `REPLACE_WITH_SECRET_TOKEN` 자리표시자 그대로면 **모든 요청을 거부**합니다. 토큰이 필요한 이유: 이 저장소는 공개이고, 예전 버전은 `config.js`에 웹 앱 주소가 그대로 올라가 고객 이름·전화번호가 누구나 열람 가능한 상태였습니다.
 
-### 현재 상태 (2026-12-16 · 시트 연동 v13 / 앱 캐시 v22)
+### 현재 상태 (2026-12-16 · 시트 연동 v13 / 앱 캐시 v23)
 
 - 시트 **`유명바이크 업무관리 DB 시험판`**(`1EwW4cT69Lfk64CPeR99_8BqL3QQ5Itqj1CXgKUpv-ls`, 소유 `kkosang12@gmail.com`)에 붙은 Apps Script 프로젝트 **`YMBike OPS 시트연동`**. 배포 주소는 **공개 저장소에 적지 않습니다**(`config.js`의 `sheetApiUrl`은 빈 값). 쓰는 기기에서 설정 화면에 한 번만 붙여넣습니다.
 - 실행 계정 `01026007046a@gmail.com` / 액세스 `모든 사용자`. 이 시트도 그 계정에 **편집자**로 공유돼 있습니다.
@@ -85,7 +85,7 @@
 - **속도(v5, 2026-12-16)** — `action=all&compact=1` 이면 열 이름을 행마다 되풀이하지 않는 `{cols, rows}` 형식으로 돌려주고(응답 701KB→358KB, gzip 76KB), `getDisplayValues()` 로 읽어 셀마다 Date 변환(`Utilities.formatDate`)을 하지 않습니다. 시트별로 15초 CacheService 캐시를 두고 쓰기(`doPost`)·`onEdit` 때 즉시 비웁니다. `compact` 없이 부르면 예전 형식 그대로라 옛 앱도 동작합니다.
 - 앱은 **`지금 동기화` 한 번에 받기 1회**만 합니다(올릴 기록이 있으면 올리기 → 받기 1회). 예전에는 받기·올리기·받기 3회였습니다. 실측: 같은 서버에서 7.7~14.5초 → 약 2초(compact·gzip).
 - `doPost` 는 `type` 을 `repair|sale|sales|task|tasks` 모두 받습니다(앱은 단수형으로 보냄). 주소의 `?token=` 이나 본문 `token` 중 하나만 맞으면 통과합니다. 재고 조정은 `action:"stock"`으로 모델·색상·사이즈·위치별 현재 수량(`1층/복층/2층조립/4층박스`)을 보내면 `setStock`이 해당 행과 `총재고`를 고칩니다.
-- **v13 (2026-12-16, 앱 v22)** — `정비동의서` 탭을 `consent`(읽기 전용)로 추가. `action=all`·`action=tab&tab=consent`에 전체 832행, `action=recent`에 최근 30행, `action=boot`에도 최근 30행(약 4~6KB)만 넣어 앱 시작 속도를 유지하면서 방금 QR 접수된 동의서를 정비접수·판매등록 폼 위에 바로 보여 줍니다. 전화번호 앞 0을 보존하려고 이 탭은 숫자 변환 없이 글자 그대로(`text:true`) 읽고, 쓰기(`add`/`update`)는 `read_only`로 거부합니다. 공개 `data.js`에는 동의서 고객정보를 넣지 않습니다.
+- **v13 (2026-12-16, 앱 v23)** — `정비동의서` 탭을 `consent`(읽기 전용)로 추가. `action=all`·`action=tab&tab=consent`에 전체 832행, `action=recent`에 최근 30행, `action=boot`에도 최근 30행(약 4~6KB)만 넣어 앱 시작 속도를 유지하면서 방금 QR 접수된 동의서를 정비접수·판매등록 폼 위에 바로 보여 줍니다. 전화번호 앞 0을 보존하려고 이 탭은 숫자 변환 없이 글자 그대로(`text:true`) 읽고, 쓰기(`add`/`update`)는 `read_only`로 거부합니다. 공개 `data.js`에는 동의서 고객정보를 넣지 않습니다.
 - 코드를 고칠 때는 이 저장소의 `ymbike_ops_sync.gs` 를 고친 뒤, Apps Script 편집기에 다시 붙여넣고 **배포 관리 → 수정 → 새 버전** 으로 올려야 라이브에 반영됩니다. 편집기에 붙여넣을 때 `TOKEN` 값은 편집기에서만 채웁니다.
 
 ## 파일 구성

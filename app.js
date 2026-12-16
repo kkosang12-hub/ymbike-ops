@@ -767,7 +767,7 @@
     var m = String((r && r.비고) || "").trim();
     if (m) {
       var p = K.parseStamp(m);
-      if (!(p && !p.time)) out.push(m);
+      if (!(p && (!p.time || p.timeFull === "00:00:00"))) out.push(m);
     }
     ["참고1", "참고2", "참고3", "참고4", "참고5"].forEach(function (k) {
       var v = String((r && r[k]) || "").trim();
@@ -958,11 +958,13 @@
     if (UI.tab === "consent") refreshConsentList();
     pullConsentTab(conn, true).then(function () {
       consentBusy = false;
+      if (btn) btn.disabled = false;
       paintConsentWidgets();
       if (UI.tab === "consent") refreshConsentList();
       toast("동의서 최신 내용을 불러왔습니다 · " + K.comma((BASE.consent || []).length) + "건");
     }).catch(function (err) {
       consentBusy = false;
+      if (btn) btn.disabled = false;
       paintConsentWidgets();
       if (UI.tab === "consent") refreshConsentList();
       toast("동의서 새로고침 실패 · " + (err && err.message ? err.message : "연결을 확인하세요"), true);
