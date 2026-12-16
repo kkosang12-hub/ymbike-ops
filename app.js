@@ -2228,11 +2228,20 @@
       "</form>";
   }
 
+  /* 내역 화면 제목 줄 오른쪽 — 새 접수·등록 화면으로 바로 가는 버튼 */
+  function newEntryBtn(kind, label) {
+    return '<a class="btn-add" href="#/' + kind + '" data-nav="' + kind + '">' +
+      '<span class="plus" aria-hidden="true">+</span>' + h(label) + "</a>";
+  }
+
   /* 정비 내역 — 접수 화면과 분리한 전체 기록 */
   function viewRepairList() {
     return '<div class="view-head">' +
         '<a class="back-link" href="#/repair" data-nav="repair">← 정비 접수</a>' +
-        "<h1>정비 내역</h1><p>전체 정비 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
+        '<div class="list-view-row">' +
+          '<div class="list-view-txt"><h1>정비 내역</h1><p>전체 정비 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>' +
+          newEntryBtn("repair", "신규 정비접수") +
+        "</div></div>" +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="repairCount"></span></h2></div>' +
           rangePills("repair", pendRepairCount()) +
@@ -2255,7 +2264,7 @@
         "</div>" +
         '<div id="repairList" class="rows"></div>' +
       "</section>" +
-      '<div class="page-foot"><a class="btn lime block" href="#/repair" data-nav="repair">새 정비 접수</a></div>';
+      '<div class="page-foot"><a class="btn lime block" href="#/repair" data-nav="repair">+ 신규 정비접수</a></div>';
   }
 
   function repairRow(r) {
@@ -2582,7 +2591,10 @@
   function viewSaleList() {
     return '<div class="view-head">' +
         '<a class="back-link" href="#/sale" data-nav="sale">← 판매 등록</a>' +
-        "<h1>판매 내역</h1><p>전체 판매 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
+        '<div class="list-view-row">' +
+          '<div class="list-view-txt"><h1>판매 내역</h1><p>전체 판매 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>' +
+          newEntryBtn("sale", "신규 판매등록") +
+        "</div></div>" +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="saleCount"></span></h2></div>' +
           rangePills("sale", pendSaleCount()) +
@@ -2603,7 +2615,7 @@
         "</div>" +
         '<div id="saleList" class="rows"></div>' +
       "</section>" +
-      '<div class="page-foot"><a class="btn lime block" href="#/sale" data-nav="sale">새 판매 등록</a></div>';
+      '<div class="page-foot"><a class="btn lime block" href="#/sale" data-nav="sale">+ 신규 판매등록</a></div>';
   }
 
   function saleRow(r) {

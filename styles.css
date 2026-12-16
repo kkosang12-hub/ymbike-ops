@@ -233,6 +233,30 @@ h1, h2, h3, p { margin: 0; }
 .back-link:hover { color: var(--lime); }
 .page-foot { margin-top: 14px; }
 
+/* 내역 화면 제목 줄 + 오른쪽 신규 접수 버튼 */
+.list-view-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.list-view-txt { min-width: 0; }
+.btn-add {
+  flex: none; display: inline-flex; align-items: center; gap: 7px;
+  height: 40px; padding: 0 15px 0 9px; border-radius: 13px;
+  background: linear-gradient(160deg, var(--lime), var(--lime-2));
+  color: var(--lime-ink);
+  font-size: 0.8125rem; font-weight: 800; letter-spacing: -0.3px;
+  box-shadow: 0 12px 24px -18px rgba(101, 163, 13, 0.95);
+  white-space: nowrap;
+}
+.btn-add .plus {
+  width: 22px; height: 22px; border-radius: 8px; flex: none;
+  display: grid; place-items: center; padding-bottom: 1px;
+  background: rgba(255, 255, 255, 0.34);
+  font-size: 0.9375rem; font-weight: 800; line-height: 1;
+}
+.btn-add:active { transform: translateY(1px); }
+@media (max-width: 380px) {
+  .btn-add { height: 38px; padding: 0 12px 0 8px; font-size: 0.78125rem; }
+  .list-view-row .list-view-txt p { display: none; }
+}
+
 /* 내역·업무 */
 .hub-chart { margin-bottom: 12px; }
 .link-list { overflow: hidden; }

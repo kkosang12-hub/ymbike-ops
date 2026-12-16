@@ -370,8 +370,8 @@ check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops13", 'var CACHE_VER = "ymops13";' in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v32", 'var VERSION = "ymbike-ops-v32";' in SW, True)
-check("index.html 자산 v32", "?v=30" not in IDX and "app.js?v=32" in IDX and "core.js?v=32" in IDX and "styles.css?v=32" in IDX, True)
+check("sw.js 캐시 v33", 'var VERSION = "ymbike-ops-v33";' in SW, True)
+check("index.html 자산 v33", "?v=32" not in IDX and "app.js?v=33" in IDX and "core.js?v=33" in IDX and "styles.css?v=33" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -501,6 +501,19 @@ check("app.js 통합조회 필터·정렬·최신화·새접수", all(x in APP f
 check("app.js 통합조회 필터 5종", all(x in APP for x in ['["unpaid", "미수금"]', '["repair", "정비"]', '["sale", "판매"]', '["consent", "동의서"]']), True)
 check("app.js 통합조회 정렬 4종", all(x in APP for x in ['["recent", "최근 방문순"]', '["total", "총 거래액순"]', '["unpaid", "미수금순"]', '["count", "건수순"]']), True)
 check("app.js 행 밀림 감지 후 전체 동기화", "misaligned" in APP and "mergeAligned" in APP and "sheet.insertRowAfter" not in APP, True)
+
+print()
+print("7) v33: 정비·판매 내역 제목 줄에 신규 접수·등록 버튼")
+check("신규 버튼 주소", "href=\"#/' + kind" in APP and "data-nav=\"' + kind" in APP, True)
+check("신규 버튼은 새 화면(접수·등록)으로 간다", 'newEntryBtn("repair", "신규 정비접수")' in APP and 'newEntryBtn("sale", "신규 판매등록")' in APP, True)
+check("버튼 이름: 신규 정비접수", '신규 정비접수' in APP, True)
+check("버튼 이름: 신규 판매등록", '신규 판매등록' in APP, True)
+check("버튼 앞 + 표시", '<span class="plus" aria-hidden="true">+</span>' in APP, True)
+check("두 내역 화면 모두 제목 줄 버튼", APP.count('class="list-view-row"') == 2, True)
+check("버튼은 newEntryBtn 하나로 만든다", APP.count('newEntryBtn("repair", "신규 정비접수")') == 1 and APP.count('newEntryBtn("sale", "신규 판매등록")') == 1, True)
+check("내역 아래쪽 같은 이름 버튼 유지", APP.count('+ 신규 정비접수</a>') == 1 and APP.count('+ 신규 판매등록</a>') == 1, True)
+check("스타일: 신규 버튼", all(c in CSS for c in ['.list-view-row', '.list-view-txt', '.btn-add', '.btn-add .plus']), True)
+check("스타일: 좁은 화면 처리", '@media (max-width: 380px)' in CSS and '.list-view-row .list-view-txt p { display: none; }' in CSS, True)
 
 print()
 if fails:
