@@ -73,6 +73,7 @@ svg path[fill] { fill: currentColor; stroke: none; }
   background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
+  box-shadow: 0 10px 30px -26px rgba(15, 23, 42, 0.45);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mark {
@@ -165,6 +166,7 @@ h1, h2, h3, p { margin: 0; }
     linear-gradient(160deg, #ffffff 0%, #f1f5f9 100%);
   border: 1px solid var(--line-2);
 }
+.hero { box-shadow: 0 16px 40px -34px rgba(15, 23, 42, 0.5); }
 .hero h1 { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.4px; }
 .hero .hero-sub { font-size: 0.78125rem; color: var(--ink-2); margin-top: 5px; }
 .hero .hero-sub b { color: var(--lime); font-weight: 700; }
@@ -285,6 +287,7 @@ h1, h2, h3, p { margin: 0; }
   border: 1px dashed var(--line-2); background: var(--bg-2);
 }
 .tag-box.has { border-style: solid; background: var(--panel); }
+.tag-box:not(.has) { border-color: transparent; background: transparent; min-height: 0; padding: 2px 2px 6px; }
 .tag-empty { font-size: 0.78125rem; color: var(--muted); line-height: 1.9; }
 .tag {
   display: inline-flex; align-items: center; gap: 4px;
