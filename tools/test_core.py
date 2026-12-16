@@ -195,6 +195,8 @@ check("부품 합계", js("K.partsTotal(PP,['튜브','타이어','기타'])"), 6
 check("빈 부품 합계", js("K.partsTotal(PP,[])"), 0)
 check("단가 0인 부품", js("K.partsTotal({'튜브':0},['튜브'])"), 0)
 check("기본 단가에 튜브·타이어 있음", js("K.partPrice(YMBIKE_OPS_CONFIG.partPrices,'튜브')>0 && K.partPrice(YMBIKE_OPS_CONFIG.partPrices,'타이어')>0"), True)
+check("기본 단가: 타이어 20,000원", js("YMBIKE_OPS_CONFIG.partPrices['타이어']"), 20000)
+check("기본 단가: 튜브 15,000원", js("YMBIKE_OPS_CONFIG.partPrices['튜브']"), 15000)
 check("기본 단가 개수", js("Object.keys(YMBIKE_OPS_CONFIG.partPrices).length>=8"), True)
 
 # --- 태그에 직접 적은 금액 읽기 (parsePartTagPrice)
