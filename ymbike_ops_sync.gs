@@ -105,10 +105,7 @@ function readSheet(name) {
     var o = {};
     for (var c = 0; c < keys.length; c++) {
       if (!keys[c]) continue;
-      var v = r[c];
-      if (v instanceof Date) v = iso(v);
-      else if (typeof v === "number") v = v;
-      else v = v == null ? "" : String(v).trim();
+      var v = normValue(r[c]);
       if (v !== "" && v !== 0) empty = false;
       o[keys[c]] = v;
     }
@@ -159,6 +156,25 @@ function setStock(body) {
 }
 
 /* ---------------------------------------------------------- 도구 */
+/* 셀 값을 앱이 쓰는 형식으로 (날짜 → yyyy-MM-dd, 숫자 → 숫자, 그 외 → 문자열) */
+function normValue(v) {
+  if (v === null || v === undefined || v === "") return "";
+  if (isDate(v)) return iso(v);
+  if (typeof v === "number") return v;
+  var s = String(v).trim();
+  /* 날짜 셀인데 Date 로 넘어오지 않은 경우(문자열화된 날짜)도 yyyy-MM-dd 로 맞춰 준다 */
+  if (/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{4}/.test(s) || /^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) return iso(d);
+  }
+  return s;
+}
+
+function isDate(v) {
+  if (Object.prototype.toString.call(v) === "[object Date]") return true;
+  return !!v && typeof v.getTime === "function" && !isNaN(v.getTime());
+}
+
 function iso(d) {
   return Utilities.formatDate(d, Session.getScriptTimeZone() || "Asia/Seoul", "yyyy-MM-dd");
 }
