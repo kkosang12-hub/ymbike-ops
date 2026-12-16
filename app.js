@@ -48,7 +48,7 @@
   };
 
   function loadData() {
-    var base = { repairs: [], sales: [], tasks: [], stock: {}, status: {}, done: {} };
+    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {} };
     try {
       var raw = localStorage.getItem(DKEY);
       if (raw) {
@@ -57,6 +57,7 @@
         base.sales = o.sales || [];
         base.tasks = o.tasks || [];
         base.stock = o.stock || {};
+        base.stockPending = o.stockPending || {};
         base.status = o.status || {};
         base.done = o.done || {};
       }
@@ -742,7 +743,7 @@
     UI.lastMoney = null;
     setCnt("repair", repairs().length);
     updateSync();
-    toast("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
+    autoPushPending("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
   }
 
   /* ---------------------------------------------------------- 8. 화면: 판매 */
@@ -989,6 +990,7 @@
         if (delta === 0) delete S.stock[target.__key][loc];
         else S.stock[target.__key][loc] = delta;
         if (!Object.keys(S.stock[target.__key]).length) delete S.stock[target.__key];
+        markStockPending(target.__key);
         note = "재고 -1 (" + loc + ")";
       } else {
         toast("해당 모델 재고가 없어 차감하지 않았습니다", true);
@@ -1004,7 +1006,7 @@
     paintSaleStock("");
     setCnt("sale", salesAll().length);
     updateSync();
-    toast("판매 저장 · " + K.won(rec.결제총액) + (rec.잔금 ? " (잔금 " + K.won(rec.잔금) + ")" : "") + (note ? " · " + note : ""));
+    autoPushPending("판매 저장 · " + K.won(rec.결제총액) + (rec.잔금 ? " (잔금 " + K.won(rec.잔금) + ")" : "") + (note ? " · " + note : ""));
   }
 
   /* ---------------------------------------------------------- 9. 화면: 재고 */
@@ -1138,6 +1140,7 @@
     if (delta === 0) delete S.stock[key][loc];
     else S.stock[key][loc] = delta;
     if (!Object.keys(S.stock[key]).length) delete S.stock[key];
+    markStockPending(key);
     saveData();
     var node = document.querySelector('[data-row="' + key + '"]');
     if (node) {
@@ -1147,6 +1150,7 @@
     }
     refreshStockSummary();
     updateSync();
+    autoPushPending("재고 조정 · " + (row.모델명 || "상품") + (row.색상 ? " " + row.색상 : "") + " " + loc + " " + (d > 0 ? "+1" : "−1") + " → " + next + "대");
   }
 
   /* ---------------------------------------------------------- 10. 화면: 주기업무 */
@@ -1263,7 +1267,7 @@
       el("t_due").value = K.today();
       refreshTaskList();
       updateSync();
-      toast("업무 추가 · " + title.slice(0, 18));
+      autoPushPending("업무 추가 · " + title.slice(0, 18));
     });
     refreshTaskList();
   }
@@ -1493,7 +1497,13 @@
     S.repairs.forEach(function (r) { if (!r.synced) n++; });
     S.sales.forEach(function (r) { if (!r.synced) n++; });
     S.tasks.forEach(function (r) { if (!r.synced) n++; });
+    if (S.stockPending) Object.keys(S.stockPending).forEach(function (k) { n++; });
     return n;
+  }
+  /* 재고 조정을 '아직 시트에 안 올라간 것'으로 표시한다 (값은 조정할 때마다 +1 씩 올라가는 횟수) */
+  function markStockPending(key) {
+    if (!S.stockPending) S.stockPending = {};
+    S.stockPending[key] = (Number(S.stockPending[key]) || 0) + 1;
   }
   function syncText() {
     var conn = sheetConn();
@@ -1553,8 +1563,10 @@
         });
     };
     pull()
+      .then(function () { return pushChain; }) /* 진행 중인 자동 전송이 끝난 뒤에 올린다 */
       .then(function () { return pushLocal(conn); })
-      .then(function (n) {
+      .then(function (res) {
+        var n = (res && res.ok) || 0;
         return pull().then(function () {
           var dropped = dropSynced();
           SET.lastSync = new Date().toTimeString().slice(0, 5);
@@ -1589,27 +1601,92 @@
     return n;
   }
 
+  /* 재고 행 하나의 현재 위치별 수량을 통째로 보낸다 (ymbike_ops_sync.gs 의 action:"stock" 형식) */
+  function stockBody(row, key, token) {
+    var s = K.stockOf(row, S.stock[key]);
+    var locs = {};
+    LOCS.forEach(function (l) { locs[l] = s[l]; });
+    var body = { action: "stock", model: row.모델명 || "", locations: locs, token: token || "" };
+    if (row.색상) body.color = row.색상;
+    if (row.사이즈) body.size = row.사이즈;
+    return body;
+  }
+
+  /* 대기 중인 기록(정비·판매·업무 + 재고 조정)을 시트에 차례로 올린다. 결과 { total, ok, failed } */
   function pushLocal(conn) {
     var pend = [];
     S.repairs.forEach(function (r) { if (!r.synced) pend.push({ type: "repair", record: r }); });
     S.sales.forEach(function (r) { if (!r.synced) pend.push({ type: "sale", record: r }); });
     S.tasks.forEach(function (r) { if (!r.synced) pend.push({ type: "task", record: r }); });
+    if (S.stockPending) {
+      Object.keys(S.stockPending).forEach(function (key) {
+        var row = BASE.inventory.filter(function (r) { return r.__key === key; })[0];
+        if (!row) { delete S.stockPending[key]; return; }
+        pend.push({ stock: true, key: key, rev: S.stockPending[key], row: row });
+      });
+    }
     var postUrl = withToken(conn.url, conn.token); /* 주소에도, 본문에도 토큰을 넣어 둔다 */
-    var i = 0;
+    var i = 0, ok = 0, failed = 0;
     function step() {
-      if (i >= pend.length) return Promise.resolve(pend.length);
+      if (i >= pend.length) return Promise.resolve({ total: pend.length, ok: ok, failed: failed });
       var p = pend[i++];
+      var body = p.stock
+        ? stockBody(p.row, p.key, conn.token)
+        : { action: "add", type: p.type, record: p.record, token: conn.token || "" };
       return fetch(postUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "add", type: p.type, record: p.record, token: conn.token || "" })
+        body: JSON.stringify(body)
       }).then(function (res) { return res.json(); }).then(function (j) {
-        if (j && j.ok !== false) p.record.synced = true;
+        var good = !!(j && j.ok !== false);
+        if (p.stock && good && j.updated !== undefined && Number(j.updated) <= 0) good = false; /* 시트에서 해당 재고 행을 못 찾음 */
+        if (good) {
+          ok++;
+          if (p.stock) {
+            /* 보내는 사이에 또 조정됐으면(rev 가 바뀌면) 대기 상태를 남겨 두고 다음 차례에 다시 보낸다 */
+            if (S.stockPending && S.stockPending[p.key] === p.rev) delete S.stockPending[p.key];
+          } else {
+            p.record.synced = true;
+          }
+        } else {
+          failed++;
+        }
         saveData();
         return step();
-      }).catch(function () { return step(); });
+      }).catch(function () { failed++; return step(); });
     }
     return step();
+  }
+
+  /* 저장 직후 자동 전송 — 시트 연결(주소+토큰)이 있을 때만. 실패하면 synced:false 로 남아 다음 기회에 다시 간다 */
+  var pushChain = Promise.resolve();
+  function autoPushPending(baseMsg) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) { updateSync(); toast(baseMsg); return; }
+    if (navigator.onLine === false) {
+      updateSync();
+      toast(baseMsg + " · 오프라인 대기", true);
+      return;
+    }
+    pushChain = pushChain.then(function () {
+      if (!pendingCount()) { updateSync(); toast(baseMsg + " · 시트 반영 완료"); return null; }
+      updateSync();
+      return pushLocal(conn).then(function (res) {
+        if (res && res.ok > 0) {
+          SET.lastSync = new Date().toTimeString().slice(0, 5);
+          saveSettings();
+          var st = el("setSyncState");
+          if (st) st.textContent = syncText();
+        }
+        updateSync();
+        if (res && res.ok > 0 && !res.failed) toast(baseMsg + " · 시트 반영 완료");
+        else if (res && res.ok > 0) toast(baseMsg + " · 시트 반영 완료 (대기 " + res.failed + "건)", true);
+        else toast(baseMsg + " · 오프라인 대기", true);
+      });
+    }).catch(function () {
+      updateSync();
+      toast(baseMsg + " · 오프라인 대기", true);
+    });
   }
 
   /* ---------------------------------------------------------- 15. 내보내기 */
@@ -1826,7 +1903,7 @@
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
       if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;
-      S = { repairs: [], sales: [], tasks: [], stock: {}, status: {}, done: {} };
+      S = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {} };
       saveData();
       closeSheet();
       render();
@@ -1890,6 +1967,8 @@
   UI.tab = parseHash();
   render();
   if (SET.lock && SET.pin) showLock();
+  /* 연결돼 있고 보낼 기록이 남아 있으면(예: 오프라인에서 저장한 것) 앱을 열 때 자동으로 올린다 */
+  if (sheetConn().url && sheetConn().token && pendingCount() > 0) autoPushPending("대기 기록 전송");
 
   /* 서비스워커 */
   if ("serviceWorker" in navigator) {
