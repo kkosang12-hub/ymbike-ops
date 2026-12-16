@@ -44,6 +44,8 @@
  *         doPost·onEdit 때 모든 조각 키를 지운다. CACHE_SEC = 180초.
  *   · v7: 표의 실제 마지막 행(findTableLastRow)만 읽어 아래쪽 빈 서식/수식 줄을 스캔하지 않는다.
  *   · v7: action=recent 는 마지막 N행만 읽어 빠르게 돌려준다(캐시도 같은 방식으로 조각 저장).
+ *   · v18: 정비 접수 저장(doPost add repair) 때 '정비진행관리'의 '타임스탬프' 열에
+ *          현재 시각(Asia/Seoul)을 자동 기록한다. 읽을 때도 날짜만으로 자르지 않고 시각까지 둔다.
  * ============================================================
  */
 
@@ -61,7 +63,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops12";
+var CACHE_VER = "ymops13";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -115,14 +117,21 @@ var TYPES = {
       { k: "결제예정총액", h: ["결제예정총액"] },
       { k: "선금", h: ["선금"] },
       { k: "잔액", h: ["잔액"] },
-      { k: "비고", h: ["비고"] }
+      { k: "비고", h: ["비고"] },
+      { k: "타임스탬프", h: ["타임스탬프", "접수타임스탬프"] }
     ],
     date: ["접수일", "완료예정일"],
     need: [],
     scanSkip: ["완료일시"],
     bounds: ["작업진행사항", "수입사", "모델명", "접수내용", "정비부품", "견적", "고객명", "전화번호", "결제예정총액", "선금", "비고"],
     keyCols: ["모델명", "접수내용"],
-    resid: { k: "잔액", a: "결제예정총액", b: "선금", guard: false }
+    resid: { k: "잔액", a: "결제예정총액", b: "선금", guard: false },
+    /* 시각까지 그대로 보존할 열 — normFast 의 날짜 변환으로 시각을 자르지 않는다 */
+    time: ["타임스탬프"],
+    /* 새 기록(doPost add)을 저장할 때 현재 시각을 자동으로 찍는 열 */
+    stamp: "타임스탬프",
+    /* 최신순 정렬 탭 — 새 기록은 머리글 바로 아래(2행)에 넣는다 */
+    topAdd: true
   },
 
   sales: {
@@ -148,7 +157,9 @@ var TYPES = {
     scanSkip: ["완료일시", "잔금"],
     bounds: ["내용", "모델명", "진행메모", "고객명", "전화번호", "결제총액", "입금액", "비고"],
     keyCols: ["모델명", "내용"],
-    resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }
+    resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true },
+    /* 최신순 정렬 탭 — 새 기록은 머리글 바로 아래(2행)에 넣는다 */
+    topAdd: true
   },
 
   inventory: {
@@ -416,7 +427,28 @@ function doPost(e) {
       row[at] = v;
     }
 
-    var target = nextRow(sheet, ix, def);
+    /* v18: 정비 접수(add)를 저장할 때 현재 시각을 '타임스탬프' 열에 자동으로 찍는다.
+       시트 표시 형식은 '실제 완료 일시'와 같은 yyyy-mm-dd hh:mm:ss (Asia/Seoul). */
+    if (def.stamp) {
+      var stampAt = ix[def.stamp];
+      if (stampAt !== undefined) row[stampAt] = new Date();
+    }
+
+    /* 최신순 정렬 탭(정비·판매)은 머리글 바로 아래 2행에 끼워 넣고,
+       나머지(업무)는 표의 마지막 기록 줄 다음에 붙인다. */
+    var target;
+    if (def.topAdd) {
+      sheet.insertRowAfter(1);
+      target = 2;
+      /* 새 2행은 머리글(1행) 서식을 물려받아 날짜 서식이 어긋난다(접수일이 "12. 16" 으로 보임).
+         바로 아래 기존 맨 위 행(3행)의 서식을 복사해 날짜·금액·타임스탬프 표시를 같게 맞춘다. */
+      try {
+        var fmtCols = Math.max(sheet.getLastColumn(), 1);
+        sheet.getRange(3, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, 2, 2);
+      } catch (ignoreFmt) { }
+    } else {
+      target = nextRow(sheet, ix, def);
+    }
     /* 잔액·잔금은 사장님이 시트에서 금액을 고쳐도 맞게 수식으로 넣는다 */
     if (def.resid) applyResid(row, ix, def.resid, target);
     /* 그 줄에 이미 들어 있는 사장님 수식(완료 일시 미러·잔금 계산)은 지우지 않고 그대로 둔다 */
@@ -601,7 +633,7 @@ function readCompact(type, maxRows) {
 
     var row = [], blank = true;
     for (var k2 = 0; k2 < cols.length; k2++) {
-      var v = cellVal(def, src2, take[k2]);
+      var v = cellVal(def, src2, take[k2], cols[k2]);
       if (v !== "" && v !== 0) blank = false;
       row.push(v);
     }
@@ -617,6 +649,35 @@ function readCompact(type, maxRows) {
     rows.push(row);
   }
   return { cols: colsOut, rows: rows };
+}
+
+/* 맨 위(머리글 바로 아래 2행부터) maxRows개 기록 — 최신순으로 정렬된 정비·판매 탭용.
+   표 아래쪽을 뒤지지 않고 위에서부터 읽어 빠르다. */
+function readTopCompact(type, maxRows) {
+  var def = TYPES[type];
+  var empty = { cols: [], rows: [] };
+  if (!def) return empty;
+  var sheet = tabOf(def);
+  if (!sheet) return empty;
+  var ix = mapOf(sheet, def);
+  var cols = [], take = [];
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    cols.push(k);
+    take.push(ix[k]);
+  }
+  var colsOut = cols.concat(["_row"]);
+  var width = 0;
+  for (var t = 0; t < take.length; t++) {
+    if (take[t] !== undefined && take[t] + 1 > width) width = take[t] + 1;
+  }
+  var lastRow = sheet.getLastRow();
+  if (!width || lastRow < 2) return { cols: colsOut, rows: [] };
+  var want = Math.max(1, Number(maxRows) || 50);
+  /* 빈 줄(서식만 있는 줄)을 건너뛰어도 want 개를 채우도록 여유 있게 읽는다 */
+  var span = Math.min(lastRow - 1, want + 15);
+  var values = sheet.getRange(2, 1, span, width).getDisplayValues();
+  return buildCompactRows(values, 2, def, ix, cols, take, want);
 }
 
 function readSheetCompact(type) {
@@ -666,12 +727,13 @@ function readTailCompact(type, maxRows) {
 }
 
 /* start 행부터 읽어 온 표시값 배열을 압축 행들로 만든다 */
-function buildCompactRows(values, start, def, ix, cols, take) {
+function buildCompactRows(values, start, def, ix, cols, take, limit) {
   var colsOut = cols.concat(["_row"]);
   var needAt = (def.need || []).map(function (k) { return ix[k]; });
   var boundAt = boundsCols(ix, def);
   var rows = [];
   for (var r = 0; r < values.length; r++) {
+    if (limit > 0 && rows.length >= limit) break;
     var src = values[r];
     var skip = false;
     for (var n = 0; n < needAt.length; n++) {
@@ -686,7 +748,7 @@ function buildCompactRows(values, start, def, ix, cols, take) {
     if (!content) continue;
     var row = [], blank = true;
     for (var k = 0; k < cols.length; k++) {
-      var v = cellVal(def, src, take[k]);
+      var v = cellVal(def, src, take[k], cols[k]);
       if (v !== "" && v !== 0) blank = false;
       row.push(v);
     }
@@ -977,8 +1039,8 @@ function getAllCompact(fresh) {
   /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
      (시트에서 행을 지운 뒤 onEdit 이 안 돌아도 full 동기화 한 번이면 boot/recent 도 최신) */
   cachePutJSON(cache, cacheBase("fast"), {
-    repair: sliceTail(data.repair, RECENT_REPAIR),
-    sales: sliceTail(data.sales, RECENT_SALES),
+    repair: sliceHead(data.repair, RECENT_REPAIR),
+    sales: sliceHead(data.sales, RECENT_SALES),
     tasks: data.tasks,
     consent: sliceTail(data.consent, RECENT_CONSENT)
   });
@@ -995,14 +1057,12 @@ function getFastCompact(fresh) {
     if (hit) return hit;
   }
   var data = {
-    repair: readTailCompact("repair", RECENT_REPAIR + 10),
-    sales: readTailCompact("sales", RECENT_SALES + 10),
+    /* 정비·판매는 최신이 맨 위(2행) — 위에서부터 읽는다. 업무·동의서는 아래에 쌓이므로 그대로 꼬리에서 */
+    repair: readTopCompact("repair", RECENT_REPAIR),
+    sales: readTopCompact("sales", RECENT_SALES),
     tasks: readSheetCompact("tasks"),
     consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT)
   };
-  /* 읽어 온 최근 행을 최종 개수로 자른다 (빈 서식 줄이 섞였을 때를 대비해 +10 여유) */
-  data.repair = sliceTail(data.repair, RECENT_REPAIR);
-  data.sales = sliceTail(data.sales, RECENT_SALES);
   cachePutJSON(cache, base, data);
   return data;
 }
@@ -1010,11 +1070,15 @@ function sliceTail(got, n) {
   if (!got || !got.rows || got.rows.length <= n) return got;
   return { cols: got.cols, rows: got.rows.slice(got.rows.length - n) };
 }
+function sliceHead(got, n) {
+  if (!got || !got.rows || got.rows.length <= n) return got;
+  return { cols: got.cols, rows: got.rows.slice(0, n) };
+}
 function getBootCompact(fresh) {
   var fast = getFastCompact(fresh);
   return {
-    repair: sliceTail(fast.repair, BOOT_REPAIR),
-    sales: sliceTail(fast.sales, BOOT_SALES),
+    repair: sliceHead(fast.repair, BOOT_REPAIR),
+    sales: sliceHead(fast.sales, BOOT_SALES),
     /* 최근 업무 30건 — 진행 중인 업무가 표 아래쪽에 있어 꼬리 30건이면 충분하다 */
     tasks: sliceTail(fast.tasks, BOOT_TASKS),
     /* 최근 동의서 25건만 — 앱 시작 속도를 지키면서 방금 QR 접수된 동의서를 바로 보여 준다 */
@@ -1079,10 +1143,12 @@ function sameNum(a, b) {
 /* ---------------------------------------------------------- 도구 */
 /* 셀 값 하나를 앱이 쓰는 형식으로. def.text 탭(정비동의서 등)은 숫자 변환 없이 글자 그대로 둔다
    (전화번호 010… 의 앞 0 이 사라지지 않게). */
-function cellVal(def, src, at) {
+function cellVal(def, src, at, key) {
   if (at === undefined) return "";
   var raw = src[at];
   if (def && def.text) return raw == null ? "" : String(raw).trim();
+  /* 타임스탬프처럼 시각까지 있어야 하는 열은 normFast 가 날짜만 남기지 않도록 그대로 둔다 */
+  if (def && def.time && key && def.time.indexOf(key) >= 0) return raw == null ? "" : String(raw).trim();
   return normFast(raw);
 }
 
@@ -1111,7 +1177,7 @@ function pad2(v) {
 }
 
 function iso(d) {
-  return Utilities.formatDate(d, Session.getScriptTimeZone() || "Asia/Seoul", "yyyy-MM-dd");
+  return Utilities.formatDate(d, "Asia/Seoul", "yyyy-MM-dd");
 }
 
 function out(obj) {

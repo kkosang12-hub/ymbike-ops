@@ -181,13 +181,37 @@
   function cmpText(a, b) {
     return String(a == null ? "" : a).localeCompare(String(b == null ? "" : b), "ko");
   }
+  /* 기록 하나의 시각값(ms) — 앱에서 방금 저장한 기록은 _ts, 시트의 타임스탬프는 글자로 들어온다 */
+  function stampMs(o) {
+    if (!o) return 0;
+    if (o._ts) return Number(o._ts) || 0;
+    var p = parseStamp(o.타임스탬프);
+    return p ? p.ts : 0;
+  }
+  /* 최신순 비교 — 날짜 내림차순 → 타임스탬프 내림차순 → 시트 맨 위 행(_row 가 작을수록 최근).
+     시트는 최신순 정렬이라 새 기록일수록 _row 가 작다(2행). 이 기기에서 방금 저장한 기록(_row 없음)이 맨 앞. */
+  function newestCompare(dateA, recA, dateB, recB) {
+    var da = normDate(dateA), db = normDate(dateB);
+    if (da !== db) return db.localeCompare(da);
+    var sa = stampMs(recA), sb = stampMs(recB);
+    if (sa !== sb) return sb - sa;
+    var ra = rowOf(recA), rb = rowOf(recB);
+    if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+    if (ra === null && rb !== null) return -1;
+    if (rb === null && ra !== null) return 1;
+    return 0;
+  }
   function sortList(list, key, f) {
     f = f || {};
     var arr = list.slice();
     var d = function (o) { return normDate(o[f.date]); };
     switch (key) {
       case "old":
-        arr.sort(function (a, b) { return d(a).localeCompare(d(b)) || (a._ts || 0) - (b._ts || 0); });
+        arr.sort(function (a, b) {
+          var c = d(a).localeCompare(d(b));
+          if (c) return c;
+          return stampMs(a) - stampMs(b) || (rowOf(b) || 0) - (rowOf(a) || 0);
+        });
         break;
       case "amount":
         arr.sort(function (a, b) { return num(b[f.money]) - num(a[f.money]) || d(b).localeCompare(d(a)); });
@@ -203,7 +227,7 @@
         break;
       case "new":
       default:
-        arr.sort(function (a, b) { return d(b).localeCompare(d(a)) || (b._ts || 0) - (a._ts || 0); });
+        arr.sort(function (a, b) { return newestCompare(a[f.date], a, b[f.date], b); });
     }
     return arr;
   }
@@ -401,6 +425,7 @@
       if (s === "부품대기") return "4.정비대기";
       if (s === "출고대기") return "6.통보/출고대기";
       if (s === "출고완료") return "7.출고/인수완료";
+      if (s === "취소") return "9.취소";
       return s;
     }
     if (type === "sale") {
@@ -409,6 +434,7 @@
       if (s === "입고대기") return "3.입고대기";
       if (s === "출고대기") return "6.통보/출고대기";
       if (s === "출고완료") return "7.출고/인수완료";
+      if (s === "취소") return "9.취소";
       return s;
     }
     return s;
@@ -708,16 +734,18 @@
       g.saleN = g.sales.length;
       g.repairN = g.repairs.length;
       g.consentN = g.consents.length;
-      var unpaid = 0, saleTotal = 0, repTotal = 0, dates = [], lastSale = null, lastRep = null;
+      var unpaid = 0, saleTotal = 0, repTotal = 0, dates = [], lastSale = null, lastRep = null, cancelN = 0;
       g.sales.forEach(function (x) {
-        unpaid += saleRestOf(x.rec); saleTotal += saleAmountOf(x.rec);
         if (x.date) dates.push(x.date);
         if (!lastSale || x.date >= (lastSale.date || "")) lastSale = x;
+        if (isCanceled(x.rec)) { cancelN++; return; }
+        unpaid += saleRestOf(x.rec); saleTotal += saleAmountOf(x.rec);
       });
       g.repairs.forEach(function (x) {
-        unpaid += repairRestOf(x.rec); repTotal += repairAmountOf(x.rec);
         if (x.date) dates.push(x.date);
         if (!lastRep || x.date >= (lastRep.date || "")) lastRep = x;
+        if (isCanceled(x.rec)) { cancelN++; return; }
+        unpaid += repairRestOf(x.rec); repTotal += repairAmountOf(x.rec);
       });
       g.consents.forEach(function (x) { if (x.date) dates.push(x.date); });
       dates.sort();
@@ -725,6 +753,7 @@
       g.saleTotal = saleTotal;
       g.repTotal = repTotal;
       g.total = saleTotal + repTotal;
+      g.cancelN = cancelN;
       g.count = g.saleN + g.repairN + g.consentN;
       g.firstDate = dates[0] || "";
       g.lastDate = dates[dates.length - 1] || "";
@@ -759,19 +788,43 @@
       return true;
     });
   }
+  /* 고객 목록 필터 — all | unpaid | repair | sale | consent */
+  function filterCustomers(groups, filter) {
+    var list = groups || [];
+    var f = String(filter || "all");
+    if (f === "unpaid") return list.filter(function (g) { return g.unpaid > 0; });
+    if (f === "repair") return list.filter(function (g) { return g.repairN > 0; });
+    if (f === "sale") return list.filter(function (g) { return g.saleN > 0; });
+    if (f === "consent") return list.filter(function (g) { return g.consentN > 0; });
+    return list.slice();
+  }
+  /* 고객 목록 정렬 — recent(최근 방문순) | total(총 거래액순) | unpaid(미수금순) | count(건수순) */
+  function sortCustomers(groups, key) {
+    var arr = (groups || []).slice();
+    var k = String(key || "recent");
+    arr.sort(function (a, b) {
+      var c = 0;
+      if (k === "total") c = (b.total || 0) - (a.total || 0);
+      else if (k === "unpaid") c = (b.unpaid || 0) - (a.unpaid || 0);
+      else if (k === "count") c = (b.count || 0) - (a.count || 0);
+      if(!c) c = String(b.lastDate || "").localeCompare(String(a.lastDate || ""));
+      return c || cmpText(a.name, b.name);
+    });
+    return arr;
+  }
   /* 고객 한 명의 시간순 이력 (최신 먼저) */
   function customerTimeline(g) {
     var rows = [];
     (g.sales || []).forEach(function (x) {
-      rows.push({ kind: "sale", date: x.date, rec: x.rec, title: [x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") || "판매", amount: saleAmountOf(x.rec), rest: saleRestOf(x.rec) });
+      rows.push({ kind: "sale", date: x.date, rec: x.rec, title: [x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") || "판매", amount: saleAmountOf(x.rec), rest: saleRestOf(x.rec), canceled: isCanceled(x.rec) });
     });
     (g.repairs || []).forEach(function (x) {
-      rows.push({ kind: "repair", date: x.date, rec: x.rec, title: String(x.rec.접수내용 || "정비"), amount: repairAmountOf(x.rec), rest: repairRestOf(x.rec) });
+      rows.push({ kind: "repair", date: x.date, rec: x.rec, title: String(x.rec.접수내용 || "정비"), amount: repairAmountOf(x.rec), rest: repairRestOf(x.rec), canceled: isCanceled(x.rec) });
     });
     (g.consents || []).forEach(function (x) {
-      rows.push({ kind: "consent", date: x.date, rec: x.rec, title: "정비동의서", amount: 0, rest: 0 });
+      rows.push({ kind: "consent", date: x.date, rec: x.rec, title: "정비동의서", amount: 0, rest: 0, canceled: false });
     });
-    rows.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+    rows.sort(function (a, b) { return newestCompare(a.date, a.rec, b.date, b.rec); });
     return rows;
   }
 
@@ -922,7 +975,8 @@
     calendarGrid: calendarGrid, cellLines: cellLines, topItems: topItems,
     /* 고객 통합조회 */
     phoneTail: phoneTail, customerKey: customerKey, customerBook: customerBook, findCustomers: findCustomers,
-    customerTimeline: customerTimeline,
+    filterCustomers: filterCustomers, sortCustomers: sortCustomers,
+    customerTimeline: customerTimeline, newestCompare: newestCompare, stampMs: stampMs,
     /* 출퇴근 */
     ATT_LABELS: ATT_LABELS, hm: hm, hmText: hmText, attEvents: attEvents, attMinutes: attMinutes,
     attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent

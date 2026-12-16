@@ -38,7 +38,7 @@
   function navKey(tab) {
     if (tab === "repair-list") return "repair";
     if (tab === "sale-list") return "sale";
-    if (tab === "task" || tab === "consent" || tab === "revenue" || tab === "customers" || tab === "attendance") return "hub";
+    if (tab === "task" || tab === "consent" || tab === "revenue" || tab === "attendance") return "hub";
     return tab;
   }
 
@@ -54,7 +54,7 @@
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
     stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
-    cust: { q: "" },
+    cust: { q: "", filter: "all", sort: "recent" },
     homeEdit: false,
     lastMoney: null
   };
@@ -158,6 +158,8 @@
   }
 
   var COLS = D.cols || {};
+  /* 정비 접수 저장 시 시트가 자동으로 찍는 '타임스탬프' 열 — 예전 data.js 의 cols 에 없어도 읽는다 */
+  if (COLS.repair && COLS.repair.indexOf("타임스탬프") < 0) COLS.repair.push("타임스탬프");
   var BASE = {
     repair: keyed(toObjs(COLS.repair || [], D.repair), "b"),
     sales: keyed(toObjs(COLS.sales || [], D.sales), "b"),
@@ -177,8 +179,10 @@
   applyPendingEdits();
 
   var LOCS = K.LOCS;
-  var REPAIR_STATUS = SUG.statuses || ["접수중", "작업중", "부품대기", "출고대기", "출고완료"];
-  var SALE_STATUS = SUG.saleStatuses || ["상담중", "계약완료", "입고대기", "출고대기", "출고완료"];
+  var REPAIR_STATUS = (SUG.statuses || ["접수중", "작업중", "부품대기", "출고대기", "출고완료"]).slice();
+  if (REPAIR_STATUS.indexOf("취소") < 0) REPAIR_STATUS.push("취소");
+  var SALE_STATUS = (SUG.saleStatuses || ["상담중", "계약완료", "입고대기", "출고대기", "출고완료"]).slice();
+  if (SALE_STATUS.indexOf("취소") < 0) SALE_STATUS.push("취소");
 
   /* 주기업무 제목 사전 (자동완성용) */
   var TASK_TITLES = K.uniq(BASE.tasks.map(function (t) { return t.진행업무; })).filter(Boolean);
@@ -190,6 +194,7 @@
 
   function mapRepairStatus(v) {
     var t = String(v || "").trim();
+    if (t === "취소" || t.indexOf("취소") >= 0) return "취소";
     /* 앱에서 저장한 상태 글자 그대로 (시트에서 수정한 뒤 다시 받아도 같은 상태로 보이게) */
     if (t === "접수중" || t === "작업중" || t === "부품대기" || t === "출고대기" || t === "출고완료") return t;
     /* 시트 작업진행사항 드롭다운 표기 (statusToSheet 가 보내는 값 포함) */
@@ -208,6 +213,7 @@
   }
   function mapSaleStatus(v) {
     var t = String(v || "").trim();
+    if (t === "취소" || t.indexOf("취소") >= 0) return "취소";
     if (t === "상담중" || t === "계약완료" || t === "입고대기" || t === "출고대기" || t === "출고완료") return t;
     if (t.indexOf("1.") === 0) return "상담중";
     if (t.indexOf("2.") === 0) return "계약완료";
@@ -686,7 +692,7 @@
     { id: "sale", href: "#/sale", nav: "sale", ic: "sale", t: "판매등록" },
     { id: "stock", href: "#/stock", nav: "stock", ic: "stock", t: "재고조정" },
     { id: "revenue", href: "#/revenue", nav: "revenue", ic: "stats", t: "매출현황" },
-    { id: "customers", href: "#/customers", nav: "customers", ic: "cust", t: "고객조회" },
+    { id: "customers", href: "#/customers", nav: "customers", ic: "cust", t: "통합조회" },
     { id: "consent", href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
     { id: "attendance", href: "#/attendance", nav: "attendance", ic: "clock", t: "출퇴근" },
     { id: "task", href: "#/task", nav: "task", ic: "hub", t: "주기업무" },
@@ -821,13 +827,7 @@
       var pend = [];
       pendRep.forEach(function (r) { pend.push({ kind: "repair", rec: r, date: K.normDate(r.접수일) }); });
       pendSale.forEach(function (r) { pend.push({ kind: "sale", rec: r, date: K.normDate(r.계약일) }); });
-      pend.sort(function (a, b) {
-        var c = b.date.localeCompare(a.date);
-        if (c) return c;
-        var ra = K.rowOf(a.rec), rb = K.rowOf(b.rec);
-        if (ra !== null && rb !== null && ra !== rb) return rb - ra;
-        return (b.rec._ts || 0) - (a.rec._ts || 0);
-      });
+      pend.sort(function (a, b) { return K.newestCompare(a.date, a.rec, b.date, b.rec); });
       rows = pend.slice(0, 5).map(function (x) { return homeRecentRow(x, false); }).join("");
       if (!pend.length) rows = '<div class="hm-empty-line">미출고 대기가 없습니다</div>';
     } else {
@@ -835,11 +835,7 @@
       reps.forEach(function (r) { all.push({ kind: "repair", rec: r, date: K.normDate(r.접수일) }); });
       sls.forEach(function (r) { all.push({ kind: "sale", rec: r, date: K.normDate(r.계약일) }); });
       all.sort(function (a, b) {
-        var c = b.date.localeCompare(a.date);
-        if (c) return c;
-        var ra = K.rowOf(a.rec), rb = K.rowOf(b.rec);
-        if (ra !== null && rb !== null && ra !== rb) return rb - ra;
-        return (b.rec._ts || 0) - (a.rec._ts || 0);
+        return K.newestCompare(a.date, a.rec, b.date, b.rec);
       });
       rows = all.slice(0, 5).map(function (x) { return homeRecentRow(x, true); }).join("");
       if (!all.length) rows = '<div class="hm-empty-line">아직 기록이 없습니다</div>';
@@ -922,7 +918,6 @@
     var openT = tasksAll().filter(function (t) { return !isTaskDone(t); }).length;
     var rows = [
       { href: "#/revenue", nav: "revenue", ic: "stats", title: "매출현황", sub: "캘린더 · 그래프 · 미수금", n: K.man(statKpis().total) + "원" },
-      { href: "#/customers", nav: "customers", ic: "cust", title: "고객 통합조회", sub: "판매 · 정비 · 동의서 한 줄로", n: K.comma(custGroups().length) + "명" },
       { href: "#/attendance", nav: "attendance", ic: "clock", title: "출퇴근 관리", sub: "출근 · 퇴근 · 월 근무시간", n: attBadgeText() },
       { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
       { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() },
@@ -936,7 +931,7 @@
         '<svg class="lr-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
     }).join("");
 
-    return '<div class="view-head"><h1>내역 · 업무</h1><p>매출현황·고객 통합조회·출퇴근과 전체 내역을 여기서 봅니다.</p></div>' +
+    return '<div class="view-head"><h1>내역 · 업무</h1><p>매출현황·출퇴근과 전체 내역을 여기서 봅니다. 고객 통합조회는 아래 탭에서 바로 엽니다.</p></div>' +
       '<div class="hub-chart">' + chartCard() + "</div>" +
       '<section class="card link-list">' + rowHtml + "</section>";
   }
@@ -1165,36 +1160,71 @@
   }
 
   /* ============================================================
-     6-4. 고객 통합조회 — 판매·정비·동의서를 한 줄로
+     6-4. 통합조회 — 판매·정비·동의서·미수금·자전거를 한 눈에 (상위 탭)
      ============================================================ */
   function custGroups() { return K.customerBook(salesAll(), repairs(), BASE.consent || []); }
+  var CUST_FILTERS = [["all", "전체"], ["unpaid", "미수금"], ["repair", "정비"], ["sale", "판매"], ["consent", "동의서"]];
+  var CUST_SORTS = [["recent", "최근 방문순"], ["total", "총 거래액순"], ["unpaid", "미수금순"], ["count", "건수순"]];
   function custBadges(g) {
     var out = [];
     if (g.saleN) out.push('<span class="badge s5">판매 ' + g.saleN + "</span>");
     if (g.repairN) out.push('<span class="badge s1">정비 ' + g.repairN + "</span>");
     if (g.consentN) out.push('<span class="badge s3">동의서 ' + g.consentN + "</span>");
     if (g.unpaid) out.push('<span class="badge due">미수금 ' + K.man(g.unpaid) + "</span>");
+    if (g.cancelN) out.push('<span class="badge grey">취소 ' + g.cancelN + "</span>");
     return out.join("");
   }
+  function custBikes(g) {
+    var seen = {}, out = [], all = [];
+    (g.sales || []).forEach(function (x) { all.push({ date: x.date, rec: x.rec }); });
+    (g.repairs || []).forEach(function (x) { all.push({ date: x.date, rec: x.rec }); });
+    all.sort(function (a, b) { return K.newestCompare(a.date, a.rec, b.date, b.rec); });
+    all.forEach(function (x) {
+      var t = [x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ").trim();
+      if (!t || seen[t]) return;
+      seen[t] = 1; out.push(t);
+    });
+    return out;
+  }
   function viewCustomers() {
-    return '<div class="view-head">' +
-        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
-        '<h1>고객 통합조회</h1><p>이름 · 전화번호 뒤 4자리 · 자전거 모델로 찾아 판매·정비·동의서를 한 번에 봅니다.</p></div>' +
+    var filter = UI.cust.filter || "all", sort = UI.cust.sort || "recent";
+    var pills = CUST_FILTERS.map(function (f) {
+      return '<button type="button" class="pill' + (filter === f[0] ? " on" : "") + '" data-act="custFilter" data-v="' + f[0] + '">' + f[1] + "</button>";
+    }).join("");
+    var sorts = CUST_SORTS.map(function (s) {
+      return '<button type="button" class="sort-btn' + (sort === s[0] ? " on" : "") + '" data-act="custSort" data-v="' + s[0] + '">' + s[1] + "</button>";
+    }).join("");
+    return '<div class="view-head cust-view-head"><div>' +
+        '<h1>통합조회</h1><p>이름 · 전화번호 뒤 4자리 · 모델명으로 찾아 판매·정비·동의서·미수금을 한 번에 봅니다.</p></div>' +
+        '<button class="btn ghost sm cust-refresh" type="button" data-act="custRefresh">↻ 시트 최신화</button></div>' +
       '<section class="card cust-search">' +
         '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
           '<input id="custQ" type="search" placeholder="고객명 · 번호 뒤 4자리 · 모델명" autocomplete="off" value="' + h(UI.cust.q) + '" /></div>' +
+        '<div class="pill-row cust-pills">' + pills + "</div>" +
+        '<div class="sorts cust-sorts">' + sorts + "</div>" +
         '<p class="hint" id="custHint"></p>' +
         '<div class="rows cust-rows" id="custList"></div>' +
       "</section>";
   }
+  function custFiltered() {
+    var groups = custGroups();
+    var list = K.findCustomers(groups, UI.cust.q);
+    list = K.filterCustomers(list, UI.cust.filter);
+    list = K.sortCustomers(list, UI.cust.sort);
+    return { groups: groups, list: list };
+  }
   function refreshCustomerList() {
     var box = el("custList");
     if (!box) return;
-    var groups = custGroups();
-    var list = K.findCustomers(groups, UI.cust.q);
+    var got = custFiltered();
+    var groups = got.groups, list = got.list;
     var limit = 40, shown = list.slice(0, limit);
     var hint = el("custHint");
-    if (hint) hint.textContent = UI.cust.q ? "검색 결과 " + K.comma(list.length) + "명" : "전체 " + K.comma(groups.length) + "명 · 최근 거래순";
+    if (hint) {
+      var fname = (CUST_FILTERS.filter(function (f) { return f[0] === UI.cust.filter; })[0] || CUST_FILTERS[0])[1];
+      var sname = (CUST_SORTS.filter(function (s) { return s[0] === UI.cust.sort; })[0] || CUST_SORTS[0])[1];
+      hint.textContent = (UI.cust.q ? (fname + " 검색 결과 ") : (fname + " ")) + K.comma(list.length) + "명 · 전체 " + K.comma(groups.length) + "명 · " + sname;
+    }
     if (!groups.length) {
       box.innerHTML = '<div class="empty"><b>고객 기록이 없습니다</b>' +
         (sheetConn().url && sheetConn().token ? "판매·정비를 등록하면 여기에 모입니다." : "시트를 연결하면 실제 고객 이름·번호로 볼 수 있습니다.") + "</div>";
@@ -1207,8 +1237,8 @@
           '<div class="r-meta">' + h([g.brand, g.model].filter(Boolean).join(" ") || "자전거 기록 없음") + "</div></div>" +
         '<div class="r-right"><span class="r-amount num">' + (g.total ? K.man(g.total) + "원" : "–") + '</span>' +
           '<span class="r-date">' + h(g.lastDate ? K.shortDate(g.lastDate) + " " + K.weekday(g.lastDate) : "") + "</span></div></button>";
-    }).join("") + (list.length > limit ? '<div class="more-row"><span class="muted">' + K.comma(list.length - limit) + "명 더 있습니다 · 검색어를 좁혀 보세요</span></div>" : "")
-      : '<div class="empty"><b>조건에 맞는 고객이 없습니다</b>이름 · 번호 뒤 4자리 · 모델명으로 다시 찾아보세요.</div>';
+    }).join("") + (list.length > limit ? '<div class="more-row"><span class="muted">' + K.comma(list.length - limit) + "명 더 있습니다 · 검색어나 필터를 좁혀 보세요</span></div>" : "")
+      : '<div class="empty"><b>조건에 맞는 고객이 없습니다</b>다른 필터나 검색어로 다시 찾아보세요.</div>';
   }
   function bindCustomers() {
     var q = el("custQ");
@@ -1220,6 +1250,24 @@
     });
     refreshCustomerList();
   }
+  function refreshCustomersFromSheet(btn) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) { toast("설정에서 시트 주소를 먼저 넣어 주세요", true); return; }
+    if (btn) btn.disabled = true;
+    var finish = function (msg, err) { if (btn) btn.disabled = false; updateSync(); toast(msg, err); };
+    var job = pendingCount() > 0
+      ? Promise.resolve().then(function () { return pushChain; }).then(function () { return pushLocal(conn); }).then(function () { dropSynced(); })
+      : null;
+    Promise.resolve(job)
+      .then(function () { return pullSheet(conn, true); })
+      .then(function () {
+        dropSynced();
+        SET.lastSync = new Date().toTimeString().slice(0, 5); saveSettings();
+        render();
+        finish("시트 최신 반영 완료");
+      })
+      .catch(function (err) { finish("새로고침 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true); });
+  }
   function openCustomerDetail(key) {
     var g = custGroups().filter(function (x) { return x.key === key; })[0];
     if (!g) return;
@@ -1227,25 +1275,36 @@
     var rows = tl.map(function (x) {
       var cls = x.kind === "sale" ? "s5" : x.kind === "repair" ? "s1" : "s3";
       var name = x.kind === "sale" ? "판매" : x.kind === "repair" ? "정비" : "동의서";
-      return '<div class="tl-row"><span class="tl-date">' + h(K.shortDate(x.date) || "–") + '</span>' +
+      var stName = x.kind === "sale" ? saleStatus(x.rec) : x.kind === "repair" ? repStatus(x.rec) : "";
+      var rk = x.rec && x.rec.__key;
+      var tap = rk && x.kind !== "consent";
+      var tag = tap ? "button" : "div";
+      var attrs = tap ? ' type="button" data-act="' + (x.kind === "sale" ? "openSale" : "openRepair") + '" data-key="' + h(rk) + '"' : "";
+      var inner = '<span class="tl-date">' + h(K.shortDate(x.date) || "–") + '</span>' +
         '<span class="tl-dot ' + x.kind + '"></span>' +
-        '<span class="tl-body"><span class="tl-top"><b>' + h(x.title) + '</b><span class="badge ' + cls + '">' + name + "</span></span>" +
-        (x.amount ? '<small>' + K.won(x.amount) + (x.rest ? " · 미수 " + K.won(x.rest) : "") + "</small>" : "") + "</span></div>";
+        '<span class="tl-body"><span class="tl-top"><b>' + h(x.title) + '</b><span class="badge ' + cls + '">' + name + "</span>" +
+          (x.canceled ? '<span class="badge grey">취소</span>' : (stName ? '<span class="badge ' + statusClass(stName) + '">' + h(stName) + "</span>" : "")) +
+          "</span>" +
+        (x.amount ? '<small>' + K.won(x.amount) + (!x.canceled && x.rest ? " · 미수 " + K.won(x.rest) : "") + "</small>" : (tap ? '<small class="tl-go">눌러서 상세 · 상태·결제 수정 →</small>' : "")) +
+        "</span>";
+      return "<" + tag + attrs + ' class="tl-row' + (tap ? " tl-tap" : "") + '">' + inner + "</" + tag + ">";
     }).join("");
+    var bikes = custBikes(g);
     var tel = String(g.phone || "").replace(/[^\d]/g, "");
     openSheet(
       '<h2 class="sheet-title">' + h(g.name || "이름 없음") + '</h2>' +
-      '<p class="sheet-sub">' + h(g.phone || "번호 없음") + (g.firstDate ? " · 첫 거래 " + h(K.shortDate(g.firstDate)) : "") + "</p>" +
-      '<div class="cust-kv">' +
+      '<p class="sheet-sub">' + h(g.phone || "번호 없음") + (g.firstDate ? " · 첫 거래 " + h(K.shortDate(g.firstDate)) : "") + (g.lastDate ? " · 최근 " + h(K.shortDate(g.lastDate)) : "") + "</p>" +
+      '<div class="cust-kv cust-kv-main">' +
+        '<div class="cust-total"><span>총 거래액</span><b>' + h(K.man(g.total)) + '</b><small>원 · 누적</small></div>' +
+        '<div class="' + (g.unpaid ? "warn" : "") + '"><span>미수금</span><b>' + h(g.unpaid ? K.man(g.unpaid) : "0") + "</b><small>원</small></div>" +
         '<div><span>판매</span><b>' + g.saleN + '건</b><small>' + h(K.man(g.saleTotal)) + "원</small></div>" +
         '<div><span>정비</span><b>' + g.repairN + '건</b><small>' + h(K.man(g.repTotal)) + "원</small></div>" +
-        '<div><span>동의서</span><b>' + g.consentN + '건</b><small>&nbsp;</small></div>' +
-        '<div class="' + (g.unpaid ? "warn" : "") + '"><span>미수금</span><b>' + h(g.unpaid ? K.man(g.unpaid) : "0") + "</b><small>원</small></div>" +
       "</div>" +
-      (g.brand || g.model ? '<p class="hint" style="margin:0 0 10px">최근 자전거 <b>' + h([g.brand, g.model].filter(Boolean).join(" ")) + "</b></p>" : "") +
-      '<p class="kicker" style="margin:12px 0 7px">이력 ' + tl.length + "건</p>" +
+      '<p class="hint" style="margin:0 0 8px">동의서 ' + g.consentN + "건" + (g.cancelN ? " · 취소 " + g.cancelN + "건" : "") + "</p>" +
+      (bikes.length ? '<p class="kicker" style="margin:10px 0 5px">자전거 ' + bikes.length + '대</p><div class="cust-bikes">' + bikes.slice(0, 8).map(function (b) { return '<span class="badge grey">' + h(b) + "</span>"; }).join("") + (bikes.length > 8 ? '<span class="badge grey">+' + (bikes.length - 8) + "</span>" : "") + "</div>" : "") +
+      '<p class="kicker" style="margin:12px 0 7px">이력 ' + tl.length + "건 · 눌러서 상세·수정</p>" +
       '<div class="timeline">' + (rows || '<div class="empty"><b>이력이 없습니다</b></div>') + "</div>" +
-      '<div class="sheet-actions" style="margin-top:12px">' +
+      '<div class="sheet-actions cust-actions" style="margin-top:12px">' +
         '<button class="btn lime" type="button" data-act="custNewRepair" data-key="' + h(g.key) + '">새 정비접수</button>' +
         '<button class="btn" type="button" data-act="custNewSale" data-key="' + h(g.key) + '">새 판매등록</button>' +
         (tel ? '<a class="btn ghost" href="tel:' + h(tel) + '">전화</a>' : "") +
@@ -3225,6 +3284,7 @@
       '<p class="sheet-sub">' + h(K.dateText(r.접수일)) + " 접수 · 완료예정 " + h(K.shortDate(r.완료예정일) || "–") + "</p>" +
       '<dl class="kv">' +
         "<dt>상태</dt><dd>" + badge(st) + "</dd>" +
+        (r.타임스탬프 ? "<dt>타임스탬프</dt><dd>" + h(r.타임스탬프) + "</dd>" : "") +
         "<dt>접수내용</dt><dd>" + h(r.접수내용 || "–") + "</dd>" +
         (r.정비부품 ? "<dt>부품</dt><dd>" + h(r.정비부품) + "</dd>" : "") +
         (r.견적 && r.견적 !== r.접수내용 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
@@ -3620,13 +3680,19 @@
       return r;
     });
   }
-  /* 앱 시작용 — 최근 정비 60 + 최근 판매 40 + 업무 전체만 (재고 없음) */
+  /* 앱 시작용 — 최근 정비 50 + 최근 판매 30 + 업무 전체만 (재고 없음) */
   function pullBoot(conn) {
     return fetchJson(sheetBootUrl(conn), 8000).then(function (r) {
       if (r.data && r.data.boot) {
-        var changed = mergeSheetData(r.data);
-        if (changed) saveSheetCache();
-        r.changed = changed; r.fast = true;
+        var m = mergeSheetData(r.data);
+        if (m.misaligned) {
+          /* 행 번호가 밀렸다(다른 기기에서 맨 위에 행을 넣었다) → 전체를 받아 맞춘다 */
+          return pullSheet(conn, true).then(function (full) {
+            return { data: full.data, sig: full.sig, changed: true, fast: false, realigned: true };
+          });
+        }
+        if (m.changed) saveSheetCache();
+        r.changed = m.changed; r.fast = true;
       } else {
         /* 옛 서버가 boot 를 모르면 전체 응답이 오므로 그대로 적용 */
         applySheetData(r.data); fullSyncAt = Date.now(); saveSheetCache(); r.fast = false;
@@ -3638,9 +3704,14 @@
   function pullRecent(conn) {
     return fetchJson(sheetRecentUrl(conn), 10000).then(function (r) {
       if (r.data && r.data.recent) {
-        var changed = mergeSheetData(r.data);
-        if (changed) saveSheetCache();
-        r.changed = changed; r.fast = true;
+        var m = mergeSheetData(r.data);
+        if (m.misaligned) {
+          return pullSheet(conn, true).then(function (full) {
+            return { data: full.data, sig: full.sig, changed: true, fast: false, realigned: true };
+          });
+        }
+        if (m.changed) saveSheetCache();
+        r.changed = m.changed; r.fast = true;
       } else {
         applySheetData(r.data); fullSyncAt = Date.now(); saveSheetCache(); r.fast = false;
       }
@@ -3718,8 +3789,31 @@
     }
     applyPendingEdits();
   }
-  /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다 */
+  /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다.
+     맨 위(2행)에 새 행이 끼워져 행 번호가 밀렸으면 misaligned:true 를 돌려주고 합치지 않는다. */
+  function rowSig(r, kind) {
+    if (!r) return "";
+    if (kind === "repair") return [K.normDate(r.접수일), r.고객명 || "", r.모델명 || "", r.접수내용 || "", r.결제예정총액 == null ? "" : r.결제예정총액].join("|");
+    return [K.normDate(r.계약일), r.고객명 || "", r.모델명 || "", r.내용 || "", r.결제총액 == null ? "" : r.결제총액].join("|");
+  }
+  function mergeAligned(baseList, incList, kind) {
+    var by = {};
+    (baseList || []).forEach(function (r) { var rn = K.rowOf(r); if (rn !== null) by[rn] = r; });
+    var checked = 0, hit = 0;
+    (incList || []).forEach(function (r) {
+      var rn = K.rowOf(r); if (rn === null) return;
+      var b = by[rn]; if (!b) return;
+      checked++;
+      if (rowSig(b, kind) === rowSig(r, kind)) hit++;
+    });
+    if (!checked) return true;
+    return hit >= Math.ceil(checked / 2);
+  }
   function mergeSheetData(j) {
+    var chkRep = fromAny(j.repair, COLS.repair);
+    var chkSale = fromAny(j.sales, COLS.sales);
+    if (chkRep && !mergeAligned(BASE.repair, chkRep, "repair")) return { changed: false, misaligned: true };
+    if (chkSale && !mergeAligned(BASE.sales, chkSale, "sale")) return { changed: false, misaligned: true };
     var any = false;
     function mergeOne(key, cols) {
       var src = j[key];
@@ -3745,7 +3839,7 @@
       }
     }
     applyPendingEdits();
-    return any;
+    return { changed: any, misaligned: false };
   }
   /* 정비동의서 전체(action=tab&tab=consent) — #/consent 나 동의서 검색을 열 때만 불러온다 */
   function pullConsentTab(conn, fresh) {
@@ -3819,9 +3913,9 @@
       });
     }
     var postUrl = withToken(conn.url, conn.token); /* 주소에도, 본문에도 토큰을 넣어 둔다 */
-    var i = 0, ok = 0, failed = 0;
+    var i = 0, ok = 0, failed = 0, added = 0;
     function step() {
-      if (i >= pend.length) return Promise.resolve({ total: pend.length, ok: ok, failed: failed });
+      if (i >= pend.length) return Promise.resolve({ total: pend.length, ok: ok, failed: failed, added: added });
       var p = pend[i++];
       var body;
       if (p.edit) {
@@ -3855,6 +3949,8 @@
           } else {
             p.record.synced = true;
             if (j && j.row) p.record._row = j.row; /* 방금 만든 시트 행 번호 — 이어서 수정해도 같은 행을 고친다 */
+            /* 정비·판매는 2행에 끼워 넣어 아래 행 번호가 하나씩 밀린다 → 전체를 다시 받아야 한다 */
+            if (p.type === "repair" || p.type === "sale") added++;
           }
         } else {
           failed++;
@@ -3890,6 +3986,13 @@
         if (res && res.ok > 0 && !res.failed) toast(baseMsg + " · 시트 반영 완료");
         else if (res && res.ok > 0) toast(baseMsg + " · 시트 반영 완료 (대기 " + res.failed + "건)", true);
         else toast(baseMsg + " · 오프라인 대기", true);
+        if (res && res.added > 0) {
+          /* 맨 위(2행)에 새 행을 넣어 아래 행 번호가 밀렸다 → 전체를 다시 받아 _row·순서를 맞춘다 */
+          return pullSheet(conn, true).then(function () {
+            dropSynced();
+            if (autoRenderSafe()) render();
+          }).catch(function () { /* 다음 동기화 때 맞춰진다 */ });
+        }
       });
     }).catch(function () {
       updateSync();
@@ -3937,18 +4040,19 @@
     setSyncBusy(true);
 
     var before = dataSig();
-    var pushed = 0;
+    var pushed = 0, addedTop = 0;
     var canFast = hasRowIndex(); /* 캐시로 받아 둔 시트 행이 있으면 boot/recent 로 합칠 수 있다 */
     /* 앱을 열 때(force)는 boot 를 먼저 받아 1~2초 안에 화면을 맞추고, 밀린 대기 기록은 그 뒤에 올린다 */
     var deferPush = !!force && canFast && pendingCount() > 0;
     var job = (!deferPush && pendingCount() > 0)
       ? Promise.resolve().then(function () { return pushChain; }) /* 저장 직후 전송이 진행 중이면 끝난 뒤에 */
           .then(function () { return pushLocal(conn); })
-          .then(function (res) { pushed = (res && res.ok) || 0; })
+          .then(function (res) { pushed = (res && res.ok) || 0; addedTop = (res && res.added) || 0; })
       : null;
     Promise.resolve(job)
       .then(function () {
-        if (!canFast) return pullSheet(conn, false); /* 첫 연결·캐시 없음 — 전체 */
+        /* 첫 연결·캐시 없음, 또는 맨 위 2행 끼워넣기로 행 번호가 밀렸을 때 — 전체 */
+        if (!canFast || addedTop > 0) return pullSheet(conn, true);
         return force ? pullBoot(conn) : pullRecent(conn); /* 평소: boot(시작) / recent(복귀) 로 1~2초 */
       })
       .then(function () {
@@ -3977,6 +4081,11 @@
           if (res && res.ok > 0) {
             SET.lastSync = new Date().toTimeString().slice(0, 5);
             saveSettings();
+          }
+          if (res && res.added > 0) {
+            /* 맨 위(2행)에 끼워 넣어 행 번호가 밀렸다 → 전체를 다시 받아 맞춘다 */
+            return pullSheet(conn, true).then(function () { dropSynced(); if (autoRenderSafe()) render(); updateSync(); })
+              .catch(function () { updateSync(); });
           }
           updateSync();
         }).catch(function () { updateSync(); });
@@ -4152,8 +4261,11 @@
     }
     if (act === "statDay") { UI.stats.day = btn.getAttribute("data-date"); render(); return; }
     if (act === "statDayClose") { UI.stats.day = ""; render(); return; }
-    /* 고객 통합조회 */
+    /* 통합조회 */
     if (act === "openCust") { openCustomerDetail(key); return; }
+    if (act === "custFilter") { UI.cust.filter = btn.getAttribute("data-v") || "all"; render(); return; }
+    if (act === "custSort") { UI.cust.sort = btn.getAttribute("data-v") || "recent"; render(); return; }
+    if (act === "custRefresh") { refreshCustomersFromSheet(btn); return; }
     if (act === "custNewRepair") { prefillCustomer("repair", key); return; }
     if (act === "custNewSale") { prefillCustomer("sale", key); return; }
     if (act === "openCustPicker") { openCustPicker(btn.getAttribute("data-kind") || "repair"); return; }
