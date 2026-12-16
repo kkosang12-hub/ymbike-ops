@@ -230,6 +230,122 @@
     return out;
   }
 
+  /* ---------------------------------------------------------- 기록 수정·시트 행(_row) */
+  /* 태그 문자열("튜브교환, 변속세팅") ↔ 배열 */
+  function tagsFrom(v) {
+    return String(v == null ? "" : v).split(/[,，\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function tagsJoin(list) {
+    return uniq((list || []).map(function (s) { return String(s == null ? "" : s).trim(); }).filter(Boolean)).join(", ");
+  }
+  /* 시트 1-based 행 번호 (_row) */
+  function rowOf(r) {
+    if (!r) return null;
+    var v = r._row;
+    if (v === null || v === undefined || v === "") return null;
+    v = Number(v);
+    return isFinite(v) && v > 0 ? v : null;
+  }
+  /* 최근(action=recent) 행들을 기존 목록에 _row 기준으로 합친다.
+     기존 목록에 _row 가 없으면 합칠 수 없다고 알려 준다(그때는 전체를 받아야 한다). */
+  function mergeByRow(base, incoming) {
+    var list = (base || []).slice();
+    var byRow = {}, i;
+    for (i = 0; i < list.length; i++) {
+      var rr = rowOf(list[i]);
+      if (rr === null) return { list: list, changed: false, ok: false };
+      byRow[String(rr)] = list[i];
+    }
+    var changed = false;
+    var inc = incoming || [];
+    for (i = 0; i < inc.length; i++) {
+      var row = inc[i], rn = rowOf(row);
+      if (rn === null) continue;
+      var hit = byRow[String(rn)];
+      if (hit) {
+        for (var k in row) {
+          if (!row.hasOwnProperty(k) || k === "__key" || k === "__i") continue;
+          if (hit[k] !== row[k]) { hit[k] = row[k]; changed = true; }
+        }
+      } else {
+        list.push(row);
+        byRow[String(rn)] = row;
+        changed = true;
+      }
+    }
+    return { list: list, changed: changed, ok: true };
+  }
+  /* 대기 중인 수정 내용을 시트 행(_row)에 덮어 적용한다 */
+  function applyRowPatch(rows, rowNum, data) {
+    var n = 0;
+    for (var i = 0; i < (rows || []).length; i++) {
+      if (String(rowOf(rows[i])) !== String(rowNum)) continue;
+      for (var k in data) if (data.hasOwnProperty(k)) rows[i][k] = data[k];
+      n++;
+      break;
+    }
+    return n;
+  }
+  /* 부품 단가 — 정비 부품 태그 이름으로 단가를 찾고, 고른 부품들의 합계를 낸다 */
+  function partPrice(prices, name) {
+    var k = String(name == null ? "" : name).trim();
+    if (!k || !prices) return 0;
+    if (prices.hasOwnProperty(k)) return num(prices[k]);
+    var lk = k.toLowerCase();
+    for (var key in prices) {
+      if (!prices.hasOwnProperty(key)) continue;
+      if (String(key).trim().toLowerCase() === lk) return num(prices[key]);
+    }
+    return 0;
+  }
+  function partsTotal(prices, tags) {
+    var s = 0;
+    (tags || []).forEach(function (t) { s += partPrice(prices, t); });
+    return s;
+  }
+  /* 앱 상태 → 시트에 실제로 들어가야 하는 표기.
+     시트의 작업진행사항·구분 열에는 데이터 확인(드롭다운) 규칙이 있어 그 목록의 값만 들어간다. */
+  function statusToSheet(type, status) {
+    var s = String(status == null ? "" : status);
+    if (type === "repair") {
+      if (s === "접수중") return "1.매장보유/발주";
+      if (s === "작업중") return "4.정비중";
+      if (s === "부품대기") return "4.정비대기";
+      if (s === "출고대기") return "6.통보/출고대기";
+      if (s === "출고완료") return "7.출고/인수완료";
+      return s;
+    }
+    if (type === "sale") {
+      if (s === "상담중") return "1.고객내방상담";
+      if (s === "계약완료") return "2.담당자발주";
+      if (s === "입고대기") return "3.입고대기";
+      if (s === "출고대기") return "6.통보/출고대기";
+      if (s === "출고완료") return "7.출고/인수완료";
+      return s;
+    }
+    return s;
+  }
+  /* 상태 변경이 시트 어느 열에 들어가는지 (값은 statusToSheet 로 바꿔 보낸다) */
+  function statusField(type, status) {
+    return { key: type === "repair" ? "작업진행사항" : "구분", value: statusToSheet(type, status) };
+  }
+  /* 안전 확인용 — 앱이 보고 있던 원래 값 (시트가 그새 바뀌면 수정을 거부한다) */
+  function expectFields(type, rec) {
+    var keys = type === "task" ? ["진행업무"] : ["고객명", "모델명"];
+    var o = {};
+    for (var i = 0; i < keys.length; i++) {
+      o[keys[i]] = rec && rec[keys[i]] != null ? String(rec[keys[i]]) : "";
+    }
+    return o;
+  }
+  /* action:"update" 로 보낼 본문 */
+  function updatePayload(type, row, data, expect, token) {
+    var body = { action: "update", type: type, row: Number(row), data: data || {} };
+    if (expect) body.expect = expect;
+    if (token !== undefined) body.token = token;
+    return body;
+  }
+
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, fromISO: fromISO, addDays: addDays,
@@ -239,7 +355,11 @@
     repairTotals: repairTotals, saleTotals: saleTotals,
     search: search, sortList: sortList, cmpText: cmpText,
     stockOf: stockOf, stockSummary: stockSummary,
-    sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq
+    sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
+    tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
+    partPrice: partPrice, partsTotal: partsTotal,
+    applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
+    updatePayload: updatePayload
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

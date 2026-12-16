@@ -12,7 +12,7 @@ import quickjs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
-FILES = ["config.js", "data.js", "core.js", "app.js", "sw.js"]
+FILES = ["config.js", "data.js", "core.js", "app.js", "sw.js", "ymbike_ops_sync.gs"]
 
 fails = []
 checks = 0
@@ -131,6 +131,69 @@ check("내장 재고 모델", js("D.inventory.length"), 514)
 check("내장 총 재고", js("D.inventory.reduce(function(s,r){return s+r[10];},0)"), 980)
 check("전화번호 가림 확인", js("D.repair.some(function(r){return /01\\d-\\*\\*\\*\\*-/.test(r[10]);})"), True)
 check("원본 전화번호 노출 없음", js("/01[016789]-?\\d{3,4}-?\\d{4}/.test(JSON.stringify(D))"), False)
+
+# --- 기록 수정 · _row · action:"update"
+check("태그 나누기", js("K.tagsFrom('튜브교환, 변속세팅 , 블리딩').length"), 3)
+check("태그 합치기", js("K.tagsJoin(['튜브교환','변속세팅','튜브교환'])"), "튜브교환, 변속세팅")
+check("빈 태그", js("K.tagsFrom('').length"), 0)
+check("행 번호 읽기", js("K.rowOf({_row: 15})"), 15)
+check("행 번호 없음", js("K.rowOf({고객명:'가'})"), None)
+
+# 최근 행 합치기 — _row 가 같은 행은 덮어쓰고, 새 행은 뒤에 붙인다
+ctx.eval("var base=[{_row:2,고객명:'가',금액:100,__key:'br2'},{_row:3,고객명:'나',금액:200,__key:'br3'}];")
+ctx.eval("var inc=[{_row:3,고객명:'나',금액:999,__key:'br3'},{_row:4,고객명:'다',금액:300,__key:'br4'}];")
+ctx.eval("var mg=K.mergeByRow(base, inc);")
+check("합치기 성공", js("mg.ok"), True)
+check("합치기 변경 표시", js("mg.changed"), True)
+check("합치기 길이", js("mg.list.length"), 3)
+check("같은 행 덮어쓰기", js("mg.list[1].금액"), 999)
+check("새 행 추가", js("mg.list[2].고객명"), "다")
+check("키 유지", js("mg.list[1].__key"), "br3")
+check("변경 없음", js("K.mergeByRow(mg.list, [{_row:3,고객명:'나',금액:999}]).changed"), False)
+check("_row 없는 목록은 전체 필요", js("K.mergeByRow([{고객명:'가'}], inc).ok"), False)
+
+# 대기 중인 수정 덮어 적용
+ctx.eval("var patchRows=[{_row:7,고객명:'가',상태:'접수중',__key:'br7'}];")
+check("수정 적용 행 수", js("K.applyRowPatch(patchRows, 7, {상태:'작업중',고객명:'나'})"), 1)
+check("수정 적용 값", js("patchRows[0].상태 + '/' + patchRows[0].고객명"), "작업중/나")
+check("다른 행은 그대로", js("K.applyRowPatch(patchRows, 8, {상태:'출고완료'})"), 0)
+
+# 상태 변경이 들어갈 시트 열
+check("정비 상태 열", js("K.statusField('repair','작업중').key"), "작업진행사항")
+check("정비 상태 값(시트 표기)", js("K.statusField('repair','작업중').value"), "4.정비중")
+check("정비 접수중→시트", js("K.statusToSheet('repair','접수중')"), "1.매장보유/발주")
+check("정비 부품대기→시트", js("K.statusToSheet('repair','부품대기')"), "4.정비대기")
+check("정비 출고대기→시트", js("K.statusToSheet('repair','출고대기')"), "6.통보/출고대기")
+check("정비 출고완료→시트", js("K.statusToSheet('repair','출고완료')"), "7.출고/인수완료")
+check("정비 이미 시트 표기면 그대로", js("K.statusToSheet('repair','7.출고/인수완료')"), "7.출고/인수완료")
+check("판매 상태 열", js("K.statusField('sale','출고완료').key"), "구분")
+check("판매 상담중→시트", js("K.statusToSheet('sale','상담중')"), "1.고객내방상담")
+check("판매 계약완료→시트", js("K.statusToSheet('sale','계약완료')"), "2.담당자발주")
+check("판매 입고대기→시트", js("K.statusToSheet('sale','입고대기')"), "3.입고대기")
+check("판매 출고대기→시트", js("K.statusToSheet('sale','출고대기')"), "6.통보/출고대기")
+check("업무 구분은 그대로", js("K.statusToSheet('task','3. 진행완료')"), "3. 진행완료")
+
+# update 본문
+ctx.eval("var up=K.updatePayload('repair', 15, {고객명:'홍'}, {고객명:'김', 모델명:'라빈'}, 'tok');")
+check("update action", js("up.action"), "update")
+check("update type", js("up.type"), "repair")
+check("update row 숫자", js("up.row"), 15)
+check("update data", js("up.data.고객명"), "홍")
+check("update expect", js("up.expect.모델명"), "라빈")
+check("update token", js("up.token"), "tok")
+check("expect 정비", js("JSON.stringify(K.expectFields('repair',{고객명:'김',모델명:'라빈'}))"), '{"고객명":"김","모델명":"라빈"}')
+check("expect 업무", js("K.expectFields('task',{진행업무:'재고 정리'}).진행업무"), "재고 정리")
+
+# --- 부품 단가 · 자동 합산
+ctx.eval("var PP={'튜브':15000,'타이어':45000,'브레이크 패드':20000};")
+check("부품 단가 찾기", js("K.partPrice(PP,'튜브')"), 15000)
+check("부품 단가 공백 무시", js("K.partPrice(PP,' 타이어 ')"), 45000)
+check("단가 없는 부품은 0", js("K.partPrice(PP,'기타 부품')"), 0)
+check("부품 합계", js("K.partsTotal(PP,['튜브','타이어','기타'])"), 60000)
+check("빈 부품 합계", js("K.partsTotal(PP,[])"), 0)
+check("단가 0인 부품", js("K.partsTotal({'튜브':0},['튜브'])"), 0)
+check("기본 단가에 튜브·타이어 있음", js("K.partPrice(YMBIKE_OPS_CONFIG.partPrices,'튜브')>0 && K.partPrice(YMBIKE_OPS_CONFIG.partPrices,'타이어')>0"), True)
+check("기본 단가 개수", js("Object.keys(YMBIKE_OPS_CONFIG.partPrices).length>=8"), True)
 
 print()
 if fails:

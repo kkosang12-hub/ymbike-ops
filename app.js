@@ -48,7 +48,7 @@
   };
 
   function loadData() {
-    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {} };
+    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {}, edits: [], patches: {} };
     try {
       var raw = localStorage.getItem(DKEY);
       if (raw) {
@@ -60,6 +60,8 @@
         base.stockPending = o.stockPending || {};
         base.status = o.status || {};
         base.done = o.done || {};
+        base.edits = o.edits || [];       /* 시트 행에 대한 대기 중 수정 (action:"update") */
+        base.patches = o.patches || {};   /* 시트 연결 전(내장 데이터) 기록에 대한 이 기기 수정 */
       }
     } catch (e) { /* 저장소를 못 쓰면 메모리로만 동작 */ }
     return base;
@@ -68,7 +70,10 @@
     try { localStorage.setItem(DKEY, JSON.stringify(S)); } catch (e) { }
   }
   function loadSettings() {
-    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1 };
+    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {} };
+    /* 부품 단가 기본값 (config.js) */
+    var defPP = CFG.partPrices || {};
+    for (var pk in defPP) if (defPP.hasOwnProperty(pk)) o.partPrices[pk] = defPP[pk];
     try {
       var raw = localStorage.getItem(SKEY);
       if (raw) {
@@ -76,6 +81,7 @@
         for (var k in v) if (v.hasOwnProperty(k)) o[k] = v[k];
       }
     } catch (e) { }
+    if (!o.partPrices || typeof o.partPrices !== "object") o.partPrices = {};
     /* 이 기기에 빈 주소가 저장돼 있어도 config.js 의 연동 주소를 따라간다 */
     if (!o.sheetUrl && CFG.sheetApiUrl) o.sheetUrl = CFG.sheetApiUrl;
     if (!o.sheetToken && CFG.sheetToken) o.sheetToken = CFG.sheetToken;
@@ -128,7 +134,12 @@
     });
   }
   function keyed(list, prefix) {
-    list.forEach(function (r) { r.__key = prefix + r.__i; });
+    /* 시트에서 받은 행은 _row(시트 행 번호)로 키를 매긴다 — 다시 받아도 키가 그대로라
+       상태·완료 표시가 다른 기록으로 옮겨가지 않는다. 내장 데이터는 예전처럼 __i 순번. */
+    list.forEach(function (r) {
+      var rn = K.rowOf(r);
+      r.__key = rn !== null ? prefix + "r" + rn : prefix + r.__i;
+    });
     return list;
   }
 
@@ -144,6 +155,12 @@
   S.sales.forEach(function (r) { if (!r.__key) r.__key = r.id || "s" + (r._ts || Date.now()); });
   S.tasks.forEach(function (r) { if (!r.__key) r.__key = r.id || "t" + (r._ts || Date.now()); });
 
+  /* 지난번 시트 스냅샷(localStorage)이 있으면 0ms 에 그대로 그려 보여 준다 */
+  loadSheetCache();
+  /* 이 기기에 남은 수정(연결 전 내장 데이터 수정 · 아직 못 보낸 시트 수정)을 다시 입힌다 */
+  applyLocalPatches();
+  applyPendingEdits();
+
   var LOCS = K.LOCS;
   var REPAIR_STATUS = SUG.statuses || ["접수중", "작업중", "부품대기", "출고대기", "출고완료"];
   var SALE_STATUS = SUG.saleStatuses || ["상담중", "계약완료", "입고대기", "출고대기", "출고완료"];
@@ -157,19 +174,36 @@
   function invAll() { return BASE.inventory; }
 
   function mapRepairStatus(v) {
-    var t = String(v || "");
-    if (t.indexOf("1.") === 0) return "접수중";
-    if (t.indexOf("2.") === 0) return "작업중";
-    if (t.indexOf("3.") === 0) return "부품대기";
-    if (t.indexOf("4.") === 0) return "출고대기";
+    var t = String(v || "").trim();
+    /* 앱에서 저장한 상태 글자 그대로 (시트에서 수정한 뒤 다시 받아도 같은 상태로 보이게) */
+    if (t === "접수중" || t === "작업중" || t === "부품대기" || t === "출고대기" || t === "출고완료") return t;
+    /* 시트 작업진행사항 드롭다운 표기 (statusToSheet 가 보내는 값 포함) */
     if (t.indexOf("7.출고/비용") === 0) return "출고대기";
+    if (t.indexOf("7.출고") === 0 || t.indexOf("출고완료") >= 0 || t.indexOf("출고/인수완료") >= 0) return "출고완료";
+    if (t.indexOf("6.통보") === 0 || t.indexOf("5.완결") === 0) return "출고대기";
+    if (t.indexOf("4.정비중") >= 0) return "작업중";
+    if (t.indexOf("4.정비대기") >= 0 || t.indexOf("4.정비/외주") >= 0 || t.indexOf("3.입고완료") === 0) return "부품대기";
+    if (t.indexOf("2.") === 0) return "작업중";
+    if (t.indexOf("1.") === 0) return "접수중";
+    if (t.indexOf("부품대기") >= 0) return "부품대기";
+    if (t.indexOf("출고대기") >= 0) return "출고대기";
+    if (t.indexOf("작업중") >= 0 || t.indexOf("정비중") >= 0) return "작업중";
+    if (t.indexOf("접수중") >= 0 || t.indexOf("접수") >= 0) return "접수중";
     return "출고완료";
   }
   function mapSaleStatus(v) {
-    var t = String(v || "");
+    var t = String(v || "").trim();
+    if (t === "상담중" || t === "계약완료" || t === "입고대기" || t === "출고대기" || t === "출고완료") return t;
     if (t.indexOf("1.") === 0) return "상담중";
-    if (t.indexOf("4.") === 0) return "입고대기";
+    if (t.indexOf("2.") === 0) return "계약완료";
+    if (t.indexOf("3.") === 0 || t.indexOf("4.") === 0) return "입고대기";
+    if (t.indexOf("5.") === 0 || t.indexOf("6.") === 0) return "출고대기";
     if (t.indexOf("7.출고/비용") === 0) return "출고대기";
+    if (t.indexOf("계약완료") >= 0) return "계약완료";
+    if (t.indexOf("상담중") >= 0) return "상담중";
+    if (t.indexOf("입고대기") >= 0) return "입고대기";
+    if (t.indexOf("출고대기") >= 0) return "출고대기";
+    if (t.indexOf("출고완료") >= 0) return "출고완료";
     return "출고완료";
   }
   function repStatus(r) { return S.status[r.__key] || r.상태 || mapRepairStatus(r.작업진행사항); }
@@ -189,6 +223,188 @@
   function saleRest(r) {
     if (r.잔금 != null && r.잔금 !== "") return K.num(r.잔금);
     return Math.max(0, K.num(r.결제총액) - K.num(r.입금액));
+  }
+
+  /* ---------------------------------------------------------- 1-2. 기록 수정 */
+  var EDIT = null; /* { kind:"repair"|"sale"|"task", key, orig } 수정 모드 */
+
+  function findRecord(kind, key) {
+    var list = kind === "repair" ? repairs() : kind === "sale" ? salesAll() : tasksAll();
+    for (var i = 0; i < list.length; i++) if (list[i].__key === key) return list[i];
+    return null;
+  }
+  function isLocalRecord(kind, rec) {
+    var arr = kind === "repair" ? S.repairs : kind === "sale" ? S.sales : S.tasks;
+    return arr.indexOf(rec) >= 0;
+  }
+  /* 지금 BASE 가 시트에서 받은 행 번호(_row)를 갖고 있는지 — 있으면 recent 로 빠르게 합칠 수 있다 */
+  function hasRowIndex() {
+    return !!(BASE.repair.length && K.rowOf(BASE.repair[0]) !== null &&
+      BASE.sales.length && K.rowOf(BASE.sales[0]) !== null &&
+      BASE.tasks.length && K.rowOf(BASE.tasks[0]) !== null);
+  }
+  /* 시트 행에 대한 수정을 대기열(S.edits)에 넣는다. 같은 행의 이전 대기는 data만 합친다
+     (expect 는 시트에 아직 남아 있는 첫 값 그대로 유지). */
+  function queueEdit(kind, rec, data, expect) {
+    var row = K.rowOf(rec);
+    if (row === null) return false;
+    if (!S.edits) S.edits = [];
+    var prev = null;
+    for (var i = 0; i < S.edits.length; i++) {
+      if (S.edits[i].type === kind && Number(S.edits[i].row) === Number(row)) { prev = S.edits[i]; break; }
+    }
+    if (prev) {
+      for (var k in data) if (data.hasOwnProperty(k)) prev.data[k] = data[k];
+    } else {
+      S.edits.push({ id: uid("e"), type: kind, row: row, data: data || {}, expect: expect || K.expectFields(kind, rec), at: Date.now() });
+    }
+    saveData();
+    return true;
+  }
+  /* 시트 연결 전(내장 데이터) 기록 수정은 이 기기에만 patches 로 남긴다 */
+  function saveLocalPatch(kind, rec, data) {
+    if (!S.patches) S.patches = {};
+    S.patches[kind + ":" + rec.__key] = data || {};
+    saveData();
+  }
+  function applyLocalPatches() {
+    if (!S.patches) return;
+    var types = { repair: BASE.repair, sale: BASE.sales, task: BASE.tasks };
+    Object.keys(S.patches).forEach(function (pk) {
+      var cut = pk.indexOf(":"), kind = pk.slice(0, cut), key = pk.slice(cut + 1);
+      var list = types[kind]; if (!list) return;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].__key === key && K.rowOf(list[i]) === null) {
+          var d = S.patches[pk];
+          for (var k in d) if (d.hasOwnProperty(k)) list[i][k] = d[k];
+          break;
+        }
+      }
+    });
+  }
+  /* 받아 온 시트 행 위에 아직 못 보낸 수정(S.edits)을 다시 덮어 보여 준다 */
+  function applyPendingEdits() {
+    if (!S.edits || !S.edits.length) return;
+    var types = { repair: BASE.repair, sale: BASE.sales, task: BASE.tasks };
+    S.edits.forEach(function (op) {
+      var list = types[op.type];
+      if (list) K.applyRowPatch(list, op.row, op.data);
+    });
+  }
+  function updateRecord(rec, fields) {
+    for (var k in fields) if (fields.hasOwnProperty(k)) rec[k] = fields[k];
+  }
+  function snapshotRecord(r) {
+    var o = {};
+    for (var k in r) if (r.hasOwnProperty(k)) o[k] = r[k];
+    return o;
+  }
+  /* 상태 칩 변경 — 로컬에만 남기지 않고 시트의 같은 행도 action:"update" 로 고친다 */
+  function applyStatus(kind, key, v) {
+    var rec = findRecord(kind, key);
+    if (!rec) return;
+    var field = K.statusField(kind, v);
+    var orig = snapshotRecord(rec);
+    var data = { 상태: v };
+    data[field.key] = field.value;
+    var local = isLocalRecord(kind, rec);
+    rec.상태 = v;
+    rec[field.key] = field.value;
+    var queued = false;
+    if (K.rowOf(rec) !== null) {
+      delete S.status[key]; /* 필드 값·시트가 기준이 되게 예전 로컬 덮어쓰기는 지운다 */
+      if (!local || rec.synced) queued = queueEdit(kind, rec, data, K.expectFields(kind, orig));
+    } else if (local) {
+      delete S.status[key];
+    } else {
+      S.status[key] = v; /* 시트 연결 전 내장 데이터는 이 기기에만 */
+    }
+    saveData();
+    updateSync();
+    var msg = "상태 변경 · " + v;
+    if (queued || pendingCount() > 0) autoPushPending(msg);
+    else toast(msg);
+  }
+  /* 업무 완료 체크 토글 — 시트의 구분(1. 진행대기 / 3. 진행완료)을 고친다 */
+  function toggleTask(key) {
+    var t = findRecord("task", key);
+    if (!t) return;
+    var doneNow = !taskDone(t);
+    var groups = SUG.taskGroups || ["1. 진행대기", "3. 진행완료"];
+    var group = doneNow ? "3. 진행완료" : "1. 진행대기";
+    for (var i = 0; i < groups.length; i++) {
+      var g = String(groups[i] || "");
+      if (doneNow && (g.indexOf("3.") === 0 || g.indexOf("완료") >= 0)) { group = g; break; }
+      if (!doneNow && g.indexOf("완료") < 0) { group = g; break; }
+    }
+    var orig = snapshotRecord(t);
+    var local = isLocalRecord("task", t);
+    var queued = false;
+    if (K.rowOf(t) !== null) {
+      delete S.done[key];
+      t.구분 = group;
+      if (!local || t.synced) queued = queueEdit("task", t, { 구분: group }, K.expectFields("task", orig));
+    } else if (local) {
+      delete S.done[key];
+      t.구분 = group;
+    } else {
+      S.done[key] = doneNow; /* 시트 연결 전 내장 데이터 */
+      t.구분 = group;
+    }
+    saveData();
+    updateSync();
+    var title = String(t.진행업무 || "").slice(0, 16);
+    var msg = (doneNow ? "업무 완료 · " : "업무 완료 취소 · ") + title;
+    if (queued || pendingCount() > 0) autoPushPending(msg);
+    else toast(msg);
+  }
+
+  /* 수정 모드 열기 — 상세 시트의 [수정] 버튼 → 해당 입력 화면에 미리 채워 보여 준다 */
+  function startEdit(kind, key) {
+    var rec = findRecord(kind, key);
+    if (!rec) { toast("수정할 기록을 찾지 못했습니다", true); return; }
+    EDIT = { kind: kind, key: key, orig: snapshotRecord(rec) };
+    PREFILL.model = "";
+    closeSheet();
+    UI.tab = kind === "repair" ? "repair" : kind === "sale" ? "sale" : "task";
+    if (location.hash !== "#/" + UI.tab) history.replaceState(null, "", "#/" + UI.tab);
+    render();
+    window.scrollTo(0, 0);
+  }
+  function cancelEdit() {
+    var kind = EDIT ? EDIT.kind : "";
+    EDIT = null;
+    if (kind === "repair") go("repair-list");
+    else if (kind === "sale") go("sale-list");
+    else render();
+    toast("수정을 취소했습니다");
+  }
+  /* 수정 저장 뒤 마무리 — 폼을 비우고 목록으로 돌아가 시트로 보낸다 */
+  function finishEdit(kind, form, msg, queued) {
+    EDIT = null;
+    if (form) { try { form.reset(); } catch (e) { } }
+    if (kind === "repair") {
+      resetTags(); recalc(form); UI.lastMoney = null;
+      setCnt("repair", repairs().length);
+      UI.repair.page = 1;
+      updateSync();
+      go("repair-list");
+    } else if (kind === "sale") {
+      recalc(form); UI.lastMoney = null;
+      paintSaleStock("");
+      setCnt("sale", salesAll().length);
+      UI.sale.page = 1;
+      updateSync();
+      go("sale-list");
+    } else {
+      if (el("t_who")) el("t_who").value = SET.staff || "고상일";
+      if (el("t_start")) el("t_start").value = K.today();
+      if (el("t_due")) el("t_due").value = K.today();
+      updateSync();
+      render();
+    }
+    if (queued || pendingCount() > 0) autoPushPending(msg);
+    else toast(msg);
   }
 
   /* ---------------------------------------------------------- 2. 잡도구 */
@@ -535,6 +751,19 @@
     });
     return out;
   }
+  /* 수정할 때 시트에 있던 선택값이 목록에 없으면 선택지를 하나 추가해서라도 그대로 고른다 */
+  function setSelectValue(sel, val) {
+    if (!sel || val === undefined || val === null) return;
+    var v = String(val);
+    var ok = false;
+    for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === v) { ok = true; break; }
+    if (!ok) {
+      var op = document.createElement("option");
+      op.value = v; op.textContent = v;
+      sel.appendChild(op);
+    }
+    sel.value = v;
+  }
   function chips(list, target) {
     return '<div class="chip-row" style="margin-top:2px">' + list.map(function (v) {
       return '<button type="button" class="chip tap" data-act="chip" data-target="' + target + '" data-val="' + h(v) + '">' + h(v) + "</button>";
@@ -548,6 +777,7 @@
 
   /* ---------------------------------------------------------- 3-2. 여러 개 입력 (태그) */
   var TAGS = { f_item: [], f_part: [] };
+  var PARTS_SUM = 0; /* 지금 고른 정비 부품들의 단가 합계 */
   function tagList(id) { if (!TAGS[id]) TAGS[id] = []; return TAGS[id]; }
   function addTags(id, raw) {
     String(raw || "").split(/[,，]/).forEach(function (v) {
@@ -567,7 +797,12 @@
     var l = tagList(id);
     box.innerHTML = l.length
       ? l.map(function (v) {
-          return '<span class="tag">' + h(v) +
+          var extra = "";
+          if (id === "f_part") {
+            var pr = K.partPrice(SET.partPrices, v);
+            if (pr) extra = '<span class="tag-price">' + h(K.comma(pr)) + "</span>";
+          }
+          return '<span class="tag">' + h(v) + extra +
             '<button type="button" data-act="tagDel" data-target="' + id + '" data-val="' + h(v) + '" aria-label="' + h(v) + ' 지우기">×</button></span>';
         }).join("")
       : '<span class="tag-empty">아직 없음 · 아래에서 고르거나 직접 적고 Enter</span>';
@@ -582,7 +817,40 @@
   }
   function resetTags() {
     TAGS = { f_item: [], f_part: [] };
+    PARTS_SUM = 0;
     paintTags("f_item");
+    paintTags("f_part");
+  }
+  /* 부품 단가 설정칸의 미리쓰기 칩 — "튜브 · 15,000" 처럼 이름과 단가를 같이 보여 준다 */
+  function partPresetList() {
+    var prices = SET.partPrices || {};
+    return Object.keys(prices).map(function (name) {
+      var pr = K.num(prices[name]);
+      return { v: name, label: name + (pr ? " · " + K.comma(pr) : "") };
+    });
+  }
+  function presetChipHtml(target, p) {
+    var v = (p && typeof p === "object") ? p.v : p;
+    var label = (p && typeof p === "object") ? (p.label || p.v) : p;
+    return '<button type="button" class="chip tap" data-act="tagAdd" data-target="' + target + '" data-val="' + h(v) + '">+ ' + h(label) + "</button>";
+  }
+  function refreshPartPresets() {
+    var box = el("f_part_presets");
+    if (box) box.innerHTML = partPresetList().map(function (p) { return presetChipHtml("f_part", p); }).join("");
+  }
+  /* 정비 부품이 더해지거나 빠질 때 정비 금액을 그 차이만큼 움직인다 (잔액은 recalc 가 따라온다) */
+  function onPartsChanged() {
+    var sum = K.partsTotal(SET.partPrices, TAGS.f_part);
+    if (sum !== PARTS_SUM) {
+      var form = el("formRepair");
+      var cur = form ? numOf("f_price") : 0;
+      var next = Math.max(0, cur + (sum - PARTS_SUM));
+      PARTS_SUM = sum;
+      if (form) {
+        setMoney("f_price", next);
+        recalc(form);
+      }
+    }
     paintTags("f_part");
   }
   /* 여러 개 고르는 입력칸 — 고른 것은 태그로 쌓이고 × 로 지운다 */
@@ -593,10 +861,11 @@
       '<div class="inp-wrap tag-input"><input class="inp" id="' + cfg.id + '" type="text" placeholder="' + h(cfg.ph || "") + '" autocomplete="off" />' +
         '<button class="tag-add" type="button" data-act="tagAdd" data-target="' + cfg.id + '">+ 추가</button></div>' +
       (cfg.presets && cfg.presets.length
-        ? '<div class="chip-row">' + cfg.presets.map(function (v) {
-            return '<button type="button" class="chip tap" data-act="tagAdd" data-target="' + cfg.id + '" data-val="' + h(v) + '">+ ' + h(v) + "</button>";
+        ? '<div class="chip-row" id="' + cfg.id + '_presets">' + cfg.presets.map(function (p) {
+            return presetChipHtml(cfg.id, p);
           }).join("") + "</div>"
         : "") +
+      (cfg.foot || "") +
       "</div>";
   }
 
@@ -618,7 +887,8 @@
           brandField("f_brand", "수입사 · 브랜드", "삼천리") +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5" }) +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips }) +
-          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능", ph: "내부튜브 27.5" }) +
+          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능 · 단가 자동 합산", ph: "내부튜브 27.5", presets: partPresetList(),
+            foot: '<div class="chip-row" style="margin-top:6px"><button type="button" class="tag-price-btn" data-act="partPrices">부품 단가 설정</button></div>' }) +
         "</div>" +
 
         '<div class="money-block">' +
@@ -725,7 +995,7 @@
     suggest(brand, brandList);
     suggest(model, modelList);
     suggest(item, itemList, { onPick: function (it, label) { addTags("f_item", label); item.value = ""; } });
-    suggest(part, partList, { onPick: function (it, label) { addTags("f_part", label); part.value = ""; } });
+    suggest(part, partList, { onPick: function (it, label) { addTags("f_part", label); part.value = ""; onPartsChanged(); } });
     [item, part].forEach(function (inp) {
       if (!inp) return;
       inp.addEventListener("keydown", function (e) {
@@ -733,11 +1003,43 @@
         e.preventDefault();
         addTags(inp.id, inp.value);
         inp.value = "";
+        if (inp.id === "f_part") onPartsChanged();
       });
     });
+    if (!(EDIT && EDIT.kind === "repair")) resetTags(); /* 새 접수 화면은 태그·부품 합계를 깨끗이 */
     paintTags("f_item");
     paintTags("f_part");
     phone.addEventListener("input", function () { phone.value = K.phone(phone.value); });
+
+    /* 수정 모드 — 등록된 정비 기록을 폼에 그대로 채워 넣는다 */
+    if (EDIT && EDIT.kind === "repair") {
+      var cur = findRecord("repair", EDIT.key);
+      if (cur) {
+        el("f_date").value = cur.접수일 || "";
+        el("f_due").value = cur.완료예정일 || "";
+        cust.value = cur.고객명 || "";
+        phone.value = cur.전화번호 || "";
+        brand.value = cur.수입사 || "";
+        model.value = cur.모델명 || "";
+        TAGS.f_item = K.tagsFrom(cur.접수내용);
+        TAGS.f_part = K.tagsFrom(cur.정비부품);
+        paintTags("f_item"); paintTags("f_part");
+        var disc0 = K.num(cur.할인);
+        var total0 = K.num(cur.결제예정총액 || cur.정비금액);
+        setMoney("f_price", total0 + disc0);
+        setMoney("f_disc", disc0);
+        setMoney("f_deposit", K.num(cur.선금));
+        PARTS_SUM = K.partsTotal(SET.partPrices, TAGS.f_part); /* 수정 시작 시 현재 합계를 기준점으로 */
+        setSelectValue(el("f_status"), repStatus(cur));
+        setSelectValue(el("f_pay"), cur.결제수단 || DEF.pay || "현금");
+        el("f_memo").value = cur.비고 || cur.메모 || "";
+        recalc(form);
+        var rh = $(".view-head h1"); if (rh) rh.textContent = "정비 수정";
+        var rp = $(".view-head p"); if (rp) rp.textContent = "등록된 정비 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다.";
+        var rs = $('button[type="submit"]', form); if (rs) rs.textContent = "수정 저장";
+        var rc = $('[data-act="resetRepair"]', form); if (rc) { rc.setAttribute("data-act", "cancelEdit"); rc.textContent = "취소"; }
+      }
+    }
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -774,6 +1076,7 @@
       return;
     }
     var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+    if (EDIT && EDIT.kind === "repair") { saveRepairEdit(form, f, content, t); return; }
     var now = Date.now();
     var rec = {
       id: uid("r"),
@@ -794,7 +1097,7 @@
       상태: el("f_status").value,
       결제수단: el("f_pay").value,
       비고: el("f_memo").value.trim(),
-      작업진행사항: el("f_status").value,
+      작업진행사항: K.statusToSheet("repair", el("f_status").value),
       synced: false
     };
     rec.__key = rec.id;
@@ -809,6 +1112,52 @@
     UI.repair.q = ""; UI.repair.status = ""; UI.repair.brand = ""; UI.repair.page = 1;
     go("repair-list"); /* 저장하면 바로 정비 내역으로 — 뒤로가기를 누를 필요 없이 */
     autoPushPending("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
+  }
+
+  function saveRepairEdit(form, f, content, t) {
+    var rec = findRecord("repair", EDIT.key);
+    if (!rec) { EDIT = null; toast("수정할 기록을 찾지 못했습니다", true); go("repair-list"); return; }
+    var status = el("f_status").value;
+    var fields = {
+      접수일: el("f_date").value || rec.접수일 || K.today(),
+      완료예정일: el("f_due").value || rec.완료예정일 || K.today(),
+      고객명: f.cust.value.trim(),
+      전화번호: f.phone.value.trim(),
+      수입사: f.brand.value.trim(),
+      모델명: f.model.value.trim(),
+      접수내용: content,
+      정비부품: tagValue("f_part"),
+      정비금액: t.total,
+      할인: t.discount,
+      결제예정총액: t.total,
+      선금: t.paid,
+      잔액: t.rest,
+      상태: status,
+      결제수단: el("f_pay").value,
+      비고: el("f_memo").value.trim(),
+      작업진행사항: K.statusToSheet("repair", status)
+    };
+    /* 시트에 보낼 열 — 시트에 없는 할인·결제수단 등은 서버가 무시한다 */
+    var sheetData = {
+      작업진행사항: K.statusToSheet("repair", status), 수입사: fields.수입사, 모델명: fields.모델명, 접수내용: fields.접수내용,
+      접수일: fields.접수일, 완료예정일: fields.완료예정일, 정비부품: fields.정비부품,
+      고객명: fields.고객명, 전화번호: fields.전화번호, 결제예정총액: fields.결제예정총액,
+      선금: fields.선금, 비고: fields.비고, 할인: fields.할인, 결제수단: fields.결제수단,
+      상태: status, 정비금액: fields.정비금액
+    };
+    var local = isLocalRecord("repair", rec);
+    var expect = EDIT.orig ? K.expectFields("repair", EDIT.orig) : K.expectFields("repair", rec);
+    updateRecord(rec, fields);
+    var queued = false;
+    if (K.rowOf(rec) !== null) {
+      /* 방금 추가해 아직 시트에 안 올라간 기록(synced:false)은 add 때 고친 값이 그대로 간다 */
+      if (!local || rec.synced) queued = queueEdit("repair", rec, sheetData, expect);
+    } else if (!local) {
+      saveLocalPatch("repair", rec, fields); /* 시트 연결 전 내장 데이터 수정 */
+    }
+    saveData();
+    var msg = "정비 수정 · " + (fields.고객명 || fields.모델명 || content) + " · " + K.won(t.total);
+    finishEdit("repair", form, msg, queued);
   }
 
   /* ---------------------------------------------------------- 8. 화면: 판매 */
@@ -955,6 +1304,41 @@
         paintSaleStock("");
       }, 0);
     });
+    /* 수정 모드 — 등록된 판매 기록을 폼에 그대로 채워 넣는다 */
+    if (EDIT && EDIT.kind === "sale") {
+      var cur = findRecord("sale", EDIT.key);
+      if (cur) {
+        el("s_date").value = cur.계약일 || "";
+        el("s_due").value = cur.예정일 || "";
+        cust.value = cur.고객명 || "";
+        phone.value = cur.전화번호 || "";
+        brand.value = cur.수입사 || "";
+        var sz = String(cur.사이즈 || "").trim();
+        var md = String(cur.모델명 || "");
+        if (sz && md.slice(-(sz.length + 1)) === " " + sz) md = md.slice(0, -(sz.length + 1));
+        model.value = md;
+        el("s_size").value = sz;
+        el("s_qty").value = String(Math.max(1, K.num(cur.수량) || 1));
+        var dsc = K.num(cur.할인);
+        var price0 = (cur.판매가 != null && cur.판매가 !== "") ? K.num(cur.판매가) : (K.num(cur.결제총액) + dsc);
+        setMoney("s_price", price0);
+        setMoney("s_disc", dsc);
+        setMoney("s_paid", K.num(cur.입금액));
+        setSelectValue(el("s_status"), saleStatus(cur));
+        setSelectValue(el("s_pay"), cur.결제수단 || DEF.pay || "현금");
+        el("s_memo").value = cur.진행메모 || cur.비고 || "";
+        var dchk = el("s_deduct");
+        if (dchk) {
+          dchk.checked = false;
+          var dfield = dchk.closest(".field"); if (dfield) dfield.style.display = "none";
+        }
+        recalc(form);
+        var sh = $(".view-head h1"); if (sh) sh.textContent = "판매 수정";
+        var sp = $(".view-head p"); if (sp) sp.textContent = "등록된 판매 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다.";
+        var ss = $('button[type="submit"]', form); if (ss) ss.textContent = "수정 저장";
+        var sc = $('button[type="reset"]', form); if (sc) { sc.type = "button"; sc.setAttribute("data-act", "cancelEdit"); sc.textContent = "취소"; }
+      }
+    }
     if (PREFILL.model) {
       var pm = PREFILL.model;
       PREFILL.model = "";
@@ -1011,13 +1395,14 @@
     }
     var t = K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") });
     var qty = Math.max(1, K.num(el("s_qty").value) || 1);
+    if (EDIT && EDIT.kind === "sale") { saveSaleEdit(form, f, model, t, qty); return; }
     var now = Date.now();
     var rec = {
       id: uid("s"),
       _ts: now,
       계약일: el("s_date").value || K.today(),
       예정일: el("s_due").value || K.today(),
-      구분: el("s_status").value,
+      구분: K.statusToSheet("sale", el("s_status").value),
       수입사: f.brand.value.trim(),
       내용: "판매",
       모델명: model + (f.size.value.trim() ? " " + f.size.value.trim() : ""),
@@ -1075,6 +1460,61 @@
     UI.sale.q = ""; UI.sale.status = ""; UI.sale.brand = ""; UI.sale.page = 1;
     go("sale-list"); /* 저장하면 바로 판매 내역으로 */
     autoPushPending("판매 저장 · " + K.won(rec.결제총액) + (rec.잔금 ? " (잔금 " + K.won(rec.잔금) + ")" : "") + (note ? " · " + note : ""));
+  }
+
+  function saveSaleEdit(form, f, model, t, qty) {
+    var rec = findRecord("sale", EDIT.key);
+    if (!rec) { EDIT = null; toast("수정할 기록을 찾지 못했습니다", true); go("sale-list"); return; }
+    var size = f.size.value.trim();
+    var memo = el("s_memo").value.trim();
+    var status = el("s_status").value;
+    var fullModel = model + (size ? " " + size : "");
+    var orig = EDIT.orig || rec;
+    var origMemo = String(orig.진행메모 || "").trim();
+    var origNote = String(orig.비고 || "").trim();
+    /* 시트의 진행메모(증정·메모)와 비고(결제수단 등)가 서로 다른 값이면 비고는 건드리지 않는다 */
+    var syncNote = !origNote || origNote === origMemo;
+    var fields = {
+      계약일: el("s_date").value || rec.계약일 || K.today(),
+      예정일: el("s_due").value || rec.예정일 || K.today(),
+      구분: K.statusToSheet("sale", status),
+      수입사: f.brand.value.trim(),
+      모델명: fullModel,
+      사이즈: size,
+      수량: qty,
+      진행메모: memo,
+      고객명: f.cust.value.trim(),
+      전화번호: f.phone.value.trim(),
+      판매가: K.num(el("s_price").value),
+      할인: t.discount,
+      결제총액: t.total,
+      입금액: t.paid,
+      잔금: t.rest,
+      상태: status,
+      결제수단: el("s_pay").value,
+      비고: syncNote ? memo : (rec.비고 || "")
+    };
+    var sheetData = {
+      구분: K.statusToSheet("sale", status), 수입사: fields.수입사, 모델명: fields.모델명,
+      계약일: fields.계약일, 예정일: fields.예정일, 진행메모: fields.진행메모,
+      고객명: fields.고객명, 전화번호: fields.전화번호,
+      결제총액: fields.결제총액, 입금액: fields.입금액,
+      사이즈: fields.사이즈, 수량: fields.수량, 판매가: fields.판매가, 할인: fields.할인,
+      결제수단: fields.결제수단, 상태: status
+    };
+    if (syncNote) sheetData.비고 = memo;
+    var local = isLocalRecord("sale", rec);
+    var expect = EDIT.orig ? K.expectFields("sale", EDIT.orig) : K.expectFields("sale", rec);
+    updateRecord(rec, fields);
+    var queued = false;
+    if (K.rowOf(rec) !== null) {
+      if (!local || rec.synced) queued = queueEdit("sale", rec, sheetData, expect);
+    } else if (!local) {
+      saveLocalPatch("sale", rec, fields);
+    }
+    saveData();
+    var msg = "판매 수정 · " + (fields.고객명 || model) + " · " + K.won(t.total);
+    finishEdit("sale", form, msg, queued);
   }
 
   /* ---------------------------------------------------------- 9. 화면: 재고 */
@@ -1231,6 +1671,7 @@
   function viewTask() {
     var groups = SUG.taskGroups || ["1. 진행대기", "3. 진행완료"];
     var scopes = SUG.taskScopes || [];
+    var editing = !!(EDIT && EDIT.kind === "task");
     var people = [];
     (SUG.staff || []).concat(tasksAll().map(function (t) { return t.담당자; })).forEach(function (v) {
       String(v || "").split(/[,\s·]+/).forEach(function (n) {
@@ -1249,8 +1690,12 @@
           field({ id: "t_scope", key: "scope", label: "범주", type: "select", options: options(scopes, DEF.taskScope || "", "선택 없음") }) +
           field({ id: "t_start", key: "start", label: "시작", type: "date", value: K.today() }) +
           field({ id: "t_due", key: "due", label: "마감", type: "date", value: K.today() }) +
+          (editing ? field({ id: "t_group", key: "group", label: "구분", type: "select", options: options(groups, "") }) : "") +
+          (editing ? field({ id: "t_memo", key: "memo", label: "진행 메모", ph: "진행 상황 메모", wide: true }) : "") +
+          (editing ? field({ id: "t_note", key: "note", label: "비고", ph: "비고", wide: true }) : "") +
         "</div>" +
-        '<div class="form-actions"><button class="btn lime" type="submit">업무 추가</button></div>' +
+        '<div class="form-actions"><button class="btn lime" type="submit">' + (editing ? "수정 저장" : "업무 추가") + "</button>" +
+          (editing ? '<button class="btn ghost" type="button" data-act="cancelEdit">취소</button>' : "") + "</div>" +
       "</form>" +
       '<section class="card">' +
         '<div class="list-head" style="padding-bottom:0"><div class="chip-row" id="taskGroups">' +
@@ -1309,10 +1754,26 @@
     if (!form) return;
     suggest(el("t_who"), staffList);
     suggest(el("t_title"), function (q) { return K.rank(TASK_TITLES, q, 6); });
+    if (EDIT && EDIT.kind === "task") {
+      var cur = findRecord("task", EDIT.key);
+      if (cur) {
+        el("t_title").value = cur.진행업무 || "";
+        el("t_who").value = cur.담당자 || SET.staff || "";
+        setSelectValue(el("t_scope"), cur.범주 || "");
+        el("t_start").value = cur.시작일 || "";
+        el("t_due").value = cur.마감일 || "";
+        setSelectValue(el("t_group"), cur.구분 || "");
+        if (el("t_memo")) el("t_memo").value = cur.진행메모 || "";
+        if (el("t_note")) el("t_note").value = cur.비고 || "";
+        var th = $(".view-head h1"); if (th) th.textContent = "주기업무 수정";
+        var tp = $(".view-head p"); if (tp) tp.textContent = "등록된 업무를 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다.";
+      }
+    }
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var title = el("t_title").value.trim();
       if (!title) { toast("업무 내용을 적어 주세요", true); el("t_title").focus(); return; }
+      if (EDIT && EDIT.kind === "task") { saveTaskEdit(title); return; }
       var rec = {
         id: uid("t"),
         _ts: Date.now(),
@@ -1340,6 +1801,37 @@
     refreshTaskList();
   }
 
+  function saveTaskEdit(title) {
+    var rec = findRecord("task", EDIT.key);
+    if (!rec) { EDIT = null; toast("수정할 업무를 찾지 못했습니다", true); render(); return; }
+    var gsel = el("t_group");
+    var fields = {
+      구분: gsel ? gsel.value : (rec.구분 || "1. 진행대기"),
+      범주: el("t_scope").value,
+      진행업무: title,
+      시작일: el("t_start").value || rec.시작일 || K.today(),
+      마감일: el("t_due").value || rec.마감일 || K.today(),
+      진행메모: el("t_memo") ? el("t_memo").value.trim() : (rec.진행메모 || ""),
+      담당자: el("t_who").value.trim() || SET.staff || "고상일",
+      비고: el("t_note") ? el("t_note").value.trim() : (rec.비고 || "")
+    };
+    var local = isLocalRecord("task", rec);
+    var expect = EDIT.orig ? K.expectFields("task", EDIT.orig) : K.expectFields("task", rec);
+    updateRecord(rec, fields);
+    /* 완료 체크(S.done)가 남아 있으면 바꾼 구분에 맞춘다 */
+    if (S.done && S.done[rec.__key] !== undefined) {
+      S.done[rec.__key] = String(fields.구분 || "").indexOf("3.") === 0 || String(fields.구분 || "").indexOf("완료") >= 0;
+    }
+    var queued = false;
+    if (K.rowOf(rec) !== null) {
+      if (!local || rec.synced) queued = queueEdit("task", rec, fields, expect);
+    } else if (!local) {
+      saveLocalPatch("task", rec, fields);
+    }
+    saveData();
+    finishEdit("task", el("formTask"), "업무 수정 · " + title.slice(0, 18), queued);
+  }
+
   /* ---------------------------------------------------------- 11. 상세 시트 */
   var PREFILL = { model: "" };
 
@@ -1361,7 +1853,7 @@
     if (!r) return;
     var st = repStatus(r);
     var statusChips = REPAIR_STATUS.map(function (s) {
-      return '<button type="button" class="chip' + (s === st ? " on" : "") + '" data-act="setStatus" data-key="' + h(key) + '" data-v="' + h(s) + '">' + h(s) + "</button>";
+      return '<button type="button" class="chip' + (s === st ? " on" : "") + '" data-act="setStatus" data-kind="repair" data-key="' + h(key) + '" data-v="' + h(s) + '">' + h(s) + "</button>";
     }).join("");
     var phone = String(r.전화번호 || "").indexOf("*") >= 0 ? "" : String(r.전화번호 || "").replace(/[^\d]/g, "");
     var local = !!r.id;
@@ -1380,6 +1872,7 @@
       "</dl>" +
       '<p class="kicker" style="margin-bottom:7px">상태 바꾸기</p><div class="chip-row">' + statusChips + "</div>" +
       '<div class="sheet-actions" style="margin-top:14px">' +
+        '<button class="btn lime" type="button" data-act="editRecord" data-kind="repair" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         (phone ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
         (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
@@ -1393,7 +1886,7 @@
     if (!r) return;
     var st = saleStatus(r);
     var statusChips = SALE_STATUS.map(function (s) {
-      return '<button type="button" class="chip' + (s === st ? " on" : "") + '" data-act="setStatus" data-key="' + h(key) + '" data-v="' + h(s) + '">' + h(s) + "</button>";
+      return '<button type="button" class="chip' + (s === st ? " on" : "") + '" data-act="setStatus" data-kind="sale" data-key="' + h(key) + '" data-v="' + h(s) + '">' + h(s) + "</button>";
     }).join("");
     var phone = String(r.전화번호 || "").indexOf("*") >= 0 ? "" : String(r.전화번호 || "").replace(/[^\d]/g, "");
     var local = !!r.id;
@@ -1412,6 +1905,7 @@
       "</dl>" +
       '<p class="kicker" style="margin-bottom:7px">상태 바꾸기</p><div class="chip-row">' + statusChips + "</div>" +
       '<div class="sheet-actions" style="margin-top:14px">' +
+        '<button class="btn lime" type="button" data-act="editRecord" data-kind="sale" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
       "</div>"
@@ -1457,6 +1951,7 @@
         (t.비고 ? "<dt>비고</dt><dd>" + h(t.비고) + "</dd>" : "") +
       "</dl>" +
       '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="editRecord" data-kind="task" data-key="' + h(key) + '">수정</button>' +
         '<button class="btn ' + (done ? "ghost" : "lime") + '" type="button" data-act="taskToggle" data-key="' + h(key) + '">' + (done ? "완료 취소" : "완료로 표시") + "</button>" +
         (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="task" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
       "</div>"
@@ -1519,6 +2014,10 @@
         '<div class="set-row"><input class="inp" id="setStaff" value="' + h(SET.staff || "") + '" /><button class="btn sm" type="button" data-act="saveStaff">저장</button></div>' +
       "</div>" +
 
+      '<div class="set-block"><h3>부품 단가</h3><p>정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0이면 금액에 영향 없이 수기 입력 그대로 씁니다.</p>' +
+        '<div class="sheet-actions"><button class="btn sm" type="button" data-act="partPrices">부품 단가 설정</button></div>' +
+      "</div>" +
+
       fontBlock() +
       '<div class="set-block"><h3>이 기기에 저장된 기록</h3>' +
         "<p>새로 입력 " + localCount + "건 · 재고 조정 " + Object.keys(S.stock).length + "종 · 합계 " + K.comma(st.total) + "대</p>" +
@@ -1535,6 +2034,52 @@
 
       null
     );
+  }
+
+  /* ---------------------------------------------------------- 12-3. 부품 단가 설정 */
+  function partPriceRowHtml(name, price) {
+    return '<div class="pp-row"><input class="inp pp-name" placeholder="부품 이름" value="' + h(name || "") + '" />' +
+      '<input class="inp money pp-price" inputmode="numeric" placeholder="0" value="' + (K.num(price) ? h(K.comma(price)) : "") + '" />' +
+      '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
+  }
+  function openPartPrices() {
+    var prices = SET.partPrices || {};
+    var names = Object.keys(prices);
+    var rows = names.map(function (n) { return partPriceRowHtml(n, prices[n]); }).join("");
+    rows += partPriceRowHtml("", ""); /* 새 부품 단가를 바로 적을 수 있는 빈 줄 */
+    openSheet(
+      '<h2 class="sheet-title">부품 단가 설정</h2>' +
+      '<p class="sheet-sub">정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0으로 두면 금액을 건드리지 않아 수기 입력 그대로 쓸 수 있습니다. 이 기기에만 저장됩니다.</p>' +
+      '<div class="pp-scroll" id="ppList">' + rows + "</div>" +
+      '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="savePartPrices">단가 저장</button>' +
+        '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+      "</div>"
+    );
+  }
+  function savePartPrices() {
+    var box = el("ppList");
+    if (!box) return;
+    var next = {};
+    $$(".pp-row", box).forEach(function (row) {
+      var nEl = $(".pp-name", row), pEl = $(".pp-price", row);
+      var name = nEl ? nEl.value.trim() : "";
+      if (!name) return;
+      next[name] = pEl ? K.num(pEl.value) : 0;
+    });
+    SET.partPrices = next;
+    saveSettings();
+    closeSheet();
+    refreshPartPresets();
+    var form = el("formRepair");
+    if (form) {
+      var oldSum = PARTS_SUM;
+      PARTS_SUM = K.partsTotal(SET.partPrices, TAGS.f_part);
+      var diff = PARTS_SUM - oldSum;
+      if (diff !== 0) { setMoney("f_price", Math.max(0, numOf("f_price") + diff)); recalc(form); }
+      paintTags("f_part");
+    }
+    toast("부품 단가를 저장했습니다");
   }
 
   /* ---------------------------------------------------------- 13. 잠금 */
@@ -1592,6 +2137,7 @@
     S.sales.forEach(function (r) { if (!r.synced) n++; });
     S.tasks.forEach(function (r) { if (!r.synced) n++; });
     if (S.stockPending) Object.keys(S.stockPending).forEach(function (k) { n++; });
+    if (S.edits) n += S.edits.length; /* 시트 행 수정 대기 */
     return n;
   }
   /* 재고 조정을 '아직 시트에 안 올라간 것'으로 표시한다 (값은 조정할 때마다 +1 씩 올라가는 횟수) */
@@ -1632,28 +2178,93 @@
   var AUTO_SYNC_ERR_GAP = 120000; /* 실패 토스트도 2분에 한 번만 */
   var autoSyncAt = 0, autoSyncBusy = false, autoSyncErrAt = 0;
 
-  /* 시트 전체(action=all) 한 번 받기 → { data, sig }. sig 는 받은 원문의 지문이라 내용이 바뀌었는지 비교할 수 있다
-     compact=1 — 열 이름을 행마다 되풀이하지 않는 압축 형식 {repair:{cols,rows}, …}. 옛 배포본이 그냥 무시하고
-     예전 형식으로 돌려줘도 applySheetData 가 둘 다 받아 준다. */
-  function sheetAllUrl(conn) {
-    var api = withToken(conn.url, conn.token);
-    return api + (api.indexOf("?") >= 0 ? "&" : "?") + "action=all&compact=1";
+  /* 시트에서 받은 마지막 스냅샷을 이 기기 localStorage 에 저장해 둔다.
+     앱을 열 때 0ms 만에 그대로 그려 보여 주고, boot/recent 로 최신 행만 덮어 빠르게 맞춘다. */
+  var SHEETKEY = "ymbike.ops.sheet.v1";
+  var fullSyncAt = 0;
+  function saveSheetCache() {
+    try {
+      localStorage.setItem(SHEETKEY, JSON.stringify({
+        at: Date.now(), fullAt: fullSyncAt,
+        repair: BASE.repair, sales: BASE.sales, inventory: BASE.inventory, tasks: BASE.tasks
+      }));
+    } catch (e) { /* 용량 부족 등으로 못 써도 앱은 그대로 동작 */ }
   }
+  function loadSheetCache() {
+    try {
+      var raw = localStorage.getItem(SHEETKEY);
+      if (!raw) return false;
+      var o = JSON.parse(raw);
+      if (!o || !o.repair || !o.sales || !o.inventory || !o.tasks) return false;
+      if (o.repair.length && K.rowOf(o.repair[0]) === null) return false;
+      BASE.repair = keyed(o.repair, "b");
+      BASE.sales = keyed(o.sales, "b");
+      BASE.inventory = keyed(o.inventory, "b");
+      BASE.tasks = keyed(o.tasks, "b");
+      fullSyncAt = Number(o.fullAt) || 0;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function sheetApiUrl(conn, query) {
+    var api = withToken(conn.url, conn.token);
+    return api + (api.indexOf("?") >= 0 ? "&" : "?") + query;
+  }
+  function sheetAllUrl(conn, fresh) {
+    return sheetApiUrl(conn, "action=all&compact=1" + (fresh ? "&fresh=1" : ""));
+  }
+  function sheetBootUrl(conn) { return sheetApiUrl(conn, "action=boot&compact=1"); }
+  function sheetRecentUrl(conn) { return sheetApiUrl(conn, "action=recent&compact=1"); }
   function hashStr(s) {
     var h = 5381, i = 0, n = s.length;
     for (; i < n; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
     return (h >>> 0).toString(36) + "." + n;
   }
-  function pullSheet(conn) {
-    return fetch(sheetAllUrl(conn), { cache: "no-store" })
+  function fetchJson(url) {
+    return fetch(url, { cache: "no-store" })
       .then(function (res) { return res.text(); })
       .then(function (txt) {
         var j;
         try { j = JSON.parse(txt); } catch (e) { throw new Error("시트 응답을 읽지 못했습니다"); }
         if (!j || j.ok === false) throw new Error((j && (j.message || j.error)) || "응답 오류");
-        applySheetData(j);
         return { data: j, sig: hashStr(txt) };
       });
+  }
+  /* 전체 받기 (action=all) — 오래된 행·재고까지 전부 */
+  function pullSheet(conn, fresh) {
+    return fetchJson(sheetAllUrl(conn, fresh)).then(function (r) {
+      applySheetData(r.data);
+      fullSyncAt = Date.now();
+      saveSheetCache();
+      return r;
+    });
+  }
+  /* 앱 시작용 — 최근 정비 60 + 최근 판매 40 + 업무 전체만 (재고 없음) */
+  function pullBoot(conn) {
+    return fetchJson(sheetBootUrl(conn)).then(function (r) {
+      if (r.data && r.data.boot) {
+        var changed = mergeSheetData(r.data);
+        if (changed) saveSheetCache();
+        r.changed = changed; r.fast = true;
+      } else {
+        /* 옛 서버가 boot 를 모르면 전체 응답이 오므로 그대로 적용 */
+        applySheetData(r.data); fullSyncAt = Date.now(); saveSheetCache(); r.fast = false;
+      }
+      return r;
+    });
+  }
+  /* 다시 돌아올 때 — 최근 정비 80 + 최근 판매 50 + 업무 전체 */
+  function pullRecent(conn) {
+    return fetchJson(sheetRecentUrl(conn)).then(function (r) {
+      if (r.data && r.data.recent) {
+        var changed = mergeSheetData(r.data);
+        if (changed) saveSheetCache();
+        r.changed = changed; r.fast = true;
+      } else {
+        applySheetData(r.data); fullSyncAt = Date.now(); saveSheetCache(); r.fast = false;
+      }
+      return r;
+    });
   }
 
   function syncNow(btn) {
@@ -1683,7 +2294,7 @@
           .then(function (res) { pushed = (res && res.ok) || 0; return null; })
       : null;
     Promise.resolve(job)
-      .then(function () { return pullSheet(conn); })
+      .then(function () { return pullSheet(conn, true); })
       .then(function () {
         var dropped = dropSynced();
         SET.lastSync = new Date().toTimeString().slice(0, 5);
@@ -1697,10 +2308,14 @@
   }
 
   function fromSheet(list, cols) {
-    var rows = (list || []).map(function (o) {
+    var items = list || [];
+    var rows = items.map(function (o) {
       return cols.map(function (c) { return o[c] == null ? "" : o[c]; });
     });
-    return rows.length ? keyed(toObjs(cols, rows), "b") : null;
+    if (!rows.length) return null;
+    var objs = toObjs(cols, rows);
+    items.forEach(function (o, i) { if (o && o._row != null) objs[i]._row = o._row; });
+    return keyed(objs, "b");
   }
   /* 압축 형식 {cols, rows} 또는 예전 형식 [{...}, …] 둘 다 받는다 */
   function fromAny(src, cols) {
@@ -1715,6 +2330,26 @@
     var s = fromAny(j.sales, COLS.sales); if (s) BASE.sales = s;
     var v = fromAny(j.inventory, COLS.inventory); if (v) BASE.inventory = v;
     var t = fromAny(j.tasks, COLS.tasks); if (t) BASE.tasks = t;
+    applyPendingEdits();
+  }
+  /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다 */
+  function mergeSheetData(j) {
+    var any = false;
+    function mergeOne(key, cols) {
+      var src = j[key];
+      if (!src) return;
+      var inc = fromAny(src, cols);
+      if (!inc) return;
+      var res = K.mergeByRow(BASE[key], inc);
+      if (!res.ok) return;
+      BASE[key] = res.list;
+      if (res.changed) any = true;
+    }
+    mergeOne("repair", COLS.repair);
+    mergeOne("sales", COLS.sales);
+    mergeOne("tasks", COLS.tasks);
+    applyPendingEdits();
+    return any;
   }
   function dropSynced() {
     var n = 0;
@@ -1736,9 +2371,14 @@
     return body;
   }
 
-  /* 대기 중인 기록(정비·판매·업무 + 재고 조정)을 시트에 차례로 올린다. 결과 { total, ok, failed } */
+  /* 대기 중인 기록(시트 행 수정·정비·판매·업무 추가 + 재고 조정)을 시트에 차례로 올린다. 결과 { total, ok, failed } */
+  function removeEdit(id) {
+    if (!S.edits) return;
+    S.edits = S.edits.filter(function (e) { return e.id !== id; });
+  }
   function pushLocal(conn) {
     var pend = [];
+    if (S.edits) S.edits.forEach(function (op) { pend.push({ edit: true, op: op }); });
     S.repairs.forEach(function (r) { if (!r.synced) pend.push({ type: "repair", record: r }); });
     S.sales.forEach(function (r) { if (!r.synced) pend.push({ type: "sale", record: r }); });
     S.tasks.forEach(function (r) { if (!r.synced) pend.push({ type: "task", record: r }); });
@@ -1754,9 +2394,14 @@
     function step() {
       if (i >= pend.length) return Promise.resolve({ total: pend.length, ok: ok, failed: failed });
       var p = pend[i++];
-      var body = p.stock
-        ? stockBody(p.row, p.key, conn.token)
-        : { action: "add", type: p.type, record: p.record, token: conn.token || "" };
+      var body;
+      if (p.edit) {
+        body = K.updatePayload(p.op.type, p.op.row, p.op.data, p.op.expect, conn.token || "");
+      } else if (p.stock) {
+        body = stockBody(p.row, p.key, conn.token);
+      } else {
+        body = { action: "add", type: p.type, record: p.record, token: conn.token || "" };
+      }
       return fetch(postUrl, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -1764,13 +2409,23 @@
       }).then(function (res) { return res.json(); }).then(function (j) {
         var good = !!(j && j.ok !== false);
         if (p.stock && good && j.updated !== undefined && Number(j.updated) <= 0) good = false; /* 시트에서 해당 재고 행을 못 찾음 */
-        if (good) {
+        if (p.edit) {
+          if (good) {
+            ok++;
+            removeEdit(p.op.id);
+          } else {
+            failed++;
+            /* 다시 보내도 안 되는 오류(행이 바뀜·삭제됨)는 대기열에서 빼고 시트 기준으로 돌아간다 */
+            if (j && (j.error === "row_mismatch" || j.error === "row_not_found")) removeEdit(p.op.id);
+          }
+        } else if (good) {
           ok++;
           if (p.stock) {
             /* 보내는 사이에 또 조정됐으면(rev 가 바뀌면) 대기 상태를 남겨 두고 다음 차례에 다시 보낸다 */
             if (S.stockPending && S.stockPending[p.key] === p.rev) delete S.stockPending[p.key];
           } else {
             p.record.synced = true;
+            if (j && j.row) p.record._row = j.row; /* 방금 만든 시트 행 번호 — 이어서 수정해도 같은 행을 고친다 */
           }
         } else {
           failed++;
@@ -1837,6 +2492,10 @@
   function dataSig() {
     return hashStr(JSON.stringify([BASE.repair, BASE.sales, BASE.inventory, BASE.tasks]));
   }
+  /* 전체(action=all)는 이 간격으로만 — 그 사이에는 boot/recent 로 빠르게 맞춘다 */
+  var FULL_SYNC_GAP = 180000;
+  var bgBusy = false;
+
   function autoSyncFromSheet(force) {
     var conn = sheetConn();
     if (!conn.url || !conn.token) return;
@@ -1850,13 +2509,17 @@
 
     var before = dataSig();
     var pushed = 0;
+    var canFast = hasRowIndex(); /* 캐시로 받아 둔 시트 행이 있으면 boot/recent 로 합칠 수 있다 */
     var job = pendingCount() > 0
       ? Promise.resolve().then(function () { return pushChain; }) /* 저장 직후 전송이 진행 중이면 끝난 뒤에 */
           .then(function () { return pushLocal(conn); })
           .then(function (res) { pushed = (res && res.ok) || 0; })
       : null;
     Promise.resolve(job)
-      .then(function () { return pullSheet(conn); })
+      .then(function () {
+        if (!canFast) return pullSheet(conn, false); /* 첫 연결·캐시 없음 — 전체 */
+        return force ? pullBoot(conn) : pullRecent(conn); /* 평소: boot(시작) / recent(복귀) 로 1~2초 */
+      })
       .then(function () {
         var dropped = dropSynced();
         SET.lastSync = new Date().toTimeString().slice(0, 5); /* 조용한 반영도 '최근 동기화' 시각을 갱신 */
@@ -1866,6 +2529,7 @@
         var changed = dataSig() !== before;
         var st = el("setSyncState");
         if (st) st.textContent = syncText();
+        updateSync();
         if (!changed && !pushed && !dropped) return;
         var safe = autoRenderSafe();
         if (safe) render();
@@ -1873,6 +2537,23 @@
         toast(pushed > 0
           ? "시트 최신 반영 완료 · " + pushed + "건 전송"
           : (changed ? "시트 최신 반영 완료" : "시트 최신 반영 완료 · 이 기기 기록 " + dropped + "건 정리"));
+      })
+      .then(function () {
+        /* 2단계: 뒤에서만 — 재고·오래된 행 전체를 조용히 다시 받는다 (표시·동기화 칩은 이미 끝남) */
+        if (bgBusy || autoSyncBusy) return;
+        if (Date.now() - fullSyncAt < FULL_SYNC_GAP) return;
+        bgBusy = true;
+        var beforeBg = dataSig();
+        return pullSheet(conn, false).then(function () {
+          dropSynced();
+          if (dataSig() !== beforeBg) {
+            var st2 = el("setSyncState");
+            if (st2) st2.textContent = syncText();
+            if (autoRenderSafe()) render();
+            updateSync();
+          }
+        }).catch(function () { /* 배경 실패는 조용히 넘어간다 (다음 기회에) */ })
+          .then(function () { bgBusy = false; });
       })
       .catch(function (err) {
         autoSyncBusy = false;
@@ -1940,6 +2621,7 @@
     if (nav) {
       e.preventDefault();
       var dest = nav.getAttribute("data-nav");
+      if (EDIT && dest !== EDIT.kind) EDIT = null; /* 수정 화면을 벗어나면 수정 모드 해제 */
       if (dest === "sale" && nav.getAttribute("data-model")) PREFILL.model = nav.getAttribute("data-model");
       if (!el("sheet").hidden) closeSheet();
       go(dest);
@@ -1960,15 +2642,17 @@
     if (act === "openStock") { openStockDetail(key); return; }
     if (act === "openTask") { openTaskDetail(key); return; }
     if (act === "setStatus") {
-      S.status[key] = btn.getAttribute("data-v");
-      saveData();
+      var stv = btn.getAttribute("data-v");
+      var skind = btn.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair");
       closeSheet();
+      applyStatus(skind, key, stv);
       if (UI.tab === "repair") refreshRepairList();
       else if (UI.tab === "sale") refreshSaleList();
       else render();
-      toast("상태를 " + btn.getAttribute("data-v") + "(으)로 바꿨습니다");
       return;
     }
+    if (act === "editRecord") { startEdit(btn.getAttribute("data-kind"), key); return; }
+    if (act === "cancelEdit") { cancelEdit(); return; }
     if (act === "delRecord") {
       var kind = btn.getAttribute("data-kind");
       if (!confirm("이 기록을 이 기기에서 지울까요? (시트는 그대로)")) return;
@@ -1982,14 +2666,10 @@
       return;
     }
     if (act === "taskToggle") {
-      var t = tasksAll().filter(function (x) { return x.__key === key; })[0];
-      if (t) {
-        S.done[key] = !taskDone(t);
-        saveData();
-        if (UI.tab === "task") refreshTaskList();
-        else render();
-        if (btn.closest(".sheet")) closeSheet();
-      }
+      toggleTask(key);
+      if (btn.closest(".sheet")) { closeSheet(); render(); }
+      else if (UI.tab === "task") refreshTaskList();
+      else render();
       return;
     }
     if (act === "stk") {
@@ -2107,12 +2787,22 @@
       var tInp = el(tId);
       addTags(tId, btn.hasAttribute("data-val") ? btn.getAttribute("data-val") : (tInp ? tInp.value : ""));
       if (tInp && !btn.hasAttribute("data-val")) { tInp.value = ""; tInp.focus(); }
+      if (tId === "f_part") onPartsChanged();
       return;
     }
     if (act === "tagDel") {
-      delTag(btn.getAttribute("data-target"), btn.getAttribute("data-val"));
+      var tDel = btn.getAttribute("data-target");
+      delTag(tDel, btn.getAttribute("data-val"));
+      if (tDel === "f_part") onPartsChanged();
       return;
     }
+    if (act === "partPrices") { openPartPrices(); return; }
+    if (act === "ppDel") {
+      var prow = btn.closest(".pp-row");
+      if (prow && prow.parentNode) prow.parentNode.removeChild(prow);
+      return;
+    }
+    if (act === "savePartPrices") { savePartPrices(); return; }
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
       if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;

@@ -301,6 +301,20 @@ h1, h2, h3, p { margin: 0; }
   color: var(--lime); font-size: 1rem; line-height: 1; font-weight: 700;
 }
 .tag button:active { background: rgba(101, 163, 13, 0.18); }
+.tag-price { margin-left: 2px; font-size: 0.6875rem; font-weight: 600; color: var(--muted); }
+.tag-price-btn {
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--muted);
+  font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 8px;
+}
+.tag-price-btn:active { background: var(--bg-2); }
+.pp-scroll { max-height: 46vh; overflow-y: auto; margin-bottom: 10px; }
+.pp-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.pp-row .pp-name { flex: 1 1 46%; min-width: 0; }
+.pp-row .pp-price { flex: 0 0 34%; min-width: 0; text-align: right; }
+.pp-del {
+  flex: 0 0 32px; width: 32px; height: 32px; border: 0; border-radius: 8px;
+  background: transparent; color: #dc2626; font-size: 1.1rem; font-weight: 700;
+}
 .tag-input { border: 0; padding: 0; background: transparent; }
 .tag-input .inp { padding-right: 82px; }
 .tag-add {

@@ -17,17 +17,27 @@
  *    · 앱이 쓰는 열 이름(모델명·고객명·1층 …)은 그대로 두고, 시트 쪽 이름만 아래 TYPES 에서 맞춘다.
  *
  *  읽기  : GET  .../exec?token=...&action=all              (예전 형식 · 행마다 열 이름)
- *          GET  .../exec?token=...&action=all&compact=1    (압축 형식 · 열 이름은 한 번만: {cols, rows})
+ *          GET  .../exec?token=...&action=all&compact=1    (압축 형식 · {cols, rows}, 각 행 끝에 _row = 시트 1-based 행 번호)
+ *          GET  .../exec?token=...&action=recent&compact=1 (최근 정비 80 + 최근 판매 50 + 업무 전체 — 빠른 반영용)
+ *          GET  .../exec?token=...&action=boot&compact=1   (앱 시작용 · 최근 정비 60 + 최근 판매 40 + 업무 전체, 재고 없음)
+ *          GET  .../exec?token=...&action=tab&tab=inventory&compact=1 (탭 하나만 — 뒤에서 재고만 갱신할 때)
+ *          fresh=1 을 붙이면 캐시를 건너뛰고 시트에서 새로 읽는다.
  *  쓰기  : POST .../exec?token=...   {action:"add", type:"repair"|"sale"|"task", record:{...}, token:"..."}
+ *          POST .../exec?token=...   {action:"update", type:"repair"|"sale"|"task", row:<시트 행>,
+ *                                     data:{...바꿀 열만...}, expect:{고객명:"...",모델명:"..."}, token:"..."}
  *          POST .../exec?token=...   {action:"stock", model:"...", color:"...", size:"...",
  *                                     locations:{"1층":3,"복층":0,"2층조립":1,"4층박스":0}, token:"..."}
  *
  *  토큰이 없거나 틀리면 시트를 읽기 전에 {ok:false, error:"unauthorized"} 만 돌려준다.
  *
- *  속도 (v5 부터)
+ *  속도 (v5 → v7)
  *   · getDisplayValues() 로 읽어 셀마다 Date → 문자열 변환(Utilities.formatDate)을 하지 않는다.
  *   · compact=1 이면 열 이름을 행마다 되풀이하지 않는다(응답 크기 1/4 수준).
- *   · 같은 내용은 15초 동안 CacheService 에 담아 두고 바로 돌려준다(읽기만 캐시, 쓰기 즉시 무효화).
+ *   · v7: CacheService 100KB/키 상한을 넘던 전체 응답(약 380KB)을 조각(chunk)으로 나눠 캐시한다.
+ *         (gzip → base64 로 줄여 90,000자 이하 조각으로 저장, 조각 수는 meta 키에 기록)
+ *         doPost·onEdit 때 모든 조각 키를 지운다. CACHE_SEC = 180초.
+ *   · v7: 표의 실제 마지막 행(findTableLastRow)만 읽어 아래쪽 빈 서식/수식 줄을 스캔하지 않는다.
+ *   · v7: action=recent 는 마지막 N행만 읽어 빠르게 돌려준다(캐시도 같은 방식으로 조각 저장).
  * ============================================================
  */
 
@@ -36,8 +46,22 @@ var TOKEN = "REPLACE_WITH_SECRET_TOKEN"; // 편집기에서만 실제 값으로 
 /* 연결할 스프레드시트 ID. 비우면 이 스크립트가 붙어 있는 시트를 쓴다. */
 var BOOK_ID = "1EwW4cT69Lfk64CPeR99_8BqL3QQ5Itqj1CXgKUpv-ls";
 
-/* 읽기 캐시 유지 시간(초). 시트를 직접 고쳐도 onEdit 이 즉시 비운다. */
-var CACHE_SEC = 15;
+/* 읽기 캐시 유지 시간(초). 시트를 직접 고쳐도 onEdit 이 즉시 비운다.
+   쓰기(doPost)나 onEdit 이 없으면 캐시를 그대로 재사용하므로 앱을 열 때 빠르다. */
+var CACHE_SEC = 21600;
+
+/* 캐시 조각 하나의 최대 길이(문자). CacheService 100KB/키 상한 안쪽. */
+var CACHE_CHUNK = 90000;
+/* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
+var CACHE_SLOTS = 8;
+/* 캐시 키 버전 (형식이 바뀌면 올린다) */
+var CACHE_VER = "ymops9";
+
+/* action=recent / action=boot 가 돌려주는 최근 행 수 */
+var RECENT_REPAIR = 80;
+var RECENT_SALES = 50;
+var BOOT_REPAIR = 60;
+var BOOT_SALES = 40;
 
 /* 앱이 보내는 type 이름 → 탭 정의 (sale/task 단수형도 받아 준다) */
 var TYPE_ALIAS = {
@@ -56,6 +80,9 @@ var TYPE_ALIAS = {
              pos 가 있으면 헤더 글자가 비어 있는 열도 위치로 잡는다 (예: 재고관리표 A열)
     date   : 앱이 'yyyy-MM-dd' 로 보내는 값을 시트에는 진짜 날짜로 넣을 열
     need   : 이 열이 비어 있는 행은 목록에서 뺀다 (재고: 모델 없는 빈 줄 제외)
+    bounds : 이 열들 중 하나라도 내용이 있어야 실제 기록 줄로 본다.
+             (시트 아래쪽에 미리 깔린 날짜·구분 기본값만 있는 빈 줄을 표 밖으로 본다)
+    keyCols: 표의 실제 마지막 행을 찾을 때 먼저 훑는 열
     resid  : 앱이 계산한 잔액·잔금을 시트 수식으로 넣는다 (사장님이 금액을 고치면 자동 재계산)
 */
 var TYPES = {
@@ -81,6 +108,8 @@ var TYPES = {
     date: ["접수일", "완료예정일"],
     need: [],
     scanSkip: ["완료일시"],
+    bounds: ["작업진행사항", "수입사", "모델명", "접수내용", "정비부품", "견적", "고객명", "전화번호", "결제예정총액", "선금", "비고"],
+    keyCols: ["모델명", "접수내용"],
     resid: { k: "잔액", a: "결제예정총액", b: "선금", guard: false }
   },
 
@@ -105,6 +134,8 @@ var TYPES = {
     date: ["계약일", "예정일"],
     need: [],
     scanSkip: ["완료일시", "잔금"],
+    bounds: ["내용", "모델명", "진행메모", "고객명", "전화번호", "결제총액", "입금액", "비고"],
+    keyCols: ["모델명", "내용"],
     resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }
   },
 
@@ -133,6 +164,8 @@ var TYPES = {
     ],
     date: [],
     need: ["모델명"],
+    bounds: ["모델명"],
+    keyCols: ["모델명"],
     resid: null,
     /* 시트에 총재고 열이 없으면 위치별 합계로 채운다 */
     sum: { k: "총재고", parts: ["1층", "복층", "2층조립", "4층박스"] }
@@ -153,6 +186,8 @@ var TYPES = {
     date: ["시작일", "마감일"],
     need: [],
     scanSkip: [],
+    bounds: ["진행업무", "범주", "시작일", "마감일", "진행메모", "담당자", "비고"],
+    keyCols: ["진행업무"],
     resid: null
   }
 };
@@ -161,16 +196,19 @@ var TYPES = {
 var SHEETS = {};
 
 /* ---------------------------------------------------------- 시트 열기 */
+var BOOK_CACHE = null; /* 한 실행 안에서 openById 를 한 번만 */
 function book() {
+  if (BOOK_CACHE) return BOOK_CACHE;
   if (BOOK_ID) {
     try {
-      return SpreadsheetApp.openById(BOOK_ID);
+      BOOK_CACHE = SpreadsheetApp.openById(BOOK_ID);
+      return BOOK_CACHE;
     } catch (err) {
       /* 열 수 없으면 아래 getActive 로 넘어간다 */
     }
   }
   var active = SpreadsheetApp.getActive();
-  if (active) return active;
+  if (active) { BOOK_CACHE = active; return active; }
   throw new Error("시트를 열 수 없습니다. BOOK_ID 와 공유 권한을 확인하세요: " + BOOK_ID);
 }
 
@@ -194,18 +232,78 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (!tokenOk(p.token)) return deny(); // 시트를 읽기 전에 돌려보낸다
   var compact = String(p.compact || "") === "1";
+  var fresh = String(p.fresh || "") === "1";
+  var action = String(p.action || "all");
   try {
-    var payload = {
+    if (action === "boot") {
+      var boot = getBootCompact(fresh);
+      return out({
+        ok: true,
+        generatedAt: iso(new Date()),
+        compact: true,
+        boot: true,
+        book: BOOK_ID,
+        repair: boot.repair,
+        sales: boot.sales,
+        tasks: boot.tasks
+      });
+    }
+    if (action === "recent") {
+      var rec = getRecentCompact(fresh);
+      return out({
+        ok: true,
+        generatedAt: iso(new Date()),
+        compact: true,
+        recent: true,
+        book: BOOK_ID,
+        repair: rec.repair,
+        sales: rec.sales,
+        tasks: rec.tasks
+      });
+    }
+    if (action === "tab") {
+      var tabType = TYPE_ALIAS[p.tab] || p.tab;
+      if (!TYPES[tabType]) return out({ ok: false, message: "알 수 없는 tab: " + p.tab });
+      var gotTab = null;
+      if (!fresh) {
+        var cachedAll = cacheGetJSON(scriptCache(), cacheBase("all"));
+        if (cachedAll && cachedAll[tabType]) gotTab = cachedAll[tabType];
+      }
+      if (!gotTab) gotTab = readSheetCompact(tabType);
+      return out({
+        ok: true,
+        generatedAt: iso(new Date()),
+        compact: true,
+        tab: tabType,
+        book: BOOK_ID,
+        data: gotTab
+      });
+    }
+
+    var all = getAllCompact(fresh);
+    if (compact) {
+      return out({
+        ok: true,
+        generatedAt: iso(new Date()),
+        compact: true,
+        book: BOOK_ID,
+        repair: all.repair,
+        sales: all.sales,
+        inventory: all.inventory,
+        tasks: all.tasks
+      });
+    }
+
+    return out({
       ok: true,
       generatedAt: iso(new Date()),
-      compact: compact,
+      compact: false,
       book: BOOK_ID,
-      repair: readCached("repair", compact),
-      sales: readCached("sales", compact),
-      inventory: readCached("inventory", compact),
-      tasks: readCached("tasks", compact)
-    };
-    return out(payload);
+      repair: legacyRows(all.repair),
+      sales: legacyRows(all.sales),
+      inventory: legacyRows(all.inventory),
+      tasks: legacyRows(all.tasks)
+    });
   } catch (err) {
     return out({ ok: false, message: String(err) });
   }
@@ -232,6 +330,11 @@ function doPost(e) {
       var n = setStock(body);
       flushCache(); /* 다음 읽기가 새 재고를 받도록 */
       return out({ ok: true, updated: n });
+    }
+    if (action === "update") {
+      var res = updateRow(body);
+      if (res && res.ok) flushCache(); /* 고친 행이 다음 읽기에 바로 보이게 */
+      return out(res);
     }
 
     var type = TYPE_ALIAS[body.type] || body.type;
@@ -271,24 +374,116 @@ function doPost(e) {
   }
 }
 
+/* 기존 행 수정 — 앱이 보낸 열만 바꾸고, 수식 칸(완료 일시·잔금 등)은 건드리지 않는다 */
+function updateRow(body) {
+  var type = TYPE_ALIAS[body.type] || body.type;
+  var def = TYPES[type];
+  if (!def) return { ok: false, message: "알 수 없는 type: " + body.type };
+  var sheet = tabOf(def);
+  if (!sheet) return { ok: false, message: "시트가 없습니다: " + def.tab };
+
+  var row = Math.floor(Number(body.row));
+  if (!row || row < 2) return { ok: false, error: "row_not_found", message: "행 번호가 올바르지 않습니다" };
+  var lastRow = sheet.getLastRow();
+  if (row > lastRow) return { ok: false, error: "row_not_found", message: "시트에 없는 행입니다: " + row };
+
+  var ix = mapOf(sheet, def);
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var range = sheet.getRange(row, 1, 1, lastCol);
+  var vals = range.getValues()[0];
+  var disp = range.getDisplayValues()[0];
+  var forms = range.getFormulas()[0];
+
+  /* 이 줄이 정말 기록 줄인지 확인 (빈 줄·머리글 줄 보호) */
+  var bcols = boundsCols(ix, def);
+  var hasContent = false;
+  for (var bi = 0; bi < bcols.length; bi++) {
+    if (String(disp[bcols[bi]] == null ? "" : disp[bcols[bi]]).trim() !== "") { hasContent = true; break; }
+  }
+  if (!hasContent) return { ok: false, error: "row_not_found", message: "빈 행은 수정할 수 없습니다" };
+
+  /* 안전 확인 — 앱이 보고 있던 고객명·모델명(업무는 진행업무)이 그대로인지 */
+  var expect = body.expect || {};
+  for (var ek in expect) {
+    if (!expect.hasOwnProperty(ek)) continue;
+    var eat = ix[ek];
+    if (eat === undefined) continue;
+    var cur = String(disp[eat] == null ? "" : disp[eat]).trim();
+    var want = String(expect[ek] == null ? "" : expect[ek]).trim();
+    if (cur !== want) {
+      return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 수정하지 않았습니다 (" + ek + ")" };
+    }
+  }
+
+  var data = body.data || {};
+  var touched = {};
+  var updated = 0;
+
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    if (!data.hasOwnProperty(k)) continue;
+    var at = ix[k];
+    if (at === undefined) continue;
+    if (forms[at]) continue; /* 사장님 수식은 그대로 둔다 */
+    if (def.resid && def.resid.k === k) continue; /* 잔액·잔금은 아래에서 수식으로 */
+    var v = data[k];
+    if (v === undefined || v === null) v = "";
+    if (def.date && def.date.indexOf(k) >= 0 && v !== "") v = toDate(v);
+    vals[at] = v;
+    touched[at] = true;
+    updated++;
+  }
+
+  /* 잔액·잔금: 수식이 있으면 그대로, 없으면 금액이 바뀐 경우 수식으로 되돌린다 */
+  if (def.resid) {
+    var atR = ix[def.resid.k];
+    if (atR !== undefined && !forms[atR]) {
+      if (data.hasOwnProperty(def.resid.k) || data.hasOwnProperty(def.resid.a) || data.hasOwnProperty(def.resid.b)) {
+        var A = colName(ix[def.resid.a]) + row, B = colName(ix[def.resid.b]) + row;
+        vals[atR] = def.resid.guard ? '=if(' + A + '<>"",' + A + "-" + B + ',"")' : "=" + A + "-" + B;
+        touched[atR] = true;
+        updated++;
+      }
+    }
+  }
+
+  /* 건드리지 않은 칸의 수식은 원래대로 되돌린다 (읽어 온 계산값으로 덮어쓰지 않게) */
+  for (var c = 0; c < lastCol; c++) {
+    if (!touched[c] && forms[c]) vals[c] = forms[c];
+  }
+
+  if (!updated) return { ok: true, sheet: def.tab, row: row, updated: 0 };
+  range.setValues([vals]);
+  return { ok: true, sheet: def.tab, row: row, updated: updated };
+}
+
 /* 시트를 손으로 고친 경우에도 캐시를 비운다 (간단 트리거 onEdit, 권한 승인 없이 동작) */
 function onEdit() {
   flushCache();
 }
 
-/* 예전 형식: 행마다 열 이름을 붙인 객체 배열 */
-function readSheet(type) {
-  var got = readSheetCompact(type);
-  var rows = got.rows.map(function (r) {
+/* 압축 형식의 {cols, rows} → 옛 형식(행마다 열 이름) */
+function legacyRows(got) {
+  var list = [];
+  if (!got) return list;
+  for (var r = 0; r < got.rows.length; r++) {
     var o = {};
-    for (var c = 0; c < got.cols.length; c++) o[got.cols[c]] = r[c];
-    return o;
-  });
-  return rows;
+    for (var c = 0; c < got.cols.length; c++) o[got.cols[c]] = got.rows[r][c];
+    list.push(o);
+  }
+  return list;
 }
 
-/* 압축 형식: { cols:[...], rows:[[...], ...] } — 열 이름을 한 번만 보낸다 */
-function readSheetCompact(type) {
+/* 예전 형식: 행마다 열 이름을 붙인 객체 배열 */
+function readSheet(type) {
+  return legacyRows(readSheetCompact(type));
+}
+
+/* 압축 형식: { cols:[..., "_row"], rows:[[..., 시트행번호], ...] }
+   표 범위를 한 번에 읽어 메모리에서 실제 내용이 있는 마지막 줄을 가림 →
+   아래쪽에 깔린 빈 서식 줄(날짜·구분 기본값만 있는 줄)은 넣지 않는다.
+   maxRows > 0 이면 마지막 maxRows 행만 남긴다(action=boot/recent 의 빠른 읽기). */
+function readCompact(type, maxRows) {
   var def = TYPES[type];
   var empty = { cols: [], rows: [] };
   if (!def) return empty;
@@ -302,25 +497,52 @@ function readSheetCompact(type) {
     cols.push(k);
     take.push(ix[k]); /* 없으면 undefined → 빈 값 */
   }
+  var colsOut = cols.concat(["_row"]);
+  var width = 0;
+  for (var t = 0; t < take.length; t++) {
+    if (take[t] !== undefined && take[t] + 1 > width) width = take[t] + 1;
+  }
+  var lastRow = sheet.getLastRow();
+  if (!width || lastRow < 2) return { cols: colsOut, rows: [] };
 
   /* 표시값을 그대로 읽는다 → 셀마다 Date 변환(formatDate)을 하지 않아 훨씬 빠르다 */
-  var values = sheet.getDataRange().getDisplayValues();
-  if (values.length < 2) return empty;
+  var values = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
 
   var needAt = (def.need || []).map(function (k) { return ix[k]; });
-  var rows = [];
-  for (var r = 1; r < values.length; r++) {
+  var boundAt = boundsCols(ix, def);
+
+  /* 실제 내용이 있는 마지막 줄 찾기 */
+  var lastIdx = -1;
+  for (var r = values.length - 1; r >= 0; r--) {
     var src = values[r];
+    for (var b = 0; b < boundAt.length; b++) {
+      if (String(src[boundAt[b]] == null ? "" : src[boundAt[b]]).trim() !== "") { lastIdx = r; break; }
+    }
+    if (lastIdx >= 0) break;
+  }
+  if (lastIdx < 0) return { cols: colsOut, rows: [] };
+
+  var from = maxRows > 0 ? Math.max(0, lastIdx - maxRows + 1) : 0;
+  var rows = [];
+  for (var r2 = from; r2 <= lastIdx; r2++) {
+    var src2 = values[r2];
     var skip = false;
     for (var n = 0; n < needAt.length; n++) {
       if (needAt[n] === undefined) continue;
-      if (String(src[needAt[n]] || "").trim() === "") { skip = true; break; }
+      if (String(src2[needAt[n]] || "").trim() === "") { skip = true; break; }
     }
     if (skip) continue;
 
+    /* 실제 내용이 있는 줄만 (날짜·구분 기본값만 깔린 빈 줄 제외) */
+    var content = false;
+    for (var b2 = 0; b2 < boundAt.length; b2++) {
+      if (String(src2[boundAt[b2]] == null ? "" : src2[boundAt[b2]]).trim() !== "") { content = true; break; }
+    }
+    if (!content) continue;
+
     var row = [], blank = true;
-    for (var t = 0; t < take.length; t++) {
-      var v = take[t] === undefined ? "" : normFast(src[take[t]]);
+    for (var k2 = 0; k2 < cols.length; k2++) {
+      var v = take[k2] === undefined ? "" : normFast(src2[take[k2]]);
       if (v !== "" && v !== 0) blank = false;
       row.push(v);
     }
@@ -332,9 +554,93 @@ function readSheetCompact(type) {
       for (var s = 0; s < def.sum.parts.length; s++) total += Number(row[cols.indexOf(def.sum.parts[s])]) || 0;
       if (pos >= 0) row[pos] = total;
     }
+    row.push(r2 + 2); /* _row: 시트의 1-based 행 번호 */
     rows.push(row);
   }
-  return { cols: cols, rows: rows };
+  return { cols: colsOut, rows: rows };
+}
+
+function readSheetCompact(type) {
+  return readCompact(type, 0);
+}
+
+/* 마지막 maxRows 행만 읽는다 (action=recent 용) — 전체를 읽지 않고
+   keyCols 첫 열을 한 번 훑어 마지막 기록 줄을 찾은 뒤 그 근처만 읽는다. */
+function readTailCompact(type, maxRows) {
+  var def = TYPES[type];
+  var empty = { cols: [], rows: [] };
+  if (!def) return empty;
+  var sheet = tabOf(def);
+  if (!sheet) return empty;
+  var ix = mapOf(sheet, def);
+  var cols = [], take = [];
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    cols.push(k);
+    take.push(ix[k]);
+  }
+  var colsOut = cols.concat(["_row"]);
+  var width = 0;
+  for (var t = 0; t < take.length; t++) {
+    if (take[t] !== undefined && take[t] + 1 > width) width = take[t] + 1;
+  }
+  var lastRow = sheet.getLastRow();
+  if (!width || lastRow < 2) return { cols: colsOut, rows: [] };
+
+  /* 작은 탭(업무 등)은 통째로 읽는 편이 적은 호출로 끝난다 */
+  if (lastRow - 1 <= maxRows + 50) return readCompact(type, maxRows);
+
+  /* keyCols 첫 열 한 번 훑어 마지막 기록 줄 찾기 */
+  var probeKey = (def.keyCols && def.keyCols.length) ? def.keyCols[0] : def.cols[0].k;
+  var pat = ix[probeKey];
+  var top = 1;
+  if (pat !== undefined) {
+    var pv = sheet.getRange(2, pat + 1, lastRow - 1, 1).getDisplayValues();
+    for (var r = pv.length - 1; r >= 0; r--) {
+      if (String(pv[r][0] == null ? "" : pv[r][0]).trim() !== "") { top = r + 2; break; }
+    }
+  }
+  if (top < 2) return readCompact(type, maxRows); /* 마지막 줄을 못 찾으면 전체로 */
+  var start = Math.max(2, top - maxRows + 1);
+  var values = sheet.getRange(start, 1, top - start + 1, width).getDisplayValues();
+  return buildCompactRows(values, start, def, ix, cols, take);
+}
+
+/* start 행부터 읽어 온 표시값 배열을 압축 행들로 만든다 */
+function buildCompactRows(values, start, def, ix, cols, take) {
+  var colsOut = cols.concat(["_row"]);
+  var needAt = (def.need || []).map(function (k) { return ix[k]; });
+  var boundAt = boundsCols(ix, def);
+  var rows = [];
+  for (var r = 0; r < values.length; r++) {
+    var src = values[r];
+    var skip = false;
+    for (var n = 0; n < needAt.length; n++) {
+      if (needAt[n] === undefined) continue;
+      if (String(src[needAt[n]] || "").trim() === "") { skip = true; break; }
+    }
+    if (skip) continue;
+    var content = false;
+    for (var b = 0; b < boundAt.length; b++) {
+      if (String(src[boundAt[b]] == null ? "" : src[boundAt[b]]).trim() !== "") { content = true; break; }
+    }
+    if (!content) continue;
+    var row = [], blank = true;
+    for (var k = 0; k < cols.length; k++) {
+      var v = take[k] === undefined ? "" : normFast(src[take[k]]);
+      if (v !== "" && v !== 0) blank = false;
+      row.push(v);
+    }
+    if (blank) continue;
+    if (def.sum && ix[def.sum.k] === undefined) {
+      var pos = cols.indexOf(def.sum.k), total = 0;
+      for (var s = 0; s < def.sum.parts.length; s++) total += Number(row[cols.indexOf(def.sum.parts[s])]) || 0;
+      if (pos >= 0) row[pos] = total;
+    }
+    row.push(start + r);
+    rows.push(row);
+  }
+  return { cols: colsOut, rows: rows };
 }
 
 /* ---------------------------------------------------------- 탭·열 찾기 */
@@ -355,11 +661,16 @@ function tabOf(def) {
   return null;
 }
 
-/* 앱 열 이름 → 시트 열 번호(0부터). 같은 자리에서 다시 계산하지 않도록 캐시해 둔다. */
+/* 앱 열 이름 → 시트 열 번호(0부터). 한 실행 안에서는 MAP_CACHE,
+   실행이 바뀌어도 헤더를 매번 읽지 않도록 CacheService 에도 작게 담아 둔다. */
 var MAP_CACHE = {};
 function mapOf(sheet, def) {
   var key = sheet.getSheetId() + "|" + def.tab;
   if (MAP_CACHE[key]) return MAP_CACHE[key];
+  var cache = scriptCache();
+  var cbase = cacheBase("map:" + def.tab);
+  var hit = cacheGetJSON(cache, cbase);
+  if (hit) { MAP_CACHE[key] = hit; return hit; }
 
   var last = Math.max(sheet.getLastColumn(), 1);
   var raw = sheet.getRange(1, 1, 1, last).getValues()[0];
@@ -383,31 +694,87 @@ function mapOf(sheet, def) {
     if (found !== undefined) ix[c.k] = found;
   }
   MAP_CACHE[key] = ix;
+  cachePutJSON(cache, cbase, ix);
   return ix;
 }
 
-/* 앱이 쓸 줄 번호 — 표의 마지막 줄 + 1
-   getLastRow() 는 표 밖에 남은 메모·ID 한 칸(예: 자전거판매 현황표 Z1155)이나 미리 깔린 수식 때문에
-   엉뚱하게 큰 값을 주므로, 앱이 쓰는 열에 실제 내용이 있는 마지막 줄을 찾는다. */
-function nextRow(sheet, ix, def) {
-  var skip = def.scanSkip || [];
-  var cols = [];
-  for (var i = 0; i < def.cols.length; i++) {
-    var k = def.cols[i].k;
-    if (skip.indexOf(k) >= 0) continue;
-    if (ix[k] === undefined) continue;
-    cols.push(ix[k]);
-  }
-  var lastRow = sheet.getLastRow();
-  if (!cols.length || lastRow < 2) return Math.max(lastRow, 1) + 1;
-
-  var values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
-  for (var r = values.length - 1; r >= 0; r--) {
-    for (var c = 0; c < cols.length; c++) {
-      if (String(values[r][cols[c]] || "").trim() !== "") return r + 3; /* 시트 줄 = r+2 → 다음 줄 */
+/* 실제 기록 줄을 가리는 열들 (0부터). def.bounds 가 없으면 매핑된 전체 열 */
+function boundsCols(ix, def) {
+  var keys = (def.bounds && def.bounds.length) ? def.bounds : null;
+  var out = [];
+  if (keys) {
+    for (var i = 0; i < keys.length; i++) {
+      var at = ix[keys[i]];
+      if (at !== undefined && out.indexOf(at) < 0) out.push(at);
     }
   }
-  return 2;
+  if (!out.length) {
+    for (var j = 0; j < def.cols.length; j++) {
+      var a = ix[def.cols[j].k];
+      if (a !== undefined && out.indexOf(a) < 0) out.push(a);
+    }
+  }
+  return out;
+}
+
+/* 표의 실제 마지막 기록 줄 (1-based).
+   getLastRow() 는 표 밖에 남은 메모·ID(예: 자전거판매 현황표 Z1155)나 아래쪽에 깔린 수식·기본값 때문에
+   엉뚱하게 큰 값을 주므로, 먼저 keyCols 열들을 한 열씩 훑어 마지막 내용 줄을 찾는다. */
+function findTableLastRow(sheet, ix, def) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 1;
+  var b = boundsCols(ix, def);
+  if (!b.length) return lastRow;
+
+  var probes = [];
+  var pk = def.keyCols || [];
+  for (var k = 0; k < pk.length; k++) {
+    var at = ix[pk[k]];
+    if (at !== undefined && b.indexOf(at) >= 0 && probes.indexOf(at) < 0) probes.push(at);
+  }
+  if (!probes.length) probes = b.slice(0, 2);
+  probes = probes.slice(0, 2);
+
+  var top = 1;
+  for (var p = 0; p < probes.length; p++) {
+    var col = probes[p];
+    var vals = sheet.getRange(2, col + 1, lastRow - 1, 1).getDisplayValues();
+    for (var r = vals.length - 1; r >= 0; r--) {
+      if (String(vals[r][0] == null ? "" : vals[r][0]).trim() !== "") {
+        if (r + 2 > top) top = r + 2;
+        break;
+      }
+    }
+  }
+  /* 훑은 열이 비어 있는 줄이 바로 아래에 남아 있을 수 있어 40줄까지는 다른 열도 확인 */
+  if (top >= 2) {
+    var checkTo = Math.min(lastRow, top + 40);
+    if (checkTo > top) {
+      var others = b.filter(function (c) { return probes.indexOf(c) < 0; });
+      if (others.length) {
+        var min = Math.min.apply(null, others), max = Math.max.apply(null, others);
+        var tail = sheet.getRange(top + 1, min + 1, checkTo - top, max - min + 1).getDisplayValues();
+        for (var i = tail.length - 1; i >= 0; i--) {
+          for (var j = 0; j < others.length; j++) {
+            if (String(tail[i][others[j] - min] == null ? "" : tail[i][others[j] - min]).trim() !== "") {
+              return top + 1 + i;
+            }
+          }
+        }
+      }
+    }
+    return top;
+  }
+
+  /* keyCols 로는 못 찾았으면 예전처럼 getLastRow 기준으로 되돌린다 */
+  return lastRow;
+}
+
+/* 앱이 쓸 줄 번호 — 표의 실제 마지막 줄 + 1 */
+function nextRow(sheet, ix, def) {
+  var last = findTableLastRow(sheet, ix, def);
+  if (!last || last < 1) last = 1;
+  return last + 1;
 }
 
 /* 잔액·잔금 수식 */
@@ -440,6 +807,9 @@ function toDate(v) {
 }
 
 /* ---------------------------------------------------------- 캐시 */
+/* CacheService 는 키 하나에 100KB 까지만 담을 수 있다.
+   전체 응답(약 380KB)은 gzip → base64 로 줄인 뒤 90,000자 이하 조각(chunk)으로 나눠 담고,
+   조각 수는 <base>:m 에 적는다. 읽기는 getAll 로 한 번에 가져온다. */
 function scriptCache() {
   try { return CacheService.getScriptCache(); } catch (ignore) { return null; }
 }
@@ -451,36 +821,136 @@ function tokenTag() {
     return s;
   } catch (ignore) { return "x"; }
 }
-function cacheKey(type, compact) {
-  return "ymops6:" + tokenTag() + ":" + type + (compact ? ":c" : ":f");
+function cacheBase(tag) {
+  return CACHE_VER + ":" + tokenTag() + ":" + tag;
 }
-function readCached(type, compact) {
-  var cache = scriptCache();
-  var key = cacheKey(type, compact);
-  if (cache) {
-    try {
-      var hit = cache.get(key);
-      if (hit) return JSON.parse(hit);
-    } catch (ignore) { }
+function cacheGetJSON(cache, base) {
+  if (!cache) return null;
+  try {
+    var metaRaw = cache.get(base + ":m");
+    if (!metaRaw) return null;
+    var meta = JSON.parse(metaRaw);
+    var n = Number(meta && meta.n) || 0;
+    if (n < 1) return null;
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push(base + ":" + i);
+    var map = cache.getAll(keys);
+    var txt = "";
+    for (var j = 0; j < n; j++) {
+      var part = map[keys[j]];
+      if (part === undefined || part === null) return null;
+      txt += part;
+    }
+    if (meta.gz) {
+      var blob = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(txt), "application/octet-stream", "c.gz"));
+      txt = blob.getDataAsString();
+    }
+    return JSON.parse(txt);
+  } catch (ignore) {
+    return null;
   }
-  var got = compact ? readSheetCompact(type) : readSheet(type);
-  if (cache) {
-    try {
-      var txt = JSON.stringify(got);
-      if (txt.length < 95000) cache.put(key, txt, CACHE_SEC); /* CacheService 값 상한(100KB) 안전선 */
-    } catch (ignore) { }
+}
+function packJSON(obj) {
+  var txt = JSON.stringify(obj);
+  try {
+    var gz = Utilities.gzip(Utilities.newBlob(txt, "text/plain", "c.json"));
+    return { gz: true, txt: Utilities.base64Encode(gz.getBytes()) };
+  } catch (ignore) {
+    return { gz: false, txt: txt };
   }
-  return got;
+}
+function cachePutJSON(cache, base, obj) {
+  if (!cache) return;
+  try {
+    var packed = packJSON(obj);
+    var txt = packed.txt;
+    var n = Math.ceil(txt.length / CACHE_CHUNK) || 1;
+    if (n > CACHE_SLOTS) return; /* 너무 크면 캐시를 건너뛴다 */
+    var map = {};
+    var pos = 0;
+    for (var i = 0; i < n; i++) {
+      var end = Math.min(txt.length, pos + CACHE_CHUNK);
+      /* 서로게이트 쌍(이모지 등) 중간을 자르지 않는다 */
+      if (end < txt.length) {
+        var ch = txt.charCodeAt(end - 1);
+        if (ch >= 0xD800 && ch <= 0xDBFF) end--;
+      }
+      map[base + ":" + i] = txt.slice(pos, end);
+      pos = end;
+    }
+    cache.putAll(map, CACHE_SEC);
+    cache.put(base + ":m", JSON.stringify({ n: n, gz: packed.gz, len: txt.length }), CACHE_SEC);
+  } catch (ignore) { }
 }
 function flushCache() {
   var cache = scriptCache();
   if (!cache) return;
   var keys = [];
+  ["all", "fast"].forEach(function (tag) {
+    var base = cacheBase(tag);
+    keys.push(base + ":m");
+    for (var i = 0; i < CACHE_SLOTS; i++) keys.push(base + ":" + i);
+  });
+  /* 예전 키(ymops6)도 함께 지운다 */
   Object.keys(TYPES).forEach(function (k) {
-    keys.push(cacheKey(k, true));
-    keys.push(cacheKey(k, false));
+    keys.push("ymops6:" + tokenTag() + ":" + k + ":c");
+    keys.push("ymops6:" + tokenTag() + ":" + k + ":f");
   });
   try { cache.removeAll(keys); } catch (ignore) { }
+}
+
+/* 전체 4개 탭 (조각 캐시) */
+function getAllCompact(fresh) {
+  var cache = scriptCache();
+  var base = cacheBase("all");
+  if (!fresh) {
+    var hit = cacheGetJSON(cache, base);
+    if (hit) return hit;
+  }
+  var data = {
+    repair: readSheetCompact("repair"),
+    sales: readSheetCompact("sales"),
+    inventory: readSheetCompact("inventory"),
+    tasks: readSheetCompact("tasks")
+  };
+  cachePutJSON(cache, base, data);
+  return data;
+}
+
+/* 빠른 반영용 한 벌 — 최근 정비 80행 + 최근 판매 50행 + 업무 전체 (조각 캐시).
+   boot 와 recent 가 같은 캐시를 써서, 둘 중 하나만 받아도 다음 요청이 바로 캐시 적중한다. */
+function getFastCompact(fresh) {
+  var cache = scriptCache();
+  var base = cacheBase("fast");
+  if (!fresh) {
+    var hit = cacheGetJSON(cache, base);
+    if (hit) return hit;
+  }
+  var data = {
+    repair: readTailCompact("repair", RECENT_REPAIR + 10),
+    sales: readTailCompact("sales", RECENT_SALES + 10),
+    tasks: readSheetCompact("tasks")
+  };
+  /* 읽어 온 최근 행을 최종 개수로 자른다 (빈 서식 줄이 섞였을 때를 대비해 +10 여유) */
+  data.repair = sliceTail(data.repair, RECENT_REPAIR);
+  data.sales = sliceTail(data.sales, RECENT_SALES);
+  cachePutJSON(cache, base, data);
+  return data;
+}
+function sliceTail(got, n) {
+  if (!got || !got.rows || got.rows.length <= n) return got;
+  return { cols: got.cols, rows: got.rows.slice(got.rows.length - n) };
+}
+function getBootCompact(fresh) {
+  var fast = getFastCompact(fresh);
+  return {
+    repair: sliceTail(fast.repair, BOOT_REPAIR),
+    sales: sliceTail(fast.sales, BOOT_SALES),
+    tasks: fast.tasks
+  };
+}
+function getRecentCompact(fresh) {
+  return getFastCompact(fresh);
 }
 
 /* ---------------------------------------------------------- 재고 위치 맞추기 */
@@ -492,10 +962,17 @@ function setStock(body) {
   var ix = mapOf(sheet, def);
   if (ix["모델명"] === undefined) throw new Error("모델 열이 없습니다: " + def.tab);
 
-  var data = sheet.getDataRange().getValues();
+  var last = findTableLastRow(sheet, ix, def);
+  var width = 0;
+  for (var c = 0; c < def.cols.length; c++) {
+    var at0 = ix[def.cols[c].k];
+    if (at0 !== undefined && at0 + 1 > width) width = at0 + 1;
+  }
+  if (last < 2 || !width) return 0;
+  var data = sheet.getRange(2, 1, last - 1, width).getValues();
   var count = 0;
   var locs = body.locations || {};
-  for (var r = 1; r < data.length; r++) {
+  for (var r = 0; r < data.length; r++) {
     var model = String(data[r][ix["모델명"]] || "").trim();
     if (model !== String(body.model || "").trim()) continue;
     if (body.color && ix["색상"] !== undefined && String(data[r][ix["색상"]] || "").trim() !== String(body.color).trim()) continue;
@@ -507,11 +984,11 @@ function setStock(body) {
       var at = ix[loc];
       if (at === undefined) continue;
       var next = locs[loc] !== undefined ? Number(locs[loc]) || 0 : Number(data[r][at]) || 0;
-      if (locs[loc] !== undefined) sheet.getRange(r + 1, at + 1).setValue(next);
+      if (locs[loc] !== undefined) sheet.getRange(r + 2, at + 1).setValue(next);
       total += next;
     }
     var totAt = ix["총재고"];
-    if (totAt !== undefined) sheet.getRange(r + 1, totAt + 1).setValue(total);
+    if (totAt !== undefined) sheet.getRange(r + 2, totAt + 1).setValue(total);
     count++;
   }
   return count;
