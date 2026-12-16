@@ -40,7 +40,7 @@
   function navKey(tab) {
     if (tab === "repair-list") return "repair";
     if (tab === "sale-list") return "sale";
-    if (tab === "task" || tab === "consent" || tab === "revenue" || tab === "attendance") return "hub";
+    if (tab === "task" || tab === "consent" || tab === "revenue") return "hub";
     return tab;
   }
 
@@ -1430,7 +1430,6 @@
     }).join("");
 
     return '<div class="view-head">' +
-        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
         '<h1>출퇴근 관리</h1><p>버튼 한 번으로 출근·외출·복귀·퇴근을 남기고, 월 근무시간을 확인합니다.</p></div>' +
       staffChips +
       '<section class="card att-card">' +

@@ -370,8 +370,8 @@ check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops13", 'var CACHE_VER = "ymops13";' in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v36", 'var VERSION = "ymbike-ops-v36";' in SW, True)
-check("index.html 자산 v36", "?v=35" not in IDX and "app.js?v=36" in IDX and "core.js?v=36" in IDX and "styles.css?v=36" in IDX, True)
+check("sw.js 캐시 v37", 'var VERSION = "ymbike-ops-v37";' in SW, True)
+check("index.html 자산 v37", "?v=36" not in IDX and "app.js?v=37" in IDX and "core.js?v=37" in IDX and "styles.css?v=37" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -494,7 +494,7 @@ check("gs 2행 서식 복사", "copyFormatToRange(sheet, 1, fmtCols, 2, 2)" in G
 check("gs readTopCompact", "function readTopCompact(type, maxRows)" in GS and 'readTopCompact("repair", RECENT_REPAIR)' in GS and 'readTopCompact("sales", RECENT_SALES)' in GS, True)
 check("gs sliceHead", "function sliceHead(got, n)" in GS and "sliceHead(fast.repair, BOOT_REPAIR)" in GS and "sliceHead(fast.sales, BOOT_SALES)" in GS, True)
 check("index.html 통합조회 상위 탭 2곳", IDX.count('data-nav="customers"') == 2 and "통합조회" in IDX, True)
-check("styles.css 6탭 배치", "repeat(6, minmax(0, 1fr))" in CSS, True)
+check("styles.css 7탭 배치", "repeat(7, minmax(0, 1fr))" in CSS, True)
 check("app.js 취소 상태 추가", 'REPAIR_STATUS.push("취소")' in APP and 'SALE_STATUS.push("취소")' in APP, True)
 check("app.js 취소 상태 매핑", 't.indexOf("취소") >= 0) return "취소"' in APP, True)
 check("app.js 통합조회 필터·정렬·최신화·새접수", all(x in APP for x in ['data-act="custFilter"', 'data-act="custSort"', 'data-act="custRefresh"', 'data-act="custNewRepair"', 'data-act="custNewSale"']), True)
@@ -623,6 +623,21 @@ check("v36: 시트 반영 표시는 logged 확인 후", "j.logged !== undefined 
 check("v36: action=tab&tab=stock_log 로 불러오기", "action=tab&tab=stock_log&compact=1" in APP, True)
 check("v36: 이력 검색·위치 필터·새로고침", 'id="stockLogQ"' in APP and 'id="stockLogLoc"' in APP and 'data-act="stockLogRefresh"' in APP and "K.filterStockLogs" in APP, True)
 check("v36: 재고 이력 스타일", all(c in CSS for c in ['.stock-log-card', '.sl-row', '.sl-qty', '.stock-log-btn']), True)
+
+print()
+print("11) v37: 출퇴근 상위 탭 승격 (데스크톱 레일 + 모바일 하단 탭 7개)")
+check("index.html 출퇴근 상위 탭 2곳", IDX.count('data-nav="attendance"') == 2 and IDX.count('href="#/attendance"') == 2, True)
+check("index.html 레일 7항목", IDX.count('class="rail-item"') == 7 and IDX.count('class="tab"') == 7, True)
+rail_order = ['home', 'repair', 'sale', 'stock', 'customers', 'attendance', 'hub']
+rail = IDX[IDX.index('class="rail-nav"'):IDX.index('class="rail-foot"')]
+tabbar = IDX[IDX.index('class="tabbar"'):IDX.index('</nav>', IDX.index('class="tabbar"'))]
+check("레일 순서: 홈·정비·판매·재고·통합조회·출퇴근·내역", all(f'data-nav="{k}"' in rail for k in rail_order) and [rail.index(f'data-nav="{k}"') for k in rail_order] == sorted(rail.index(f'data-nav="{k}"') for k in rail_order), True)
+check("하단 탭 순서: 홈·정비·판매·재고·통합조회·출퇴근·내역", all(f'data-nav="{k}"' in tabbar for k in rail_order) and [tabbar.index(f'data-nav="{k}"') for k in rail_order] == sorted(tabbar.index(f'data-nav="{k}"') for k in rail_order), True)
+check("출퇴근 라벨", rail.count('<span>출퇴근</span>') == 1 and tabbar.count('<span>출퇴근</span>') == 1, True)
+check("app.js navKey: 출퇴근은 자기 탭", 'if (tab === "task" || tab === "consent" || tab === "revenue") return "hub";' in APP and 'tab === "task" || tab === "consent" || tab === "revenue" || tab === "attendance"' not in APP, True)
+check("출퇴근 화면 뒤로가기 링크 제거", "'<div class=\"view-head\">' +\n        '<h1>출퇴근 관리</h1>" in APP, True)
+check("v37: 탭바 7열 + 좌우 펴짐 방지", ".tabbar" in CSS and "grid-template-columns: repeat(7, minmax(0, 1fr));" in CSS and ".tab span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }" in CSS, True)
+check("v37: 좁은 화면 탭 글씨·아이콘 축소", "@media (max-width: 420px)" in CSS and ".tab { padding: 6px 0 4px; gap: 2px; font-size: 0.5625rem;" in CSS, True)
 
 print()
 if fails:

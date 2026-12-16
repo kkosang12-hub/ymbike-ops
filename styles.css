@@ -113,11 +113,11 @@ svg path[fill] { fill: currentColor; stroke: none; }
 
 .view { padding: 16px 14px 24px; max-width: 1280px; margin: 0 auto; }
 
-/* 하단 탭바 */
+/* 하단 탭바 (v37: 홈·정비·판매·재고·통합조회·출퇴근·내역 — 7탭) */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px));
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(16px);
   border-top: 1px solid var(--line);
@@ -131,6 +131,10 @@ svg path[fill] { fill: currentColor; stroke: none; }
 .tab svg { width: 21px; height: 21px; }
 .tab.active { color: var(--lime); }
 .tab.active svg { stroke-width: 2; }
+@media (max-width: 420px) {
+  .tab { padding: 6px 0 4px; gap: 2px; font-size: 0.5625rem; letter-spacing: -0.4px; }
+  .tab svg { width: 20px; height: 20px; }
+}
 
 /* ------------------------------------------------------------------ 타이포 */
 h1, h2, h3, p { margin: 0; }
@@ -255,6 +259,8 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 380px) {
   .btn-add { height: 38px; padding: 0 12px 0 8px; font-size: 0.78125rem; }
   .list-view-row .list-view-txt p { display: none; }
+
+  /* 예전 6탭 분기와 상관없이 이제 7탭 기준으로 맞춘다 */
 }
 
 /* 내역·업무 */
