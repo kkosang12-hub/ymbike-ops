@@ -1859,7 +1859,8 @@
       .then(function () { return pullSheet(conn); })
       .then(function () {
         var dropped = dropSynced();
-        if (pushed > 0) { SET.lastSync = new Date().toTimeString().slice(0, 5); saveSettings(); }
+        SET.lastSync = new Date().toTimeString().slice(0, 5); /* 조용한 반영도 '최근 동기화' 시각을 갱신 */
+        saveSettings();
         autoSyncBusy = false;
         setSyncBusy(false);
         var changed = dataSig() !== before;
