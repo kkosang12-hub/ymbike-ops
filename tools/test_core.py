@@ -78,6 +78,7 @@ check("원 표기", js("K.won(15000)"), "15,000원")
 check("숫자 추출", js("K.num('15,000원')"), 15000)
 check("만 단위", js("K.man(21650500)"), "2,165만")
 check("전화 포맷", js("K.phone('01028894306')"), "010-2889-4306")
+check("전화 앞 0 복원", js("K.phone('1050131652')"), "010-5013-1652")
 check("전화 포맷(하이픈)", js("K.phone('010-2886-1266')"), "010-2886-1266")
 
 # --- 날짜
@@ -253,7 +254,8 @@ check("달 이동", js("K.monthAdd('2026-12',1)"), "2027-01")
 check("달 이동(이전)", js("K.monthAdd('2026-01',-1)"), "2025-12")
 
 # --- 캘린더 격자
-check("캘린더 42칸", js("K.calendarGrid('2026-12').cells.length"), 42)
+check("캘린더 5주(35칸)", js("K.calendarGrid('2026-12').cells.length"), 35)
+check("캘린더 6주(42칸)", js("K.calendarGrid('2026-08').cells.length"), 42)
 check("캘린더 1일 위치(화요일=2)", js("K.calendarGrid('2026-12').cells[2].date"), "2026-12-01")
 check("캘린더 앞 빈칸", js("K.calendarGrid('2026-12').cells[0].inMonth"), False)
 check("캘린더 라벨", js("K.calendarGrid('2026-12').label"), "2026년 12월")

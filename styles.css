@@ -819,10 +819,10 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 .day-sum b { color: var(--ink); font-weight: 800; font-size: 0.8125rem; }
 .day-card .rows { border-top: 0; }
 
-.bars2-wrap { display: flex; align-items: flex-end; gap: 3px; height: 168px; margin-top: 14px; overflow: hidden; }
-.bar-col2 { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 0; height: 100%; }
-.stack2 { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 26px; height: 100%; }
-.stack2 i { display: block; width: 100%; }
+.bars2-wrap { display: flex; align-items: flex-end; gap: 3px; min-height: 186px; margin-top: 14px; overflow-x: auto; padding-bottom: 2px; }
+.bar-col2 { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 10px; }
+.stack2 { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 26px; }
+.stack2 i { display: block; width: 100%; flex: none; }
 .stack2 .b-sale { background: var(--cyan); border-radius: 3px 3px 0 0; }
 .stack2 .b-rep { background: rgba(124, 58, 237, 0.55); }
 .bar-val2 { font-size: 0.5625rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }

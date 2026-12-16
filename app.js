@@ -939,12 +939,17 @@
     series.forEach(function (s) { if (s.total > max) max = s.total; });
     var step = byMonth ? 1 : Math.ceil(series.length / 12);
     var bars = series.map(function (s, i) {
-      var saleH = max ? (s.sale / max) * 100 : 0, repH = max ? (s.repair / max) * 100 : 0;
+      var barPx = Math.max(2, Math.round((s.total / max) * 140));
+      var salePx = s.total ? Math.round(barPx * (s.sale / s.total)) : 0;
+      var repPx = barPx - salePx;
       var label = byMonth ? h(s.label) : String(+String(s.date).slice(8, 10));
       var show = byMonth || (i % step === 0) || i === series.length - 1;
       return '<div class="bar-col2" title="' + h(s.date + " " + K.comma(s.total) + "원") + '">' +
-        (s.total ? '<span class="bar-val2">' + h(K.man(s.total)) + "</span>" : "") +
-        '<div class="stack2"><i class="b-rep" style="height:' + repH.toFixed(1) + '%"></i><i class="b-sale" style="height:' + saleH.toFixed(1) + '%"></i></div>' +
+        '<span class="bar-val2">' + (s.total ? h(K.man(s.total)) : "") + "</span>" +
+        '<div class="stack2" style="height:' + barPx + 'px">' +
+          '<i class="b-rep" style="height:' + repPx + 'px"></i>' +
+          '<i class="b-sale" style="height:' + salePx + 'px"></i>' +
+        "</div>" +
         '<span class="bar-lb">' + (show ? label : "") + "</span></div>";
     }).join("");
     var total = K.sumField(series, "sale") + K.sumField(series, "repair");
@@ -1211,8 +1216,8 @@
       var cls = "";
       var label = "";
       if (m) {
-        cls = m.state === "근무중" ? "on" : m.state === "외출중" ? "out" : "done";
-        label = m.gross ? K.hmText(m.gross).replace("시간", "h").replace("분", "m").replace(/\s/g, "") : "";
+        cls = m.open && c.date < today ? "out" : m.state === "근무중" ? "on" : m.state === "외출중" ? "out" : "done";
+        label = m.gross ? K.hmText(m.gross).replace("시간", "h").replace("분", "m").replace(/\s/g, "") : "·";
       }
       return '<button type="button" class="att-cell' + (c.inMonth ? "" : " out") + (c.date === today ? " today" : "") + (m ? " has " + cls : "") + '"' +
         ' data-act="attDay" data-date="' + h(c.date) + '"><span>' + c.day + "</span>" + (label ? "<i>" + h(label) + "</i>" : "") + "</button>";
@@ -1235,11 +1240,14 @@
   function attRecent() {
     var staff = attTodayStaff();
     var rows = attAll().filter(function (r) { return r.직원 === staff; }).slice(-10).reverse();
+    var today = K.today();
     var html = rows.map(function (r) {
-      var m = K.attMinutes(r, r.날짜 === K.today() ? attNowMin() : null);
+      var m = K.attMinutes(r, r.날짜 === today ? attNowMin() : null);
+      var stTxt = (m.open && r.날짜 < today) ? "퇴근 미기록" : m.state;
+      var cls = stTxt === "근무중" ? "s5" : stTxt === "외출중" || stTxt === "퇴근 미기록" ? "s2" : "grey";
       return '<button class="row" type="button" data-act="attDay" data-date="' + h(r.날짜) + '">' +
         '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(K.shortDate(r.날짜)) + " " + h(K.weekday(r.날짜)) + "</span>" +
-          '<span class="badge ' + (m.state === "근무중" ? "s5" : m.state === "외출중" ? "s2" : "grey") + '">' + h(m.state) + "</span></div>" +
+          '<span class="badge ' + cls + '">' + h(stTxt) + "</span></div>" +
         '<div class="r-meta">' + h(K.attEvents(r).map(function (e) { return e.label + " " + e.time.slice(0, 5); }).join(" · ") || "기록 없음") + "</div></div>" +
         '<div class="r-right"><span class="r-amount num">' + h(K.hmText(m.gross)) + "</span></div></button>";
     }).join("");

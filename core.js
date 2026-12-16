@@ -103,6 +103,8 @@
   }
   function phone(v) {
     var d = digits(v).slice(0, 11);
+    /* 시트에서 숫자로 저장돼 앞 0이 빠진 휴대폰번호(1050131652)는 010…으로 되돌린다 */
+    if (d.length === 10 && d.indexOf("10") === 0) d = "0" + d;
     if (d.length < 4) return d;
     if (d.indexOf("02") === 0) {
       if (d.length <= 9) return d.length < 6 ? d : d.slice(0, 2) + "-" + d.slice(2, 5) + "-" + d.slice(5);
@@ -535,9 +537,11 @@
     if (!y || !m) { var n = fromISO(today()); y = n.getFullYear(); m = n.getMonth() + 1; }
     var first = new Date(y, m - 1, 1);
     var lead = first.getDay(); /* 0=일 */
+    var dim = new Date(y, m, 0).getDate();
+    var total = Math.ceil((lead + dim) / 7) * 7; /* 5주 또는 6주 */
     var start = new Date(y, m - 1, 1 - lead);
     var cells = [];
-    for (var i = 0; i < 42; i++) {
+    for (var i = 0; i < total; i++) {
       var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       cells.push({
         date: toISO(d), day: d.getDate(), weekday: d.getDay(),
