@@ -14,16 +14,26 @@
  *       · 액세스 권한 : 링크가 있는 모든 사용자
  *  5) 나온 웹 앱 URL 뒤에 ?token=<TOKEN> 을 붙여 앱 설정 → 시트 연동 주소에 붙여넣기
  *
- *  읽기  : GET  .../exec?token=...&action=all
+ *  읽기  : GET  .../exec?token=...&action=all              (예전 형식 · 행마다 열 이름)
+ *          GET  .../exec?token=...&action=all&compact=1    (압축 형식 · 열 이름은 한 번만: {cols, rows})
  *  쓰기  : POST .../exec?token=...   {action:"add", type:"repair"|"sale"|"task", record:{...}, token:"..."}
  *          POST .../exec?token=...   {action:"stock", model:"...", color:"...", size:"...",
  *                                     locations:{"1층":3,"복층":0,"2층조립":1,"4층박스":0}, token:"..."}
  *
  *  토큰이 없거나 틀리면 시트를 읽기 전에 {ok:false, error:"unauthorized"} 만 돌려준다.
+ *
+ *  속도 (v5)
+ *   · getDisplayValues() 로 읽어 셀마다 Date → 문자열 변환(Utilities.formatDate)을 하지 않는다.
+ *     시트의 날짜 서식이 이미 yyyy-MM-dd 라서 표시값을 그대로 쓰면 된다.
+ *   · compact=1 이면 열 이름을 행마다 되풀이하지 않는다(응답 크기 1/4 수준).
+ *   · 같은 내용은 15초 동안 CacheService 에 담아 두고 바로 돌려준다(읽기만 캐시, 쓰기 즉시 무효화).
  * ============================================================
  */
 
 var TOKEN = "REPLACE_WITH_SECRET_TOKEN"; // 편집기에서만 실제 값으로 바꿀 것. 자리표시자면 전부 거부.
+
+/* 읽기 캐시 유지 시간(초). 시트를 직접 고쳐도 onEdit 이 즉시 비운다. */
+var CACHE_SEC = 15;
 
 /* 앱이 보내는 type 이름 → 시트 이름 (sale/task 단수형도 받아 준다) */
 var TYPE_ALIAS = {
@@ -66,18 +76,22 @@ function deny() {
   return out({ ok: false, error: "unauthorized", message: "잠금 토큰이 없거나 맞지 않습니다" });
 }
 
+/* ---------------------------------------------------------- 읽기 */
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (!tokenOk(p.token)) return deny(); // 시트를 읽기 전에 돌려보낸다
+  var compact = String(p.compact || "") === "1";
   try {
-    return out({
+    var payload = {
       ok: true,
       generatedAt: iso(new Date()),
-      repair: readSheet(SHEETS.repair),
-      sales: readSheet(SHEETS.sales),
-      inventory: readSheet(SHEETS.inventory),
-      tasks: readSheet(SHEETS.tasks)
-    });
+      compact: compact,
+      repair: readCached(SHEETS.repair, compact),
+      sales: readCached(SHEETS.sales, compact),
+      inventory: readCached(SHEETS.inventory, compact),
+      tasks: readCached(SHEETS.tasks, compact)
+    };
+    return out(payload);
   } catch (err) {
     return out({ ok: false, message: String(err) });
   }
@@ -102,6 +116,7 @@ function doPost(e) {
     var action = body.action || "add";
     if (action === "stock") {
       var n = setStock(body);
+      flushCache(); /* 다음 읽기가 새 재고를 받도록 */
       return out({ ok: true, updated: n });
     }
 
@@ -120,6 +135,7 @@ function doPost(e) {
       return v;
     });
     sheet.appendRow(row);
+    flushCache(); /* 방금 쓴 행이 다음 읽기에 바로 보이게 */
     return out({ ok: true, sheet: name, row: sheet.getLastRow() });
   } catch (err) {
     return out({ ok: false, message: String(err) });
@@ -128,28 +144,96 @@ function doPost(e) {
   }
 }
 
-/* ---------------------------------------------------------- 읽기 */
+/* 시트를 손으로 고친 경우에도 캐시를 비운다 (간단 트리거 onEdit, 권한 승인 없이 동작) */
+function onEdit() {
+  flushCache();
+}
+
+/* 예전 형식: 행마다 열 이름을 붙인 객체 배열 */
 function readSheet(name) {
-  var sheet = SpreadsheetApp.getActive().getSheetByName(name);
-  if (!sheet) return [];
-  var values = sheet.getDataRange().getValues();
-  if (values.length < 2) return [];
-  var headers = values[0].map(function (h) { return String(h).trim(); });
-  var keys = headers.map(function (h) { return KEY[h] || h; });
-  var outRows = [];
-  for (var i = 1; i < values.length; i++) {
-    var r = values[i];
-    var empty = true;
+  var got = readSheetCompact(name);
+  var rows = got.rows.map(function (r) {
     var o = {};
-    for (var c = 0; c < keys.length; c++) {
-      if (!keys[c]) continue;
-      var v = normValue(r[c]);
-      if (v !== "" && v !== 0) empty = false;
-      o[keys[c]] = v;
-    }
-    if (!empty) outRows.push(o);
+    for (var c = 0; c < got.cols.length; c++) o[got.cols[c]] = r[c];
+    return o;
+  });
+  return rows;
+}
+
+/* 압축 형식: { cols:[...], rows:[[...], ...] } — 열 이름을 한 번만 보낸다 */
+function readSheetCompact(name) {
+  var sheet = SpreadsheetApp.getActive().getSheetByName(name);
+  var empty = { cols: [], rows: [] };
+  if (!sheet) return empty;
+
+  /* 표시값을 그대로 읽는다 → 셀마다 Date 변환(formatDate)을 하지 않아 훨씬 빠르다 */
+  var values = sheet.getDataRange().getDisplayValues();
+  if (values.length < 2) return empty;
+
+  var headers = values[0].map(function (h) { return String(h).trim(); });
+  var cols = [], take = [];
+  for (var c = 0; c < headers.length; c++) {
+    if (!headers[c]) continue;
+    cols.push(KEY[headers[c]] || headers[c]);
+    take.push(c);
   }
-  return outRows;
+
+  var rows = [];
+  for (var i = 1; i < values.length; i++) {
+    var src = values[i];
+    var row = [], blank = true;
+    for (var t = 0; t < take.length; t++) {
+      var v = normFast(src[take[t]]);
+      if (v !== "" && v !== 0) blank = false;
+      row.push(v);
+    }
+    if (!blank) rows.push(row);
+  }
+  return { cols: cols, rows: rows };
+}
+
+/* ---------------------------------------------------------- 캐시 */
+function scriptCache() {
+  try { return CacheService.getScriptCache(); } catch (ignore) { return null; }
+}
+function tokenTag() {
+  try {
+    var d = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(TOKEN || ""));
+    var s = "";
+    for (var i = 0; i < 6; i++) s += ("0" + (d[i] & 0xff).toString(16)).slice(-2);
+    return s;
+  } catch (ignore) { return "x"; }
+}
+function cacheKey(name, compact) {
+  return "ymops:" + tokenTag() + ":" + name + (compact ? ":c" : ":f");
+}
+function readCached(name, compact) {
+  var cache = scriptCache();
+  var key = cacheKey(name, compact);
+  if (cache) {
+    try {
+      var hit = cache.get(key);
+      if (hit) return JSON.parse(hit);
+    } catch (ignore) { }
+  }
+  var got = compact ? readSheetCompact(name) : readSheet(name);
+  if (cache) {
+    try {
+      var txt = JSON.stringify(got);
+      if (txt.length < 95000) cache.put(key, txt, CACHE_SEC); /* CacheService 값 상한(100KB) 안전선 */
+    } catch (ignore) { }
+  }
+  return got;
+}
+function flushCache() {
+  var cache = scriptCache();
+  if (!cache) return;
+  var keys = [];
+  Object.keys(SHEETS).forEach(function (k) {
+    keys.push(cacheKey(SHEETS[k], true));
+    keys.push(cacheKey(SHEETS[k], false));
+  });
+  try { cache.removeAll(keys); } catch (ignore) { }
 }
 
 function headersOf(sheet) {
@@ -194,23 +278,25 @@ function setStock(body) {
 }
 
 /* ---------------------------------------------------------- 도구 */
-/* 셀 값을 앱이 쓰는 형식으로 (날짜 → yyyy-MM-dd, 숫자 → 숫자, 그 외 → 문자열) */
-function normValue(v) {
-  if (v === null || v === undefined || v === "") return "";
-  if (isDate(v)) return iso(v);
-  if (typeof v === "number") return v;
+/* 표시값(문자열)을 앱이 쓰는 형식으로 — Date 변환 없이 문자열만 다룬다 */
+function normFast(v) {
+  if (v === null || v === undefined) return "";
   var s = String(v).trim();
-  /* 날짜 셀인데 Date 로 넘어오지 않은 경우(문자열화된 날짜)도 yyyy-MM-dd 로 맞춰 준다 */
-  if (/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{4}/.test(s) || /^\d{4}-\d{2}-\d{2}T/.test(s)) {
-    var d = new Date(s);
-    if (!isNaN(d.getTime())) return iso(d);
-  }
+  if (s === "") return "";
+  /* 순수 숫자(재고·금액)는 숫자로 */
+  if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+  /* 2026-01-05 / 2026. 1. 5 / 2026/1/5 → yyyy-MM-dd */
+  var m = /^(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\.?$/.exec(s);
+  if (m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]);
+  /* 2026-01-05T09:00:00… → 날짜만 */
+  var t = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}/.exec(s);
+  if (t) return t[1];
   return s;
 }
 
-function isDate(v) {
-  if (Object.prototype.toString.call(v) === "[object Date]") return true;
-  return !!v && typeof v.getTime === "function" && !isNaN(v.getTime());
+function pad2(v) {
+  v = String(v);
+  return v.length < 2 ? "0" + v : v;
 }
 
 function iso(d) {

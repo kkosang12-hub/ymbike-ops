@@ -1463,6 +1463,7 @@
       paintDots();
       el("lockSub").textContent = "4자리 PIN을 입력하세요";
       toast("잠금 해제");
+      autoSyncFromSheet(false); /* 풀자마자 시트 최신 내용을 받아 온다 */
     } else {
       el("lockSub").textContent = "PIN이 맞지 않습니다";
       pinBuf = "";
@@ -1533,6 +1534,35 @@
   }
 
 
+  /* 자동 반영 상태 — 앱을 열 때·다시 돌아올 때 조용히 시트를 받아 온다 */
+  var AUTO_SYNC_GAP = 25000;      /* 자동 반영은 25초에 한 번만 (탭을 몇 번 오가도 요청이 몰리지 않게) */
+  var AUTO_SYNC_ERR_GAP = 120000; /* 실패 토스트도 2분에 한 번만 */
+  var autoSyncAt = 0, autoSyncBusy = false, autoSyncErrAt = 0;
+
+  /* 시트 전체(action=all) 한 번 받기 → { data, sig }. sig 는 받은 원문의 지문이라 내용이 바뀌었는지 비교할 수 있다
+     compact=1 — 열 이름을 행마다 되풀이하지 않는 압축 형식 {repair:{cols,rows}, …}. 옛 배포본이 그냥 무시하고
+     예전 형식으로 돌려줘도 applySheetData 가 둘 다 받아 준다. */
+  function sheetAllUrl(conn) {
+    var api = withToken(conn.url, conn.token);
+    return api + (api.indexOf("?") >= 0 ? "&" : "?") + "action=all&compact=1";
+  }
+  function hashStr(s) {
+    var h = 5381, i = 0, n = s.length;
+    for (; i < n; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36) + "." + n;
+  }
+  function pullSheet(conn) {
+    return fetch(sheetAllUrl(conn), { cache: "no-store" })
+      .then(function (res) { return res.text(); })
+      .then(function (txt) {
+        var j;
+        try { j = JSON.parse(txt); } catch (e) { throw new Error("시트 응답을 읽지 못했습니다"); }
+        if (!j || j.ok === false) throw new Error((j && (j.message || j.error)) || "응답 오류");
+        applySheetData(j);
+        return { data: j, sig: hashStr(txt) };
+      });
+  }
+
   function syncNow(btn) {
     var conn = sheetConn();
     if (!conn.url) {
@@ -1544,6 +1574,7 @@
       return;
     }
     if (btn) { btn.disabled = true; btn.textContent = "동기화 중…"; }
+    autoSyncAt = Date.now(); /* 수동으로 맞춘 직후 자동 반영이 또 돌지 않게 */
     var finish = function (msg, err) {
       if (btn) { btn.disabled = false; btn.textContent = "지금 동기화"; }
       var st = el("setSyncState");
@@ -1551,29 +1582,21 @@
       updateSync();
       toast(msg, err);
     };
-    var api = withToken(conn.url, conn.token);
-    var urlAll = api + (api.indexOf("?") >= 0 ? "&" : "?") + "action=all";
-    var pull = function () {
-      return fetch(urlAll, { cache: "no-store" })
-        .then(function (res) { return res.json(); })
-        .then(function (j) {
-          if (!j || j.ok === false) throw new Error((j && (j.message || j.error)) || "응답 오류");
-          applySheetData(j);
-          return j;
-        });
-    };
-    pull()
-      .then(function () { return pushChain; }) /* 진행 중인 자동 전송이 끝난 뒤에 올린다 */
-      .then(function () { return pushLocal(conn); })
-      .then(function (res) {
-        var n = (res && res.ok) || 0;
-        return pull().then(function () {
-          var dropped = dropSynced();
-          SET.lastSync = new Date().toTimeString().slice(0, 5);
-          saveSettings();
-          render();
-          finish("시트와 맞췄습니다" + (n ? " · " + n + "건 전송" : "") + (dropped ? " · 이 기기 기록 " + dropped + "건 정리" : ""));
-        });
+    /* 올릴 것이 없으면 받기 한 번으로 끝낸다. 올릴 것이 있으면 먼저 올리고 받기 한 번 (예전에는 받기·올리기·받기 3회) */
+    var pushed = 0;
+    var job = pendingCount() > 0
+      ? Promise.resolve().then(function () { return pushChain; }) /* 진행 중인 저장 직후 전송이 끝난 뒤에 올린다 */
+          .then(function () { return pushLocal(conn); })
+          .then(function (res) { pushed = (res && res.ok) || 0; return null; })
+      : null;
+    Promise.resolve(job)
+      .then(function () { return pullSheet(conn); })
+      .then(function () {
+        var dropped = dropSynced();
+        SET.lastSync = new Date().toTimeString().slice(0, 5);
+        saveSettings();
+        render();
+        finish("시트와 맞췄습니다" + (pushed ? " · " + pushed + "건 전송" : "") + (dropped ? " · 이 기기 기록 " + dropped + "건 정리" : ""));
       })
       .catch(function (err) {
         finish("동기화 실패 · " + (err && err.message ? err.message : "주소와 배포 설정을 확인하세요"), true);
@@ -1586,11 +1609,19 @@
     });
     return rows.length ? keyed(toObjs(cols, rows), "b") : null;
   }
+  /* 압축 형식 {cols, rows} 또는 예전 형식 [{...}, …] 둘 다 받는다 */
+  function fromAny(src, cols) {
+    if (!src) return null;
+    if (src.cols && src.rows) {
+      return src.rows.length ? keyed(toObjs(src.cols, src.rows), "b") : null;
+    }
+    return fromSheet(src, cols);
+  }
   function applySheetData(j) {
-    var r = fromSheet(j.repair, COLS.repair); if (r) BASE.repair = r;
-    var s = fromSheet(j.sales, COLS.sales); if (s) BASE.sales = s;
-    var v = fromSheet(j.inventory, COLS.inventory); if (v) BASE.inventory = v;
-    var t = fromSheet(j.tasks, COLS.tasks); if (t) BASE.tasks = t;
+    var r = fromAny(j.repair, COLS.repair); if (r) BASE.repair = r;
+    var s = fromAny(j.sales, COLS.sales); if (s) BASE.sales = s;
+    var v = fromAny(j.inventory, COLS.inventory); if (v) BASE.inventory = v;
+    var t = fromAny(j.tasks, COLS.tasks); if (t) BASE.tasks = t;
   }
   function dropSynced() {
     var n = 0;
@@ -1687,6 +1718,75 @@
       updateSync();
       toast(baseMsg + " · 오프라인 대기", true);
     });
+  }
+
+  /* -------------------------------------------------------- 14-2. 조용한 자동 반영 */
+  /* 앱을 열 때와 다시 화면으로 돌아올 때 시트 최신 내용을 받아 온다.
+     받는 동안만 칩에 "동기화 중…" 을 보여 주고, 내용이 바뀌었을 때만 "시트 최신 반영 완료" 토스트를 띄운다. */
+  function setSyncBusy(on) {
+    if (on) {
+      [el("syncChipTxt"), el("railSyncTxt")].forEach(function (t) { if (t) t.textContent = "동기화 중…"; });
+    } else {
+      updateSync();
+    }
+  }
+  /* 입력 중이거나 상세 창이 열려 있으면 화면을 다시 그리지 않는다 (쓰던 값이 날아가지 않게) */
+  function autoRenderSafe() {
+    var a = document.activeElement;
+    if (a) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+      if (a.isContentEditable) return false;
+    }
+    var sh = el("sheet");
+    return !(sh && !sh.hidden);
+  }
+  /* 지금 화면이 보여 주는 데이터의 지문 — 받아 온 뒤와 비교해 "바뀌었을 때만" 다시 그린다 */
+  function dataSig() {
+    return hashStr(JSON.stringify([BASE.repair, BASE.sales, BASE.inventory, BASE.tasks]));
+  }
+  function autoSyncFromSheet(force) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) return;
+    if (autoSyncBusy) return;
+    if (navigator.onLine === false) return;
+    var now = Date.now();
+    if (!force && autoSyncAt && now - autoSyncAt < AUTO_SYNC_GAP) return;
+    autoSyncAt = now;
+    autoSyncBusy = true;
+    setSyncBusy(true);
+
+    var before = dataSig();
+    var pushed = 0;
+    var job = pendingCount() > 0
+      ? Promise.resolve().then(function () { return pushChain; }) /* 저장 직후 전송이 진행 중이면 끝난 뒤에 */
+          .then(function () { return pushLocal(conn); })
+          .then(function (res) { pushed = (res && res.ok) || 0; })
+      : null;
+    Promise.resolve(job)
+      .then(function () { return pullSheet(conn); })
+      .then(function () {
+        var dropped = dropSynced();
+        if (pushed > 0) { SET.lastSync = new Date().toTimeString().slice(0, 5); saveSettings(); }
+        autoSyncBusy = false;
+        setSyncBusy(false);
+        var changed = dataSig() !== before;
+        var st = el("setSyncState");
+        if (st) st.textContent = syncText();
+        if (!changed && !pushed && !dropped) return;
+        var safe = autoRenderSafe();
+        if (safe) render();
+        if (!safe) return; /* 입력 중이면 화면은 그대로 두고, 다음 화면 이동 때 최신 데이터로 그린다 */
+        toast(pushed > 0
+          ? "시트 최신 반영 완료 · " + pushed + "건 전송"
+          : (changed ? "시트 최신 반영 완료" : "시트 최신 반영 완료 · 이 기기 기록 " + dropped + "건 정리"));
+      })
+      .catch(function (err) {
+        autoSyncBusy = false;
+        setSyncBusy(false);
+        if (Date.now() - autoSyncErrAt < AUTO_SYNC_ERR_GAP) return; /* 실패 토스트는 2분에 한 번만 */
+        autoSyncErrAt = Date.now();
+        toast("시트 동기화 실패 · " + (err && err.message ? err.message : "설정을 확인하세요"), true);
+      });
   }
 
   /* ---------------------------------------------------------- 15. 내보내기 */
@@ -1955,6 +2055,13 @@
     var t = parseHash();
     if (t !== UI.tab) { UI.tab = t; render(); }
   });
+
+  /* 앱으로 다시 돌아오면(탭 전환·홈 화면에서 복귀) 시트에 고친 내용을 조용히 받아 온다 (25초 쿨다운) */
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") autoSyncFromSheet(false);
+  });
+  window.addEventListener("focus", function () { autoSyncFromSheet(false); });
+  window.addEventListener("online", function () { autoSyncFromSheet(true); });
   function parseHash() {
     var m = /^#\/([\w-]+)/.exec(location.hash || "");
     if (!m) return UI.tab;
@@ -1967,8 +2074,8 @@
   UI.tab = parseHash();
   render();
   if (SET.lock && SET.pin) showLock();
-  /* 연결돼 있고 보낼 기록이 남아 있으면(예: 오프라인에서 저장한 것) 앱을 열 때 자동으로 올린다 */
-  if (sheetConn().url && sheetConn().token && pendingCount() > 0) autoPushPending("대기 기록 전송");
+  /* 연결돼 있으면 앱을 열 때 시트 최신 내용을 조용히 받아 온다 · 남은 대기 기록도 함께 올린다 (잠금 상태면 풀린 뒤에) */
+  if (!(SET.lock && SET.pin)) autoSyncFromSheet(true);
 
   /* 서비스워커 */
   if ("serviceWorker" in navigator) {
@@ -1984,6 +2091,9 @@
     counts: function () {
       return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, stock: K.stockSummary(invAll(), S.stock).total };
     },
-    go: go
+    go: go,
+    autoSync: function () { autoSyncFromSheet(true); },
+    syncedAt: function () { return autoSyncAt; },
+    syncing: function () { return autoSyncBusy; }
   };
 })();
