@@ -24,6 +24,8 @@
 
   var SKEY = "ymbike.ops.settings.v1";
   var DKEY = "ymbike.ops.data.v1";
+  var SHEETKEY = "ymbike.ops.sheet.v1"; /* 마지막으로 받은 시트 스냅샷 (localStorage) */
+  var fullSyncAt = 0; /* 마지막 전체(action=all) 받기 시각 */
 
   var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task"];
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
@@ -2180,8 +2182,6 @@
 
   /* 시트에서 받은 마지막 스냅샷을 이 기기 localStorage 에 저장해 둔다.
      앱을 열 때 0ms 만에 그대로 그려 보여 주고, boot/recent 로 최신 행만 덮어 빠르게 맞춘다. */
-  var SHEETKEY = "ymbike.ops.sheet.v1";
-  var fullSyncAt = 0;
   function saveSheetCache() {
     try {
       localStorage.setItem(SHEETKEY, JSON.stringify({
@@ -2898,6 +2898,14 @@
     go: go,
     autoSync: function () { autoSyncFromSheet(true); },
     syncedAt: function () { return autoSyncAt; },
-    syncing: function () { return autoSyncBusy; }
+    syncing: function () { return autoSyncBusy; },
+    sheetCache: function () {
+      try {
+        var raw = localStorage.getItem(SHEETKEY);
+        if (!raw) return "none";
+        var o = JSON.parse(raw);
+        return { size: raw.length, repair: (o.repair || []).length, sales: (o.sales || []).length, tasks: (o.tasks || []).length, inv: (o.inventory || []).length, firstRow: o.repair && o.repair[0] && o.repair[0]._row, fullAt: o.fullAt, canFast: hasRowIndex() };
+      } catch (e) { return "err:" + e; }
+    }
   };
 })();
