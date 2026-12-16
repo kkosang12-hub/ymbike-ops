@@ -914,6 +914,13 @@ function getAllCompact(fresh) {
     tasks: readSheetCompact("tasks")
   };
   cachePutJSON(cache, base, data);
+  /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
+     (시트에서 행을 지운 뒤 onEdit 이 안 돌아도 full 동기화 한 번이면 boot/recent 도 최신) */
+  cachePutJSON(cache, cacheBase("fast"), {
+    repair: sliceTail(data.repair, RECENT_REPAIR),
+    sales: sliceTail(data.sales, RECENT_SALES),
+    tasks: data.tasks
+  });
   return data;
 }
 

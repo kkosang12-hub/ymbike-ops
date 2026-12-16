@@ -2544,7 +2544,8 @@
         if (Date.now() - fullSyncAt < FULL_SYNC_GAP) return;
         bgBusy = true;
         var beforeBg = dataSig();
-        return pullSheet(conn, false).then(function () {
+        /* 뒤에서 도는 전체 동기화는 fresh=1 로 시트를 직접 읽어 최신 재고·오래된 행을 보장 */
+        return pullSheet(conn, true).then(function () {
           dropSynced();
           if (dataSig() !== beforeBg) {
             var st2 = el("setSyncState");
