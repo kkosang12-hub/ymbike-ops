@@ -46,6 +46,8 @@
  *   · v7: action=recent 는 마지막 N행만 읽어 빠르게 돌려준다(캐시도 같은 방식으로 조각 저장).
  *   · v18: 정비 접수 저장(doPost add repair) 때 '정비진행관리'의 '타임스탬프' 열에
  *          현재 시각(Asia/Seoul)을 자동 기록한다. 읽을 때도 날짜만으로 자르지 않고 시각까지 둔다.
+ *    · v19: 재고 조정 이력('재고이력' 탭 — action:"stock" 본문의 logs 를 append, action=tab&tab=stock_log 로 최근 300줄만 읽기).
+ *          boot / recent / all 에는 넣지 않는다(앱 시작 속도 유지).
  * ============================================================
  */
 
@@ -84,7 +86,10 @@ var TYPE_ALIAS = {
   task: "tasks",
   consent: "consent",
   agreement: "consent",
-  agreements: "consent"
+  agreements: "consent",
+  stock_log: "stock_log",
+  stocklog: "stock_log",
+  inventorylog: "stock_log"
 };
 
 /*
@@ -242,8 +247,37 @@ var TYPES = {
     resid: null,
     text: true,
     readOnly: true
+  },
+
+  /* 재고 변경 이력 (v19) — 재고 조정(action:"stock") 때 appendStockLog 가 한 줄씩 덧붙인다.
+     boot / recent / all 에는 절대 넣지 않고, action=tab&tab=stock_log 로 최근 줄만 읽는다. */
+  stock_log: {
+    tab: "재고이력",
+    cols: [
+      { k: "일시", h: ["일시", "타임스탬프"] },
+      { k: "모델명", h: ["모델명", "모델"] },
+      { k: "수입사", h: ["수입사", "제조사", "브랜드"] },
+      { k: "위치", h: ["위치"] },
+      { k: "변경전", h: ["변경전"] },
+      { k: "변경후", h: ["변경후"] },
+      { k: "차이", h: ["차이"] },
+      { k: "담당자", h: ["담당자"] },
+      { k: "비고", h: ["비고"] }
+    ],
+    date: [],
+    time: ["일시"],
+    need: [],
+    scanSkip: [],
+    bounds: ["일시", "모델명", "위치", "변경전", "변경후", "차이", "담당자"],
+    keyCols: ["일시"],
+    resid: null,
+    readOnly: true
   }
 };
+
+var STOCK_LOG_TAB = "재고이력";
+var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고"];
+var STOCK_LOG_READ = 300;
 
 /* 예전 이름 (다른 코드에서 참고할 때) */
 var SHEETS = {};
@@ -327,11 +361,16 @@ function doGet(e) {
       }
       if (!TYPES[tabType]) return out({ ok: false, message: "알 수 없는 tab: " + p.tab });
       var gotTab = null;
-      if (!fresh) {
-        var cachedAll = cacheGetJSON(scriptCache(), cacheBase("all"));
-        if (cachedAll && cachedAll[tabType]) gotTab = cachedAll[tabType];
+      if (tabType === "stock_log") {
+        /* 재고 이력은 필요할 때만 — 시트 맨 아래 최근 STOCK_LOG_READ 줄만 읽는다 (boot/recent/all 에는 없음) */
+        gotTab = readTailCompact("stock_log", STOCK_LOG_READ);
+      } else {
+        if (!fresh) {
+          var cachedAll = cacheGetJSON(scriptCache(), cacheBase("all"));
+          if (cachedAll && cachedAll[tabType]) gotTab = cachedAll[tabType];
+        }
+        if (!gotTab) gotTab = readSheetCompact(tabType);
       }
-      if (!gotTab) gotTab = readSheetCompact(tabType);
       return out({
         ok: true,
         generatedAt: iso(new Date()),
@@ -392,8 +431,10 @@ function doPost(e) {
     var action = body.action || "add";
     if (action === "stock") {
       var n = setStock(body);
+      /* v19: 재고 조정과 함께 재고이력 탭에 변경 이력을 덧붙인다 (시트에서 해당 재고 행을 찾았을 때만) */
+      var logged = n > 0 ? appendStockLog(body.logs || body.log) : 0;
       flushCache(); /* 다음 읽기가 새 재고를 받도록 */
-      return out({ ok: true, updated: n });
+      return out({ ok: true, updated: n, logged: logged });
     }
     if (action === "update") {
       var res = updateRow(body);
@@ -1129,6 +1170,47 @@ function setStock(body) {
     count++;
   }
   return count;
+}
+
+/* v19: 재고 변경 이력 — '재고이력' 탭이 없으면 머리글과 함께 만들고, action:"stock" 의 logs 를 한 줄씩 덧붙인다. */
+function stockLogSheet() {
+  var ss = book();
+  var sh = ss.getSheetByName(STOCK_LOG_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(STOCK_LOG_TAB);
+  }
+  var head = sh.getRange(1, 1, 1, STOCK_LOG_HEADERS.length).getDisplayValues()[0];
+  var hasHead = false;
+  for (var i = 0; i < head.length; i++) {
+    if (String(head[i] == null ? "" : head[i]).trim() !== "") { hasHead = true; break; }
+  }
+  if (!hasHead) {
+    sh.getRange(1, 1, 1, STOCK_LOG_HEADERS.length).setValues([STOCK_LOG_HEADERS]);
+    try {
+      sh.setFrozenRows(1);
+      sh.getRange(1, 1, 1, STOCK_LOG_HEADERS.length).setFontWeight("bold");
+    } catch (ignore) { }
+  }
+  return sh;
+}
+function appendStockLog(logs) {
+  var list = logs && logs.length !== undefined ? logs : (logs ? [logs] : []);
+  if (!list.length) return 0;
+  var sh = stockLogSheet();
+  var rows = [];
+  for (var i = 0; i < list.length; i++) {
+    var l = list[i] || {};
+    var when = String(l.일시 || "").trim();
+    if (!when) when = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+    rows.push([
+      when, String(l.모델명 || ""), String(l.수입사 || ""), String(l.위치 || ""),
+      Number(l.변경전) || 0, Number(l.변경후) || 0, String(l.차이 || ""),
+      String(l.담당자 || ""), String(l.비고 || "")
+    ]);
+  }
+  var start = Math.max(sh.getLastRow() + 1, 2);
+  sh.getRange(start, 1, rows.length, STOCK_LOG_HEADERS.length).setValues(rows);
+  return rows.length;
 }
 
 /* v17: 출퇴근 시트 연동 코드는 제거했다 — 출퇴근은 앱 기기(localStorage)에만 저장한다.

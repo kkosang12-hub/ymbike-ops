@@ -370,8 +370,8 @@ check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops13", 'var CACHE_VER = "ymops13";' in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v35", 'var VERSION = "ymbike-ops-v35";' in SW, True)
-check("index.html 자산 v35", "?v=34" not in IDX and "app.js?v=35" in IDX and "core.js?v=35" in IDX and "styles.css?v=35" in IDX, True)
+check("sw.js 캐시 v36", 'var VERSION = "ymbike-ops-v36";' in SW, True)
+check("index.html 자산 v36", "?v=35" not in IDX and "app.js?v=36" in IDX and "core.js?v=36" in IDX and "styles.css?v=36" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -582,6 +582,47 @@ check("v35: 방문 행 날짜·구분·모델·내용·부품·금액·상태", 
 check("v35: 정비·판매 두 화면에 패널", APP.count('<div class="entry-body">') == 2 and APP.count('visitPanelHtml("repair")') == 1 and APP.count('visitPanelHtml("sale")') == 1, True)
 check("v35: 데스크톱 960px 옆 고정 패널", "@media (min-width: 960px)" in CSS and "grid-template-columns: minmax(0, 1fr) 320px" in CSS and "grid-column: 2; grid-row: 1; order: 0; position: sticky; top: 76px;" in CSS, True)
 check("v35: 스타일 클래스", all(c in CSS for c in ['.entry-body', '.entry-formcol', '.vp-row', '.vp-fill', '.vp-all', '.vp-toggle', '.vp-unpaid']), True)
+
+print()
+print("10) v36: 재고 변경 이력 (로컬 저장 + 시트 재고이력 탭)")
+ctx.eval("var DTM = new Date(2026, 11, 16, 9, 5, 3).getTime();")
+check("일시 표기: YYYY-MM-DD HH:mm:ss", js("K.dateTime(DTM)"), "2026-12-16 09:05:03")
+check("일시 표기: 빈 값이면 지금 시각 형식", js("/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(K.dateTime())"), True)
+ctx.set("SL1", json.dumps([
+    {"일시": "2026-12-16 10:00:00", "모델명": "테트라", "수입사": "스마트", "위치": "1층", "변경전": 3, "변경후": 2, "차이": "-1", "담당자": "고상일", "비고": "", "synced": True},
+    {"일시": "2026-12-16 11:00:00", "모델명": "라빈", "수입사": "삼천리", "위치": "복층", "변경전": 0, "변경후": 1, "차이": "+1", "담당자": "고상일", "비고": "", "synced": False}
+], ensure_ascii=False))
+ctx.set("SL2", json.dumps([
+    {"일시": "2026-12-15 09:00:00", "모델명": "마돈", "수입사": "트랙", "위치": "2층조립", "변경전": 2, "변경후": 1, "차이": "-1", "담당자": "김", "비고": ""},
+    {"일시": "2026-12-16 10:00:00", "모델명": "테트라", "수입사": "스마트", "위치": "1층", "변경전": 3, "변경후": 2, "차이": "-1", "담당자": "고상일", "비고": ""}
+], ensure_ascii=False))
+ctx.eval("var SL1=JSON.parse(SL1), SL2=JSON.parse(SL2); var SLM=K.mergeStockLogs(SL1, SL2);")
+check("이력 합치기 중복 제거", js("SLM.length"), 3)
+check("이력 합치기 최신순", js("SLM[0].일시"), "2026-12-16 11:00:00")
+check("이력 합치기 기기 기록 우선(미반영 유지)", js("SLM.filter(function(l){return l.모델명==='라빈'})[0].synced"), False)
+check("이력 합치기 시트 기록은 반영됨", js("SLM.filter(function(l){return l.모델명==='마돈'})[0].synced"), True)
+check("이력 합치기 변경전·후 숫자", js("SLM.filter(function(l){return l.모델명==='테트라'})[0].변경전 + '→' + SLM.filter(function(l){return l.모델명==='테트라'})[0].변경후"), "3→2")
+check("이력 검색: 모델명", js("K.filterStockLogs(SLM,'테트라','').length"), 1)
+check("이력 검색: 담당자", js("K.filterStockLogs(SLM,'고상일','').length"), 2)
+check("이력 검색: 위치 필터", js("K.filterStockLogs(SLM,'','복층').length"), 1)
+check("이력 검색: 모델+위치", js("K.filterStockLogs(SLM,'테트라','복층').length"), 0)
+check("gs 재고이력 탭 정의", 'tab: "재고이력"' in GS and 'stock_log: "stock_log"' in GS, True)
+check("gs 재고이력 머리글", 'var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고"];' in GS, True)
+check("gs 재고이력 탭 자동 생성", "ss.insertSheet(STOCK_LOG_TAB)" in GS, True)
+check("gs stock 응답에 logged", "logged: logged" in GS and "appendStockLog(body.logs || body.log)" in GS, True)
+check("gs action=tab stock_log 최근 줄 읽기", 'readTailCompact("stock_log", STOCK_LOG_READ)' in GS, True)
+check("gs boot 에 stock_log 없음", "stock_log" not in GS[GS.index("function getBootCompact"):GS.index("function getRecentCompact")], True)
+check("gs fast 캐시에 stock_log 없음", "stock_log" not in GS[GS.index("function getFastCompact"):GS.index("function getBootCompact")], True)
+check("gs all 캐시에 stock_log 없음", "stock_log" not in GS[GS.index("function getAllCompact"):GS.index("function getFastCompact")], True)
+check("v36: 재고 조정마다 이력 기록", "stockLogRecord(row, loc, before, next" in APP and "stockLogRecord(target, loc, beforeQty, afterQty" in APP, True)
+check("v36: 이력 필드(일시·모델·수입사·위치·전후·차이·담당자)", all(x in APP for x in ['모델명: row.모델명', '수입사: row.제조사', '위치: loc', '변경전: before', '변경후: after', '차이: (diff > 0 ? "+" : "") + diff', '담당자: SET.staff', '일시: K.dateTime()']), True)
+check("v36: localStorage 에 바로 저장", "stockLog: []" in APP and "base.stockLog = o.stockLog || []" in APP and "if (S.stockLog.length > 500)" in APP, True)
+check("v36: 변경 이력 토글 버튼", 'data-act="toggleStockLog"' in APP and "📋 변경 이력" in APP, True)
+check("v36: stock action 에 logs 첨부", "body.logs = logs.map" in APP and 'action: "stock"' in APP, True)
+check("v36: 시트 반영 표시는 logged 확인 후", "j.logged !== undefined && Number(j.logged) >= body.logs.length" in APP, True)
+check("v36: action=tab&tab=stock_log 로 불러오기", "action=tab&tab=stock_log&compact=1" in APP, True)
+check("v36: 이력 검색·위치 필터·새로고침", 'id="stockLogQ"' in APP and 'id="stockLogLoc"' in APP and 'data-act="stockLogRefresh"' in APP and "K.filterStockLogs" in APP, True)
+check("v36: 재고 이력 스타일", all(c in CSS for c in ['.stock-log-card', '.sl-row', '.sl-qty', '.stock-log-btn']), True)
 
 print()
 if fails:

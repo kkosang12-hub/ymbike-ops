@@ -33,6 +33,7 @@
   var consentBusy = false;   /* 지금 불러오는 중인지 */
   var PICKER_KIND = "";      /* 열려 있는 동의서 선택 시트의 대상 폼(repair/sale) */
   var VISIT = { open: true, timer: null }; /* 이전 방문 이력 패널 — 모바일 접기 상태 */
+  var STOCKLOG = { open: false, q: "", loc: "", sheet: [], fetchedAt: 0, loading: false }; /* 재고 변경 이력 패널 (v36) */
 
   var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task", "consent", "revenue", "customers", "attendance"];
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
@@ -63,7 +64,7 @@
   UI.stats.month = K.monthKey(K.today());
 
   function loadData() {
-    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {}, edits: [], patches: {}, att: {} };
+    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, stockLog: [], status: {}, done: {}, edits: [], patches: {}, att: {} };
     try {
       var raw = localStorage.getItem(DKEY);
       if (raw) {
@@ -73,6 +74,7 @@
         base.tasks = o.tasks || [];
         base.stock = o.stock || {};
         base.stockPending = o.stockPending || {};
+        base.stockLog = o.stockLog || []; /* 재고 변경 이력 (v36) — 이 기기에 바로 저장 */
         base.status = o.status || {};
         base.done = o.done || {};
         base.edits = o.edits || [];       /* 시트 행에 대한 대기 중 수정 (action:"update") */
@@ -3065,12 +3067,15 @@
         }
         if (!target) target = st.rows[0];
         var cur = K.stockOf(target, S.stock[target.__key]);
+        var beforeQty = cur[loc];
+        var afterQty = Math.max(0, beforeQty - 1);
         var delta = cur[loc] - 1 - K.num(target[loc]);
         S.stock[target.__key] = S.stock[target.__key] || {};
         if (delta === 0) delete S.stock[target.__key][loc];
         else S.stock[target.__key][loc] = delta;
         if (!Object.keys(S.stock[target.__key]).length) delete S.stock[target.__key];
         markStockPending(target.__key);
+        if (afterQty !== beforeQty) stockLogRecord(target, loc, beforeQty, afterQty, "판매 차감" + (rec.고객명 ? " · " + rec.고객명 : ""));
         note = "재고 -1 (" + loc + ")";
       } else {
         toast("해당 모델 재고가 없어 차감하지 않았습니다", true);
@@ -3157,7 +3162,8 @@
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
     }).join("");
 
-    return '<div class="view-head"><h1>재고조정</h1><p>위치별 <b class="lime">+ −</b> 를 눌러 바로 조정하세요. 총재고가 즉시 바뀝니다.</p></div>' +
+    return '<div class="view-head stock-head"><div><h1>재고조정</h1><p>위치별 <b class="lime">+ −</b> 를 눌러 바로 조정하세요. 총재고가 즉시 바뀝니다.</p></div>' +
+        '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button></div>" +
       '<section class="card stock-summary">' +
         '<div class="ss-top"><b class="num" id="stockTotal">' + K.comma(st.total) + "</b><span>대 · 모델 " + K.comma(st.models) + "종</span>" +
           '<span style="margin-left:auto" class="muted" id="stockChanged"></span></div>' +
@@ -3166,6 +3172,7 @@
         }).join("") + "</div>" +
         '<div class="loc-summary">' + tiles + "</div>" +
       "</section>" +
+      stockLogCardHtml() +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>재고 목록 <span class="muted" id="stockCount"></span></h2></div>' +
           '<div class="tools"><div class="row1">' +
@@ -3248,6 +3255,149 @@
     });
     refreshStockList();
     refreshStockSummary();
+    var slq = el("stockLogQ"), slLoc = el("stockLogLoc"), slTimer;
+    if (slq) slq.addEventListener("input", function () {
+      clearTimeout(slTimer);
+      slTimer = setTimeout(function () { STOCKLOG.q = slq.value; refreshStockLogList(); }, 110);
+    });
+    if (slLoc) slLoc.addEventListener("change", function () { STOCKLOG.loc = slLoc.value; refreshStockLogList(); });
+    refreshStockLogList();
+    if (STOCKLOG.open) ensureStockLog();
+  }
+
+  /* ---------------------------------------------------------- 9-2. 재고 변경 이력 (v36)
+     재고를 조정할 때마다 이 기기에 바로 기록하고, 시트의 '재고이력' 탭에도 함께 남긴다. */
+  function stockLogRecord(row, loc, before, after, note) {
+    if (!S.stockLog) S.stockLog = [];
+    var diff = after - before;
+    var rec = {
+      id: uid("sl"),
+      ts: Date.now(),
+      일시: K.dateTime(),
+      모델명: row.모델명 || "",
+      수입사: row.제조사 || row.수입사 || "",
+      위치: loc,
+      변경전: before,
+      변경후: after,
+      차이: (diff > 0 ? "+" : "") + diff,
+      담당자: SET.staff || DEF.staff || "고상일",
+      비고: note || "",
+      key: row.__key,
+      synced: false
+    };
+    S.stockLog.unshift(rec);
+    if (S.stockLog.length > 500) S.stockLog.length = 500;
+    return rec;
+  }
+  function stockLogAll() { return K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []); }
+  function stockLogCardHtml() {
+    var conn = sheetConn();
+    return '<section class="card stock-log-card" id="stockLogCard"' + (STOCKLOG.open ? "" : " hidden") + '>' +
+      '<div class="sl-head"><div class="sl-title"><strong>📋 재고 변경 이력</strong>' +
+        '<small id="stockLogSub">' + (conn.url && conn.token ? "이 기기 기록을 먼저 보여 주고, 시트의 재고이력 탭을 불러옵니다" : "시트를 연결하면 다른 기기의 조정 이력도 함께 불러옵니다") + '</small></div>' +
+        '<div class="sl-actions"><button type="button" class="btn sm ghost" data-act="stockLogRefresh">↻ 새로고침</button>' +
+        '<button type="button" class="btn sm" data-act="toggleStockLog">닫기</button></div></div>' +
+      '<div class="sl-tools">' +
+        '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="stockLogQ" type="search" placeholder="모델명 · 담당자 · 비고 검색" autocomplete="off" value="' + h(STOCKLOG.q || "") + '" /></div>' +
+        '<select class="select-mini" id="stockLogLoc">' + options(LOCS, STOCKLOG.loc || "", "위치 전체") + "</select>" +
+      '</div>' +
+      '<p class="hint" id="stockLogHint" style="margin:6px 0 8px"></p>' +
+      '<div id="stockLogList" class="sl-list"></div>' +
+    "</section>";
+  }
+  function stockLogRowHtml(l) {
+    var deltaTxt = String(l.차이 == null ? "" : l.차이).trim();
+    if (!deltaTxt) deltaTxt = (K.num(l.변경후) - K.num(l.변경전) > 0 ? "+" : "") + (K.num(l.변경후) - K.num(l.변경전));
+    var plus = deltaTxt.charAt(0) !== "-";
+    var when = String(l.일시 || "");
+    var short = when.length >= 16 ? when.slice(5, 16) : when;
+    return '<div class="sl-row">' +
+      '<div class="sl-main">' +
+        '<div class="sl-top"><b>' + h(l.모델명 || "모델 미기재") + "</b>" + (l.수입사 ? ' <em>' + h(l.수입사) + "</em>" : "") +
+          (l.synced ? "" : ' <span class="badge grey">시트 대기</span>') + "</div>" +
+        '<div class="sl-meta"><span class="badge s1">' + h(l.위치 || "–") + '</span>' +
+          '<span class="sl-qty num">' + K.num(l.변경전) + " → " + K.num(l.변경후) + "</span>" +
+          '<span class="badge ' + (plus ? "s5" : "s4") + '">' + h(deltaTxt) + "</span>" +
+          (l.담당자 ? '<span class="sl-who">' + h(l.담당자) + "</span>" : "") +
+          (l.비고 ? '<span class="sl-note">' + h(l.비고) + "</span>" : "") + "</div>" +
+      "</div>" +
+      '<div class="sl-time num" title="' + h(when) + '">' + h(short) + "</div></div>";
+  }
+  function refreshStockLogList() {
+    var all = stockLogAll();
+    var cnt = el("stockLogCount");
+    if (cnt) cnt.textContent = K.comma(all.length);
+    var box = el("stockLogList");
+    if (!box) return;
+    var list = K.filterStockLogs(all, STOCKLOG.q, STOCKLOG.loc);
+    var hint = el("stockLogHint");
+    var pendingN = (S.stockLog || []).filter(function (l) { return l.synced === false; }).length;
+    if (hint) {
+      hint.textContent = (STOCKLOG.q || STOCKLOG.loc ? "찾은 이력 " + K.comma(list.length) + "건 · " : "") + "전체 " + K.comma(all.length) + "건" +
+        (pendingN ? " · 시트 미반영 " + pendingN + "건" : "") +
+        (STOCKLOG.loading ? " · 시트에서 불러오는 중…" : (STOCKLOG.fetchedAt ? " · 시트 최신화 " + new Date(STOCKLOG.fetchedAt).toTimeString().slice(0, 5) : ""));
+    }
+    var limit = 80;
+    var shown = list.slice(0, limit);
+    var conn = sheetConn();
+    box.innerHTML = shown.length
+      ? shown.map(stockLogRowHtml).join("") + (list.length > shown.length
+        ? '<div class="more-row"><span class="muted">' + K.comma(list.length - shown.length) + "건 더 있습니다 · 검색이나 위치 필터로 좁혀 보세요</span></div>"
+        : "")
+      : '<div class="empty"><b>' + (all.length ? "조건에 맞는 이력이 없습니다" : "재고 변경 이력이 없습니다") + "</b>" +
+        (all.length ? "검색어나 위치 필터를 바꿔 보세요." : (conn.url && conn.token ? "재고를 + − 로 조정하면 여기에 바로 기록됩니다." : "재고를 + − 로 조정하면 이 기기에 바로 기록됩니다.")) + "</div>";
+  }
+  function applyStockLogData(j) {
+    var d = (j && (j.data || j.stock_log)) || {};
+    var cols = d.cols || [], rows = d.rows || [];
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var o = {};
+      for (var c = 0; c < cols.length; c++) o[cols[c]] = rows[i][c];
+      out.push(o);
+    }
+    STOCKLOG.sheet = out;
+  }
+  function pullStockLog(conn, fresh) {
+    if (STOCKLOG.loading) return Promise.resolve(null);
+    STOCKLOG.loading = true;
+    refreshStockLogList();
+    var url = sheetApiUrl(conn, "action=tab&tab=stock_log&compact=1" + (fresh ? "&fresh=1" : ""));
+    return fetchJson(url, 15000).then(function (r) {
+      STOCKLOG.loading = false;
+      STOCKLOG.fetchedAt = Date.now();
+      applyStockLogData(r.data);
+      refreshStockLogList();
+      return r;
+    }).catch(function (err) {
+      STOCKLOG.loading = false;
+      refreshStockLogList();
+      if (fresh) toast("재고 이력 새로고침 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+      return null;
+    });
+  }
+  function ensureStockLog() {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token || STOCKLOG.loading) return;
+    if (Date.now() - STOCKLOG.fetchedAt < 25000) return;
+    pullStockLog(conn, false);
+  }
+  function refreshStockLogFromSheet(btn) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) { toast("설정에서 시트 주소를 먼저 넣어 주세요", true); return; }
+    if (btn) btn.disabled = true;
+    var done = function (r) {
+      if (btn) btn.disabled = false;
+      if (r) toast("재고 변경 이력을 시트에서 불러왔습니다 · " + K.comma(stockLogAll().length) + "건");
+    };
+    if (pendingCount() > 0) {
+      pushChain = pushChain.then(function () { return pushLocal(conn); }).then(function () {
+        return pullStockLog(conn, true);
+      }).then(done).catch(function () { done(null); });
+      return;
+    }
+    pullStockLog(conn, true).then(done);
   }
 
   function refreshStockSummary() {
@@ -3271,6 +3421,7 @@
     var row = BASE.inventory.filter(function (r) { return r.__key === key; })[0];
     if (!row) return;
     var cur = K.stockOf(row, S.stock[key]);
+    var before = cur[loc];
     var next = Math.max(0, cur[loc] + d);
     var delta = next - K.num(row[loc]);
     S.stock[key] = S.stock[key] || {};
@@ -3278,6 +3429,8 @@
     else S.stock[key][loc] = delta;
     if (!Object.keys(S.stock[key]).length) delete S.stock[key];
     markStockPending(key);
+    /* v36: 실제 수량이 바뀐 경우에만 변경 이력을 한 줄 남긴다 (0에서 − 를 눌러 그대로면 기록 안 함) */
+    if (next !== before) stockLogRecord(row, loc, before, next, "");
     saveData();
     var node = document.querySelector('[data-row="' + key + '"]');
     if (node) {
@@ -3286,6 +3439,7 @@
       node.parentNode.replaceChild(holder.firstChild, node);
     }
     refreshStockSummary();
+    refreshStockLogList();
     updateSync();
     autoPushPending("재고 조정 · " + (row.모델명 || "상품") + (row.색상 ? " " + row.색상 : "") + " " + loc + " " + (d > 0 ? "+1" : "−1") + " → " + next + "대");
   }
@@ -4130,6 +4284,13 @@
         body = K.updatePayload(p.op.type, p.op.row, p.op.data, p.op.expect, conn.token || "");
       } else if (p.stock) {
         body = stockBody(p.row, p.key, conn.token);
+        /* v36: 이 재고 행에 아직 시트로 못 보낸 변경 이력이 있으면 함께 보낸다 */
+        var logs = (S.stockLog || []).filter(function (l) { return l.synced === false && l.key === p.key; });
+        if (logs.length) {
+          body.logs = logs.map(function (l) {
+            return { 일시: l.일시, 모델명: l.모델명, 수입사: l.수입사, 위치: l.위치, 변경전: l.변경전, 변경후: l.변경후, 차이: l.차이, 담당자: l.담당자, 비고: l.비고 };
+          });
+        }
       } else {
         body = { action: "add", type: p.type, record: p.record, token: conn.token || "" };
       }
@@ -4154,6 +4315,10 @@
           if (p.stock) {
             /* 보내는 사이에 또 조정됐으면(rev 가 바뀌면) 대기 상태를 남겨 두고 다음 차례에 다시 보낸다 */
             if (S.stockPending && S.stockPending[p.key] === p.rev) delete S.stockPending[p.key];
+            /* 시트가 로그를 실제로 받았다고 알려 줄 때만(logged) 시트 반영으로 표시한다 */
+            if (body.logs && body.logs.length && j && j.logged !== undefined && Number(j.logged) >= body.logs.length) {
+              (S.stockLog || []).forEach(function (l) { if (l.synced === false && l.key === p.key) l.synced = true; });
+            }
           } else {
             p.record.synced = true;
             if (j && j.row) p.record._row = j.row; /* 방금 만든 시트 행 번호 — 이어서 수정해도 같은 행을 고친다 */
@@ -4164,6 +4329,7 @@
           failed++;
         }
         saveData();
+        if (p.stock && el("stockLogList")) refreshStockLogList();
         return step();
       }).catch(function () { failed++; return step(); });
     }
@@ -4600,6 +4766,16 @@
       applyStock(key, btn.getAttribute("data-loc"), +btn.getAttribute("data-d"));
       return;
     }
+    if (act === "toggleStockLog") {
+      STOCKLOG.open = !STOCKLOG.open;
+      render();
+      if (STOCKLOG.open) {
+        refreshStockLogList();
+        ensureStockLog();
+      }
+      return;
+    }
+    if (act === "stockLogRefresh") { refreshStockLogFromSheet(btn); return; }
     if (act === "sort") {
       var scope = btn.getAttribute("data-scope");
       UI[scope].sort = btn.getAttribute("data-v");
@@ -4742,7 +4918,7 @@
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
       if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;
-      S = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {} };
+      S = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, stockLog: [], status: {}, done: {} };
       saveData();
       closeSheet();
       render();

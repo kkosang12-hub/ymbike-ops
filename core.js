@@ -55,6 +55,12 @@
     if (n === 0) return "D-DAY";
     return n > 0 ? "D-" + n : "D+" + -n;
   }
+  /* 날짜+시각 문자열 "YYYY-MM-DD HH:mm:ss" (일시 없으면 지금) — 재고 변경 이력 타임스탬프 */
+  function dateTime(v) {
+    var d = (v === undefined || v === null || v === "") ? new Date() : (Object.prototype.toString.call(v) === "[object Date]" ? v : new Date(v));
+    if (isNaN(d.getTime())) d = new Date();
+    return toISO(d) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
   function monthKey(iso) {
     if (/^\d{4}-\d{2}$/.test(String(iso || ""))) return String(iso);
     var n = normDate(iso);
@@ -892,6 +898,47 @@
   }
 
   /* ============================================================
+     재고 변경 이력 (v36) — 기기 기록 + 시트 재고이력 탭을 합친다
+     ============================================================ */
+  /* 같은 이력인지 비교하는 키 (일시·모델·위치·변경전·변경후·차이) */
+  function stockLogKey(l) {
+    l = l || {};
+    return [l.일시 || "", l.모델명 || "", l.위치 || "", num(l.변경전), num(l.변경후), String(l.차이 == null ? "" : l.차이)].join("|");
+  }
+  /* 기기(localStorage) 로그와 시트에서 받은 로그를 합친다 — 겹치는 줄은 한 번만, 일시 내림차순 */
+  function mergeStockLogs(local, sheet) {
+    var seen = {}, out = [];
+    function add(l, fromSheet) {
+      if (!l) return;
+      var k = stockLogKey(l);
+      if (seen[k]) return;
+      seen[k] = 1;
+      var o = {};
+      for (var kk in l) if (l.hasOwnProperty(kk)) o[kk] = l[kk];
+      o.변경전 = num(l.변경전);
+      o.변경후 = num(l.변경후);
+      o.synced = fromSheet ? true : (l.synced !== false);
+      if (fromSheet) o.fromSheet = true;
+      out.push(o);
+    }
+    (local || []).forEach(function (l) { add(l, false); });
+    (sheet || []).forEach(function (l) { add(l, true); });
+    out.sort(function (a, b) { return String(b.일시 || "").localeCompare(String(a.일시 || "")); });
+    return out;
+  }
+  /* 검색어(모델명·수입사·위치·담당자·비고) + 위치 필터 */
+  function filterStockLogs(rows, q, loc) {
+    var tk = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+    return (rows || []).filter(function (l) {
+      if (loc && String(l.위치 || "") !== String(loc)) return false;
+      if (!tk.length) return true;
+      var hay = [l.모델명, l.수입사, l.위치, l.담당자, l.비고, l.일시].join(" ").toLowerCase();
+      for (var i = 0; i < tk.length; i++) if (hay.indexOf(tk[i]) < 0) return false;
+      return true;
+    });
+  }
+
+  /* ============================================================
      출퇴근 — 이벤트(출근·외출·복귀·퇴근)에서 상태·근무시간
      ============================================================ */
   var ATT_LABELS = ["출근", "외출", "복귀", "퇴근"];
@@ -1019,6 +1066,7 @@
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, normDate: normDate, fromISO: fromISO, addDays: addDays,
+    dateTime: dateTime,
     diffDays: diffDays, ddayText: ddayText, monthKey: monthKey, monthLabel: monthLabel,
     weekday: weekday, dateText: dateText, shortDate: shortDate, parseStamp: parseStamp, isAgreed: isAgreed,
     digits: digits, num: num, comma: comma, won: won, wonOrDash: wonOrDash, man: man, phone: phone,
@@ -1042,6 +1090,8 @@
     customerTimeline: customerTimeline, newestCompare: newestCompare, stampMs: stampMs,
     /* 이전 방문 이력 (v35) */
     matchCustomers: matchCustomers, visitHistory: visitHistory, customerHistory: customerHistory,
+    /* 재고 변경 이력 (v36) */
+    stockLogKey: stockLogKey, mergeStockLogs: mergeStockLogs, filterStockLogs: filterStockLogs,
     /* 출퇴근 */
     ATT_LABELS: ATT_LABELS, hm: hm, hmText: hmText, attEvents: attEvents, attMinutes: attMinutes,
     attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent
