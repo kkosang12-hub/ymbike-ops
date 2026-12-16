@@ -68,7 +68,7 @@
     try { localStorage.setItem(DKEY, JSON.stringify(S)); } catch (e) { }
   }
   function loadSettings() {
-    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "" };
+    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1 };
     try {
       var raw = localStorage.getItem(SKEY);
       if (raw) {
@@ -349,7 +349,7 @@
   function recalc(form) {
     if (!form) return;
     if (form.id === "formRepair") {
-      var t = K.repairTotals({ 공임: numOf("f_fee"), 부품비: numOf("f_parts"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+      var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
       var total = el("calcTotal"), rest = el("calcRest"), restL = el("calcRestLabel"), paid = el("calcPaid");
       if (total) total.textContent = K.won(t.total);
       if (paid) paid.textContent = K.won(t.paid);
@@ -382,7 +382,7 @@
     if (t && t.classList && t.classList.contains("money")) UI.lastMoney = t;
   });
   function addMoney(amount) {
-    var fallback = el(UI.tab === "sale" ? "s_price" : "f_fee");
+    var fallback = el(UI.tab === "sale" ? "s_price" : "f_price");
     var target = UI.lastMoney && document.body.contains(UI.lastMoney) ? UI.lastMoney : fallback;
     if (!target) return;
     if (amount === 0) target.value = "";
@@ -409,7 +409,7 @@
     stock: '<path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/>',
     hub: '<path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/>'
   };
-  var LOC_COLORS = { "1층": "#C6F24E", "복층": "#5FD0FF", "2층조립": "#A48CFF", "4층박스": "#FFC44D" };
+  var LOC_COLORS = { "1층": "#65a30d", "복층": "#0284c7", "2층조립": "#7c3aed", "4층박스": "#d97706" };
 
   function setCnt(name, n) {
     $$('[data-cnt="' + name + '"]').forEach(function (e) { e.textContent = K.comma(n); });
@@ -546,6 +546,60 @@
       chips(["삼천리", "엘파마", "스마트"], id) + "</div>";
   }
 
+  /* ---------------------------------------------------------- 3-2. 여러 개 입력 (태그) */
+  var TAGS = { f_item: [], f_part: [] };
+  function tagList(id) { if (!TAGS[id]) TAGS[id] = []; return TAGS[id]; }
+  function addTags(id, raw) {
+    String(raw || "").split(/[,，]/).forEach(function (v) {
+      v = v.trim();
+      if (v && tagList(id).indexOf(v) < 0) tagList(id).push(v);
+    });
+    paintTags(id);
+  }
+  function delTag(id, val) {
+    var l = tagList(id), i = l.indexOf(val);
+    if (i >= 0) l.splice(i, 1);
+    paintTags(id);
+  }
+  function paintTags(id) {
+    var box = el(id + "_tags");
+    if (!box) return;
+    var l = tagList(id);
+    box.innerHTML = l.length
+      ? l.map(function (v) {
+          return '<span class="tag">' + h(v) +
+            '<button type="button" data-act="tagDel" data-target="' + id + '" data-val="' + h(v) + '" aria-label="' + h(v) + ' 지우기">×</button></span>';
+        }).join("")
+      : '<span class="tag-empty">아직 없음 · 아래에서 고르거나 직접 적고 Enter</span>';
+    box.classList.toggle("has", !!l.length);
+  }
+  function tagValue(id) {
+    var l = tagList(id).slice();
+    var inp = el(id);
+    var typed = inp ? String(inp.value || "").trim() : "";
+    if (typed && l.indexOf(typed) < 0) l.push(typed);
+    return l.join(", ");
+  }
+  function resetTags() {
+    TAGS = { f_item: [], f_part: [] };
+    paintTags("f_item");
+    paintTags("f_part");
+  }
+  /* 여러 개 고르는 입력칸 — 고른 것은 태그로 쌓이고 × 로 지운다 */
+  function tagField(cfg) {
+    return '<div class="field wide"><label for="' + cfg.id + '">' + h(cfg.label) +
+        (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + "</label>" +
+      '<div class="tag-box" id="' + cfg.id + '_tags" data-tags="' + cfg.id + '"></div>' +
+      '<div class="inp-wrap tag-input"><input class="inp" id="' + cfg.id + '" type="text" placeholder="' + h(cfg.ph || "") + '" autocomplete="off" />' +
+        '<button class="tag-add" type="button" data-act="tagAdd" data-target="' + cfg.id + '">+ 추가</button></div>' +
+      (cfg.presets && cfg.presets.length
+        ? '<div class="chip-row">' + cfg.presets.map(function (v) {
+            return '<button type="button" class="chip tap" data-act="tagAdd" data-target="' + cfg.id + '" data-val="' + h(v) + '">+ ' + h(v) + "</button>";
+          }).join("") + "</div>"
+        : "") +
+      "</div>";
+  }
+
   function viewRepair() {
     var today = K.today();
     var itemChips = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
@@ -563,25 +617,22 @@
           field({ id: "f_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000" }) +
           brandField("f_brand", "수입사 · 브랜드", "삼천리") +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5" }) +
-          '<div class="field wide"><label for="f_item">접수 내용 <span class="opt">자주 쓰는 항목은 눌러서</span></label>' +
-            '<div class="inp-wrap"><input class="inp" id="f_item" type="text" placeholder="뒷 펑크" autocomplete="off" /></div>' +
-            chips(itemChips, "f_item") +
-          "</div>" +
-          field({ id: "f_part", key: "part", label: "정비 부품", opt: "선택", ph: "내부튜브 27.5", wide: true }) +
+          tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips }) +
+          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능", ph: "내부튜브 27.5" }) +
         "</div>" +
 
         '<div class="money-block">' +
           '<div class="mb-title">정비 금액 <span class="muted" style="text-transform:none;letter-spacing:0">— 금액만 쓰면 자동 계산</span></div>' +
           '<div class="money-grid">' +
-            field({ id: "f_fee", key: "fee", label: "기본공임", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-            field({ id: "f_parts", key: "parts", label: "부품비", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+            field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원", wide: true }) +
             field({ id: "f_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "f_deposit", key: "deposit", label: "선금", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
           "</div>" +
           '<div class="quick">' +
+            '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
+            '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
             '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
             '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
-            '<button type="button" data-act="addMoney" data-add="100000">+10만</button>' +
             '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
           "</div>" +
           '<div class="calc">' +
@@ -673,8 +724,19 @@
     });
     suggest(brand, brandList);
     suggest(model, modelList);
-    suggest(item, itemList);
-    suggest(part, partList);
+    suggest(item, itemList, { onPick: function (it, label) { addTags("f_item", label); item.value = ""; } });
+    suggest(part, partList, { onPick: function (it, label) { addTags("f_part", label); part.value = ""; } });
+    [item, part].forEach(function (inp) {
+      if (!inp) return;
+      inp.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        addTags(inp.id, inp.value);
+        inp.value = "";
+      });
+    });
+    paintTags("f_item");
+    paintTags("f_part");
     phone.addEventListener("input", function () { phone.value = K.phone(phone.value); });
 
     form.addEventListener("submit", function (e) {
@@ -685,6 +747,7 @@
       setTimeout(function () {
         recalc(form);
         UI.lastMoney = null;
+        resetTags();
         $$(".chip.on", form).forEach(function (c) { c.classList.remove("on"); });
       }, 0);
     });
@@ -704,13 +767,13 @@
   }
 
   function saveRepair(form, f) {
-    var content = f.item.value.trim();
+    var content = tagValue("f_item");
     if (!content) {
-      toast("접수 내용을 적어 주세요", true);
+      toast("접수 내용을 하나 이상 골라 주세요", true);
       f.item.focus();
       return;
     }
-    var t = K.repairTotals({ 공임: numOf("f_fee"), 부품비: numOf("f_parts"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+    var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
     var now = Date.now();
     var rec = {
       id: uid("r"),
@@ -722,9 +785,8 @@
       수입사: f.brand.value.trim(),
       모델명: f.model.value.trim(),
       접수내용: content,
-      정비부품: f.part.value.trim(),
-      기본공임: K.num(el("f_fee").value),
-      부품비: K.num(el("f_parts").value),
+      정비부품: tagValue("f_part"),
+      정비금액: t.total,
       할인: t.discount,
       결제예정총액: t.total,
       선금: t.paid,
@@ -739,10 +801,13 @@
     S.repairs.unshift(rec);
     saveData();
     form.reset();
+    resetTags();
     recalc(form);
     UI.lastMoney = null;
     setCnt("repair", repairs().length);
     updateSync();
+    UI.repair.q = ""; UI.repair.status = ""; UI.repair.brand = ""; UI.repair.page = 1;
+    go("repair-list"); /* 저장하면 바로 정비 내역으로 — 뒤로가기를 누를 필요 없이 */
     autoPushPending("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
   }
 
@@ -775,9 +840,10 @@
             field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
           "</div>" +
           '<div class="quick">' +
+            '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
+            '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
             '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
             '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
-            '<button type="button" data-act="addMoney" data-add="100000">+10만</button>' +
             '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
           "</div>" +
           '<div class="calc">' +
@@ -793,7 +859,7 @@
           field({ id: "s_memo", key: "memo", label: "증정 · 메모", opt: "선택", type: "textarea", ph: "번호키 · 자전거끈 증정", wide: true }) +
         "</div>" +
         '<div class="field wide" style="margin-top:10px">' +
-          '<label style="cursor:pointer"><input type="checkbox" id="s_deduct" style="width:18px;height:18px;accent-color:#C6F24E" /> 재고에서 차감</label>' +
+          '<label style="cursor:pointer"><input type="checkbox" id="s_deduct" style="width:18px;height:18px;accent-color:#65a30d" /> 재고에서 차감</label>' +
           '<div class="set-row"><select class="inp" id="s_deductLoc" style="height:38px">' + options(LOCS, DEF.location || "1층") + "</select>" +
           '<span class="hint" id="s_deductHint">모델을 고르면 차감할 재고가 표시됩니다</span></div>' +
         "</div>" +
@@ -1006,6 +1072,8 @@
     paintSaleStock("");
     setCnt("sale", salesAll().length);
     updateSync();
+    UI.sale.q = ""; UI.sale.status = ""; UI.sale.brand = ""; UI.sale.page = 1;
+    go("sale-list"); /* 저장하면 바로 판매 내역으로 */
     autoPushPending("판매 저장 · " + K.won(rec.결제총액) + (rec.잔금 ? " (잔금 " + K.won(rec.잔금) + ")" : "") + (note ? " · " + note : ""));
   }
 
@@ -1014,7 +1082,7 @@
     var st = K.stockSummary(invAll(), S.stock);
     var cats = SUG.categories || [];
     var brands = K.uniq(invAll().map(function (r) { return r.제조사; })).filter(Boolean).sort(K.cmpText);
-    var locColors = { "1층": "#C6F24E", "복층": "#5FD0FF", "2층조립": "#A48CFF", "4층박스": "#FFC44D" };
+    var locColors = { "1층": "#65a30d", "복층": "#0284c7", "2층조립": "#7c3aed", "4층박스": "#d97706" };
     var tiles = LOCS.map(function (l) {
       return '<div class="loc-tile"><span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + "</span>" +
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
@@ -1305,7 +1373,6 @@
         "<dt>접수내용</dt><dd>" + h(r.접수내용 || "–") + "</dd>" +
         (r.정비부품 ? "<dt>부품</dt><dd>" + h(r.정비부품) + "</dd>" : "") +
         (r.견적 && r.견적 !== r.접수내용 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
-        (r.기본공임 || r.부품비 ? "<dt>공임·부품</dt><dd>" + K.won(r.기본공임 || 0) + " + " + K.won(r.부품비 || 0) + (r.할인 ? " − " + K.won(r.할인) : "") + "</dd>" : "") +
         "<dt>결제예정</dt><dd class=\"big\">" + K.won(repairAmount(r)) + "</dd>" +
         "<dt>선금·잔액</dt><dd>" + K.won(r.선금 || 0) + " · " + K.won(r.잔액 || 0) + "</dd>" +
         (r.결제수단 || r.비고 ? "<dt>결제·비고</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
@@ -1315,7 +1382,7 @@
       '<div class="sheet-actions" style="margin-top:14px">' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         (phone ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '" style="color:#FF6E6E">삭제</button>' : "") +
+        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
       "</div>",
       function (root) { }
     );
@@ -1346,7 +1413,7 @@
       '<p class="kicker" style="margin-bottom:7px">상태 바꾸기</p><div class="chip-row">' + statusChips + "</div>" +
       '<div class="sheet-actions" style="margin-top:14px">' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '" style="color:#FF6E6E">삭제</button>' : "") +
+        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
       "</div>"
     );
   }
@@ -1391,12 +1458,37 @@
       "</dl>" +
       '<div class="sheet-actions">' +
         '<button class="btn ' + (done ? "ghost" : "lime") + '" type="button" data-act="taskToggle" data-key="' + h(key) + '">' + (done ? "완료 취소" : "완료로 표시") + "</button>" +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="task" data-key="' + h(key) + '" style="color:#FF6E6E">삭제</button>' : "") +
+        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="task" data-key="' + h(key) + '" style="color:#dc2626">삭제</button>' : "") +
       "</div>"
     );
   }
 
   /* ---------------------------------------------------------- 12. 설정 시트 */
+  /* ---------------------------------------------------------- 12-2. 글씨 크기 */
+  var FONT_STEPS = [
+    { v: 0.9, label: "작게" },
+    { v: 1, label: "보통" },
+    { v: 1.12, label: "크게" },
+    { v: 1.28, label: "아주 크게" }
+  ];
+  function fontLabel(v) {
+    var hit = FONT_STEPS.filter(function (f) { return f.v === Number(v); })[0];
+    return hit ? hit.label : "보통";
+  }
+  function applyFontScale() {
+    var v = Number(SET.fontScale) || 1;
+    document.documentElement.style.setProperty("--fs", String(v));
+  }
+  function fontBlock() {
+    var cur = Number(SET.fontScale) || 1;
+    return '<div class="set-block"><h3>글씨 크기</h3>' +
+      "<p>화면 전체 글씨를 한 번에 키우거나 줄입니다. 이 기기에만 저장됩니다.</p>" +
+      '<div class="seg font-seg">' + FONT_STEPS.map(function (f) {
+        return '<button type="button" class="' + (f.v === cur ? "on" : "") + '" data-act="font" data-v="' + f.v + '">' + h(f.label) + "</button>";
+      }).join("") + "</div>" +
+      '<p style="margin-top:8px">지금 <b class="lime">' + h(fontLabel(cur)) + "</b> · 저장됨</p></div>";
+  }
+
   function openSettings() {
     var localCount = S.repairs.length + S.sales.length + S.tasks.length;
     var st = K.stockSummary(invAll(), S.stock);
@@ -1427,10 +1519,11 @@
         '<div class="set-row"><input class="inp" id="setStaff" value="' + h(SET.staff || "") + '" /><button class="btn sm" type="button" data-act="saveStaff">저장</button></div>' +
       "</div>" +
 
+      fontBlock() +
       '<div class="set-block"><h3>이 기기에 저장된 기록</h3>' +
         "<p>새로 입력 " + localCount + "건 · 재고 조정 " + Object.keys(S.stock).length + "종 · 합계 " + K.comma(st.total) + "대</p>" +
         '<div class="sheet-actions"><button class="btn sm" type="button" data-act="export">JSON 내보내기</button>' +
-        '<button class="btn sm ghost" type="button" data-act="wipe" style="color:#FF6E6E">기록 비우기</button></div>' +
+        '<button class="btn sm ghost" type="button" data-act="wipe" style="color:#dc2626">기록 비우기</button></div>' +
       "</div>" +
 
       '<div class="set-block"><h3>내장 데이터</h3>' +
@@ -2000,6 +2093,25 @@
       toast("기본 담당자 · " + SET.staff);
       return;
     }
+    if (act === "font") {
+      SET.fontScale = Number(btn.getAttribute("data-v")) || 1;
+      saveSettings();
+      applyFontScale();
+      openSettings();
+      toast("글씨 크기 · " + fontLabel(SET.fontScale));
+      return;
+    }
+    if (act === "tagAdd") {
+      var tId = btn.getAttribute("data-target");
+      var tInp = el(tId);
+      addTags(tId, btn.hasAttribute("data-val") ? btn.getAttribute("data-val") : (tInp ? tInp.value : ""));
+      if (tInp && !btn.hasAttribute("data-val")) { tInp.value = ""; tInp.focus(); }
+      return;
+    }
+    if (act === "tagDel") {
+      delTag(btn.getAttribute("data-target"), btn.getAttribute("data-val"));
+      return;
+    }
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
       if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;
@@ -2072,6 +2184,7 @@
 
   /* ---------------------------------------------------------- 17. 시작 */
   UI.tab = parseHash();
+  applyFontScale();
   render();
   if (SET.lock && SET.pin) showLock();
   /* 연결돼 있으면 앱을 열 때 시트 최신 내용을 조용히 받아 온다 · 남은 대기 기록도 함께 올린다 (잠금 상태면 풀린 뒤에) */
