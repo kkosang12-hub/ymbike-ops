@@ -48,6 +48,9 @@
  *          현재 시각(Asia/Seoul)을 자동 기록한다. 읽을 때도 날짜만으로 자르지 않고 시각까지 둔다.
  *    · v19: 재고 조정 이력('재고이력' 탭 — action:"stock" 본문의 logs 를 append, action=tab&tab=stock_log 로 최근 300줄만 읽기).
  *          boot / recent / all 에는 넣지 않는다(앱 시작 속도 유지).
+ *    · v20: 시트를 오름차순(옛날 → 최신)으로 쓴다. doPost add(정비·판매)는 표의 마지막 기록 줄 바로 아래에
+ *          붙이고(insertRowAfter(1) 없음) 바로 위 기록 줄의 서식을 복사한다. boot/recent 는
+ *          readTailCompact/sliceTail 로 맨 아래(최신) 50·30행만 읽어 시작 속도를 지킨다.
  * ============================================================
  */
 
@@ -65,7 +68,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops13";
+var CACHE_VER = "ymops14";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -135,8 +138,8 @@ var TYPES = {
     time: ["타임스탬프"],
     /* 새 기록(doPost add)을 저장할 때 현재 시각을 자동으로 찍는 열 */
     stamp: "타임스탬프",
-    /* 최신순 정렬 탭 — 새 기록은 머리글 바로 아래(2행)에 넣는다 */
-    topAdd: true
+    /* 오름차순 시트(옛날 → 최신) — 새 기록은 표의 마지막 기록 줄 바로 아래에 붙인다 (v20) */
+    bottomAdd: true
   },
 
   sales: {
@@ -163,8 +166,8 @@ var TYPES = {
     bounds: ["내용", "모델명", "진행메모", "고객명", "전화번호", "결제총액", "입금액", "비고"],
     keyCols: ["모델명", "내용"],
     resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true },
-    /* 최신순 정렬 탭 — 새 기록은 머리글 바로 아래(2행)에 넣는다 */
-    topAdd: true
+    /* 오름차순 시트(옛날 → 최신) — 새 기록은 표의 마지막 기록 줄 바로 아래에 붙인다 (v20) */
+    bottomAdd: true
   },
 
   inventory: {
@@ -475,20 +478,26 @@ function doPost(e) {
       if (stampAt !== undefined) row[stampAt] = new Date();
     }
 
-    /* 최신순 정렬 탭(정비·판매)은 머리글 바로 아래 2행에 끼워 넣고,
-       나머지(업무)는 표의 마지막 기록 줄 다음에 붙인다. */
-    var target;
-    if (def.topAdd) {
-      sheet.insertRowAfter(1);
-      target = 2;
-      /* 새 2행은 머리글(1행) 서식을 물려받아 날짜 서식이 어긋난다(접수일이 "12. 16" 으로 보임).
-         바로 아래 기존 맨 위 행(3행)의 서식을 복사해 날짜·금액·타임스탬프 표시를 같게 맞춘다. */
+    /* v20: 시트는 오름차순(옛날 → 최신) — 정비·판매·업무 모두 표의 실제 마지막 기록 줄 바로 아래에
+       붙인다. (2행에 끼워 넣지 않고, 중간의 빈 줄로도 들어가지 않는다.)
+       바로 위 기록 줄의 서식을 복사해 날짜·금액·타임스탬프 표시 형식을 같게 맞춘다. */
+    var target = nextRow(sheet, ix, def);
+    if (target > 2) {
       try {
         var fmtCols = Math.max(sheet.getLastColumn(), 1);
-        sheet.getRange(3, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, 2, 2);
+        sheet.getRange(target - 1, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, target, target);
       } catch (ignoreFmt) { }
-    } else {
-      target = nextRow(sheet, ix, def);
+      /* 날짜 열 표시 형식은 행마다 제각각(예: m". "d → 12. 17)일 수 있어 새 줄의 날짜·타임스탬프 열은
+         yyyy-mm-dd / yyyy-mm-dd hh:mm:ss 로 맞춘다. */
+      try {
+        for (var di = 0; di < (def.date || []).length; di++) {
+          var dat = ix[def.date[di]];
+          if (dat !== undefined) sheet.getRange(target, dat + 1).setNumberFormat("yyyy-mm-dd");
+        }
+        if (def.stamp && ix[def.stamp] !== undefined) {
+          sheet.getRange(target, ix[def.stamp] + 1).setNumberFormat("yyyy-mm-dd hh:mm:ss");
+        }
+      } catch (ignoreFmt2) { }
     }
     /* 잔액·잔금은 사장님이 시트에서 금액을 고쳐도 맞게 수식으로 넣는다 */
     if (def.resid) applyResid(row, ix, def.resid, target);
@@ -690,35 +699,6 @@ function readCompact(type, maxRows) {
     rows.push(row);
   }
   return { cols: colsOut, rows: rows };
-}
-
-/* 맨 위(머리글 바로 아래 2행부터) maxRows개 기록 — 최신순으로 정렬된 정비·판매 탭용.
-   표 아래쪽을 뒤지지 않고 위에서부터 읽어 빠르다. */
-function readTopCompact(type, maxRows) {
-  var def = TYPES[type];
-  var empty = { cols: [], rows: [] };
-  if (!def) return empty;
-  var sheet = tabOf(def);
-  if (!sheet) return empty;
-  var ix = mapOf(sheet, def);
-  var cols = [], take = [];
-  for (var i = 0; i < def.cols.length; i++) {
-    var k = def.cols[i].k;
-    cols.push(k);
-    take.push(ix[k]);
-  }
-  var colsOut = cols.concat(["_row"]);
-  var width = 0;
-  for (var t = 0; t < take.length; t++) {
-    if (take[t] !== undefined && take[t] + 1 > width) width = take[t] + 1;
-  }
-  var lastRow = sheet.getLastRow();
-  if (!width || lastRow < 2) return { cols: colsOut, rows: [] };
-  var want = Math.max(1, Number(maxRows) || 50);
-  /* 빈 줄(서식만 있는 줄)을 건너뛰어도 want 개를 채우도록 여유 있게 읽는다 */
-  var span = Math.min(lastRow - 1, want + 15);
-  var values = sheet.getRange(2, 1, span, width).getDisplayValues();
-  return buildCompactRows(values, 2, def, ix, cols, take, want);
 }
 
 function readSheetCompact(type) {
@@ -1080,8 +1060,8 @@ function getAllCompact(fresh) {
   /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
      (시트에서 행을 지운 뒤 onEdit 이 안 돌아도 full 동기화 한 번이면 boot/recent 도 최신) */
   cachePutJSON(cache, cacheBase("fast"), {
-    repair: sliceHead(data.repair, RECENT_REPAIR),
-    sales: sliceHead(data.sales, RECENT_SALES),
+    repair: sliceTail(data.repair, RECENT_REPAIR),
+    sales: sliceTail(data.sales, RECENT_SALES),
     tasks: data.tasks,
     consent: sliceTail(data.consent, RECENT_CONSENT)
   });
@@ -1098,9 +1078,9 @@ function getFastCompact(fresh) {
     if (hit) return hit;
   }
   var data = {
-    /* 정비·판매는 최신이 맨 위(2행) — 위에서부터 읽는다. 업무·동의서는 아래에 쌓이므로 그대로 꼬리에서 */
-    repair: readTopCompact("repair", RECENT_REPAIR),
-    sales: readTopCompact("sales", RECENT_SALES),
+    /* v20: 정비·판매는 오름차순(옛날 → 최신)이라 맨 아래(최신)에서 readTailCompact 로 읽는다. 업무·동의서도 꼬리에서 */
+    repair: readTailCompact("repair", RECENT_REPAIR),
+    sales: readTailCompact("sales", RECENT_SALES),
     tasks: readSheetCompact("tasks"),
     consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT)
   };
@@ -1111,15 +1091,11 @@ function sliceTail(got, n) {
   if (!got || !got.rows || got.rows.length <= n) return got;
   return { cols: got.cols, rows: got.rows.slice(got.rows.length - n) };
 }
-function sliceHead(got, n) {
-  if (!got || !got.rows || got.rows.length <= n) return got;
-  return { cols: got.cols, rows: got.rows.slice(0, n) };
-}
 function getBootCompact(fresh) {
   var fast = getFastCompact(fresh);
   return {
-    repair: sliceHead(fast.repair, BOOT_REPAIR),
-    sales: sliceHead(fast.sales, BOOT_SALES),
+    repair: sliceTail(fast.repair, BOOT_REPAIR),
+    sales: sliceTail(fast.sales, BOOT_SALES),
     /* 최근 업무 30건 — 진행 중인 업무가 표 아래쪽에 있어 꼬리 30건이면 충분하다 */
     tasks: sliceTail(fast.tasks, BOOT_TASKS),
     /* 최근 동의서 25건만 — 앱 시작 속도를 지키면서 방금 QR 접수된 동의서를 바로 보여 준다 */
@@ -1210,6 +1186,8 @@ function appendStockLog(logs) {
   }
   var start = Math.max(sh.getLastRow() + 1, 2);
   sh.getRange(start, 1, rows.length, STOCK_LOG_HEADERS.length).setValues(rows);
+  /* 시트가 '일시' 문자열을 날짜로 읽어도 00:42:00 처럼 두 자리 시각으로 보이게 */
+  try { sh.getRange(start, 1, rows.length, 1).setNumberFormat("yyyy-mm-dd hh:mm:ss"); } catch (ignore) { }
   return rows.length;
 }
 

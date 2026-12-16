@@ -4052,7 +4052,7 @@
       if (r.data && r.data.boot) {
         var m = mergeSheetData(r.data);
         if (m.misaligned) {
-          /* 행 번호가 밀렸다(다른 기기에서 맨 위에 행을 넣었다) → 전체를 받아 맞춘다 */
+          /* 행 번호가 밀렸다(다른 기기에서 등록·정렬 등으로 행이 바뀌었다) → 전체를 받아 맞춘다 */
           return pullSheet(conn, true).then(function (full) {
             return { data: full.data, sig: full.sig, changed: true, fast: false, realigned: true };
           });
@@ -4156,7 +4156,7 @@
     applyPendingEdits();
   }
   /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다.
-     맨 위(2행)에 새 행이 끼워져 행 번호가 밀렸으면 misaligned:true 를 돌려주고 합치지 않는다. */
+     시트 행 번호가 밀렸으면(다른 기기 등록·정렬 등) misaligned:true 를 돌려주고 합치지 않는다. */
   function rowSig(r, kind) {
     if (!r) return "";
     if (kind === "repair") return [K.normDate(r.접수일), r.고객명 || "", r.모델명 || "", r.접수내용 || "", r.결제예정총액 == null ? "" : r.결제예정총액].join("|");
@@ -4326,7 +4326,7 @@
           } else {
             p.record.synced = true;
             if (j && j.row) p.record._row = j.row; /* 방금 만든 시트 행 번호 — 이어서 수정해도 같은 행을 고친다 */
-            /* 정비·판매는 2행에 끼워 넣어 아래 행 번호가 하나씩 밀린다 → 전체를 다시 받아야 한다 */
+            /* 정비·판매는 시트 맨 아래에 붙는다 → 새 행 번호(_row)까지 맞추도록 전체를 다시 받는다 */
             if (p.type === "repair" || p.type === "sale") added++;
           }
         } else {
@@ -4365,7 +4365,7 @@
         else if (res && res.ok > 0) toast(baseMsg + " · 시트 반영 완료 (대기 " + res.failed + "건)", true);
         else toast(baseMsg + " · 오프라인 대기", true);
         if (res && res.added > 0) {
-          /* 맨 위(2행)에 새 행을 넣어 아래 행 번호가 밀렸다 → 전체를 다시 받아 _row·순서를 맞춘다 */
+          /* 시트에 새 행이 붙었다 → 전체를 다시 받아 _row·순서를 맞춘다 */
           return pullSheet(conn, true).then(function () {
             dropSynced();
             if (autoRenderSafe()) render();
@@ -4429,7 +4429,7 @@
       : null;
     Promise.resolve(job)
       .then(function () {
-        /* 첫 연결·캐시 없음, 또는 맨 위 2행 끼워넣기로 행 번호가 밀렸을 때 — 전체 */
+        /* 첫 연결·캐시 없음, 또는 시트에 새 행이 붙었을 때 — 전체 */
         if (!canFast || addedTop > 0) return pullSheet(conn, true);
         return force ? pullBoot(conn) : pullRecent(conn); /* 평소: boot(시작) / recent(복귀) 로 1~2초 */
       })
@@ -4461,7 +4461,7 @@
             saveSettings();
           }
           if (res && res.added > 0) {
-            /* 맨 위(2행)에 끼워 넣어 행 번호가 밀렸다 → 전체를 다시 받아 맞춘다 */
+            /* 시트에 새 행이 붙었다 → 전체를 다시 받아 맞춘다 */
             return pullSheet(conn, true).then(function () { dropSynced(); if (autoRenderSafe()) render(); updateSync(); })
               .catch(function () { updateSync(); });
           }

@@ -194,15 +194,15 @@
     var p = parseStamp(o.타임스탬프);
     return p ? p.ts : 0;
   }
-  /* 최신순 비교 — 날짜 내림차순 → 타임스탬프 내림차순 → 시트 맨 위 행(_row 가 작을수록 최근).
-     시트는 최신순 정렬이라 새 기록일수록 _row 가 작다(2행). 이 기기에서 방금 저장한 기록(_row 없음)이 맨 앞. */
+  /* 최신순 비교 — 날짜 내림차순 → 타임스탬프 내림차순 → 시트 맨 아래 행(_row 가 클수록 최근).
+     시트는 오름차순(옛날 → 최신)으로 쌓여 새 기록일수록 _row 가 크다(맨 아래에 추가). 이 기기에서 방금 저장한 기록(_row 없음)이 맨 앞. */
   function newestCompare(dateA, recA, dateB, recB) {
     var da = normDate(dateA), db = normDate(dateB);
     if (da !== db) return db.localeCompare(da);
     var sa = stampMs(recA), sb = stampMs(recB);
     if (sa !== sb) return sb - sa;
     var ra = rowOf(recA), rb = rowOf(recB);
-    if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+    if (ra !== null && rb !== null && ra !== rb) return rb - ra;
     if (ra === null && rb !== null) return -1;
     if (rb === null && ra !== null) return 1;
     return 0;
@@ -216,7 +216,7 @@
         arr.sort(function (a, b) {
           var c = d(a).localeCompare(d(b));
           if (c) return c;
-          return stampMs(a) - stampMs(b) || (rowOf(b) || 0) - (rowOf(a) || 0);
+          return stampMs(a) - stampMs(b) || (rowOf(a) || 0) - (rowOf(b) || 0);
         });
         break;
       case "amount":
@@ -1038,9 +1038,9 @@
     return ["출근"];
   }
   /* 월간 요약 — {days, net, outing, count, avg, byDay} */
-  function attSummary(rows, month, nowMin) {
+  function attSummary(rows, month, nowMin, baseDate) {
     var key = String(month || "").slice(0, 7);
-    var t = today();
+    var t = baseDate || today();
     var byDay = {}, days = 0, net = 0, gross = 0, outing = 0, count = 0;
     (rows || []).forEach(function (r) {
       var d = String((r && r.날짜) || "").slice(0, 10);
