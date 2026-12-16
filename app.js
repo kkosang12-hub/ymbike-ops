@@ -2063,7 +2063,7 @@
       (rest || fill ? '<div class="vp-row-foot">' + rest + fill + "</div>" : "") +
     "</div>";
   }
-  function paintVisitPanel(kind) {
+  function paintVisitPanel(kind, force) {
     var panel = el("visitPanel");
     if (!panel) return;
     kind = kind || panel.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair");
@@ -2073,6 +2073,11 @@
     var cust = el(isSale ? "s_cust" : "f_cust"), phoneInp = el(isSale ? "s_phone" : "f_phone");
     var name = cust ? cust.value.trim() : "";
     var tel = phoneInp ? phoneInp.value.trim() : "";
+    /* 입력값이 그대로면 다시 그리지 않는다 — 입력칸 blur(change) 때 패널을 갈아끼우면
+       그 순간 누르던 [이 자전거 채우기] 버튼이 DOM에서 사라져 탭이 무산된다. */
+    var sig = name + "\u0000" + tel;
+    if (!force && panel.getAttribute("data-sig") === sig) return;
+    panel.setAttribute("data-sig", sig);
     var hasQuery = !!(name || tel);
     panel.classList.toggle("empty", !hasQuery);
     panel.classList.toggle("collapsed", !VISIT.open);
@@ -2116,9 +2121,9 @@
     clearTimeout(VISIT.timer);
     VISIT.timer = setTimeout(function () { paintVisitPanel(kind); }, 90);
   }
-  function refreshVisitPanel(kind) {
+  function refreshVisitPanel(kind, force) {
     clearTimeout(VISIT.timer);
-    paintVisitPanel(kind);
+    paintVisitPanel(kind, force);
   }
   function bindVisitPanel(kind) {
     var isSale = kind === "sale";
@@ -4646,7 +4651,7 @@
     /* 이전 방문 이력 패널 */
     if (act === "visitToggle") {
       VISIT.open = !VISIT.open;
-      refreshVisitPanel(btn.closest("#visitPanel") ? btn.closest("#visitPanel").getAttribute("data-kind") : (UI.tab === "sale" ? "sale" : "repair"));
+      refreshVisitPanel(btn.closest("#visitPanel") ? btn.closest("#visitPanel").getAttribute("data-kind") : (UI.tab === "sale" ? "sale" : "repair"), true);
       return;
     }
     if (act === "visitBike") {
