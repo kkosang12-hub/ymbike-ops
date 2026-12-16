@@ -841,9 +841,26 @@
     var box = el("f_part_presets");
     if (box) box.innerHTML = partPresetList().map(function (p) { return presetChipHtml("f_part", p); }).join("");
   }
+  /* 아직 태그로 확정하지 않고 입력칸에 적어 둔 부품까지 합쳐 지금 부품 목록을 만든다.
+     입력칸의 글은 콤마로 나눠(addTags 와 같은 규칙) 보고, 이미 태그에 있는 것은 한 번만 센다. */
+  function livePartTags() {
+    var l = tagList("f_part").slice();
+    var inp = el("f_part");
+    var raw = inp ? String(inp.value || "") : "";
+    if (raw) {
+      raw.replace(/(\d),(?=\d)/g, "$1\u0000").split(/[,，]/).forEach(function (v) {
+        v = v.replace(/\u0000/g, ",").trim();
+        if (v && l.indexOf(v) < 0) l.push(v);
+      });
+    }
+    return l;
+  }
+  function partsTotalNow() {
+    return K.partsTotal(SET.partPrices, livePartTags());
+  }
   /* 정비 부품이 더해지거나 빠질 때 정비 금액을 그 차이만큼 움직인다 (잔액은 recalc 가 따라온다) */
   function onPartsChanged() {
-    var sum = K.partsTotal(SET.partPrices, TAGS.f_part);
+    var sum = partsTotalNow();
     if (sum !== PARTS_SUM) {
       var form = el("formRepair");
       var cur = form ? numOf("f_price") : 0;
@@ -1009,6 +1026,8 @@
         if (inp.id === "f_part") onPartsChanged();
       });
     });
+    /* 쓰는 부품을 치는 동안에도 정비 금액·잔액이 바로 따라오게 (Enter·+ 추가 전이라도) */
+    if (part) part.addEventListener("input", onPartsChanged);
     if (!(EDIT && EDIT.kind === "repair")) resetTags(); /* 새 접수 화면은 태그·부품 합계를 깨끗이 */
     paintTags("f_item");
     paintTags("f_part");
@@ -1032,7 +1051,7 @@
         setMoney("f_price", total0 + disc0);
         setMoney("f_disc", disc0);
         setMoney("f_deposit", K.num(cur.선금));
-        PARTS_SUM = K.partsTotal(SET.partPrices, TAGS.f_part); /* 수정 시작 시 현재 합계를 기준점으로 */
+        PARTS_SUM = partsTotalNow(); /* 수정 시작 시 현재 합계를 기준점으로 */
         setSelectValue(el("f_status"), repStatus(cur));
         setSelectValue(el("f_pay"), cur.결제수단 || DEF.pay || "현금");
         el("f_memo").value = cur.비고 || cur.메모 || "";
@@ -2077,7 +2096,7 @@
     var form = el("formRepair");
     if (form) {
       var oldSum = PARTS_SUM;
-      PARTS_SUM = K.partsTotal(SET.partPrices, TAGS.f_part);
+      PARTS_SUM = partsTotalNow();
       var diff = PARTS_SUM - oldSum;
       if (diff !== 0) { setMoney("f_price", Math.max(0, numOf("f_price") + diff)); recalc(form); }
       paintTags("f_part");
