@@ -687,7 +687,7 @@
     var rows = [
       { href: "#/repair-list", nav: "repair", ic: "repair", title: "정비 내역", sub: "접수·진행·출고 전체", n: K.comma(reps) + "건" },
       { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
-      { href: "#/task", nav: "hub", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
+      { href: "#/task", nav: "task", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
     ];
     var rowHtml = rows.map(function (r) {
       return '<a class="link-row" href="' + r.href + '" data-nav="' + r.nav + '">' +
