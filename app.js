@@ -3798,7 +3798,7 @@
         '<div class="hm-ed-row">' +
           '<span class="hm-ed-num" aria-hidden="true">가</span>' +
           '<div class="hm-ed-info"><b>글씨 크기</b>' +
-            '<small>앱 전체 글씨가 한 번에 커지고 작아집니다 · ⚙ 설정과 같은 값</small></div>' +
+            '<small>앱 전체 글씨가 한 번에 커지고 작아집니다 · 설정과 같은 값</small></div>' +
           '<span class="hm-font-cur">' + h(fontLabel(cur)) + "</span>" +
         "</div>" +
         '<div class="font-seg hm-font-seg">' + FONT_STEPS.map(function (f) {
