@@ -241,6 +241,116 @@ check("동의 판별: 빈칸", js("K.isAgreed('')"), False)
 check("동의 판별: 미동의", js("K.isAgreed('미동의')"), False)
 check("공개 data.js 에 동의서 고객정보 없음", js("!D.consent"), True)
 
+# --- 매출현황: 기간 프리셋
+check("기간: 오늘", js("K.rangeOf('today','2026-12-16').start + '~' + K.rangeOf('today','2026-12-16').end"), "2026-12-16~2026-12-16")
+check("기간: 이번 주(월~일)", js("K.rangeOf('week','2026-12-16').start + '~' + K.rangeOf('week','2026-12-16').end"), "2026-12-14~2026-12-20")
+check("기간: 이번 달", js("K.rangeOf('month','2026-12-16').start + '~' + K.rangeOf('month','2026-12-16').end"), "2026-12-01~2026-12-31")
+check("기간: 2월 말일", js("K.rangeOf('month','2026-02-10').end"), "2026-02-28")
+check("기간: 올해", js("K.rangeOf('year','2026-12-16').end"), "2026-12-31")
+check("기간: 직접(거꾸로 넣어도 정렬)", js("K.rangeOf('custom','2026-12-16','2026-12-20','2026-12-01').start"), "2026-12-01")
+check("기간: 직접 라벨", js("K.rangeOf('custom','2026-12-16','2026-12-01','2026-12-20').label"), "12/1 ~ 12/20")
+check("달 이동", js("K.monthAdd('2026-12',1)"), "2027-01")
+check("달 이동(이전)", js("K.monthAdd('2026-01',-1)"), "2025-12")
+
+# --- 캘린더 격자
+check("캘린더 42칸", js("K.calendarGrid('2026-12').cells.length"), 42)
+check("캘린더 1일 위치(화요일=2)", js("K.calendarGrid('2026-12').cells[2].date"), "2026-12-01")
+check("캘린더 앞 빈칸", js("K.calendarGrid('2026-12').cells[0].inMonth"), False)
+check("캘린더 라벨", js("K.calendarGrid('2026-12').label"), "2026년 12월")
+check("칸 표기: 판/정/합", js("K.cellLines({sale:120000,repair:30000,total:150000}).map(function(x){return x.t}).join('/')"), "판 12만/정 3만/합 15만")
+check("칸 표기: 정비만", js("K.cellLines({sale:0,repair:5000,total:5000}).map(function(x){return x.k}).join(',')"), "repair,total")
+check("칸 표기: 빈 날", js("K.cellLines(null).length"), 0)
+
+# --- KPI 계산
+ctx.set("S1", json.dumps([
+    {"계약일": "2026-12-16", "결제총액": 320000, "입금액": 100000, "잔금": 220000, "고객명": "가", "전화번호": "010-1111-2222", "수입사": "스마트", "모델명": "테트라"},
+    {"계약일": "2026-12-02", "결제총액": 100000, "입금액": 0, "잔금": 100000, "고객명": "가", "전화번호": "010-1111-2222", "수입사": "스마트", "모델명": "로드"},
+    {"계약일": "2026-12-03", "결제총액": 50000, "입금액": 0, "잔금": 50000, "고객명": "취소", "상태": "취소"},
+    {"계약일": "2026-11-30", "결제총액": 999999, "입금액": 0, "잔금": 999999, "고객명": "지난달"}
+], ensure_ascii=False))
+ctx.set("R1", json.dumps([
+    {"접수일": "2026-12-16", "결제예정총액": 50000, "선금": 20000, "잔액": 30000, "고객명": "가", "전화번호": "11112222", "접수내용": "튜브교환, 변속세팅"}
+], ensure_ascii=False))
+ctx.eval("var S1=JSON.parse(S1), R1=JSON.parse(R1);")
+ctx.eval("var KP=K.revenueKpis(S1,R1,{preset:'month',base:'2026-12-16'});")
+check("KPI 총매출(판매+정비)", js("KP.total"), 520000)
+check("KPI 판매 합계", js("KP.saleTotal"), 470000)
+check("KPI 정비 합계", js("KP.repTotal"), 50000)
+check("KPI 수금액", js("KP.collected"), 120000)
+check("KPI 미수금(잔금+잔액)", js("KP.receivable"), 400000)
+check("KPI 건수", js("KP.count"), 4)
+check("기간 밖 기록 제외", js("KP.saleTotal===470000"), True)
+check("취소 제외 건수", js("K.revenueKpis(S1,R1,{preset:'month',base:'2026-12-16',excludeCancel:true}).count"), 3)
+check("취소 제외 금액", js("K.revenueKpis(S1,R1,{preset:'month',base:'2026-12-16',excludeCancel:true}).saleTotal"), 420000)
+check("잔금 없으면 총액-입금", js("K.saleRestOf({결제총액:100,입금액:40})"), 60)
+check("잔액 없으면 총액-선금", js("K.repairRestOf({결제예정총액:100,선금:10})"), 90)
+check("일별 합계 건수", js("K.dailySeries(S1,R1,{preset:'month',base:'2026-12-16'}).length"), 3)
+check("일별 12/16 합계", js("K.dailySeries(S1,R1,{preset:'month',base:'2026-12-16'}).filter(function(d){return d.date==='2026-12-16'})[0].total"), 370000)
+check("일별 정렬", js("K.dailySeries(S1,R1,{preset:'month',base:'2026-12-16'})[0].date"), "2026-12-02")
+check("월별 합계", js("K.monthlySeries(S1,R1,{preset:'year',base:'2026-12-16'}).length"), 2)
+check("품목 1위", js("K.topItems(S1,R1,{preset:'month',base:'2026-12-16'},5)[0].label"), "스마트 테트라")
+check("품목 정비 포함", js("K.topItems(S1,R1,{preset:'month',base:'2026-12-16'},9).some(function(x){return x.label==='튜브교환'})"), True)
+check("품목 개수 제한", js("K.topItems(S1,R1,{preset:'month',base:'2026-12-16'},2).length"), 2)
+
+# --- 고객 통합조회
+ctx.eval("var CB=K.customerBook(S1,R1,[]);")
+check("고객 수(이름+번호)", js("CB.length"), 3)
+check("고객 판매 건수", js("CB.filter(function(g){return g.name==='가'})[0].saleN"), 2)
+check("고객 정비 건수", js("CB.filter(function(g){return g.name==='가'})[0].repairN"), 1)
+check("고객 미수금 합", js("CB.filter(function(g){return g.name==='가'})[0].unpaid"), 350000)
+check("고객 최근 거래일", js("CB.filter(function(g){return g.name==='가'})[0].lastDate"), "2026-12-16")
+check("고객 최근 모델", js("CB.filter(function(g){return g.name==='가'})[0].model"), "테트라")
+check("고객키: 이름+번호 뒤8", js("K.customerKey('김 가 ','010-1111-2222')"), "김가|11112222")
+check("번호만 있으면 tel키", js("K.customerKey('', '010-1111-2222')"), "tel|11112222")
+check("검색: 이름", js("K.findCustomers(CB,'가').length>=1"), True)
+check("검색: 번호 뒤 4자리", js("K.findCustomers(CB,'2222').length"), 1)
+check("검색: 모델명", js("K.findCustomers(CB,'테트라').length"), 1)
+check("검색: 없음", js("K.findCustomers(CB,'없는이름').length"), 0)
+check("고객 이력 최신순", js("K.customerTimeline(CB.filter(function(g){return g.name==='가'})[0])[0].date"), "2026-12-16")
+check("고객 이력 건수", js("K.customerTimeline(CB.filter(function(g){return g.name==='가'})[0]).length"), 3)
+# 전화번호 없는 기록은 같은 이름 고객 한 명에 합친다
+ctx.set("S2", json.dumps([
+    {"계약일": "2026-12-10", "결제총액": 1000, "고객명": "나", "전화번호": "010-9999-8888"},
+    {"계약일": "2026-12-11", "결제총액": 2000, "고객명": "나"}
+], ensure_ascii=False))
+ctx.eval("var S2=JSON.parse(S2);")
+check("번호 없는 기록 합치기", js("K.customerBook(S2,[],[]).length"), 1)
+check("번호 없는 기록 합치기 건수", js("K.customerBook(S2,[],[])[0].saleN"), 2)
+
+# --- 출퇴근
+ctx.set("A1", json.dumps([
+    {"날짜": "2026-12-16", "직원": "고상일", "events": [["출근", "09:50:00"], ["외출", "12:00:00"], ["복귀", "13:00:00"]]},
+    {"날짜": "2026-12-15", "직원": "고상일", "events": [["출근", "09:00:00"], ["퇴근", "18:30:00"]]},
+    {"날짜": "2026-12-14", "직원": "고상일", "events": [["출근", "10:44:43"], ["외출", "15:14:57"], ["복귀", "19:22:22"], ["퇴근", "19:22:29"]]}
+], ensure_ascii=False))
+ctx.eval("var A1=JSON.parse(A1);")
+check("출퇴근 이벤트 시간순", js("K.attEvents(A1[2]).map(function(e){return e.label}).join(',')"), "출근,외출,복귀,퇴근")
+check("근무중 상태", js("K.attStatus(A1[0], 14*60)"), "근무중")
+check("근무중 경과시간(외출 1시간 제외)", js("K.attMinutes(A1[0], 14*60).net"), 190)
+check("외출 시간", js("K.attMinutes(A1[0], 14*60).outing"), 60)
+check("퇴근 상태", js("K.attStatus(A1[1])"), "퇴근")
+check("총 근무 분", js("K.attMinutes(A1[1]).net"), 570)
+check("출근 시각", js("K.attMinutes(A1[1]).inAt"), 540)
+check("퇴근 시각", js("K.attMinutes(A1[1]).outAt"), 1110)
+check("외출 포함 하루 근무(외출 제외)", js("K.attMinutes(A1[2]).net"), 270)
+check("하루 전체 근무(출근~퇴근)", js("K.attMinutes(A1[2]).gross"), 518)
+check("외출 횟수", js("K.attMinutes(A1[2]).count"), 1)
+check("기록 없으면 출근 전", js("K.attStatus({날짜:'2026-12-16'})"), "출근 전")
+check("다음 동작: 출근 전", js("K.attNextActions({날짜:'2026-12-16'}).join(',')"), "출근")
+check("다음 동작: 근무중", js("K.attNextActions(A1[0]).join(',')"), "외출,퇴근")
+check("다음 동작: 외출중", js("K.attNextActions({날짜:'2026-12-16',events:[['출근','09:00:00'],['외출','10:00:00']]}).join(',')"), "복귀,퇴근")
+check("다음 동작: 퇴근 후", js("K.attNextActions(A1[1]).join(',')"), "출근")
+check("시각 문자열 해석", js("K.hm('9:50')"), 590)
+check("잘못된 시각", js("K.hm('25:00')"), None)
+check("근무시간 표기", js("K.hmText(517)"), "8시간 37분")
+check("근무시간 표기(1시간 미만)", js("K.hmText(37)"), "37분")
+check("월간 요약 근무일", js("K.attSummary(A1,'2026-12',14*60).days"), 3)
+check("월간 요약 총 근무(시트 근무시간 기준)", js("K.attSummary(A1,'2026-12',14*60).gross"), 570+518+250)
+check("월간 요약 실근무(외출 제외)", js("K.attSummary(A1,'2026-12',14*60).net"), 570+270+190)
+check("월간 요약 평균(총 근무 기준)", js("K.attSummary(A1,'2026-12',14*60).avg"), (570+518+250)//3)
+check("다른 달 기록 제외", js("K.attSummary(A1,'2026-11').days"), 0)
+check("이벤트 추가", js("K.attAddEvent({날짜:'d',events:[['출근','09:00:00']]},'퇴근','18:00:00').length"), 2)
+
 print()
 if fails:
     print(f"실패 {len(fails)} / 검사 {checks}")

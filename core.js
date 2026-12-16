@@ -405,6 +405,426 @@
     return body;
   }
 
+  /* ============================================================
+     매출현황 — 기간·KPI·일별·캘린더·품목 분석
+     ============================================================ */
+  /* 기간 프리셋 — today | week(월~일) | month | year | custom */
+  function monthStart(key) { return String(key || "").slice(0, 7) + "-01"; }
+  function monthEnd(key) {
+    var p = String(key || "").slice(0, 7).split("-");
+    if (p.length !== 2) return "";
+    return toISO(new Date(+p[0], +p[1], 0));
+  }
+  function monthAdd(key, n) {
+    var p = String(key || "").split("-");
+    if (p.length !== 2) return String(key || "");
+    var d = new Date(+p[0], +p[1] - 1 + Number(n || 0), 1);
+    return toISO(d).slice(0, 7);
+  }
+  function rangeOf(preset, baseISO, startISO, endISO) {
+    var base = String(baseISO || today()).slice(0, 10);
+    var p = String(preset || "month");
+    var s, e, label;
+    if (p === "custom") {
+      s = String(startISO || base).slice(0, 10);
+      e = String(endISO || base).slice(0, 10);
+      if (s > e) { var t = s; s = e; e = t; }
+      label = shortDate(s) + " ~ " + shortDate(e);
+    } else if (p === "today") {
+      s = base; e = base; label = "오늘";
+    } else if (p === "week") {
+      var d = fromISO(base) || new Date();
+      var wd = (d.getDay() + 6) % 7; /* 월요일이 0 */
+      s = addDays(base, -wd); e = addDays(s, 6); label = "이번 주";
+    } else if (p === "year") {
+      var y = base.slice(0, 4);
+      s = y + "-01-01"; e = y + "-12-31"; label = "올해";
+    } else {
+      p = "month";
+      s = monthStart(base); e = monthEnd(base); label = "이번 달";
+    }
+    return { preset: p, start: s, end: e, label: label, base: base };
+  }
+  function inRange(iso, r) {
+    var d = String(iso == null ? "" : iso).slice(0, 10);
+    if (!d || !r) return false;
+    return d >= r.start && d <= r.end;
+  }
+  /* 취소·반품 건인지 (기간 집계에서 뺄 때 쓴다) */
+  function isCanceled(o) {
+    var s = String((o && (o.상태 || o.구분 || o.작업진행사항)) || "");
+    return /취소|반품|환불|무효/.test(s);
+  }
+  function saleRestOf(o) {
+    if (o && o.잔금 !== null && o.잔금 !== undefined && o.잔금 !== "") return Math.max(0, num(o.잔금));
+    return Math.max(0, num(o && o.결제총액) - num(o && o.입금액));
+  }
+  function repairRestOf(o) {
+    if (o && o.잔액 !== null && o.잔액 !== undefined && o.잔액 !== "") return Math.max(0, num(o.잔액));
+    return Math.max(0, num(o && o.결제예정총액) - num(o && o.선금));
+  }
+  /* 기간 안의 판매·정비 기록만 고른다 */
+  function revenueRows(sales, repairs, opts) {
+    opts = opts || {};
+    var r = opts.range || rangeOf(opts.preset, opts.base, opts.start, opts.end);
+    var ex = !!opts.excludeCancel;
+    var out = { range: r, sales: [], repairs: [] };
+    (sales || []).forEach(function (o) {
+      if (!inRange(o && o.계약일, r)) return;
+      if (ex && isCanceled(o)) return;
+      out.sales.push(o);
+    });
+    (repairs || []).forEach(function (o) {
+      if (!inRange(o && o.접수일, r)) return;
+      if (ex && isCanceled(o)) return;
+      out.repairs.push(o);
+    });
+    return out;
+  }
+  /* KPI 3칸 — 총 매출액 · 수금액 · 미수금 */
+  function revenueKpis(sales, repairs, opts) {
+    var got = revenueRows(sales, repairs, opts);
+    var saleTotal = 0, salePaid = 0, repTotal = 0, repPaid = 0, rest = 0;
+    got.sales.forEach(function (o) { saleTotal += num(o.결제총액); salePaid += num(o.입금액); rest += saleRestOf(o); });
+    got.repairs.forEach(function (o) { repTotal += num(o.결제예정총액); repPaid += num(o.선금); rest += repairRestOf(o); });
+    return {
+      range: got.range,
+      saleTotal: saleTotal, repTotal: repTotal, total: saleTotal + repTotal,
+      salePaid: salePaid, repPaid: repPaid, collected: salePaid + repPaid,
+      receivable: rest,
+      saleCount: got.sales.length, repCount: got.repairs.length, count: got.sales.length + got.repairs.length,
+      sales: got.sales, repairs: got.repairs
+    };
+  }
+  /* 날짜별 합계 — [{date, sale, repair, total, saleN, repN}] (오름차순) */
+  function dailySeries(sales, repairs, opts) {
+    var got = (opts && opts.rows) || revenueRows(sales, repairs, opts);
+    var map = {}, out = [];
+    function hit(d) {
+      var k = String(d || "").slice(0, 10);
+      if (!k) return null;
+      if (!map[k]) { map[k] = { date: k, sale: 0, repair: 0, total: 0, saleN: 0, repN: 0 }; out.push(map[k]); }
+      return map[k];
+    }
+    got.sales.forEach(function (o) { var h = hit(o.계약일); if (h) { h.sale += num(o.결제총액); h.saleN++; } });
+    got.repairs.forEach(function (o) { var h = hit(o.접수일); if (h) { h.repair += num(o.결제예정총액); h.repN++; } });
+    out.forEach(function (x) { x.total = x.sale + x.repair; });
+    out.sort(function (a, b) { return a.date.localeCompare(b.date); });
+    return out;
+  }
+  /* 월별 합계 — [{key, label, sale, repair, total}] (기간에 걸친 달만) */
+  function monthlySeries(sales, repairs, opts) {
+    var got = (opts && opts.rows) || revenueRows(sales, repairs, opts);
+    var map = {}, out = [];
+    function hit(d) {
+      var k = monthKey(d);
+      if (!k) return null;
+      if (!map[k]) { map[k] = { key: k, label: monthLabel(k), sale: 0, repair: 0, total: 0 }; out.push(map[k]); }
+      return map[k];
+    }
+    got.sales.forEach(function (o) { var h = hit(o.계약일); if (h) h.sale += num(o.결제총액); });
+    got.repairs.forEach(function (o) { var h = hit(o.접수일); if (h) h.repair += num(o.결제예정총액); });
+    out.forEach(function (x) { x.total = x.sale + x.repair; });
+    out.sort(function (a, b) { return a.key.localeCompare(b.key); });
+    return out;
+  }
+  /* 월 캘린더 격자 — 일요일 시작 6주(42칸) */
+  function calendarGrid(month) {
+    var p = String(month || "").split("-");
+    var y = +p[0], m = +p[1];
+    if (!y || !m) { var n = fromISO(today()); y = n.getFullYear(); m = n.getMonth() + 1; }
+    var first = new Date(y, m - 1, 1);
+    var lead = first.getDay(); /* 0=일 */
+    var start = new Date(y, m - 1, 1 - lead);
+    var cells = [];
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      cells.push({
+        date: toISO(d), day: d.getDate(), weekday: d.getDay(),
+        inMonth: d.getMonth() === m - 1
+      });
+    }
+    return { key: yearKey(y, m), year: y, month: m, label: y + "년 " + m + "월", cells: cells };
+  }
+  function yearKey(y, m) { return String(y) + "-" + (m < 10 ? "0" : "") + m; }
+  /* 날짜 셀 표기 — "판 12만 / 정 3만 / 합 15만" */
+  function cellLines(day) {
+    if (!day || !(day.sale || day.repair)) return [];
+    var out = [];
+    if (day.sale) out.push({ k: "sale", t: "판 " + man(day.sale) });
+    if (day.repair) out.push({ k: "repair", t: "정 " + man(day.repair) });
+    out.push({ k: "total", t: "합 " + man(day.total) });
+    return out;
+  }
+  /* 품목별 매출 — 판매는 모델, 정비는 접수내용 첫 항목 기준 */
+  function topItems(sales, repairs, opts, limit) {
+    var got = (opts && opts.rows) || revenueRows(sales, repairs, opts);
+    limit = limit || 8;
+    var map = {}, out = [];
+    function add(label, amount, count) {
+      var k = String(label || "").trim();
+      if (!k) return;
+      if (!map[k]) { map[k] = { label: k, amount: 0, count: 0 }; out.push(map[k]); }
+      map[k].amount += num(amount);
+      map[k].count += count || 1;
+    }
+    got.sales.forEach(function (o) {
+      var label = [o.수입사, o.모델명].filter(Boolean).join(" ").trim() || o.내용 || "판매";
+      add(label, o.결제총액, 1);
+    });
+    got.repairs.forEach(function (o) {
+      var tags = tagsFrom(o.접수내용);
+      var label = tags.length ? tags[0] : "정비";
+      add(label, o.결제예정총액, 1);
+    });
+    out.sort(function (a, b) { return b.amount - a.amount || b.count - a.count; });
+    return out.slice(0, limit);
+  }
+
+  /* ============================================================
+     고객 통합조회 — 이름 + 전화번호 뒷자리로 묶는다
+     ============================================================ */
+  function phoneTail(v, n) {
+    var d = digits(v);
+    return d ? d.slice(-(n || 8)) : "";
+  }
+  function customerKey(name, tel) {
+    var n = String(name == null ? "" : name).replace(/\s+/g, "").trim();
+    var t = phoneTail(tel, 8);
+    if (!n && !t) return "";
+    if (!n) return "tel|" + t;
+    return n + "|" + t;
+  }
+  /* 판매·정비·동의서를 고객별로 묶는다.
+     전화번호가 없는 기록은 같은 이름의 고객이 하나뿐일 때 그 고객에 합친다. */
+  function customerBook(sales, repairs, consents) {
+    var map = {}, out = [], loose = {};
+    function group(key) {
+      if (!map[key]) { map[key] = { key: key, name: "", tel: "", sales: [], repairs: [], consents: [] }; out.push(map[key]); }
+      return map[key];
+    }
+    function push(kind, rec, dateF) {
+      var name = String((rec && rec.고객명) || "").replace(/\s+/g, " ").trim();
+      var tel = String((rec && rec.전화번호) || "").trim();
+      if (!name && !digits(tel)) return;
+      var k = customerKey(name, tel);
+      var g;
+      if (name && !digits(tel)) {
+        /* 전화번호 없는 기록 — 같은 이름 고객이 하나면 거기에 붙인다 */
+        var same = out.filter(function (x) { return x.name === name; });
+        g = same.length === 1 ? same[0] : group(k);
+        if (same.length > 1) g = group(k);
+      } else {
+        g = group(k);
+      }
+      if (!g.name && name) g.name = name;
+      if (!g.tel && digits(tel)) g.tel = digits(tel);
+      g[kind].push({ rec: rec, date: String((dateF && rec[dateF]) || "").slice(0, 10) });
+    }
+    (sales || []).forEach(function (r) { push("sales", r, "계약일"); });
+    (repairs || []).forEach(function (r) { push("repairs", r, "접수일"); });
+    (consents || []).forEach(function (r) {
+      var p = parseStamp(r.타임스탬프);
+      push("consents", r, "");
+      var last = map[customerKey(r.고객명, r.전화번호)];
+      if (last && p) last.consents[last.consents.length - 1].date = p.date;
+    });
+    out.forEach(function (g) {
+      g.saleN = g.sales.length;
+      g.repairN = g.repairs.length;
+      g.consentN = g.consents.length;
+      var unpaid = 0, saleTotal = 0, repTotal = 0, dates = [], lastSale = null, lastRep = null;
+      g.sales.forEach(function (x) {
+        unpaid += saleRestOf(x.rec); saleTotal += num(x.rec.결제총액);
+        if (x.date) dates.push(x.date);
+        if (!lastSale || x.date >= (lastSale.date || "")) lastSale = x;
+      });
+      g.repairs.forEach(function (x) {
+        unpaid += repairRestOf(x.rec); repTotal += num(x.rec.결제예정총액);
+        if (x.date) dates.push(x.date);
+        if (!lastRep || x.date >= (lastRep.date || "")) lastRep = x;
+      });
+      g.consents.forEach(function (x) { if (x.date) dates.push(x.date); });
+      dates.sort();
+      g.unpaid = unpaid;
+      g.saleTotal = saleTotal;
+      g.repTotal = repTotal;
+      g.total = saleTotal + repTotal;
+      g.count = g.saleN + g.repairN + g.consentN;
+      g.firstDate = dates[0] || "";
+      g.lastDate = dates[dates.length - 1] || "";
+      /* 가장 최근 자전거 — 마지막 정비/판매 기록의 수입사·모델명 */
+      var pick = null;
+      if (lastSale && lastRep) pick = (lastSale.date >= lastRep.date) ? lastSale.rec : lastRep.rec;
+      else pick = (lastSale && lastSale.rec) || (lastRep && lastRep.rec) || null;
+      g.brand = pick ? String(pick.수입사 || "") : "";
+      g.model = pick ? String(pick.모델명 || "") : "";
+      g.phone = g.tel ? phone(g.tel) : "";
+    });
+    out.sort(function (a, b) { return String(b.lastDate || "").localeCompare(String(a.lastDate || "")) || cmpText(a.name, b.name); });
+    return out;
+  }
+  /* 고객 검색 — 이름 · 전화번호(뒤 4자리 포함) · 브랜드/모델 */
+  function findCustomers(groups, q) {
+    var list = groups || [];
+    var tk = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+    if (!tk.length) return list.slice();
+    return list.filter(function (g) {
+      var hay = [
+        g.name, g.phone, g.tel, g.brand, g.model,
+        g.sales.map(function (x) { return [x.rec.수입사, x.rec.모델명].join(" "); }).join(" "),
+        g.repairs.map(function (x) { return [x.rec.수입사, x.rec.모델명, x.rec.접수내용].join(" "); }).join(" ")
+      ].join(" ").toLowerCase();
+      var telHay = String(g.tel || "");
+      for (var i = 0; i < tk.length; i++) {
+        var t = tk[i].replace(/[^\d]/g, "");
+        if (t && telHay.indexOf(t) >= 0) continue; /* 전화번호는 숫자만 비교 */
+        if (hay.indexOf(tk[i]) < 0) return false;
+      }
+      return true;
+    });
+  }
+  /* 고객 한 명의 시간순 이력 (최신 먼저) */
+  function customerTimeline(g) {
+    var rows = [];
+    (g.sales || []).forEach(function (x) {
+      rows.push({ kind: "sale", date: x.date, rec: x.rec, title: [x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") || "판매", amount: num(x.rec.결제총액), rest: saleRestOf(x.rec) });
+    });
+    (g.repairs || []).forEach(function (x) {
+      rows.push({ kind: "repair", date: x.date, rec: x.rec, title: String(x.rec.접수내용 || "정비"), amount: num(x.rec.결제예정총액), rest: repairRestOf(x.rec) });
+    });
+    (g.consents || []).forEach(function (x) {
+      rows.push({ kind: "consent", date: x.date, rec: x.rec, title: "정비동의서", amount: 0, rest: 0 });
+    });
+    rows.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+    return rows;
+  }
+
+  /* ============================================================
+     출퇴근 — 이벤트(출근·외출·복귀·퇴근)에서 상태·근무시간
+     ============================================================ */
+  var ATT_LABELS = ["출근", "외출", "복귀", "퇴근"];
+  function hm(v) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(v == null ? "" : v).trim());
+    if (!m) return null;
+    var h = +m[1], mi = +m[2];
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+  function hmText(min) {
+    var n = Math.max(0, Math.round(Number(min) || 0));
+    var h = Math.floor(n / 60), m = n % 60;
+    if (!n) return "0분";
+    if (!h) return m + "분";
+    return h + "시간" + (m ? " " + m + "분" : "");
+  }
+  /* [{label,time}] 또는 [[label,"HH:MM:SS"]] → [{label, at(분), time}] 시간순 */
+  function attEvents(row) {
+    var raw = row && row.events;
+    if (typeof raw === "string") {
+      try { raw = JSON.parse(raw); } catch (e) { raw = null; }
+    }
+    if (!raw || !raw.length) {
+      raw = [];
+      ["출근", "외출", "복귀", "퇴근"].forEach(function (k) {
+        var t = row && row[k];
+        if (t) raw.push([k, t]);
+      });
+    }
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var e = raw[i];
+      var label = Array.isArray(e) ? e[0] : (e && e.label);
+      var time = Array.isArray(e) ? e[1] : (e && e.time);
+      if (ATT_LABELS.indexOf(String(label)) < 0) continue;
+      var at = hm(time);
+      if (at === null) continue;
+      out.push({ label: String(label), at: at, time: String(time) });
+    }
+    out.sort(function (a, b) { return a.at - b.at; });
+    return out;
+  }
+  /* 근무 분 — 출근→외출/퇴근 사이만 센다. 아직 안 끝났으면 nowMin 까지 센다. */
+  function attMinutes(row, nowMin) {
+    var ev = attEvents(row);
+    var worked = 0, outing = 0, open = false, pending = null, inAt = null, outAt = null;
+    for (var i = 0; i < ev.length; i++) {
+      var e = ev[i];
+      if (e.label === "출근") {
+        if (pending === null) { pending = e.at; if (inAt === null) inAt = e.at; }
+      } else if (e.label === "복귀") {
+        if (pending === null) { pending = e.at; inAt = inAt === null ? e.at : inAt; }
+      } else if (e.label === "외출") {
+        if (pending !== null) { worked += Math.max(0, e.at - pending); pending = null; open = true; }
+      } else if (e.label === "퇴근") {
+        if (pending !== null) { worked += Math.max(0, e.at - pending); pending = null; }
+        outAt = e.at;
+        open = false;
+      }
+    }
+    if (pending !== null) {
+      open = true;
+      var end = (nowMin === null || nowMin === undefined) ? pending : nowMin;
+      worked += Math.max(0, end - pending);
+    }
+    /* 외출 시간 = 외출에서 복귀(또는 퇴근)까지 */
+    var out = null;
+    for (var j = 0; j < ev.length; j++) {
+      if (ev[j].label === "외출" && out === null) out = ev[j].at;
+      else if ((ev[j].label === "복귀" || ev[j].label === "퇴근") && out !== null) { outing += Math.max(0, ev[j].at - out); out = null; }
+    }
+    return {
+      net: Math.max(0, Math.round(worked)), outing: Math.max(0, Math.round(outing)),
+      /* gross = 출근~퇴근(또는 지금) 전체 — 시트 '근무시간'과 같은 기준 */
+      gross: Math.max(0, Math.round((inAt === null ? 0 : ((outAt === null ? ((nowMin === null || nowMin === undefined) ? inAt : nowMin) : outAt) - inAt)))),
+      inAt: inAt, outAt: outAt, open: open,
+      state: attStateFrom(ev, open),
+      count: ev.filter(function (e) { return e.label === "외출"; }).length
+    };
+  }
+  function attStateFrom(ev, open) {
+    if (!ev.length) return "출근 전";
+    var last = ev[ev.length - 1];
+    if (last.label === "퇴근") return "퇴근";
+    if (last.label === "외출") return "외출중";
+    if (open) return "근무중";
+    return "퇴근";
+  }
+  function attStatus(row, nowMin) { return attMinutes(row, nowMin).state; }
+  /* 지금 할 수 있는 동작 — 출근 / 외출 / 복귀 / 퇴근 */
+  function attNextActions(row) {
+    var st = attStatus(row);
+    if (st === "출근 전") return ["출근"];
+    if (st === "근무중") return ["외출", "퇴근"];
+    if (st === "외출중") return ["복귀", "퇴근"];
+    return ["출근"];
+  }
+  /* 월간 요약 — {days, net, outing, count, avg, byDay} */
+  function attSummary(rows, month, nowMin) {
+    var key = String(month || "").slice(0, 7);
+    var t = today();
+    var byDay = {}, days = 0, net = 0, gross = 0, outing = 0, count = 0;
+    (rows || []).forEach(function (r) {
+      var d = String((r && r.날짜) || "").slice(0, 10);
+      if (!d || (key && d.slice(0, 7) !== key)) return;
+      /* 오늘 기록만 '지금까지'로 계산하고, 지난 날의 안 끝난 기록은 그 날 마지막 시각 기준으로 둔다 */
+      var m = attMinutes(r, d === t ? nowMin : null);
+      byDay[d] = m;
+      if (m.net > 0 || m.inAt !== null) days++;
+      net += m.net;
+      gross += m.gross;
+      outing += m.outing;
+      count += m.count;
+    });
+    return { days: days, net: net, gross: gross, outing: outing, count: count, avg: days ? Math.round(gross / days) : 0, byDay: byDay };
+  }
+  /* 오늘 이벤트에 하나 더한 새 목록 */
+  function attAddEvent(row, label, timeText) {
+    var ev = attEvents(row).map(function (e) { return [e.label, e.time]; });
+    ev.push([String(label), String(timeText)]);
+    return ev;
+  }
+
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, fromISO: fromISO, addDays: addDays,
@@ -418,7 +838,18 @@
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
-    updatePayload: updatePayload
+    updatePayload: updatePayload,
+    /* 매출현황 */
+    monthStart: monthStart, monthEnd: monthEnd, monthAdd: monthAdd, rangeOf: rangeOf, inRange: inRange,
+    isCanceled: isCanceled, saleRestOf: saleRestOf, repairRestOf: repairRestOf,
+    revenueRows: revenueRows, revenueKpis: revenueKpis, dailySeries: dailySeries, monthlySeries: monthlySeries,
+    calendarGrid: calendarGrid, cellLines: cellLines, topItems: topItems,
+    /* 고객 통합조회 */
+    phoneTail: phoneTail, customerKey: customerKey, customerBook: customerBook, findCustomers: findCustomers,
+    customerTimeline: customerTimeline,
+    /* 출퇴근 */
+    ATT_LABELS: ATT_LABELS, hm: hm, hmText: hmText, attEvents: attEvents, attMinutes: attMinutes,
+    attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

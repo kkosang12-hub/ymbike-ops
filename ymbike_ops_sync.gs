@@ -13,7 +13,8 @@
  *    판매  sales      ← '자전거판매 현황표'  (내   용, 모델명 (사이즈,규격), 진행 메모, 성명 …)
  *    재고  inventory  ← '재고관리표 ver2'    (모델, MY, 1층재고·복층재고·2층조립·4층박스 …)
  *    업무  tasks      ← '업무리포트'         (진행 업무, 시작(예정일), 마감(예정일), 비고(근무자 코맨트) …)
- *    동의  consent    ← '정비동의서'         (타임스탬프, 고객확인란, 성명, 연락처, 연령대, 비고 … · 읽기 전용)
+ *    동의  consent    ← '정비동의서'         (타임스탬프, 고객확인란 · 성명, 연락처, 연령대, 비고 … · 읽기 전용)
+ *    출퇴근 attendance ← '출퇴근 관리'(기존 블록 · 읽기 전용) + '출퇴근기록'(앱 원장 · 날짜·직원 한 줄)
  *    · 시트 헤더는 띄어쓰기·줄바꿈을 무시하고 찾는다. 열 순서가 바뀌어도, 중간에 열이 끼어도 된다.
  *    · 앱이 쓰는 열 이름(모델명·고객명·1층 …)은 그대로 두고, 시트 쪽 이름만 아래 TYPES 에서 맞춘다.
  *
@@ -23,12 +24,15 @@
  *          GET  .../exec?token=...&action=boot&compact=1   (앱 시작용 · 최근 정비 60 + 최근 판매 40 + 업무 전체, 재고 없음)
  *          GET  .../exec?token=...&action=tab&tab=inventory&compact=1 (탭 하나만 — 뒤에서 재고만 갱신할 때)
  *          GET  .../exec?token=...&action=tab&tab=consent&compact=1  (정비동의서 전체 — 필요할 때만 불러온다)
+ *          GET  .../exec?token=...&action=tab&tab=attendance&compact=1 (출퇴근 — 기존 탭 + 앱 원장 합침)
  *          fresh=1 을 붙이면 캐시를 건너뛰고 시트에서 새로 읽는다.
  *  쓰기  : POST .../exec?token=...   {action:"add", type:"repair"|"sale"|"task", record:{...}, token:"..."}
  *          POST .../exec?token=...   {action:"update", type:"repair"|"sale"|"task", row:<시트 행>,
  *                                     data:{...바꿀 열만...}, expect:{고객명:"...",모델명:"..."}, token:"..."}
  *          POST .../exec?token=...   {action:"stock", model:"...", color:"...", size:"...",
  *                                     locations:{"1층":3,"복층":0,"2층조립":1,"4층박스":0}, token:"..."}
+ *          POST .../exec?token=...   {action:"attendance", date:"2026-12-16", staff:"고상일",
+ *                                     events:[["출근","09:50:56"],["외출","12:00:00"]], note:"", token:"..."}
  *
  *  토큰이 없거나 틀리면 시트를 읽기 전에 {ok:false, error:"unauthorized"} 만 돌려준다.
  *
@@ -57,7 +61,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops10";
+var CACHE_VER = "ymops11";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -282,7 +286,8 @@ function doGet(e) {
         repair: boot.repair,
         sales: boot.sales,
         tasks: boot.tasks,
-        consent: boot.consent
+        consent: boot.consent,
+        attendance: boot.attendance
       });
     }
     if (action === "recent") {
@@ -296,11 +301,18 @@ function doGet(e) {
         repair: rec.repair,
         sales: rec.sales,
         tasks: rec.tasks,
-        consent: rec.consent
+        consent: rec.consent,
+        attendance: rec.attendance
       });
+    }
+    if (action === "attendance") {
+      return out({ ok: true, generatedAt: iso(new Date()), compact: true, book: BOOK_ID, data: readAttendance() });
     }
     if (action === "tab") {
       var tabType = TYPE_ALIAS[p.tab] || p.tab;
+      if (tabType === "attendance") {
+        return out({ ok: true, generatedAt: iso(new Date()), compact: true, book: BOOK_ID, data: readAttendance() });
+      }
       if (!TYPES[tabType]) return out({ ok: false, message: "알 수 없는 tab: " + p.tab });
       var gotTab = null;
       if (!fresh) {
@@ -329,7 +341,8 @@ function doGet(e) {
         sales: all.sales,
         inventory: all.inventory,
         tasks: all.tasks,
-        consent: all.consent
+        consent: all.consent,
+        attendance: all.attendance
       });
     }
 
@@ -342,7 +355,8 @@ function doGet(e) {
       sales: legacyRows(all.sales),
       inventory: legacyRows(all.inventory),
       tasks: legacyRows(all.tasks),
-      consent: legacyRows(all.consent)
+      consent: legacyRows(all.consent),
+      attendance: all.attendance
     });
   } catch (err) {
     return out({ ok: false, message: String(err) });
@@ -375,6 +389,11 @@ function doPost(e) {
       var res = updateRow(body);
       if (res && res.ok) flushCache(); /* 고친 행이 다음 읽기에 바로 보이게 */
       return out(res);
+    }
+    if (action === "attendance") {
+      var att = saveAttendance(body);
+      if (att && att.ok) flushCache();
+      return out(att);
     }
 
     var type = TYPE_ALIAS[body.type] || body.type;
@@ -954,7 +973,8 @@ function getAllCompact(fresh) {
     sales: readSheetCompact("sales"),
     inventory: readSheetCompact("inventory"),
     tasks: readSheetCompact("tasks"),
-    consent: readSheetCompact("consent")
+    consent: readSheetCompact("consent"),
+    attendance: readAttendance()
   };
   cachePutJSON(cache, base, data);
   /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
@@ -963,7 +983,8 @@ function getAllCompact(fresh) {
     repair: sliceTail(data.repair, RECENT_REPAIR),
     sales: sliceTail(data.sales, RECENT_SALES),
     tasks: data.tasks,
-    consent: sliceTail(data.consent, RECENT_CONSENT)
+    consent: sliceTail(data.consent, RECENT_CONSENT),
+    attendance: data.attendance
   });
   return data;
 }
@@ -981,7 +1002,8 @@ function getFastCompact(fresh) {
     repair: readTailCompact("repair", RECENT_REPAIR + 10),
     sales: readTailCompact("sales", RECENT_SALES + 10),
     tasks: readSheetCompact("tasks"),
-    consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT)
+    consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT),
+    attendance: readAttendance()
   };
   /* 읽어 온 최근 행을 최종 개수로 자른다 (빈 서식 줄이 섞였을 때를 대비해 +10 여유) */
   data.repair = sliceTail(data.repair, RECENT_REPAIR);
@@ -1000,7 +1022,9 @@ function getBootCompact(fresh) {
     sales: sliceTail(fast.sales, BOOT_SALES),
     tasks: fast.tasks,
     /* 최근 동의서 30건(약 4~6KB)만 — 앱 시작 속도를 지키면서 방금 QR 접수된 동의서를 바로 보여 준다 */
-    consent: sliceTail(fast.consent, RECENT_CONSENT)
+    consent: sliceTail(fast.consent, RECENT_CONSENT),
+    /* 출퇴근은 원장 + 기존 탭 파싱 합쳐도 작다(수십 줄) — 시작할 때 바로 보여 준다 */
+    attendance: fast.attendance
   };
 }
 function getRecentCompact(fresh) {
@@ -1048,7 +1072,233 @@ function setStock(body) {
   return count;
 }
 
-/* 사이즈 비교 — 380 / '380.0' / '380 ' 을 같은 값으로 본다 */
+/* ---------------------------------------------------------- 출퇴근 */
+/* 앱이 쓰는 출퇴근 원장 탭 — 날짜·직원 한 줄에 하루 기록 하나.
+   기존 '출퇴근 관리' 탭은 사람이 보기 좋게 블록으로 그려져 있어 그대로 두고(읽기 전용),
+   앱에서 찍은 출퇴근은 이 새 탭에 쌓는다. 앱 화면은 둘을 날짜·직원 기준으로 합쳐 보여 준다. */
+var ATT_TAB = "출퇴근기록";
+var ATT_LEGACY_TAB = "출퇴근 관리";
+var ATT_HEAD = ["날짜", "직원", "출근", "외출", "복귀", "퇴근", "근무분", "외출분", "이벤트", "비고", "갱신"];
+var ATT_LABELS = ["출근", "외출", "복귀", "퇴근"];
+
+function attEnsureSheet() {
+  var ss = book();
+  var sh = ss.getSheetByName(ATT_TAB);
+  if (sh) return sh;
+  sh = ss.insertSheet(ATT_TAB);
+  sh.getRange(1, 1, 1, ATT_HEAD.length).setValues([ATT_HEAD]).setFontWeight("bold");
+  sh.setFrozenRows(1);
+  try {
+    sh.setColumnWidth(1, 96);
+    sh.setColumnWidth(2, 84);
+    sh.setColumnWidth(9, 260);
+    sh.setColumnWidth(10, 200);
+    sh.setColumnWidth(11, 140);
+  } catch (ignore) { }
+  return sh;
+}
+
+/* "9:50:56" / "09:50" → "09:50:56" */
+function attTimeText(v) {
+  var m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(v == null ? "" : v).trim());
+  if (!m) return "";
+  var h = Number(m[1]), mi = Number(m[2]), s = Number(m[3] || 0);
+  if (h > 23 || mi > 59 || s > 59) return "";
+  return pad2(h) + ":" + pad2(mi) + ":" + pad2(s);
+}
+function attMin(v) {
+  var t = attTimeText(v);
+  if (!t) return null;
+  var p = t.split(":");
+  return Number(p[0]) * 60 + Number(p[1]);
+}
+
+/* events → [{label, at, time}] */
+function attEventsOf(src) {
+  var raw = src && src.events;
+  if (typeof raw === "string") {
+    try { raw = JSON.parse(raw); } catch (e) { raw = null; }
+  }
+  if (!raw || !raw.length) {
+    raw = [];
+    for (var k = 0; k < ATT_LABELS.length; k++) {
+      var lab = ATT_LABELS[k];
+      var t = src && src[lab];
+      if (t) raw.push([lab, t]);
+    }
+  }
+  var out = [];
+  for (var i = 0; i < raw.length; i++) {
+    var e = raw[i];
+    var label = e && e.length !== undefined ? e[0] : (e && e.label);
+    var time = e && e.length !== undefined ? e[1] : (e && e.time);
+    if (ATT_LABELS.indexOf(String(label)) < 0) continue;
+    var at = attMin(time);
+    if (at === null) continue;
+    out.push({ label: String(label), at: at, time: attTimeText(time) });
+  }
+  out.sort(function (a, b) { return a.at - b.at; });
+  return out;
+}
+
+/* 근무 분 — 출근→외출/퇴근 사이만 센다. 안 끝난 기록은 0(앱이 지금 시각으로 계산). */
+function attMinutesOf(ev) {
+  var worked = 0, outing = 0, pending = null, inAt = null, outAt = null, gap = null, count = 0;
+  for (var i = 0; i < ev.length; i++) {
+    var e = ev[i];
+    if (e.label === "출근") { if (pending === null) { pending = e.at; if (inAt === null) inAt = e.at; } }
+    else if (e.label === "복귀") { if (pending === null) { pending = e.at; if (inAt === null) inAt = e.at; } if (gap !== null) { outing += Math.max(0, e.at - gap); gap = null; } }
+    else if (e.label === "외출") { if (pending !== null) { worked += Math.max(0, e.at - pending); pending = null; } gap = e.at; if (e.label === "외출") count++; }
+    else if (e.label === "퇴근") {
+      if (pending !== null) { worked += Math.max(0, e.at - pending); pending = null; }
+      if (gap !== null) { outing += Math.max(0, e.at - gap); gap = null; }
+      outAt = e.at;
+    }
+  }
+  /* gross = 출근~퇴근(안 끝났으면 지금까지가 아니라 마지막 출근 시각) — 시트 '근무시간'과 같은 기준 */
+  var gross = inAt === null ? 0 : Math.max(0, (outAt === null ? inAt : outAt) - inAt);
+  return { net: Math.max(0, Math.round(worked)), gross: Math.round(gross), outing: Math.max(0, Math.round(outing)), inAt: inAt, outAt: outAt, count: count };
+}
+
+function attRowObj(date, staff, events, note, source, rowNum) {
+  var ev = attEventsOf({ events: events });
+  var m = attMinutesOf(ev);
+  var first = {}, last = {};
+  for (var i = 0; i < ev.length; i++) {
+    if (first[ev[i].label] === undefined) first[ev[i].label] = ev[i].time;
+    last[ev[i].label] = ev[i].time;
+  }
+  return {
+    날짜: date, 직원: staff,
+    출근: first["출근"] || "", 외출: last["외출"] || "", 복귀: last["복귀"] || "", 퇴근: last["퇴근"] || "",
+    근무분: m.gross, 외출분: m.outing,
+    이벤트: JSON.stringify(ev.map(function (e) { return [e.label, e.time]; })),
+    비고: String(note || ""),
+    출처: source || "앱",
+    _row: rowNum
+  };
+}
+
+/* 기존 '출퇴근 관리' 탭(블록 그리기) 읽기 — 직원 열 쌍은 2행의 '구분' 칸으로 찾는다 */
+function readLegacyAttendance() {
+  var res = { staff: [], rows: [] };
+  var sh = null;
+  try { sh = book().getSheetByName(ATT_LEGACY_TAB); } catch (e) { sh = null; }
+  if (!sh) return res;
+  var lastRow = Math.min(Math.max(sh.getLastRow(), 1), 400);
+  var lastCol = Math.min(Math.max(sh.getLastColumn(), 1), 12);
+  if (lastRow < 3 || lastCol < 3) return res;
+  var vals = sh.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+  var pairs = [];
+  for (var c = 1; c < lastCol; c++) {
+    if (String(vals[1][c] || "").trim() !== "구분") continue;
+    var name = String(vals[0][c] || "").trim();
+    if (!name) continue;
+    pairs.push({ name: name, c: c });
+    if (res.staff.indexOf(name) < 0) res.staff.push(name);
+  }
+  if (!pairs.length) return res;
+  var byKey = {}, list = [];
+  var curDate = "";
+  for (var r = 2; r < vals.length; r++) {
+    var d = normFast(vals[r][0]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(d))) curDate = d;
+    if (!curDate) continue;
+    for (var p = 0; p < pairs.length; p++) {
+      var label = String(vals[r][pairs[p].c] || "").trim();
+      if (ATT_LABELS.indexOf(label) < 0) continue;
+      var time = attTimeText(vals[r][pairs[p].c + 1]);
+      if (!time) continue;
+      var key = curDate + "|" + pairs[p].name;
+      if (!byKey[key]) { byKey[key] = { date: curDate, staff: pairs[p].name, events: [] }; list.push(byKey[key]); }
+      byKey[key].events.push([label, time]);
+    }
+  }
+  /* 같은 날 같은 직원이 여러 블록으로 나뉘어 있어도(옛 기록) 한 줄로 합치고, 같은 시각 같은 동작은 한 번만 센다 */
+  for (var i = 0; i < list.length; i++) {
+    var g = list[i];
+    var ev = attEventsOf({ events: g.events });
+    var out = [], used = {};
+    for (var k = 0; k < ev.length; k++) {
+      var tg = ev[k].label + ev[k].time;
+      if (used[tg]) continue;
+      used[tg] = 1;
+      out.push([ev[k].label, ev[k].time]);
+    }
+    res.rows.push(attRowObj(g.date, g.staff, out, "", "시트", null));
+  }
+  return res;
+}
+
+/* 앱 원장(출퇴근기록) 읽기 */
+function readAppAttendance() {
+  var sh = null;
+  try { sh = book().getSheetByName(ATT_TAB); } catch (e) { sh = null; }
+  if (!sh) return [];
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var width = Math.max(sh.getLastColumn(), ATT_HEAD.length);
+  var vals = sh.getRange(2, 1, last - 1, width).getDisplayValues();
+  var rows = [];
+  for (var i = 0; i < vals.length; i++) {
+    var date = normFast(vals[i][0]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) continue;
+    var staff = String(vals[i][1] || "").trim();
+    if (!staff) continue;
+    var ev = attEventsOf({ events: vals[i][8] || [], 출근: vals[i][2], 외출: vals[i][3], 복귀: vals[i][4], 퇴근: vals[i][5] });
+    rows.push(attRowObj(date, staff, ev.map(function (e) { return [e.label, e.time]; }), vals[i][9] || "", "앱", i + 2));
+  }
+  return rows;
+}
+
+/* 두 곳을 날짜·직원으로 합친다 — 앱 원장이 있으면 그 줄이 이긴다 */
+function readAttendance() {
+  var legacy = readLegacyAttendance();
+  var appRows = readAppAttendance();
+  var staff = legacy.staff.slice();
+  appRows.forEach(function (r) { if (staff.indexOf(r.직원) < 0) staff.push(r.직원); });
+  var map = {}, out = [];
+  legacy.rows.forEach(function (r) { map[r.날짜 + "|" + r.직원] = r; out.push(r); });
+  appRows.forEach(function (r) {
+    var k = r.날짜 + "|" + r.직원;
+    if (map[k]) {
+      for (var i = 0; i < out.length; i++) if (out[i] === map[k]) { out[i] = r; break; }
+    } else { out.push(r); }
+    map[k] = r;
+  });
+  out.sort(function (a, b) { return String(a.날짜).localeCompare(String(b.날짜)) || String(a.직원).localeCompare(String(b.직원)); });
+  return { staff: staff, cols: ATT_HEAD.concat(["출처", "_row"]), rows: out };
+}
+
+/* 출근·외출·복귀·퇴근 — 같은 날 같은 직원 줄을 찾아 덮어쓰고, 없으면 새 줄 */
+function saveAttendance(body) {
+  var date = normFast(body.date || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return { ok: false, error: "bad_date", message: "날짜가 올바르지 않습니다" };
+  var staff = String(body.staff || "").trim();
+  if (!staff) return { ok: false, error: "bad_staff", message: "직원 이름이 없습니다" };
+  var ev = attEventsOf(body);
+  if (!ev.length) return { ok: false, error: "bad_events", message: "출퇴근 시각이 없습니다" };
+  var obj = attRowObj(date, staff, ev.map(function (e) { return [e.label, e.time]; }), body.note || "", "앱", null);
+  var row = [obj.날짜, obj.직원, obj.출근, obj.외출, obj.복귀, obj.퇴근, obj.근무분, obj.외출분, obj.이벤트, obj.비고,
+    Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "Asia/Seoul", "yyyy-MM-dd HH:mm")];
+  var sh = attEnsureSheet();
+  var last = sh.getLastRow();
+  var target = 0;
+  if (last >= 2) {
+    var keys = sh.getRange(2, 1, last - 1, 2).getDisplayValues();
+    for (var i = 0; i < keys.length; i++) {
+      if (normFast(keys[i][0]) === obj.날짜 && String(keys[i][1] || "").trim() === staff) { target = i + 2; break; }
+    }
+  }
+  if (target) {
+    sh.getRange(target, 1, 1, row.length).setValues([row]);
+  } else {
+    target = Math.max(last + 1, 2);
+    sh.getRange(target, 1, 1, row.length).setValues([row]);
+  }
+  return { ok: true, row: target, date: obj.날짜, staff: staff, events: ev.map(function (e) { return [e.label, e.time]; }), minutes: obj.근무분 };
+}
+
 function sameNum(a, b) {
   var x = String(a == null ? "" : a).replace(/[,\s]/g, "").replace(/\.0+$/, "");
   var y = String(b == null ? "" : b).replace(/[,\s]/g, "").replace(/\.0+$/, "");

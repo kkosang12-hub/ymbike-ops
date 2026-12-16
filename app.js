@@ -33,12 +33,12 @@
   var consentBusy = false;   /* 지금 불러오는 중인지 */
   var PICKER_KIND = "";      /* 열려 있는 동의서 선택 시트의 대상 폼(repair/sale) */
 
-  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task", "consent"];
+  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task", "consent", "revenue", "customers", "attendance"];
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
   function navKey(tab) {
     if (tab === "repair-list") return "repair";
     if (tab === "sale-list") return "sale";
-    if (tab === "task" || tab === "consent") return "hub";
+    if (tab === "task" || tab === "consent" || tab === "revenue" || tab === "customers" || tab === "attendance") return "hub";
     return tab;
   }
 
@@ -48,16 +48,19 @@
   var UI = {
     tab: "home",
     chart: "sales",
-    repair: { q: "", status: "", brand: "", sort: "new", page: 1 },
-    sale: { q: "", status: "", brand: "", sort: "new", page: 1 },
+    repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
+    sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     stock: { q: "", cat: "", brand: "", loc: "", sort: "stock", page: 1 },
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
+    stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
+    cust: { q: "" },
     lastMoney: null
   };
+  UI.stats.month = K.monthKey(K.today());
 
   function loadData() {
-    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {}, edits: [], patches: {} };
+    var base = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, status: {}, done: {}, edits: [], patches: {}, att: {} };
     try {
       var raw = localStorage.getItem(DKEY);
       if (raw) {
@@ -71,6 +74,8 @@
         base.done = o.done || {};
         base.edits = o.edits || [];       /* 시트 행에 대한 대기 중 수정 (action:"update") */
         base.patches = o.patches || {};   /* 시트 연결 전(내장 데이터) 기록에 대한 이 기기 수정 */
+        base.att = o.att || {};
+        base.attPending = o.attPending || {};           /* 아직 시트에 못 보낸 출퇴근 ({ "날짜|직원": {events, note} }) */
       }
     } catch (e) { /* 저장소를 못 쓰면 메모리로만 동작 */ }
     return base;
@@ -595,6 +600,7 @@
         sr.className = "c-value" + (s.change ? " warn" : (s.rest ? "" : " ok"));
       }
     }
+    paintQuickCheck(form);
   }
   document.addEventListener("input", function (e) {
     var t = e.target;
@@ -602,6 +608,16 @@
     var d = K.digits(t.value);
     t.value = d ? K.comma(d) : "";
     recalc(t.form);
+  });
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.form) return;
+    if (t.form.id === "formRepair" || t.form.id === "formSale") paintQuickCheck(t.form);
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.form) return;
+    if (t.form.id === "formRepair" || t.form.id === "formSale") paintQuickCheck(t.form);
   });
   document.addEventListener("focusin", function (e) {
     var t = e.target;
@@ -642,7 +658,24 @@
     $$('[data-cnt="' + name + '"]').forEach(function (e) { e.textContent = K.comma(n); });
   }
 
-  /* 홈 — 오늘 요약 4칸 + 페이지 바로가기 카드. 목록·차트는 두지 않는다. */
+  /* 내역 목록 위 빠른 기간 필터 — 오늘 / 이번 주 / 이번 달 / 전체 / 미출고 N건 */
+  function pendRepairCount() { return repairs().filter(function (r) { return repStatus(r) !== "출고완료"; }).length; }
+  function pendSaleCount() { return salesAll().filter(function (r) { return saleStatus(r) !== "출고완료"; }).length; }
+  function rangePills(scope, pendN) {
+    var cur = (UI[scope] || {}).range || "all";
+    var items = [["today", "오늘"], ["week", "이번 주"], ["month", "이번 달"], ["all", "전체"], ["pending", "미출고 " + K.comma(pendN) + "건"]];
+    return '<div class="pill-row list-pills">' + items.map(function (p) {
+      return '<button type="button" class="pill' + (cur === p[0] ? " on" : "") + '" data-act="listRange" data-scope="' + scope + '" data-v="' + p[0] + '">' + h(p[1]) + "</button>";
+    }).join("") + "</div>";
+  }
+  function filterRange(list, dateField, mode, pendingFn) {
+    if (!mode || mode === "all") return list;
+    if (mode === "pending") return list.filter(pendingFn || function () { return true; });
+    var r = K.rangeOf(mode, K.today());
+    return list.filter(function (o) { return K.inRange(o[dateField], r); });
+  }
+
+  /* 홈 — 오늘 요약 + 이번 달 매출 캘린더 + 빠른 업무 + 오늘의 주기업무 */
   function viewHome() {
     var today = K.today();
     var reps = repairs(), sls = salesAll();
@@ -651,14 +684,16 @@
     var pendSale = sls.filter(function (r) { return saleStatus(r) !== "출고완료"; });
     var pendRep = reps.filter(function (r) { return repStatus(r) !== "출고완료"; });
     var st = K.stockSummary(invAll(), S.stock);
-    var tSaleSum = K.sumField(tSales, "결제총액");
+    var tSaleSum = K.sumField(tSales, "결제총액") + K.sumField(tReps, "결제예정총액");
     var kToday = moneyKpi(tSaleSum);
+    var attRows = attAll().filter(function (r) { return r.날짜 === today; });
+    var inNow = attRows.filter(function (r) { return K.attStatus(r, attNowMin()) === "근무중"; }).length;
 
     var kpi = [
-      { cls: "hl", label: "오늘 매출", v: kToday[0], u: kToday[1], sub: tSales.length + "건" },
+      { cls: "hl", label: "오늘 거래금액", v: kToday[0], u: kToday[1], sub: "판매 " + tSales.length + " · 정비 " + tReps.length + "건" },
       { cls: "", label: "오늘 정비", v: K.comma(tReps.length), u: "건", sub: "진행 " + K.comma(pendRep.length) + "건" },
-      { cls: "", label: "출고 대기", v: K.comma(pendSale.length), u: "건", sub: "잔금 " + K.man(K.sumField(pendSale, "잔금")) + "원" },
-      { cls: "", label: "총 재고", v: K.comma(st.total), u: "대", sub: "모델 " + K.comma(st.models) + "종" }
+      { cls: "", label: "미출고 대기", v: K.comma(pendSale.length + pendRep.length), u: "건", sub: "잔금 " + K.man(K.sumField(pendSale, "잔금")) + "원" },
+      { cls: "", label: "오늘 출근", v: K.comma(attRows.length), u: "명", sub: inNow ? "근무중 " + inNow + "명" : "재고 " + K.comma(st.total) + "대" }
     ];
     var kpiHtml = kpi.map(function (k) {
       return '<article class="kpi ' + k.cls + '"><span class="k-label">' + h(k.label) + '</span>' +
@@ -666,27 +701,66 @@
         '<span class="k-sub">' + h(k.sub) + "</span></article>";
     }).join("");
 
-    var cards = [
-      { href: "#/repair", nav: "repair", ic: "repair", title: "정비접수", sub: "새 정비 접수", meta: "진행 " + K.comma(pendRep.length) + "건", hl: true },
-      { href: "#/sale", nav: "sale", ic: "sale", title: "판매등록", sub: "새 판매 등록", meta: "출고대기 " + K.comma(pendSale.length) + "건" },
-      { href: "#/stock", nav: "stock", ic: "stock", title: "재고조정", sub: "위치별 1탭 ±", meta: K.comma(st.total) + "대" },
-      { href: "#/hub", nav: "hub", ic: "hub", title: "내역·업무", sub: "주기업무 · 전체 내역", meta: "정비 " + K.comma(reps.length) + " · 판매 " + K.comma(sls.length) }
-    ];
-    var cardHtml = cards.map(function (c) {
-      return '<a class="qa-card' + (c.hl ? " hl" : "") + '" href="' + c.href + '" data-nav="' + c.nav + '">' +
-        '<span class="qa-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[c.ic] + "</svg></span>" +
-        '<span class="qa-txt"><strong>' + h(c.title) + "</strong><small>" + h(c.sub) + "</small></span>" +
-        '<span class="qa-meta num">' + h(c.meta) + "</span></a>";
+    /* 빠른 업무 — 8개 바로가기 */
+    var quick = [
+      { href: "#/repair", nav: "repair", ic: "repair", t: "정비접수" },
+      { href: "#/sale", nav: "sale", ic: "sale", t: "판매등록" },
+      { href: "#/stock", nav: "stock", ic: "stock", t: "재고조정" },
+      { href: "#/revenue", nav: "revenue", ic: "stats", t: "매출현황" },
+      { href: "#/customers", nav: "customers", ic: "cust", t: "통합조회" },
+      { href: "#/attendance", nav: "attendance", ic: "clock", t: "출퇴근" },
+      { href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
+      { href: "#/task", nav: "task", ic: "hub", t: "주기업무" }
+    ].map(function (q) {
+      return '<a class="qz" href="' + q.href + '" data-nav="' + q.nav + '"><span class="qz-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[q.ic] + "</svg></span><span>" + h(q.t) + "</span></a>";
+    }).join("");
+
+    /* 오늘의 주기업무 */
+    var openTasks = tasksAll().filter(function (t) { return !isTaskDone(t); });
+    openTasks.sort(function (a, b) { return String(a.마감일 || "9999").localeCompare(String(b.마감일 || "9999")); });
+    var todayTasks = openTasks.slice(0, 4).map(function (t) {
+      return '<div class="todo-item"><button type="button" class="tick" data-act="taskToggle" data-key="' + h(t.__key) + '" aria-label="완료"></button>' +
+        '<button type="button" class="st-main" data-act="openTask" data-key="' + h(t.__key) + '"><div class="t-title">' + h(t.진행업무) + '</div>' +
+        '<div class="t-sub">' + h(t.담당자 || "담당 미정") + (t.마감일 ? " · " + h(K.shortDate(t.마감일)) + " (" + h(K.ddayText(t.마감일)) + ")" : "") + "</div></button>" +
+        '<span class="badge grey">' + h((t.구분 || "").replace(/^\d+\.\s*/, "")) + "</span></div>";
     }).join("");
 
     return '<section class="hero home-hero">' +
         '<div><p class="kicker">' + K.dateText(today) + "</p>" +
-          '<h1>오늘 매출 <b class="lime">' + K.won(tSaleSum) + "</b></h1>" +
-          '<p class="hero-sub">오늘 정비 <b>' + tReps.length + "건</b> · 진행 중 정비 " + pendRep.length + "건 · 출고 대기 " + pendSale.length + "건</p></div>" +
+          '<h1>오늘 거래 <b class="lime">' + K.won(tSaleSum) + "</b></h1>" +
+          '<p class="hero-sub">판매 <b>' + tSales.length + "건</b> · 정비 <b>" + tReps.length + "건</b> · 미출고 " + (pendSale.length + pendRep.length) + "건</p></div>" +
       "</section>" +
       '<div class="kpis four">' + kpiHtml + "</div>" +
-      '<p class="sec-label">바로 가기</p>' +
-      '<div class="qa-grid">' + cardHtml + "</div>";
+      homeMiniCalendar() +
+      '<p class="sec-label">빠른 업무</p>' +
+      '<div class="qz-grid">' + quick + "</div>" +
+      '<section class="card today-task"><div class="sec-head" style="padding:14px 14px 2px;margin:0"><h2>오늘의 주기업무</h2>' +
+        '<a class="more" href="#/task" data-nav="task">전체 ' + K.comma(openTasks.length) + "건</a></div>" +
+        '<div class="todo" style="padding:0 14px 12px">' + (todayTasks || '<div class="empty" style="padding:14px 0"><b>남은 주기업무가 없습니다</b></div>') + "</div></section>";
+  }
+  /* 홈 미니 캘린더 — 이번 달 매출을 한눈에 · 누르면 매출현황 */
+  function homeMiniCalendar() {
+    var g = K.calendarGrid(K.monthKey(K.today()));
+    var mk = K.revenueKpis(salesAll(), repairs(), { range: { start: g.key + "-01", end: K.monthEnd(g.key) }, excludeCancel: true });
+    var byDate = {};
+    K.dailySeries(null, null, { rows: mk }).forEach(function (d) { byDate[d.date] = d; });
+    var today = K.today();
+    var max = 1;
+    Object.keys(byDate).forEach(function (k) { if (byDate[k].total > max) max = byDate[k].total; });
+    var cells = g.cells.filter(function (c) { return c.inMonth; }).map(function (c) {
+      var d = byDate[c.date];
+      var lv = d ? Math.min(4, Math.ceil((d.total / max) * 4)) : 0;
+      return '<a class="mcal-cell' + (c.date === today ? " today" : "") + (d ? " lv" + lv : "") + '" href="#/revenue" data-nav="revenue">' + c.day + "</a>";
+    }).join("");
+    var heads = ["일", "월", "화", "수", "목", "금", "토"].map(function (w, i) { return '<span class="' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + w + "</span>"; }).join("");
+    var t = K.revenueKpis(salesAll(), repairs(), { range: { start: K.today(), end: K.today() }, excludeCancel: true });
+    var sum = moneyKpi(mk.total);
+    return '<section class="card home-cal">' +
+      '<div class="sec-head" style="margin:0 0 6px"><h2>' + g.label + ' 매출 <span class="muted" style="font-weight:600">' + h(sum[0] + sum[1]) + "</span></h2>" +
+        '<a class="more" href="#/revenue" data-nav="revenue">매출현황 →</a></div>' +
+      '<div class="mcal-head">' + heads + "</div>" +
+      '<div class="mcal-grid">' + cells + "</div>" +
+      '<p class="mcal-foot">오늘 <b>' + h(K.won(t.total)) + "</b> · 판매 " + t.saleCount + " · 정비 " + t.repCount + "건</p></section>";
   }
 
   /* 내역·업무 — 월별 차트와 전체 내역·주기업무 입구 */
@@ -694,7 +768,9 @@
     var reps = repairs().length, sls = salesAll().length;
     var openT = tasksAll().filter(function (t) { return !isTaskDone(t); }).length;
     var rows = [
-      { href: "#/repair-list", nav: "repair", ic: "repair", title: "정비 내역", sub: "접수·진행·출고 전체", n: K.comma(reps) + "건" },
+      { href: "#/revenue", nav: "revenue", ic: "stats", title: "매출현황", sub: "캘린더 · 그래프 · 미수금", n: K.man(statKpis().total) + "원" },
+      { href: "#/customers", nav: "customers", ic: "cust", title: "고객 통합조회", sub: "판매 · 정비 · 동의서 한 줄로", n: K.comma(custGroups().length) + "명" },
+      { href: "#/attendance", nav: "attendance", ic: "clock", title: "출퇴근 관리", sub: "출근 · 퇴근 · 월 근무시간", n: attBadgeText() },
       { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
       { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() },
       { href: "#/task", nav: "task", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
@@ -707,9 +783,17 @@
         '<svg class="lr-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
     }).join("");
 
-    return '<div class="view-head"><h1>내역 · 업무</h1><p>월별 매출과 전체 내역, 정비동의서, 주기업무를 여기서 봅니다.</p></div>' +
+    return '<div class="view-head"><h1>내역 · 업무</h1><p>매출현황·고객 통합조회·출퇴근과 전체 내역을 여기서 봅니다.</p></div>' +
       '<div class="hub-chart">' + chartCard() + "</div>" +
       '<section class="card link-list">' + rowHtml + "</section>";
+  }
+  /* 출퇴근 상태 한 줄 — 오늘 근무중인 사람 수 */
+  function attBadgeText() {
+    var today = K.today();
+    var rows = attAll().filter(function (r) { return r.날짜 === today; });
+    if (!rows.length) return (sheetConn().url && sheetConn().token) ? "출근 전" : "시트 연결 후";
+    var on = rows.filter(function (r) { return K.attStatus(r, attNowMin()) === "근무중"; }).length;
+    return on ? "근무중 " + on + "명" : "오늘 " + rows.length + "명";
   }
 
   function chartCard() {
@@ -737,6 +821,553 @@
       "</section>";
   }
 
+
+  /* ============================================================
+     6-3. 매출현황 — 캘린더 · 그래프 · 상세
+     ============================================================ */
+  function statRange() {
+    var st = UI.stats;
+    return K.rangeOf(st.preset, K.today(), st.start, st.end);
+  }
+  function statKpis() {
+    var st = UI.stats;
+    return K.revenueKpis(salesAll(), repairs(), { range: statRange(), excludeCancel: st.excludeCancel });
+  }
+  function viewRevenue() {
+    var st = UI.stats;
+    var range = statRange();
+    var k = statKpis();
+    var presets = [["today", "오늘"], ["week", "이번 주"], ["month", "이번 달"], ["year", "올해"], ["custom", "직접"]];
+    var pills = presets.map(function (p) {
+      return '<button type="button" class="pill' + (st.preset === p[0] ? " on" : "") + '" data-act="statRange" data-v="' + p[0] + '">' + p[1] + "</button>";
+    }).join("");
+    var custom = st.preset === "custom"
+      ? '<div class="range-dates">' +
+          '<input type="date" class="inp sm" id="statStart" value="' + h(st.start || range.start) + '" />' +
+          '<span class="muted">~</span>' +
+          '<input type="date" class="inp sm" id="statEnd" value="' + h(st.end || range.end) + '" />' +
+        "</div>"
+      : "";
+    var total = moneyKpi(k.total), collected = moneyKpi(k.collected), rest = moneyKpi(k.receivable);
+    var kpi = [
+      { cls: "hl", label: "총 매출액", v: total[0], u: total[1], sub: "판매 " + K.man(k.saleTotal) + " · 정비 " + K.man(k.repTotal) },
+      { cls: "", label: "수금액", v: collected[0], u: collected[1], sub: "판매 " + K.man(k.salePaid) + " · 정비 " + K.man(k.repPaid) },
+      { cls: "", label: "미수금", v: rest[0], u: rest[1], sub: "잔금+잔액 · " + K.comma(k.count) + "건" }
+    ].map(function (x) {
+      return '<article class="kpi ' + x.cls + '"><span class="k-label">' + h(x.label) + '</span>' +
+        '<span class="k-value num">' + h(x.v) + "<small>" + h(x.u) + '</small></span>' +
+        '<span class="k-sub">' + h(x.sub) + "</span></article>";
+    }).join("");
+    var views = [["cal", "📅 캘린더"], ["graph", "📊 그래프"], ["detail", "📋 상세"]];
+    var seg = views.map(function (v) {
+      return '<button type="button" class="' + (st.view === v[0] ? "on" : "") + '" data-act="statView" data-v="' + v[0] + '">' + v[1] + "</button>";
+    }).join("");
+
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
+        '<h1>매출현황</h1><p>' + h(range.label) + " " + h(K.shortDate(range.start)) + " ~ " + h(K.shortDate(range.end)) + " · " + K.comma(k.count) + "건</p></div>" +
+      '<div class="stat-filters">' +
+        '<div class="pill-row">' + pills + '</div>' +
+        custom +
+        '<label class="switch-row"><input type="checkbox" id="statCancel"' + (st.excludeCancel ? " checked" : "") + ' /> 취소 제외</label>' +
+      "</div>" +
+      '<div class="kpis three">' + kpi + "</div>" +
+      '<div class="seg stat-seg">' + seg + "</div>" +
+      (st.view === "cal" ? statCalendar(k) : st.view === "graph" ? statGraph(k, range) : statDetail(k, range));
+  }
+
+  /* 월 캘린더 — 칸마다 판/정/합. 날짜를 누르면 그 날 내역 */
+  function statCalendar(k) {
+    var g = K.calendarGrid(UI.stats.month);
+    var mStart = g.key + "-01", mEnd = K.monthEnd(g.key);
+    var mk = K.revenueKpis(salesAll(), repairs(), { range: { start: mStart, end: mEnd }, excludeCancel: UI.stats.excludeCancel });
+    var days = K.dailySeries(null, null, { rows: mk });
+    var byDate = {};
+    days.forEach(function (d) { byDate[d.date] = d; });
+    var today = K.today();
+    var heads = ["일", "월", "화", "수", "목", "금", "토"].map(function (w, i) {
+      return '<span class="cal-wd' + (i === 0 ? " sun" : i === 6 ? " sat" : "") + '">' + w + "</span>";
+    }).join("");
+    var cells = g.cells.map(function (c) {
+      var d = byDate[c.date];
+      var lines = K.cellLines(d).map(function (l) { return '<i class="cl ' + l.k + '">' + h(l.t) + "</i>"; }).join("");
+      return '<button type="button" class="cal-cell' + (c.inMonth ? "" : " out") + (c.date === today ? " today" : "") + (d ? " has" : "") + (UI.stats.day === c.date ? " sel" : "") + '"' +
+        ' data-act="statDay" data-date="' + h(c.date) + '"><span class="cc-d">' + c.day + "</span>" + lines + "</button>";
+    }).join("");
+    var sum = mk.total;
+    return '<section class="card cal-card">' +
+      '<div class="cal-top"><button type="button" class="cal-nav" data-act="statMonth" data-d="-1" aria-label="이전 달">‹</button>' +
+        '<div class="cal-title"><b>' + h(g.label) + "</b><small>합 " + h(K.man(sum)) + "원 · " + K.comma(mk.count) + "건</small></div>" +
+        '<button type="button" class="cal-nav" data-act="statMonth" data-d="1" aria-label="다음 달">›</button></div>' +
+      '<div class="cal-head">' + heads + "</div>" +
+      '<div class="cal-grid">' + cells + "</div>" +
+      '<p class="cal-legend"><span class="lg sale">판 판매</span><span class="lg repair">정 정비</span><span class="lg total">합 합계</span></p>' +
+      "</section>" +
+      statDayPanel(mk);
+  }
+  function statDayPanel(mk) {
+    var day = UI.stats.day;
+    if (!day) return '<p class="hint" style="margin:10px 2px">날짜를 누르면 그 날 판매·정비 내역이 아래에 나옵니다.</p>';
+    var sl = (mk.sales || []).filter(function (r) { return String(r.계약일 || "").slice(0, 10) === day; });
+    var rp = (mk.repairs || []).filter(function (r) { return String(r.접수일 || "").slice(0, 10) === day; });
+    var saleSum = K.sumField(sl, "결제총액"), repSum = K.sumField(rp, "결제예정총액");
+    var rows = sl.map(function (r) {
+      return '<button class="row" type="button" data-act="openSale" data-key="' + h(r.__key) + '">' +
+        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + '</span><span class="badge s5">판매</span></div>' +
+        '<div class="r-meta">' + h([r.수입사, r.모델명].filter(Boolean).join(" ")) + "</div></div>" +
+        '<div class="r-right"><span class="r-amount num">' + K.won(r.결제총액) + "</span></div></button>";
+    }).concat(rp.map(function (r) {
+      return '<button class="row" type="button" data-act="openRepair" data-key="' + h(r.__key) + '">' +
+        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + '</span><span class="badge s1">정비</span></div>' +
+        '<div class="r-meta">' + h([r.수입사, r.모델명].filter(Boolean).join(" ") + " " + (r.접수내용 || "")) + "</div></div>" +
+        '<div class="r-right"><span class="r-amount num">' + K.won(r.결제예정총액) + "</span></div></button>";
+    })).join("");
+    return '<section class="card day-card">' +
+      '<div class="sec-head" style="margin:0 0 8px"><h2>' + h(K.dateText(day)) + '</h2>' +
+        '<button type="button" class="btn sm ghost" data-act="statDayClose">닫기</button></div>' +
+      '<div class="day-sum"><span>판매 <b>' + h(K.man(saleSum)) + '원</b></span><span>정비 <b>' + h(K.man(repSum)) + '원</b></span><span>합계 <b class="lime">' + h(K.man(saleSum + repSum)) + "원</b></span></div>" +
+      (rows ? '<div class="rows">' + rows + "</div>" : '<div class="empty"><b>이 날 기록이 없습니다</b></div>') +
+      "</section>";
+  }
+  /* 그래프 — 하루(또는 달)마다 판매·정비를 겹쳐 쌓은 막대 */
+  function statGraph(k, range) {
+    var days = K.diffDays(range.end, range.start);
+    var byMonth = days !== null && days > 62;
+    var series = byMonth ? K.monthlySeries(null, null, { rows: k }) : K.dailySeries(null, null, { rows: k });
+    if (!series.length) return '<section class="card chart-card"><div class="empty"><b>이 기간에 매출이 없습니다</b>기간을 바꿔 보세요.</div></section>';
+    var max = 1;
+    series.forEach(function (s) { if (s.total > max) max = s.total; });
+    var step = byMonth ? 1 : Math.ceil(series.length / 12);
+    var bars = series.map(function (s, i) {
+      var saleH = max ? (s.sale / max) * 100 : 0, repH = max ? (s.repair / max) * 100 : 0;
+      var label = byMonth ? h(s.label) : String(+String(s.date).slice(8, 10));
+      var show = byMonth || (i % step === 0) || i === series.length - 1;
+      return '<div class="bar-col2" title="' + h(s.date + " " + K.comma(s.total) + "원") + '">' +
+        (s.total ? '<span class="bar-val2">' + h(K.man(s.total)) + "</span>" : "") +
+        '<div class="stack2"><i class="b-rep" style="height:' + repH.toFixed(1) + '%"></i><i class="b-sale" style="height:' + saleH.toFixed(1) + '%"></i></div>' +
+        '<span class="bar-lb">' + (show ? label : "") + "</span></div>";
+    }).join("");
+    var total = K.sumField(series, "sale") + K.sumField(series, "repair");
+    return '<section class="card chart-card">' +
+      '<div class="chart-top"><div><h2>' + (byMonth ? "월별" : "일별") + ' 판매 · 정비</h2>' +
+        '<p class="chart-sum">합계 ' + K.won(total) + " · 최대 " + h(K.man(max)) + '원</p></div>' +
+        '<div class="legend2"><span class="lg sale">판매</span><span class="lg repair">정비</span></div></div>' +
+      '<div class="bars2-wrap">' + bars + "</div></section>";
+  }
+  /* 상세 — 품목별 매출과 기록 목록 */
+  function statDetail(k, range) {
+    var items = K.topItems(null, null, { rows: k }, 8);
+    var itemRows = items.map(function (it) {
+      var pct = k.total ? Math.round((it.amount / k.total) * 100) : 0;
+      return '<div class="top-row"><span class="tr-label">' + h(it.label) + '</span>' +
+        '<span class="tr-bar"><i style="width:' + Math.max(2, pct) + '%"></i></span>' +
+        '<span class="tr-amt num">' + h(K.man(it.amount)) + '<small>' + it.count + "건</small></span></div>";
+    }).join("");
+    var recs = (k.sales || []).map(function (r) { return { kind: "sale", date: r.계약일, rec: r }; })
+      .concat
+      ((k.repairs || []).map(function (r) { return { kind: "repair", date: r.접수일, rec: r }; }))
+      .sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+    var limit = 30;
+    var list = recs.slice(0, limit).map(function (x) {
+      if (x.kind === "sale") {
+        return '<button class="row" type="button" data-act="openSale" data-key="' + h(x.rec.__key) + '">' +
+          '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(x.rec.고객명 || "고객 미기재") + '</span><span class="badge s5">판매</span></div>' +
+          '<div class="r-meta">' + h([x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ")) + "</div></div>" +
+          '<div class="r-right"><span class="r-amount num">' + K.won(x.rec.결제총액) + '</span><span class="r-date">' + h(K.shortDate(x.date)) + "</span></div></button>";
+      }
+      return '<button class="row" type="button" data-act="openRepair" data-key="' + h(x.rec.__key) + '">' +
+        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(x.rec.고객명 || "고객 미기재") + '</span><span class="badge s1">정비</span></div>' +
+        '<div class="r-meta">' + h([x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") + " " + (x.rec.접수내용 || "")) + "</div></div>" +
+        '<div class="r-right"><span class="r-amount num">' + K.won(x.rec.결제예정총액) + '</span><span class="r-date">' + h(K.shortDate(x.date)) + "</span></div></button>";
+    }).join("");
+    return '<section class="card detail-card">' +
+      '<div class="sec-head"><h2>품목별 매출</h2><span class="muted">' + h(range.label) + "</span></div>" +
+      (itemRows || '<div class="empty"><b>기록이 없습니다</b></div>') +
+      '<div class="breakdown"><span>판매 <b>' + K.won(k.saleTotal) + "</b> <small>" + K.comma(k.saleCount) + "건</small></span>" +
+        '<span>정비 <b>' + K.won(k.repTotal) + "</b> <small>" + K.comma(k.repCount) + "건</small></span></div>" +
+      '</section>' +
+      '<section class="card list-card"><div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted">' + K.comma(recs.length) + "건</span></h2></div></div>" +
+        '<div class="rows">' + (list || '<div class="empty"><b>기록이 없습니다</b></div>') + "</div>" +
+        (recs.length > limit ? '<div class="more-row"><span class="muted">최근 ' + limit + "건만 표시 · 기간을 좁히면 더 볼 수 있습니다</span></div>" : "") +
+      "</section>";
+  }
+  function bindRevenue() {
+    var c = el("statCancel");
+    if (c) c.addEventListener("change", function () { UI.stats.excludeCancel = !!c.checked; render(); });
+    ["statStart", "statEnd"].forEach(function (id) {
+      var n = el(id);
+      if (!n) return;
+      n.addEventListener("change", function () {
+        UI.stats.start = (el("statStart") || {}).value || "";
+        UI.stats.end = (el("statEnd") || {}).value || "";
+        UI.stats.preset = "custom";
+        render();
+      });
+    });
+  }
+
+  /* ============================================================
+     6-4. 고객 통합조회 — 판매·정비·동의서를 한 줄로
+     ============================================================ */
+  function custGroups() { return K.customerBook(salesAll(), repairs(), BASE.consent || []); }
+  function custBadges(g) {
+    var out = [];
+    if (g.saleN) out.push('<span class="badge s5">판매 ' + g.saleN + "</span>");
+    if (g.repairN) out.push('<span class="badge s1">정비 ' + g.repairN + "</span>");
+    if (g.consentN) out.push('<span class="badge s3">동의서 ' + g.consentN + "</span>");
+    if (g.unpaid) out.push('<span class="badge due">미수금 ' + K.man(g.unpaid) + "</span>");
+    return out.join("");
+  }
+  function viewCustomers() {
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
+        '<h1>고객 통합조회</h1><p>이름 · 전화번호 뒤 4자리 · 자전거 모델로 찾아 판매·정비·동의서를 한 번에 봅니다.</p></div>' +
+      '<section class="card cust-search">' +
+        '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="custQ" type="search" placeholder="고객명 · 번호 뒤 4자리 · 모델명" autocomplete="off" value="' + h(UI.cust.q) + '" /></div>' +
+        '<p class="hint" id="custHint"></p>' +
+        '<div class="rows cust-rows" id="custList"></div>' +
+      "</section>";
+  }
+  function refreshCustomerList() {
+    var box = el("custList");
+    if (!box) return;
+    var groups = custGroups();
+    var list = K.findCustomers(groups, UI.cust.q);
+    var limit = 40, shown = list.slice(0, limit);
+    var hint = el("custHint");
+    if (hint) hint.textContent = UI.cust.q ? "검색 결과 " + K.comma(list.length) + "명" : "전체 " + K.comma(groups.length) + "명 · 최근 거래순";
+    if (!groups.length) {
+      box.innerHTML = '<div class="empty"><b>고객 기록이 없습니다</b>' +
+        (sheetConn().url && sheetConn().token ? "판매·정비를 등록하면 여기에 모입니다." : "시트를 연결하면 실제 고객 이름·번호로 볼 수 있습니다.") + "</div>";
+      return;
+    }
+    box.innerHTML = shown.length ? shown.map(function (g) {
+      return '<button class="row cust-row" type="button" data-act="openCust" data-key="' + h(g.key) + '">' +
+        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(g.name || "이름 없음") + "</span>" + (g.phone ? '<span class="r-tel">' + h(g.phone) + "</span>" : "") + "</div>" +
+          '<div class="r-meta cust-badges">' + custBadges(g) + "</div>" +
+          '<div class="r-meta">' + h([g.brand, g.model].filter(Boolean).join(" ") || "자전거 기록 없음") + "</div></div>" +
+        '<div class="r-right"><span class="r-amount num">' + (g.total ? K.man(g.total) + "원" : "–") + '</span>' +
+          '<span class="r-date">' + h(g.lastDate ? K.shortDate(g.lastDate) + " " + K.weekday(g.lastDate) : "") + "</span></div></button>";
+    }).join("") + (list.length > limit ? '<div class="more-row"><span class="muted">' + K.comma(list.length - limit) + "명 더 있습니다 · 검색어를 좁혀 보세요</span></div>" : "")
+      : '<div class="empty"><b>조건에 맞는 고객이 없습니다</b>이름 · 번호 뒤 4자리 · 모델명으로 다시 찾아보세요.</div>';
+  }
+  function bindCustomers() {
+    var q = el("custQ");
+    if (!q) return;
+    var timer;
+    q.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { UI.cust.q = q.value; refreshCustomerList(); }, 110);
+    });
+    refreshCustomerList();
+  }
+  function openCustomerDetail(key) {
+    var g = custGroups().filter(function (x) { return x.key === key; })[0];
+    if (!g) return;
+    var tl = K.customerTimeline(g);
+    var rows = tl.map(function (x) {
+      var cls = x.kind === "sale" ? "s5" : x.kind === "repair" ? "s1" : "s3";
+      var name = x.kind === "sale" ? "판매" : x.kind === "repair" ? "정비" : "동의서";
+      return '<div class="tl-row"><span class="tl-date">' + h(K.shortDate(x.date) || "–") + '</span>' +
+        '<span class="tl-dot ' + x.kind + '"></span>' +
+        '<span class="tl-body"><span class="tl-top"><b>' + h(x.title) + '</b><span class="badge ' + cls + '">' + name + "</span></span>" +
+        (x.amount ? '<small>' + K.won(x.amount) + (x.rest ? " · 미수 " + K.won(x.rest) : "") + "</small>" : "") + "</span></div>";
+    }).join("");
+    var tel = String(g.phone || "").replace(/[^\d]/g, "");
+    openSheet(
+      '<h2 class="sheet-title">' + h(g.name || "이름 없음") + '</h2>' +
+      '<p class="sheet-sub">' + h(g.phone || "번호 없음") + (g.firstDate ? " · 첫 거래 " + h(K.shortDate(g.firstDate)) : "") + "</p>" +
+      '<div class="cust-kv">' +
+        '<div><span>판매</span><b>' + g.saleN + '건</b><small>' + h(K.man(g.saleTotal)) + "원</small></div>" +
+        '<div><span>정비</span><b>' + g.repairN + '건</b><small>' + h(K.man(g.repTotal)) + "원</small></div>" +
+        '<div><span>동의서</span><b>' + g.consentN + '건</b><small>&nbsp;</small></div>' +
+        '<div class="' + (g.unpaid ? "warn" : "") + '"><span>미수금</span><b>' + h(g.unpaid ? K.man(g.unpaid) : "0") + "</b><small>원</small></div>" +
+      "</div>" +
+      (g.brand || g.model ? '<p class="hint" style="margin:0 0 10px">최근 자전거 <b>' + h([g.brand, g.model].filter(Boolean).join(" ")) + "</b></p>" : "") +
+      '<p class="kicker" style="margin:12px 0 7px">이력 ' + tl.length + "건</p>" +
+      '<div class="timeline">' + (rows || '<div class="empty"><b>이력이 없습니다</b></div>') + "</div>" +
+      '<div class="sheet-actions" style="margin-top:12px">' +
+        '<button class="btn lime" type="button" data-act="custNewRepair" data-key="' + h(g.key) + '">새 정비접수</button>' +
+        '<button class="btn" type="button" data-act="custNewSale" data-key="' + h(g.key) + '">새 판매등록</button>' +
+        (tel ? '<a class="btn ghost" href="tel:' + h(tel) + '">전화</a>' : "") +
+        '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+      "</div>"
+    );
+  }
+  /* 고객을 폼에 채워 새 접수·판매로 — 고객명·전화·브랜드·모델까지 */
+  function prefillCustomer(kind, key) {
+    var g = custGroups().filter(function (x) { return x.key === key; })[0];
+    if (!g) return;
+    PREFILL.cust = g.name || "";
+    PREFILL.phone = g.phone || g.tel || "";
+    PREFILL.brand = g.brand || "";
+    PREFILL.model = g.model || "";
+    PREFILL.memo = "";
+    if (EDIT) EDIT = null;
+    closeSheet();
+    go(kind === "sale" ? "sale" : "repair");
+    toast((g.name || "고객") + "님 정보를 " + (kind === "sale" ? "판매등록" : "정비접수") + " 폼에 채웠습니다");
+  }
+
+  /* ============================================================
+     6-5. 출퇴근 — 시트 '출퇴근 관리' + 앱 원장
+     ============================================================ */
+  var ATT = { staff: [], rows: [], loaded: false, busy: false, err: "", me: "", month: K.monthKey(K.today()) };
+  function parseEvents(v) {
+    if (!v) return [];
+    if (typeof v === "object" && v.length !== undefined) return v;
+    try { var o = JSON.parse(String(v)); return o && o.length !== undefined ? o : []; } catch (e) { return []; }
+  }
+  function attKey(date, staff) { return String(date) + "|" + String(staff); }
+  /* 시트에서 받은 줄 + 이 기기에서 아직 못 보낸 줄을 합친다 */
+  function attAll() {
+    var map = {}, out = [];
+    (ATT.rows || []).forEach(function (r) {
+      var row = {};
+      for (var k in r) if (r.hasOwnProperty(k)) row[k] = r[k];
+      row.events = parseEvents(r.이벤트);
+      row.날짜 = String(row.날짜 || "").slice(0, 10);
+      map[attKey(row.날짜, row.직원)] = row;
+    });
+    Object.keys(S.att || {}).forEach(function (k) {
+      var cut = k.indexOf("|");
+      var row = { 날짜: k.slice(0, cut), 직원: k.slice(cut + 1), events: (S.att[k] || {}).events || [], 비고: (S.att[k] || {}).note || "", 출처: "로컬" };
+      map[k] = row;
+    });
+    Object.keys(map).forEach(function (k) { out.push(map[k]); });
+    out.sort(function (a, b) { return String(a.날짜).localeCompare(String(b.날짜)) || String(a.직원).localeCompare(String(b.직원)); });
+    return out;
+  }
+  function attTodayStaff() {
+    return ATT.me || SET.staff || (ATT.staff[0] || "고상일");
+  }
+  function attRowOf(date, staff) {
+    var hit = attAll().filter(function (r) { return r.날짜 === date && r.직원 === staff; })[0];
+    return hit || { 날짜: date, 직원: staff, events: [], 비고: "" };
+  }
+  function attNowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  function attStateClass(st) {
+    if (st === "근무중") return "on";
+    if (st === "외출중") return "out";
+    if (st === "퇴근") return "done";
+    return "idle";
+  }
+  function attStaffList() {
+    var list = (ATT.staff || []).slice();
+    var me = SET.staff || "고상일";
+    if (me && list.indexOf(me) < 0) list.unshift(me);
+    return list.length ? list : [me];
+  }
+  function viewAttendance() {
+    var staff = attTodayStaff();
+    var today = K.today();
+    var row = attRowOf(today, staff);
+    var m = K.attMinutes(row, attNowMin());
+    var st = m.state;
+    var acts = K.attNextActions(row);
+    var btn = function (label, cls) {
+      return '<button type="button" class="btn ' + cls + '" data-act="attPunch" data-v="' + label + '"' + (acts.indexOf(label) < 0 ? " disabled" : "") + ">" + label + "</button>";
+    };
+    var staffChips = attStaffList().length > 1 ? '<div class="chip-row" style="margin-bottom:10px">' + attStaffList().map(function (nm) {
+      return '<button type="button" class="chip' + (nm === staff ? " on" : "") + '" data-act="attStaff" data-v="' + h(nm) + '">' + h(nm) + "</button>";
+    }).join("") + "</div>" : "";
+    var connected = !!(sheetConn().url && sheetConn().token);
+    var times = [
+      ["출근", m.inAt], ["외출", null], ["복귀", null], ["퇴근", m.outAt]
+    ];
+    var ev = K.attEvents(row);
+    times[1][1] = (ev.filter(function (e) { return e.label === "외출"; }).pop() || {}).at;
+    times[2][1] = (ev.filter(function (e) { return e.label === "복귀"; }).pop() || {}).at;
+    var timeHtml = times.map(function (t) {
+      var v = t[1] === null || t[1] === undefined ? "–" : K.pad2(Math.floor(t[1] / 60)) + ":" + K.pad2(t[1] % 60);
+      return '<div class="att-t"><span>' + t[0] + '</span><b class="num">' + h(v) + "</b></div>";
+    }).join("");
+
+    return '<div class="view-head">' +
+        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
+        '<h1>출퇴근 관리</h1><p>버튼 한 번으로 출근·외출·복귀·퇴근을 남기고, 월 근무시간을 확인합니다.</p></div>' +
+      staffChips +
+      '<section class="card att-card">' +
+        '<div class="att-top"><div class="att-who"><span class="kicker">' + h(K.dateText(today)) + '</span><strong>' + h(staff) + "</strong></div>" +
+          '<span class="att-badge ' + attStateClass(st) + '">' + h(st) + "</span></div>" +
+        '<div class="att-times">' + timeHtml + "</div>" +
+        '<div class="att-net"><span>오늘 근무</span><b class="num">' + h(K.hmText(m.gross)) + "</b>" +
+          (m.outing ? '<small>외출 ' + h(K.hmText(m.outing)) + " · " + m.count + "회 · 실근무 " + h(K.hmText(m.net)) + "</small>" : "") + "</div>" +
+        '<div class="att-actions">' + btn("출근", "lime") + btn("외출", "") + btn("복귀", "") + btn("퇴근", "ghost") + "</div>" +
+        (connected ? "" : '<p class="hint" style="margin-top:9px">시트를 연결하면 출퇴근이 구글 시트에 쌓이고 기기를 바꿔도 그대로 보입니다. 지금 찍은 기록은 이 기기에만 남습니다.</p>') +
+      "</section>" +
+      attMonth() +
+      attRecent();
+  }
+  function attMonth() {
+    var g = K.calendarGrid(ATT.month);
+    var staff = attTodayStaff();
+    var rows = attAll().filter(function (r) { return r.직원 === staff; });
+    var sum = K.attSummary(rows, g.key, attNowMin());
+    var today = K.today();
+    var cells = g.cells.map(function (c) {
+      var m = sum.byDay[c.date];
+      var cls = "";
+      var label = "";
+      if (m) {
+        cls = m.state === "근무중" ? "on" : m.state === "외출중" ? "out" : "done";
+        label = m.gross ? K.hmText(m.gross).replace("시간", "h").replace("분", "m").replace(/\s/g, "") : "";
+      }
+      return '<button type="button" class="att-cell' + (c.inMonth ? "" : " out") + (c.date === today ? " today" : "") + (m ? " has " + cls : "") + '"' +
+        ' data-act="attDay" data-date="' + h(c.date) + '"><span>' + c.day + "</span>" + (label ? "<i>" + h(label) + "</i>" : "") + "</button>";
+    }).join("");
+    var heads = ["일", "월", "화", "수", "목", "금", "토"].map(function (w) { return "<span>" + w + "</span>"; }).join("");
+    return '<section class="card cal-card att-month">' +
+      '<div class="cal-top"><button type="button" class="cal-nav" data-act="attMonth" data-d="-1">‹</button>' +
+        '<div class="cal-title"><b>' + h(g.label) + "</b><small>" + h(staff) + " 근무</small></div>" +
+        '<button type="button" class="cal-nav" data-act="attMonth" data-d="1">›</button></div>' +
+      '<div class="att-summary">' +
+        '<div><span>근무일</span><b>' + sum.days + '일</b></div>' +
+        '<div><span>총 근무</span><b>' + h(K.hmText(sum.gross)) + "</b></div>" +
+        '<div><span>하루 평균</span><b>' + h(K.hmText(sum.avg)) + "</b></div>" +
+        '<div><span>외출</span><b>' + sum.count + "회</b></div>" +
+      "</div>" +
+      '<div class="cal-head">' + heads + "</div>" +
+      '<div class="cal-grid att-grid">' + cells + "</div>" +
+      "</section>";
+  }
+  function attRecent() {
+    var staff = attTodayStaff();
+    var rows = attAll().filter(function (r) { return r.직원 === staff; }).slice(-10).reverse();
+    var html = rows.map(function (r) {
+      var m = K.attMinutes(r, r.날짜 === K.today() ? attNowMin() : null);
+      return '<button class="row" type="button" data-act="attDay" data-date="' + h(r.날짜) + '">' +
+        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(K.shortDate(r.날짜)) + " " + h(K.weekday(r.날짜)) + "</span>" +
+          '<span class="badge ' + (m.state === "근무중" ? "s5" : m.state === "외출중" ? "s2" : "grey") + '">' + h(m.state) + "</span></div>" +
+        '<div class="r-meta">' + h(K.attEvents(r).map(function (e) { return e.label + " " + e.time.slice(0, 5); }).join(" · ") || "기록 없음") + "</div></div>" +
+        '<div class="r-right"><span class="r-amount num">' + h(K.hmText(m.gross)) + "</span></div></button>";
+    }).join("");
+    return '<section class="card list-card"><div class="list-head"><div class="sec-head" style="margin:0"><h2>최근 출퇴근 <span class="muted">' + h(staff) + "</span></h2>" +
+      '<button type="button" class="btn sm ghost" data-act="attRefresh">↻ 새로고침</button></div></div>' +
+      '<div class="rows">' + (html || '<div class="empty"><b>출퇴근 기록이 없습니다</b>' + (sheetConn().url && sheetConn().token ? "위의 출근 버튼을 눌러 시작하세요." : "시트를 연결하면 지난 기록도 함께 보입니다.") + "</div>") + "</div></section>";
+  }
+  function bindAttendance() {
+    if (!ATT.me) ATT.me = SET.staff || "";
+    ensureAttendance();
+  }
+  /* 하루 기록 고치기 — 이벤트 추가·삭제 */
+  function openAttendanceDay(date) {
+    var staff = attTodayStaff();
+    var row = attRowOf(date, staff);
+    var ev = K.attEvents(row);
+    var m = K.attMinutes(row, date === K.today() ? attNowMin() : null);
+    var list = ev.map(function (e, i) {
+      return '<div class="ev-row"><span class="ev-t num">' + h(e.time.slice(0, 5)) + '</span><span class="ev-l">' + h(e.label) + "</span>" +
+        '<button type="button" class="ev-del" data-act="attDel" data-date="' + h(date) + '" data-i="' + i + '" aria-label="지우기">×</button></div>';
+    }).join("");
+    openSheet(
+      '<h2 class="sheet-title">' + h(K.dateText(date)) + " · " + h(staff) + '</h2>' +
+      '<p class="sheet-sub">기록을 고치면 같은 날 줄이 시트에서 새로 쓰입니다. 근무 ' + h(K.hmText(m.gross)) +
+        (m.outing ? " · 외출 " + h(K.hmText(m.outing)) + " · 실근무 " + h(K.hmText(m.net)) : "") + "</p>" +
+      '<div class="ev-list">' + (list || '<div class="empty"><b>기록이 없습니다</b></div>') + "</div>" +
+      '<div class="ev-add">' +
+        '<select class="inp sm" id="attLabel">' + K.ATT_LABELS.map(function (l) { return '<option value="' + l + '">' + l + "</option>"; }).join("") + "</select>" +
+        '<input class="inp sm" id="attTime" type="time" value="' + h(K.pad2(new Date().getHours()) + ":" + K.pad2(new Date().getMinutes())) + '" />' +
+        '<button class="btn sm lime" type="button" data-act="attAdd" data-date="' + h(date) + '">추가</button>' +
+      "</div>" +
+      '<div class="sheet-actions" style="margin-top:12px"><button class="btn ghost" type="button" data-close="1">닫기</button></div>'
+    );
+  }
+  /* 출퇴근 찍기 — 이 기기에 먼저 저장하고 시트로 보낸다 */
+  function attPunch(label) {
+    var staff = attTodayStaff();
+    var date = K.today();
+    var d = new Date();
+    var time = K.pad2(d.getHours()) + ":" + K.pad2(d.getMinutes()) + ":" + K.pad2(d.getSeconds());
+    var row = attRowOf(date, staff);
+    var ev = K.attEvents(row).map(function (e) { return [e.label, e.time]; });
+    ev.push([label, time]);
+    var key = attKey(date, staff);
+    S.att[key] = { events: ev, note: (S.att[key] || {}).note || "" };
+    if (!S.attPending) S.attPending = {};
+    S.attPending[key] = (Number(S.attPending[key]) || 0) + 1;
+    saveData();
+    render();
+    attPush(label + " " + time.slice(0, 5) + " · " + staff);
+  }
+  function attSetEvents(date, staff, ev, msg) {
+    var key = attKey(date, staff);
+    S.att[key] = { events: ev, note: (S.att[key] || {}).note || "" };
+    if (!S.attPending) S.attPending = {};
+    S.attPending[key] = (Number(S.attPending[key]) || 0) + 1;
+    saveData();
+    render();
+    if (el("sheet") && !el("sheet").hidden) openAttendanceDay(date);
+    attPush(msg);
+  }
+  function attPush(msg) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) { updateSync(); toast(msg + " · 이 기기에 저장"); return; }
+    autoPushPending(msg);
+  }
+  function attBody(key, token) {
+    var cut = String(key).indexOf("|");
+    var date = String(key).slice(0, cut), staff = String(key).slice(cut + 1);
+    var l = S.att[key] || {};
+    return { action: "attendance", date: date, staff: staff, events: l.events || [], note: l.note || "", token: token || "" };
+  }
+  /* 시트에 올라간 출퇴근을 화면 값으로 바꾼다 (더 새로운 로컬 기록이 있으면 그대로 둔다) */
+  function attApplyServer(key, j, dropLocal) {
+    if (!j || !j.events) return;
+    var k = String(key);
+    var cut = k.indexOf("|");
+    var date = k.slice(0, cut), staff = k.slice(cut + 1);
+    if (dropLocal !== false) {
+      var rows = (ATT.rows || []).filter(function (r) {
+        return !(String(r.날짜 || "").slice(0, 10) === date && r.직원 === staff);
+      });
+      rows.push({ 날짜: date, 직원: staff, events: j.events, 근무분: j.minutes || 0, 비고: "", 출처: "앱" });
+      ATT.rows = rows;
+      ATT.loaded = true;
+      if (S.att) delete S.att[k];
+      saveData();
+      saveSheetCache();
+    }
+  }
+  /* 출퇴근 받기 — 시트 탭 하나만 */
+  function pullAttendance(conn, fresh) {
+    var api = withToken(conn.url, conn.token);
+    var url = api + (api.indexOf("?") >= 0 ? "&" : "?") + "action=tab&compact=1&tab=attendance" + (fresh ? "&fresh=1" : "");
+    return fetchJson(url).then(function (r) {
+      applyAttendance(r.data && r.data.data);
+      saveSheetCache();
+      return r;
+    });
+  }
+  function applyAttendance(att) {
+    if (!att) return false;
+    var rows = att.rows || [];
+    var out = rows.map(function (r) {
+      var o = {};
+      for (var k in r) if (r.hasOwnProperty(k)) o[k] = r[k];
+      o.날짜 = String(o.날짜 || "").slice(0, 10);
+      return o;
+    });
+    ATT.rows = out;
+    if (att.staff && att.staff.length) ATT.staff = att.staff.slice();
+    ATT.loaded = true;
+    return true;
+  }
+  function ensureAttendance() {
+    if (ATT.loaded || ATT.busy) return;
+    var conn = sheetConn();
+    if (!conn.url || !conn.token || navigator.onLine === false) { ATT.loaded = true; return; }
+    ATT.busy = true;
+    pullAttendance(conn, false).then(function () {
+      ATT.busy = false;
+      if (UI.tab === "attendance" || UI.tab === "home") render();
+    }).catch(function (err) {
+      ATT.busy = false;
+      ATT.loaded = true;
+      toast("출퇴근 기록을 불러오지 못했습니다 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+    });
+  }
 
   /* ---------------------------------------------------------- 6-2. 정비동의서 (QR 제출) */
   function prepConsent(list) {
@@ -1108,6 +1739,104 @@
     );
   }
 
+  /* ---------------------------------------------------------- 7-0. 기존 고객 불러오기 · 빠른 확인 */
+  function customerQuickCard(kind) {
+    var label = kind === "sale" ? "판매 등록" : "정비 접수";
+    return '<section class="card cust-quick" id="custQuick">' +
+      '<div class="cq-head">' +
+        '<div class="cq-txt"><strong>🔎 기존 고객 검색</strong>' +
+          '<small>이름 · 번호 뒤 4자리로 지난 기록을 찾아 고객명·전화번호·브랜드·모델명을 ' + h(label) + ' 폼에 그대로 채웁니다</small></div>' +
+        '<div class="cq-actions"><button class="btn sm lime" type="button" data-act="openCustPicker" data-kind="' + kind + '">검색</button></div>' +
+      '</div>' +
+    '</section>';
+  }
+  /* 저장 전 한 줄 확인 — 고객 · 상태 · 모델 · 금액/잔액 */
+  function quickCheckStrip(kind) {
+    return '<div class="quick-check" id="quickCheck" data-kind="' + kind + '"></div>';
+  }
+  function paintQuickCheck(form) {
+    var box = el("quickCheck");
+    if (!box || !form) return;
+    var kind = box.getAttribute("data-kind") || (form.id === "formSale" ? "sale" : "repair");
+    var isSale = kind === "sale";
+    var name = (el(isSale ? "s_cust" : "f_cust") || {}).value || "";
+    var brand = (el(isSale ? "s_brand" : "f_brand") || {}).value || "";
+    var model = (el(isSale ? "s_model" : "f_model") || {}).value || "";
+    var status = (el(isSale ? "s_status" : "f_status") || {}).value || "";
+    var t = isSale
+      ? K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") })
+      : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+    var rest = isSale ? (t.change ? -t.change : t.rest) : (t.change ? -t.change : t.rest);
+    var money = t.total ? K.won(t.total) : "금액 없음";
+    var restTxt = t.change ? "거스름돈 " + K.won(t.change) : (rest ? (isSale ? "잔금 " : "잔액 ") + K.won(rest) : "완납");
+    box.innerHTML =
+      '<span class="qc-i"><em>고객</em><b>' + h(name.trim() || "미기재") + "</b></span>" +
+      '<span class="qc-i"><em>상태</em><b>' + h(status || "–") + "</b></span>" +
+      '<span class="qc-i"><em>자전거</em><b>' + h([brand, model].filter(Boolean).join(" ") || "–") + "</b></span>" +
+      '<span class="qc-i money"><em>' + (isSale ? "결제총액" : "결제예정") + '</em><b class="lime">' + h(money) + "</b></span>" +
+      '<span class="qc-i rest' + (t.change || rest ? " warn" : "") + '"><em>' + (t.change ? "거스름돈" : (isSale ? "잔금" : "잔액")) + '</em><b>' + h(t.change ? K.won(t.change) : (rest ? K.won(rest) : "0원")) + "</b></span>";
+  }
+  /* 고객 검색 시트 — 폼 위 [검색] 에서 열린다 */
+  function openCustPicker(kind) {
+    openSheet(
+      '<h2 class="sheet-title">🔎 기존 고객 검색</h2>' +
+      '<p class="sheet-sub">고객명 · 번호 뒤 4자리 · 모델명으로 찾아 고르면 ' + (kind === "sale" ? "판매등록" : "정비접수") + ' 폼에 그대로 채워집니다.</p>' +
+      '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+        '<input id="custPickQ" type="search" placeholder="고객명 · 번호 뒤 4자리 · 모델" autocomplete="off" /></div>' +
+      '<p class="hint" id="custPickHint" style="margin:7px 0 8px"></p>' +
+      '<div id="custPickList" class="picker-list"></div>',
+      function () {
+        var q = el("custPickQ");
+        if (q) {
+          var timer;
+          q.addEventListener("input", function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () { renderCustPicker(kind); }, 110);
+          });
+        }
+        renderCustPicker(kind);
+      }
+    );
+  }
+  function renderCustPicker(kind) {
+    var box = el("custPickList");
+    if (!box) return;
+    var q = el("custPickQ") ? el("custPickQ").value : "";
+    var all = custGroups();
+    var list = K.findCustomers(all, q).slice(0, 40);
+    var hint = el("custPickHint");
+    if (hint) hint.textContent = q ? "검색 결과 " + K.comma(K.findCustomers(all, q).length) + "명" : "전체 " + K.comma(all.length) + "명 · 최근 거래순";
+    if (!all.length) {
+      box.innerHTML = '<div class="empty"><b>고객 기록이 없습니다</b>시트를 연결하면 실제 고객 기록에서 찾을 수 있습니다.</div>';
+      return;
+    }
+    box.innerHTML = list.length ? list.map(function (g) {
+      return '<button class="pkr-row" type="button" data-act="pickCust" data-kind="' + h(kind) + '" data-key="' + h(g.key) + '">' +
+        '<span class="pkr-main"><strong>' + h(g.name || "이름 없음") + '</strong>' +
+          '<small>' + h([g.phone, g.brand, g.model].filter(Boolean).join(" · ") || "기록 없음") + "</small>" +
+          '<small class="pkr-badges">' + custBadges(g) + "</small></span>" +
+        '<span class="pkr-date">' + h(g.lastDate ? K.shortDate(g.lastDate) : "") + "</span></button>";
+    }).join("") : '<div class="empty"><b>조건에 맞는 고객이 없습니다</b>다른 이름·번호로 찾아보세요.</div>';
+  }
+  /* 고른 고객을 지금 열려 있는 폼에 채운다 (최근 기록의 브랜드·모델까지) */
+  function applyCustomerToForm(kind, key) {
+    var g = custGroups().filter(function (x) { return x.key === key; })[0];
+    if (!g) return;
+    var isSale = kind === "sale";
+    var c = el(isSale ? "s_cust" : "f_cust"), p = el(isSale ? "s_phone" : "f_phone");
+    var b = el(isSale ? "s_brand" : "f_brand"), m = el(isSale ? "s_model" : "f_model");
+    if (!c) return;
+    if (g.name) c.value = g.name;
+    if (g.tel) p.value = K.phone(g.tel);
+    if (g.brand && !b.value) b.value = g.brand;
+    if (g.model && !m.value) m.value = g.model;
+    if (isSale && m.value) paintSaleStock(m.value.trim());
+    closeSheet();
+    recalc(el(isSale ? "formSale" : "formRepair"));
+    paintQuickCheck(el(isSale ? "formSale" : "formRepair"));
+    toast((g.name || "고객") + "님 최근 기록으로 폼을 채웠습니다");
+  }
+
   /* ---------------------------------------------------------- 7. 화면: 정비 */
   function field(cfg) {
     var cls = "field" + (cfg.wide ? " wide" : "");
@@ -1279,6 +2008,7 @@
     return '<div class="view-head"><h1>' + (editing ? "정비 수정" : "정비 접수") + '</h1><p>' +
         (editing ? "등록된 정비 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "고객명·접수내용만 적으면 금액과 잔액은 자동으로 계산됩니다.") + '</p></div>' +
       (editing ? "" : consentQuickCard("repair")) +
+      (editing ? "" : customerQuickCard("repair")) +
       '<a class="page-jump" href="#/repair-list" data-nav="repair-list">' +
         '<span>정비 내역 보기 <b class="num" data-cnt="repair">' + K.comma(repairs().length) + "</b></span>" +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -1326,6 +2056,7 @@
           '<button class="btn lime" type="submit">접수 저장</button>' +
           '<button class="btn ghost" type="button" data-act="resetRepair">비우기</button>' +
         "</div>" +
+        quickCheckStrip("repair") +
       "</form>";
   }
 
@@ -1336,6 +2067,7 @@
         "<h1>정비 내역</h1><p>전체 정비 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="repairCount"></span></h2></div>' +
+          rangePills("repair", pendRepairCount()) + +
           '<div class="tools">' +
             '<div class="row1">' +
               '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
@@ -1375,6 +2107,7 @@
     var list = K.search(repairs(), UI.repair.q, ["고객명", "전화번호", "모델명", "수입사", "접수내용", "정비부품", "견적", "비고"]);
     if (UI.repair.status) list = list.filter(function (r) { return repStatus(r) === UI.repair.status; });
     if (UI.repair.brand) list = list.filter(function (r) { return r.수입사 === UI.repair.brand; });
+    list = filterRange(list, "접수일", UI.repair.range, function (r) { return repStatus(r) !== "출고완료"; });
     list = K.sortList(list, UI.repair.sort, { date: "접수일", money: "결제예정총액", name: "고객명" });
     var limit = UI.repair.page * 30;
     var shown = list.slice(0, limit);
@@ -1483,12 +2216,15 @@
       }
     }
 
-    /* 동의서에서 넘어온 고객 정보 채우기 (정비 수정 모드가 아닐 때만) */
-    if (!(EDIT && EDIT.kind === "repair") && (PREFILL.cust || PREFILL.phone || PREFILL.memo)) {
+    /* 동의서·고객에서 넘어온 정보 채우기 (정비 수정 모드가 아닐 때만) */
+    if (!(EDIT && EDIT.kind === "repair") && (PREFILL.cust || PREFILL.phone || PREFILL.memo || PREFILL.brand || PREFILL.model)) {
       if (PREFILL.cust) cust.value = PREFILL.cust;
       if (PREFILL.phone) phone.value = K.phone(PREFILL.phone);
       if (PREFILL.memo) el("f_memo").value = PREFILL.memo;
-      PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = "";
+      if (PREFILL.brand) brand.value = PREFILL.brand;
+      if (PREFILL.model) model.value = PREFILL.model;
+      PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = ""; PREFILL.brand = ""; PREFILL.model = "";
+      recalc(form);
     }
 
     form.addEventListener("submit", function (e) {
@@ -1617,6 +2353,7 @@
     return '<div class="view-head"><h1>' + (editingSale ? "판매 수정" : "판매 등록") + '</h1><p>' +
         (editingSale ? "등록된 판매 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "모델명을 고르면 판매가와 보유 재고가 자동으로 채워집니다.") + '</p></div>' +
       (editingSale ? "" : consentQuickCard("sale")) +
+      (editingSale ? "" : customerQuickCard("sale")) +
       '<a class="page-jump" href="#/sale-list" data-nav="sale-list">' +
         '<span>판매 내역 보기 <b class="num" data-cnt="sale">' + K.comma(salesAll().length) + "</b></span>" +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
@@ -1669,6 +2406,7 @@
           '<button class="btn lime" type="submit">판매 저장</button>' +
           '<button class="btn ghost" type="reset">비우기</button>' +
         "</div>" +
+        quickCheckStrip("sale") +
       "</form>";
   }
 
@@ -1679,6 +2417,7 @@
         "<h1>판매 내역</h1><p>전체 판매 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>" +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="saleCount"></span></h2></div>' +
+          rangePills("sale", pendSaleCount()) + +
           '<div class="tools"><div class="row1">' +
             '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
               '<input id="saleQ" type="search" placeholder="고객 · 모델 · 카드사 검색" autocomplete="off" /></div>' +
@@ -1713,6 +2452,7 @@
     var list = K.search(salesAll(), UI.sale.q, ["고객명", "전화번호", "모델명", "수입사", "내용", "진행메모", "비고"]);
     if (UI.sale.status) list = list.filter(function (r) { return saleStatus(r) === UI.sale.status; });
     if (UI.sale.brand) list = list.filter(function (r) { return r.수입사 === UI.sale.brand; });
+    list = filterRange(list, "계약일", UI.sale.range, function (r) { return saleStatus(r) !== "출고완료"; });
     list = K.sortList(list, UI.sale.sort, { date: "계약일", money: "결제총액", name: "고객명" });
     var limit = UI.sale.page * 30, shown = list.slice(0, limit), box = el("saleList");
     if (!box) return;
@@ -1723,6 +2463,49 @@
       : '<div class="empty"><b>조건에 맞는 판매가 없습니다</b>검색어를 지우거나 새로 등록해 보세요.</div>';
     var cnt = el("saleCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "건";
+  }
+
+  /* 주소 해시의 쿼리 — #/sale?brand=스마트&model=테트라&size=M&color=검정&price=350000
+     (판매 상담 앱의 '바로 판매등록' 버튼이 넘겨 주는 값) */
+  function hashParams() {
+    var raw = String(location.hash || "");
+    var i = raw.indexOf("?");
+    if (i < 0) return {};
+    var out = {};
+    raw.slice(i + 1).split("&").forEach(function (kv) {
+      if (!kv) return;
+      var p = kv.split("=");
+      var k = decodeURIComponent(p[0] || "");
+      var v = decodeURIComponent((p[1] || "").replace(/\+/g, " "));
+      if (k) out[k] = v;
+    });
+    return out;
+  }
+  /* 상담 앱에서 넘어온 브랜드·모델·사이즈·색상·가격을 판매 폼에 채운다 */
+  function applySaleLink(q, form) {
+    var brand = el("s_brand"), model = el("s_model"), size = el("s_size"), memo = el("s_memo");
+    if (!model || !q) return false;
+    var got = false;
+    if (q.brand && brand && !brand.value) { brand.value = q.brand; got = true; }
+    if (q.model) { model.value = q.model; got = true; }
+    if (q.size && size && !size.value) size.value = q.size;
+    if (q.color && memo) memo.value = [memo.value, "색상 " + q.color].filter(Boolean).join(" · ");
+    var price = K.num(q.price);
+    if (price) { setMoney("s_price", price); got = true; }
+    else if (q.model) {
+      var st = invStockOf(q.model);
+      if (st && st.row) {
+        if (!brand.value) brand.value = st.row.제조사 || "";
+        if (!numOf("s_price") && K.num(st.row.권장소비자가격)) setMoney("s_price", st.row.권장소비자가격);
+      }
+    }
+    paintSaleStock((q.model || "").trim());
+    recalc(form);
+    paintQuickCheck(form);
+    /* 주소의 쿼리는 한 번만 쓰이게 지운다 (새로고침·뒤로가기에서 또 채우지 않도록) */
+    try { history.replaceState(null, "", "#/sale"); } catch (e) { }
+    if (got) toast("판매 상담에서 넘어온 정보를 채웠습니다" + (q.model ? " · " + q.model : ""));
+    return got;
   }
 
   function bindSaleForm() {
@@ -1799,11 +2582,12 @@
       }
     }
     /* 동의서에서 넘어온 고객 정보 채우기 (판매 수정 모드가 아닐 때만) */
-    if (!(EDIT && EDIT.kind === "sale") && (PREFILL.cust || PREFILL.phone || PREFILL.memo)) {
+    if (!(EDIT && EDIT.kind === "sale") && (PREFILL.cust || PREFILL.phone || PREFILL.memo || PREFILL.brand)) {
       if (PREFILL.cust) cust.value = PREFILL.cust;
       if (PREFILL.phone) phone.value = K.phone(PREFILL.phone);
       if (PREFILL.memo) el("s_memo").value = PREFILL.memo;
-      PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = "";
+      if (PREFILL.brand) brand.value = PREFILL.brand;
+      PREFILL.cust = ""; PREFILL.phone = ""; PREFILL.memo = ""; PREFILL.brand = "";
     }
     if (PREFILL.model) {
       var pm = PREFILL.model;
@@ -1817,6 +2601,12 @@
       }
       paintSaleStock(pm);
     }
+    /* 판매 상담 앱 → '바로 판매등록' 링크(#/sale?brand=…&model=…)로 들어왔을 때 */
+    if (!(EDIT && EDIT.kind === "sale")) {
+      var hq = hashParams();
+      if (hq && (hq.model || hq.brand || hq.price)) applySaleLink(hq, form);
+    }
+    paintQuickCheck(form);
   }
 
   function bindSaleList() {
@@ -2299,7 +3089,7 @@
   }
 
   /* ---------------------------------------------------------- 11. 상세 시트 */
-  var PREFILL = { model: "", cust: "", phone: "", memo: "" };
+  var PREFILL = { model: "", cust: "", phone: "", memo: "", brand: "" };
 
   function openSheet(html, onBind) {
     var sheet = el("sheet");
@@ -2605,6 +3395,7 @@
     S.sales.forEach(function (r) { if (!r.synced) n++; });
     S.tasks.forEach(function (r) { if (!r.synced) n++; });
     if (S.stockPending) Object.keys(S.stockPending).forEach(function (k) { n++; });
+    if (S.attPending) Object.keys(S.attPending).forEach(function (k) { n++; });
     if (S.edits) n += S.edits.length; /* 시트 행 수정 대기 */
     return n;
   }
@@ -2653,7 +3444,8 @@
       localStorage.setItem(SHEETKEY, JSON.stringify({
         at: Date.now(), fullAt: fullSyncAt,
         repair: BASE.repair, sales: BASE.sales, inventory: BASE.inventory, tasks: BASE.tasks,
-        consent: BASE.consent, consentFull: consentFull
+        consent: BASE.consent, consentFull: consentFull,
+        att: ATT.rows, attStaff: ATT.staff
       }));
     } catch (e) { /* 용량 부족 등으로 못 써도 앱은 그대로 동작 */ }
   }
@@ -2670,6 +3462,7 @@
       BASE.tasks = keyed(o.tasks, "b");
       BASE.consent = prepConsent(keyed(o.consent || [], "c"));
       consentFull = !!o.consentFull;
+      if (o.att) { ATT.rows = o.att; ATT.staff = o.attStaff || []; }
       fullSyncAt = Number(o.fullAt) || 0;
       return true;
     } catch (e) { return false; }
@@ -2804,6 +3597,7 @@
       BASE.consent = prepConsent(c || []);
       consentFull = true;
     }
+    if (j.attendance) applyAttendance(j.attendance);
     applyPendingEdits();
   }
   /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다 */
@@ -2832,6 +3626,7 @@
         }
       }
     }
+    if (j.attendance) { applyAttendance(j.attendance); any = true; }
     applyPendingEdits();
     return any;
   }
@@ -2878,8 +3673,7 @@
     return n;
   }
 
-  /* 재고 행 하나의 현재 위치별 수량을 통째로 보낸다 (ymbike_ops_sync.gs 의 action:"stock" 형식) */
-  function stockBody(row, key, token) {
+  /* 재고 행 하나의 현재 위치별 수량을 통째로 보낸다 (ymbike_ops_sync.gs 의 action:"stock" 형식) */  function stockBody(row, key, token) {
     var s = K.stockOf(row, S.stock[key]);
     var locs = {};
     LOCS.forEach(function (l) { locs[l] = s[l]; });
@@ -2907,6 +3701,11 @@
         pend.push({ stock: true, key: key, rev: S.stockPending[key], row: row });
       });
     }
+    if (S.attPending) {
+      Object.keys(S.attPending).forEach(function (key) {
+        pend.push({ att: true, key: key, rev: S.attPending[key] });
+      });
+    }
     var postUrl = withToken(conn.url, conn.token); /* 주소에도, 본문에도 토큰을 넣어 둔다 */
     var i = 0, ok = 0, failed = 0;
     function step() {
@@ -2917,6 +3716,8 @@
         body = K.updatePayload(p.op.type, p.op.row, p.op.data, p.op.expect, conn.token || "");
       } else if (p.stock) {
         body = stockBody(p.row, p.key, conn.token);
+      } else if (p.att) {
+        body = attBody(p.key, conn.token);
       } else {
         body = { action: "add", type: p.type, record: p.record, token: conn.token || "" };
       }
@@ -2941,6 +3742,9 @@
           if (p.stock) {
             /* 보내는 사이에 또 조정됐으면(rev 가 바뀌면) 대기 상태를 남겨 두고 다음 차례에 다시 보낸다 */
             if (S.stockPending && S.stockPending[p.key] === p.rev) delete S.stockPending[p.key];
+          } else if (p.att) {
+            if (S.attPending && S.attPending[p.key] === p.rev) delete S.attPending[p.key];
+            attApplyServer(p.key, j, !(S.attPending && S.attPending[p.key] !== undefined));
           } else {
             p.record.synced = true;
             if (j && j.row) p.record._row = j.row; /* 방금 만든 시트 행 번호 — 이어서 수정해도 같은 행을 고친다 */
@@ -3107,7 +3911,10 @@
     stock: viewStock,
     hub: viewHub,
     task: viewTask,
-    consent: viewConsent
+    consent: viewConsent,
+    revenue: viewRevenue,
+    customers: viewCustomers,
+    attendance: viewAttendance
   };
   var BINDS = {
     repair: bindRepairForm,
@@ -3116,7 +3923,10 @@
     "sale-list": bindSaleList,
     stock: bindStock,
     task: bindTask,
-    consent: bindConsent
+    consent: bindConsent,
+    revenue: bindRevenue,
+    customers: bindCustomers,
+    attendance: bindAttendance
   };
 
   function render() {
@@ -3159,6 +3969,75 @@
     var key = btn.getAttribute("data-key");
 
     if (act === "chart") { UI.chart = btn.getAttribute("data-v"); render(); return; }
+    /* 매출현황 */
+    if (act === "statRange") {
+      UI.stats.preset = btn.getAttribute("data-v");
+      UI.stats.day = "";
+      if (UI.stats.preset !== "custom") { UI.stats.start = ""; UI.stats.end = ""; }
+      render();
+      return;
+    }
+    if (act === "statView") { UI.stats.view = btn.getAttribute("data-v"); render(); return; }
+    if (act === "statMonth") {
+      UI.stats.month = K.monthAdd(UI.stats.month, +btn.getAttribute("data-d"));
+      UI.stats.day = "";
+      render();
+      return;
+    }
+    if (act === "statDay") { UI.stats.day = btn.getAttribute("data-date"); render(); return; }
+    if (act === "statDayClose") { UI.stats.day = ""; render(); return; }
+    /* 고객 통합조회 */
+    if (act === "openCust") { openCustomerDetail(key); return; }
+    if (act === "custNewRepair") { prefillCustomer("repair", key); return; }
+    if (act === "custNewSale") { prefillCustomer("sale", key); return; }
+    if (act === "openCustPicker") { openCustPicker(btn.getAttribute("data-kind") || "repair"); return; }
+    if (act === "pickCust") { applyCustomerToForm(btn.getAttribute("data-kind") || "repair", key); return; }
+    /* 출퇴근 */
+    if (act === "attPunch") { attPunch(btn.getAttribute("data-v")); return; }
+    if (act === "attStaff") { ATT.me = btn.getAttribute("data-v"); render(); return; }
+    if (act === "attMonth") { ATT.month = K.monthAdd(ATT.month, +btn.getAttribute("data-d")); render(); return; }
+    if (act === "attDay") { openAttendanceDay(btn.getAttribute("data-date")); return; }
+    if (act === "attRefresh") {
+      ATT.loaded = false;
+      ATT.busy = false;
+      ensureAttendance();
+      render();
+      toast("출퇴근 기록을 다시 불러옵니다");
+      return;
+    }
+    if (act === "attAdd") {
+      var adate = btn.getAttribute("data-date");
+      var lab = (el("attLabel") || {}).value || "출근";
+      var tv = (el("attTime") || {}).value || "";
+      if (!tv) { toast("시각을 먼저 고르세요", true); return; }
+      var astaff = attTodayStaff();
+      var arow = attRowOf(adate, astaff);
+      var aev = K.attEvents(arow).map(function (e) { return [e.label, e.time]; });
+      aev.push([lab, tv + ":00"]);
+      closeSheet();
+      attSetEvents(adate, astaff, aev, lab + " " + tv + " 추가 · " + astaff);
+      return;
+    }
+    if (act === "attDel") {
+      var ddate = btn.getAttribute("data-date");
+      var idx = +btn.getAttribute("data-i");
+      var dstaff = attTodayStaff();
+      var drow = attRowOf(ddate, dstaff);
+      var dev = K.attEvents(drow).map(function (e) { return [e.label, e.time]; });
+      var removed = dev.splice(idx, 1)[0];
+      closeSheet();
+      attSetEvents(ddate, dstaff, dev, (removed ? removed[0] + " " + removed[1].slice(0, 5) + " 삭제" : "기록 삭제") + " · " + dstaff);
+      return;
+    }
+    if (act === "listRange") {
+      var lscope = btn.getAttribute("data-scope");
+      UI[lscope].range = btn.getAttribute("data-v");
+      UI[lscope].page = 1;
+      if (lscope === "repair") refreshRepairList();
+      if (lscope === "sale") refreshSaleList();
+      render();
+      return;
+    }
     if (act === "openRepair") { openRepairDetail(key); return; }
     if (act === "openSale") { openSaleDetail(key); return; }
     if (act === "openStock") { openStockDetail(key); return; }
