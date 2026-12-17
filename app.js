@@ -3841,6 +3841,7 @@
         '<button class="btn sm" type="button" data-act="syncNow">지금 동기화</button>' +
         (conn.token ? '<button class="btn sm ghost" type="button" data-act="clearToken">토큰 지우기</button>' : "") + "</div>" +
         '<p id="setSyncState" style="margin-top:8px">' + h(syncText()) + "</p>" +
+        '<div id="pendListBox">' + pendingInnerHtml() + "</div>" +
       "</div>" +
 
       '<div class="set-block"><h3>기본값</h3><p>새 업무의 담당자로 자동 입력됩니다.</p>' +
@@ -3978,6 +3979,81 @@
   function markStockPending(key) {
     if (!S.stockPending) S.stockPending = {};
     S.stockPending[key] = (Number(S.stockPending[key]) || 0) + 1;
+  }
+  /* 시트에 아직 못 보낸 대기 항목 — 설정 화면에서 무엇이 남았는지 보여 주고 비울 수 있게 한다 (v42) */
+  function baseByRow(kind, row) {
+    var list = kind === "repair" ? BASE.repair : kind === "sale" ? BASE.sales : kind === "task" ? BASE.tasks : [];
+    for (var i = 0; i < list.length; i++) if (Number(K.rowOf(list[i])) === Number(row)) return list[i];
+    return null;
+  }
+  function pendingName(o) {
+    if (!o) return "";
+    var v = o.고객명 || o.모델명 || o.진행업무 || o.접수내용 || o.내용 || "";
+    return String(v).slice(0, 24);
+  }
+  function pendingItems() {
+    var items = [];
+    (S.repairs || []).forEach(function (r) {
+      if (!r.synced) items.push({ kind: "정비", name: pendingName(r) || "이름 없음", sub: "새 정비 접수" });
+    });
+    (S.sales || []).forEach(function (r) {
+      if (!r.synced) items.push({ kind: "판매", name: pendingName(r) || "이름 없음", sub: "새 판매 등록" });
+    });
+    (S.tasks || []).forEach(function (r) {
+      if (!r.synced) items.push({ kind: "업무", name: pendingName(r) || "제목 없음", sub: "새 업무" });
+    });
+    (S.edits || []).forEach(function (op) {
+      var d = op.data || {};
+      var rec = baseByRow(op.type, op.row);
+      var kn = { repair: "정비", sale: "판매", task: "업무" }[op.type] || "시트";
+      var cols = Object.keys(d).filter(function (k) { return k !== "상태"; });
+      items.push({
+        kind: "수정",
+        name: pendingName(d) || pendingName(rec) || ("시트 " + op.row + "행"),
+        sub: kn + " · 시트 " + op.row + "행" + (cols.length ? " · " + cols.slice(0, 3).join("·") : "")
+      });
+    });
+    if (S.stockPending) Object.keys(S.stockPending).forEach(function (key) {
+      var row = BASE.inventory.filter(function (r) { return r.__key === key; })[0];
+      var nm = row ? (row.모델명 || "모델명 없음") : "재고 " + key;
+      if (row && (row.색상 || row.사이즈)) nm += " " + [row.색상, row.사이즈].filter(Boolean).join(" ");
+      items.push({ kind: "재고조정", name: nm, sub: "조정 " + (Number(S.stockPending[key]) || 1) + "회" });
+    });
+    return items;
+  }
+  function pendingInnerHtml() {
+    var items = pendingItems();
+    if (!items.length) return "";
+    var shown = items.slice(0, 12);
+    return '<div class="pend-box" id="pendList">' +
+      '<div class="pend-head">시트에 못 보낸 대기 ' + items.length + '건</div>' +
+      '<ul class="pend-list">' + shown.map(function (it) {
+        return '<li><span class="pend-kind">' + h(it.kind) + "</span>" +
+          '<span class="pend-main"><b>' + h(it.name) + "</b>" + (it.sub ? "<small>" + h(it.sub) + "</small>" : "") + "</span></li>";
+      }).join("") + "</ul>" +
+      (items.length > shown.length ? '<p class="hint">…외 ' + (items.length - shown.length) + "건</p>" : "") +
+      '<div class="sheet-actions"><button class="btn sm ghost" type="button" data-act="clearPending" style="color:var(--red)">대기 기록 비우기</button></div>' +
+      "</div>";
+  }
+  function paintPendingList() {
+    var box = el("pendListBox");
+    if (box) box.innerHTML = pendingInnerHtml();
+  }
+  /* 대기 기록 비우기 — 시트에 못 보낸 수정·재고 조정·새 기록을 이 기기에서 지운다 */
+  function clearPending() {
+    var n = pendingCount();
+    if (!n) { toast("비울 대기 기록이 없습니다"); return; }
+    if (!confirm("시트에 아직 못 보낸 대기 기록 " + n + "건을 이 기기에서 지웁니다. 시트에는 반영되지 않습니다. 계속할까요?")) return;
+    S.edits = [];
+    S.stockPending = {};
+    S.repairs = S.repairs.filter(function (r) { return r.synced; });
+    S.sales = S.sales.filter(function (r) { return r.synced; });
+    S.tasks = S.tasks.filter(function (r) { return r.synced; });
+    saveData();
+    updateSync();
+    render();
+    openSettings();
+    toast("대기 기록 " + n + "건을 비웠습니다");
   }
   function syncText() {
     var conn = sheetConn();
@@ -4146,14 +4222,15 @@
       var st = el("setSyncState");
       if (st) st.textContent = syncText();
       updateSync();
+      paintPendingList();
       toast(msg, err);
     };
     /* 올릴 것이 없으면 받기 한 번으로 끝낸다. 올릴 것이 있으면 먼저 올리고 받기 한 번 (예전에는 받기·올리기·받기 3회) */
-    var pushed = 0;
+    var pushed = 0, failed = 0;
     var job = pendingCount() > 0
       ? Promise.resolve().then(function () { return pushChain; }) /* 진행 중인 저장 직후 전송이 끝난 뒤에 올린다 */
           .then(function () { return pushLocal(conn); })
-          .then(function (res) { pushed = (res && res.ok) || 0; return null; })
+          .then(function (res) { pushed = (res && res.ok) || 0; failed = (res && res.failed) || 0; return null; })
       : null;
     Promise.resolve(job)
       .then(function () { return pullSheet(conn, true); })
@@ -4162,7 +4239,12 @@
         SET.lastSync = new Date().toTimeString().slice(0, 5);
         saveSettings();
         render();
-        finish("시트와 맞췄습니다" + (pushed ? " · " + pushed + "건 전송" : "") + (dropped ? " · 이 기기 기록 " + dropped + "건 정리" : ""));
+        if (failed > 0) {
+          /* 받기는 됐지만 못 올린 기록이 남았다 — 맞췄다고 하지 않고 몇 건이 실패했는지 알린다 (v42) */
+          finish("시트 수신 완료 · 전송 실패 " + failed + "건 (설정에서 확인/비우기)" + (pushed ? " · " + pushed + "건 전송" : ""), true);
+        } else {
+          finish("시트와 맞췄습니다" + (pushed ? " · " + pushed + "건 전송" : "") + (dropped ? " · 이 기기 기록 " + dropped + "건 정리" : ""));
+        }
       })
       .catch(function (err) {
         finish("동기화 실패 · " + (err && err.message ? err.message : "주소와 배포 설정을 확인하세요"), true);
@@ -4928,6 +5010,7 @@
       return;
     }
     if (act === "syncNow") { syncNow(btn); return; }
+    if (act === "clearPending") { clearPending(); return; }
     if (act === "saveStaff") {
       SET.staff = (el("setStaff").value || "").trim() || "고상일";
       saveSettings();

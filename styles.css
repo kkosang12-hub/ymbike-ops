@@ -726,6 +726,18 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 .set-block p { font-size: 0.71875rem; color: var(--muted); line-height: 1.5; }
 .set-row { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
 .set-row .inp { height: 40px; font-size: 0.875rem; }
+
+/* 시트 대기 목록 (v42) — 설정 → 구글 시트 연동 */
+.pend-box { margin-top: 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--panel-3); border: 1px solid var(--line-2); }
+.pend-head { font-size: 0.75rem; font-weight: 800; color: var(--amber); margin-bottom: 6px; }
+.pend-list { list-style: none; margin: 0; padding: 0; max-height: 210px; overflow: auto; }
+.pend-list li { display: flex; align-items: flex-start; gap: 7px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 0.75rem; line-height: 1.4; }
+.pend-list li:first-child { border-top: 0; }
+.pend-kind { flex: none; padding: 2px 6px; border-radius: 999px; background: #fff; border: 1px solid var(--line-2); font-size: 0.6875rem; font-weight: 700; color: var(--ink-2); }
+.pend-main { min-width: 0; }
+.pend-main b { display: block; font-weight: 700; color: var(--ink); word-break: break-all; }
+.pend-main small { display: block; font-size: 0.6875rem; color: var(--muted); }
+.pend-box .sheet-actions { margin-top: 8px; }
 .switch {
   margin-left: auto; width: 46px; height: 27px; border-radius: 999px; border: 1px solid var(--line-2);
   background: var(--panel-3); position: relative; flex: none; transition: background 0.18s;
