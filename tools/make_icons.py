@@ -12,7 +12,7 @@
 import os
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
@@ -22,12 +22,15 @@ ASSETS = os.path.join(ROOT, "assets")
 # (파일, 크기, 심볼 폭 비율, 알파 감마)
 #  - maskable 은 80% 안전 영역(지름 410px) 안에 들어오도록 66%
 #  - favicon 32px 은 획이 뭉개지지 않게 조금 크고 진하게
+# (파일, 크기, 심볼 폭 비율, 알파 감마, 획 굵게)
+#  - maskable 은 80% 안전 영역(지름 410px) 안에 들어오도록 66%
+#  - favicon 32px 은 획이 뭉개지지 않게 조금 크게, 획을 살짝 불린 뒤 줄인다
 TARGETS = [
-    ("icon-192.png", 192, 0.84, 1.0),
-    ("icon-512.png", 512, 0.84, 1.0),
-    ("icon-maskable-512.png", 512, 0.66, 1.0),
-    ("apple-touch-icon.png", 180, 0.84, 1.0),
-    ("favicon-32.png", 32, 0.98, 0.7),
+    ("icon-192.png", 192, 0.84, 1.0, False),
+    ("icon-512.png", 512, 0.84, 1.0, False),
+    ("icon-maskable-512.png", 512, 0.66, 1.0, False),
+    ("apple-touch-icon.png", 180, 0.84, 1.0, False),
+    ("favicon-32.png", 32, 0.98, 0.8, True),
 ]
 
 src = Image.open(SRC).convert("RGB")
@@ -51,10 +54,20 @@ emblem = Image.fromarray(
 )
 ew, eh = emblem.size
 
-for name, size, ratio, gamma in TARGETS:
+for name, size, ratio, gamma, thicken in TARGETS:
     w = int(round(size * ratio))
     h = int(round(w * eh / ew))
-    art = emblem.resize((w, h), Image.LANCZOS)
+    base = emblem
+    if thicken:
+        # 목표 크기의 7배로 줄인 뒤 알파를 1px 불려 작은 크기에서 획이 사라지지 않게
+        bw = w * 7
+        t = emblem.resize((bw, round(bw * eh / ew)), Image.LANCZOS)
+        al = np.asarray(t)[..., 3]
+        al = np.asarray(Image.fromarray(al).filter(ImageFilter.MaxFilter(3)))
+        base = Image.fromarray(
+            np.dstack([np.zeros(al.shape, dtype=np.uint8)] * 3 + [al]), "RGBA"
+        )
+    art = base.resize((w, h), Image.LANCZOS)
     if gamma != 1.0:
         a = np.asarray(art).astype(np.float32)
         a[..., 3] = np.clip(((a[..., 3] / 255.0) ** gamma) * 255.0, 0, 255)
