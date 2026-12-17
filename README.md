@@ -142,22 +142,23 @@
   4. **필수칸** — 정비·판매의 필수 5칸에 `필수` 알약 + 비면 살구/채우면 민트 `✓`. 입력·태그·자동 채우기 어느 경로든 즉시 반영.
   5. **sw.js** — js/css 는 **네트워크 우선**(오프라인일 때만 캐시)으로 바꿔, `?v=` 를 올리지 않은 작은 수정도 다음 접속에 바로 반영됩니다.
   `index.html` `?v=39` · `sw.js` `ymbike-ops-v39`.
+- **앱 v40 (2026-12-17)** — **판매상담 앱과 앱 아이콘 맞교체.** `YMBike OPS`는 이제 **흰 바탕 검정 YM 크랭크** 로고(판매상담 앱이 쓰던 세트)를, 판매상담 앱은 이 앱이 쓰던 **다크 네이비 + 라임 `YM`** 을 씁니다. `assets/` 아이콘 5종(`icon-192`·`icon-512`·`icon-maskable-512`·`apple-touch-icon`·`favicon-32`)을 통째로 바꾸고, 아이콘에서 로고만 잘라 배경을 투명하게 만든 `assets/mark.png`(`tools/make_mark.py`)를 헤더·레일·잠금 화면의 틸 `YM` 타일 대신 넣었습니다. 가로 로고 `logo.png`도 이쪽으로 옮겼습니다.
 - 코드를 고칠 때는 이 저장소의 `ymbike_ops_sync.gs` 를 고친 뒤, Apps Script 편집기에 다시 붙여넣고 **배포 관리 → 수정 → 새 버전** 으로 올려야 라이브에 반영됩니다. 편집기에 붙여넣을 때 `TOKEN` 값은 편집기에서만 채웁니다.
 
 ## 파일 구성
 
 ```
 index.html            화면 껍데기(헤더·탭바·잠금·시트)
-styles.css            다크 카본 + 라임 디자인 (모바일/태블릿/PC 반응형)
+styles.css            파스텔 5색 + 틸 액센트 디자인 (모바일/태블릿/PC 반응형)
 core.js               순수 계산 로직(금액·날짜·검색·정렬·재고 합계·월별 집계)
 app.js                화면 렌더링·자동완성·저장·동기화
 config.js             매장 정보·시트 주소·기본값
 data.js               업무관리 DB에서 뽑은 내장 스냅샷(자동 생성)
 manifest.json, sw.js  PWA 설치·오프라인 캐시
-assets/               앱 아이콘
+assets/               앱 아이콘(흰 바탕 검정 YM 크랭크) · logo.png(가로 로고) · mark.png(헤더·잠금용 마크)
 ymbike_ops_sync.gs    구글 시트 Apps Script
 tools/build_data.py   xlsx → data.js 생성기
-tools/generate_icons.py
+tools/make_mark.py    assets/mark.png 생성(아이콘에서 로고만 잘라 투명 배경)
 tools/test_core.py    core.js 계산 검증(quickjs)
 ```
 
