@@ -370,8 +370,8 @@ check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops14", 'var CACHE_VER = "ymops14";' in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v40", 'var VERSION = "ymbike-ops-v40";' in SW, True)
-check("index.html 자산 v40", "?v=39" not in IDX and "app.js?v=40" in IDX and "core.js?v=40" in IDX and "styles.css?v=40" in IDX, True)
+check("sw.js 캐시 v41", 'var VERSION = "ymbike-ops-v41";' in SW, True)
+check("index.html 자산 v41", "?v=39" not in IDX and "app.js?v=41" in IDX and "core.js?v=41" in IDX and "styles.css?v=41" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -657,7 +657,7 @@ check("gs boot 정비 50·판매 30 꼬리", "sliceTail(fast.repair, BOOT_REPAIR
 check("gs getFastCompact 정비·판매 tail", 'readTailCompact("repair", RECENT_REPAIR)' in GS and 'readTailCompact("sales", RECENT_SALES)' in GS, True)
 check("gs readTopCompact·sliceHead 제거", "readTopCompact" not in GS and "sliceHead" not in GS, True)
 check("gs stock_log 는 boot/fast/all 밖", "stock_log" not in GS[GS.index("function getBootCompact"):GS.index("function getRecentCompact")] and "stock_log" not in GS[GS.index("function getFastCompact"):GS.index("function getBootCompact")] and "stock_log" not in GS[GS.index("function getAllCompact"):GS.index("function getFastCompact")], True)
-check("app v40 캐시", 'var VERSION = "ymbike-ops-v40";' in SW and "app.js?v=40" in IDX and "core.js?v=40" in IDX, True)
+check("app v41 캐시", 'var VERSION = "ymbike-ops-v41";' in SW and "app.js?v=41" in IDX and "core.js?v=41" in IDX, True)
 # 중간에 빈 줄이 있어도 실제 마지막 기록 줄 바로 아래에 붙인다
 ctx.eval("function mkSheet(rows){return {getLastRow:function(){return rows.length;},getRange:function(r,c,nr,nc){return {getDisplayValues:function(){var out=[];for(var i=0;i<nr;i++){var row=rows[r-1+i]||[];var seg=[];for(var j=0;j<nc;j++)seg.push(row[c-1+j]==null?'':row[c-1+j]);out.push(seg);}return out;}};}};}")
 ctx.eval("var GR=[['h','h','h','모델명','접수내용'],['','','','A','a'],['','','','',''],['','','','B','b'],['','','','',''],['','','','','']];")
