@@ -142,7 +142,20 @@
   function saveSupLocal() {
     try { localStorage.setItem(SUPKEY, JSON.stringify(SUP)); } catch (e) { }
   }
-  var SUP_CATS = ["수입사", "제조사", "부품·용품", "기타"];
+  var SUP_CATS = ["수입·유통", "제조·완성차", "전기·모빌리티", "부품·도매", "의류·용품·캐리어", "기타"];
+  function supCatRank(cat) {
+    var i = SUP_CATS.indexOf(cat || "기타");
+    return i < 0 ? SUP_CATS.length : i;
+  }
+  /* 분류 순서 → 가나다순 (v47: 90곳 규모에서도 찾기 쉽게) */
+  function supCompare(a, b) {
+    var ra = supCatRank(a.cat), rb = supCatRank(b.cat);
+    if (ra !== rb) return ra - rb;
+    var ca = String(a.cat || "기타"), cb = String(b.cat || "기타");
+    if (ca !== cb) { try { return ca.localeCompare(cb, "ko"); } catch (e) { return ca < cb ? -1 : 1; } }
+    var na = String(a.name || ""), nb = String(b.name || "");
+    try { return na.localeCompare(nb, "ko"); } catch (e) { return na < nb ? -1 : na > nb ? 1 : 0; }
+  }
   function defaultSuppliers() {
     var list = CFG.suppliers || [], out = [];
     for (var i = 0; i < list.length; i++) {
@@ -157,7 +170,7 @@
     (SUP.custom || []).forEach(function (s) {
       out.push({ id: s.id, name: s.name, memo: s.memo || "", cat: s.cat || "기타", url: s.url, custom: true });
     });
-    return out;
+    return out.sort(supCompare);
   }
   function supplierHost(url) {
     try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; }
@@ -1204,10 +1217,29 @@
   function refreshSuppliersList() {
     var box = el("supList");
     if (!box) return;
+    var total = supplierList().length;
     var list = supplierFiltered();
-    box.innerHTML = list.length
-      ? list.map(supplierRowHtml).join("")
-      : '<div class="empty sup-empty"><b>조건에 맞는 거래처가 없습니다</b>검색어나 분류를 바꾸거나 <b>＋ 거래처 추가</b>로 넣어 보세요.</div>';
+    var sum = el("supSummary");
+    if (sum) sum.innerHTML = (UI.sup.q || UI.sup.cat)
+      ? '검색 결과 <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳</span>'
+      : '전체 <b>' + total + '</b>곳 <span>· 분류순 가나다 정렬</span>';
+    if (!list.length) {
+      box.innerHTML = '<div class="empty sup-empty"><b>조건에 맞는 거래처가 없습니다</b>검색어나 분류를 바꾸거나 <b>＋ 거래처 추가</b>로 넣어 보세요.</div>';
+      return;
+    }
+    var counts = {}, html = "", lastCat = null;
+    list.forEach(function (s) { var c = s.cat || "기타"; counts[c] = (counts[c] || 0) + 1; });
+    list.forEach(function (s) {
+      var c = s.cat || "기타";
+      if (c !== lastCat) {
+        if (lastCat !== null) html += '</div>';
+        html += '<div class="sup-group" data-cat="' + h(c) + '"><div class="sup-group-head"><b>' + h(c) + '</b><span>' + counts[c] + '곳</span></div>';
+        lastCat = c;
+      }
+      html += supplierRowHtml(s);
+    });
+    if (lastCat !== null) html += '</div>';
+    box.innerHTML = html;
   }
   function bindSuppliers() {
     var q = el("supQ"), timer;
@@ -1237,6 +1269,7 @@
         '<div class="sup-searchrow"><div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
           '<input id="supQ" type="search" placeholder="거래처 · 취급품목 · 주소 검색" autocomplete="off" value="' + h(UI.sup.q) + '" /></div></div>' +
         '<div class="pill-row sup-pills">' + pills + '</div>' +
+        '<div class="sup-summary" id="supSummary"></div>' +
         (SUP.custom.length || SUP.hidden.length ? '<div class="sup-tool-foot"><button type="button" class="btn ghost sm" data-act="supReset">기본 목록으로 되돌리기</button></div>' : "") +
       '</section>' +
       '<section class="card sup-card"><div id="supList"></div></section>';
