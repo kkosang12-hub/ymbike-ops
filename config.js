@@ -4,7 +4,7 @@
    ============================================================ */
 
 window.YMBIKE_OPS_CONFIG = {
-  version: "47",
+  version: "48",
   stage: "시험판",
 
   store: {
@@ -36,10 +36,12 @@ window.YMBIKE_OPS_CONFIG = {
     demoPin: "0000"
   },
 
-  /* 수입사·거래처 주문 사이트 (v47 — 89곳)
+  /* 수입사·거래처 주문 사이트 (v48 — 89곳 · ★ 주수입사 15곳)
      --------------------------------------------------------
      공개 저장소에 올라가는 목록이므로 업체명 · 취급품목 메모 · 공식 웹사이트 주소만 둡니다.
      아이디 · 비밀번호 · 계좌번호 · 개인 연락처는 절대 적지 마세요.
+     main: true — 자주 쓰는 주수입사(시트 '계정관리' 탭에 아이디·비번을 두던 15곳).
+     주수입사 지정과 거래처 수정은 앱에서 셀프로 바꿀 수 있고, 바꾼 값은 그 기기의 localStorage 에만 저장됩니다.
      사용자가 기기(⚙ 기기 저장)에서 추가한 거래처는 이 파일이 아니라 localStorage 에만 저장됩니다.
      분류: 수입·유통 / 제조·완성차 / 전기·모빌리티 / 부품·도매 / 의류·용품·캐리어 / 기타 */
   suppliers: [
@@ -47,7 +49,7 @@ window.YMBIKE_OPS_CONFIG = {
     { id: "kevin", name: "경일스포츠 (케빈)", cat: "수입·유통", memo: "CATEYE · MARIN · MINOURA · ZEFAL", url: "https://kevin.co.kr/" },
     { id: "koreacycle", name: "코리아사이클", cat: "수입·유통", memo: "LOOK · CORIMA · MICHE · 이노바 타이어", url: "http://www.koreacycle.com/" },
     { id: "comet", name: "코메트바이시클", cat: "수입·유통", memo: "COMET · 3T BMW · TRIGON · FAR SPORTS · 이모션 딜러", url: "https://cometbicycle.kr/" },
-    { id: "glnco", name: "지엘엔코", cat: "수입·유통", memo: "GL&Co · 예거 · 스램", url: "https://www.glnco.co.kr/" },
+    { id: "glnco", name: "지엘엔코", cat: "수입·유통", memo: "GL&Co · 예거 · 스램", url: "https://www.glnco.co.kr/", main: true },
     { id: "gsoutdoor", name: "지에스아웃도어", cat: "수입·유통", memo: "GS아웃도어 · LEATT · X-FUSION · FUNN · GRANITE", url: "https://leatt.kr/" },
     { id: "jwings", name: "제이윙스", cat: "수입·유통", memo: "트랜지션 · 앱솔루트 블랙 체인링", url: "https://jwings.co.kr/" },
     { id: "proworks", name: "프로웍스", cat: "수입·유통", memo: "SWIFT 자전거 수입", url: "https://www.proworksbike.com/" },
@@ -66,13 +68,13 @@ window.YMBIKE_OPS_CONFIG = {
     { id: "bicemoto", name: "바이스모토 (바이크모토)", cat: "수입·유통", memo: "MTB 부품 · Industry Nine · e*thirteen", url: "https://www.bicemoto.com/" },
     { id: "buyroad", name: "바이로드", cat: "수입·유통", memo: "XOSS · 싱크라이더 · MUFU · 속도계", url: "https://www.buyroad.co.kr/" },
     { id: "biclo", name: "바이클로", cat: "수입·유통", memo: "LS네트웍스 · KIHU · QICYCLE", url: "https://www.biclo.co.kr/" },
-    { id: "nnx", name: "나눅스네트웍스", cat: "수입·유통", memo: "시마노 · PRO · 툴레", url: "https://www.nnxsports.com/" },
+    { id: "nnx", name: "나눅스네트웍스", cat: "수입·유통", memo: "시마노 · PRO · 툴레", url: "https://www.nnxsports.com/", main: true },
     { id: "neofly", name: "네오플라이", cat: "수입·유통", memo: "피나렐로(PINARELLO) 수입", url: "https://neofly.co.kr/" },
     { id: "djsports", name: "동진임포츠", cat: "수입·유통", memo: "CUBE · LOOK · 라이트웨이트 · 컨티넨탈", url: "https://www.djsports.co.kr/" },
     { id: "daejin", name: "대진인터내셔널", cat: "수입·유통", memo: "비앙키 · 캄파놀로", url: "https://www.daejinkr.com/" },
     { id: "lab306", name: "LAB306", cat: "수입·유통", memo: "LAB306 DISTRICT · 써벨로 · 팩터 · 캐논데일", url: "https://lab306.co.kr/" },
-    { id: "highland", name: "하이랜드스포츠", cat: "수입·유통", memo: "토픽 · 아소스 · 맥시스", url: "https://www.hlsc.co.kr/" },
-    { id: "sports55", name: "스포츠온55", cat: "수입·유통", memo: "BMC · AMFLOW · 파크툴", url: "https://www.sports55.co.kr/" },
+    { id: "highland", name: "하이랜드스포츠", cat: "수입·유통", memo: "토픽 · 아소스 · 맥시스", url: "https://www.hlsc.co.kr/", main: true },
+    { id: "sports55", name: "스포츠온55", cat: "수입·유통", memo: "BMC · AMFLOW · 파크툴", url: "https://www.sports55.co.kr/", main: true },
 
     /* ---------- 제조·완성차 (13) ---------- */
     { id: "trek", name: "트렉", cat: "제조·완성차", memo: "트렉바이시클코리아 · BONTRAGER", url: "https://www.trekbikes.com/kr/ko_KR/" },
@@ -81,10 +83,10 @@ window.YMBIKE_OPS_CONFIG = {
     { id: "specialized", name: "스페셜라이즈드", cat: "제조·완성차", memo: "스페셜라이즈드 코리아", url: "https://www.specialized.com/kr/ko" },
     { id: "diamante", name: "디아만테사이클", cat: "제조·완성차", memo: "DIAMANTE CYCLE 자전거", url: "https://www.diamantecycle.com/" },
     { id: "routekorea", name: "루트코리아", cat: "제조·완성차", memo: "그루(GROO) · 폴딩 · 전기자전거", url: "http://www.routekorea.com/" },
-    { id: "vllu", name: "블루레포츠", cat: "제조·완성차", memo: "VLLU · PROBE", url: "https://www.vllu.co.kr/" },
-    { id: "alton", name: "알톤스포츠", cat: "제조·완성차", memo: "알톤 · 코렉스 · 인피자", url: "https://www.altonsports.co.kr/" },
+    { id: "vllu", name: "블루레포츠", cat: "제조·완성차", memo: "VLLU · PROBE", url: "https://www.vllu.co.kr/", main: true },
+    { id: "alton", name: "알톤스포츠", cat: "제조·완성차", memo: "알톤 · 코렉스 · 인피자", url: "https://www.altonsports.co.kr/", main: true },
     { id: "unknown", name: "언노운바이크", cat: "제조·완성차", memo: "언노운 픽시 · 프레임 · 휠셋", url: "https://www.unknownbikestore.com/" },
-    { id: "elfama", name: "엘파마", cat: "제조·완성차", memo: "MBS코퍼레이션 · 판타시아 · 비토리아", url: "https://mbscorp.co.kr/" },
+    { id: "elfama", name: "엘파마", cat: "제조·완성차", memo: "MBS코퍼레이션 · 판타시아 · 비토리아", url: "https://mbscorp.co.kr/", main: true },
     { id: "wiawis", name: "위아위스", cat: "제조·완성차", memo: "WIAWIS 카본 자전거", url: "https://www.wiawis.com/bikes/kr/main.do" },
     { id: "bykore", name: "바이코레", cat: "제조·완성차", memo: "고르고타고 · 자체 브랜드", url: "https://www.gorgotago.com/" },
     { id: "cellobike", name: "첼로스포츠", cat: "제조·완성차", memo: "첼로자전거 · 삼천리", url: "https://cellobike.co.kr/" },
@@ -102,12 +104,12 @@ window.YMBIKE_OPS_CONFIG = {
     /* ---------- 부품·도매 (23) ---------- */
     { id: "kohosis", name: "코호시스", cat: "부품·도매", memo: "타누스 · TIGHTEND · 바테이프", url: "https://kohosis.co.kr/" },
     { id: "tannus", name: "타누스 타이어", cat: "부품·도매", memo: "에어리스 · 노펑크 타이어 · 인서트", url: "https://tannus.co.kr/" },
-    { id: "revostar", name: "레보스타", cat: "부품·도매", memo: "아즈텍 · 레보 · 아이시스 · 타이어", url: "https://www.revostar.co.kr/" },
-    { id: "dhsports", name: "대한상사", cat: "부품·도매", memo: "디에이치스포츠 · 헬멧·페달·라이트 도매", url: "https://dhsports.kr/" },
-    { id: "csbike", name: "칠성바이크", cat: "부품·도매", memo: "타이어 · 튜브 · 전기자전거 부품 도소매", url: "https://csbike.co.kr/" },
-    { id: "hmsports", name: "한맥스포츠", cat: "부품·도매", memo: "자전거 · 용품 · 부품 도매", url: "https://www.hmsports.co.kr/" },
-    { id: "imt", name: "IMT몰", cat: "부품·도매", memo: "스팽크 · iXS · SDG", url: "https://www.imtmall.co.kr/" },
-    { id: "sooho", name: "수호스포츠", cat: "부품·도매", memo: "엘리게이터 · KCNC · YBN · KMC", url: "http://www.soohosports.com/" },
+    { id: "revostar", name: "레보스타", cat: "부품·도매", memo: "아즈텍 · 레보 · 아이시스 · 타이어", url: "https://www.revostar.co.kr/", main: true },
+    { id: "dhsports", name: "대한상사", cat: "부품·도매", memo: "디에이치스포츠 · 헬멧·페달·라이트 도매", url: "https://dhsports.kr/", main: true },
+    { id: "csbike", name: "칠성바이크", cat: "부품·도매", memo: "타이어 · 튜브 · 전기자전거 부품 도소매", url: "https://csbike.co.kr/", main: true },
+    { id: "hmsports", name: "한맥스포츠", cat: "부품·도매", memo: "자전거 · 용품 · 부품 도매", url: "https://www.hmsports.co.kr/", main: true },
+    { id: "imt", name: "IMT몰", cat: "부품·도매", memo: "스팽크 · iXS · SDG", url: "https://www.imtmall.co.kr/", main: true },
+    { id: "sooho", name: "수호스포츠", cat: "부품·도매", memo: "엘리게이터 · KCNC · YBN · KMC", url: "http://www.soohosports.com/", main: true },
     { id: "roadfree", name: "로드프리 (박스포츠)", cat: "부품·도매", memo: "타이어 · 튜브 · 안장 도매", url: "https://www.roadfree.shop/" },
     { id: "welltuned", name: "웰튠", cat: "부품·도매", memo: "SCHWALBE 타이어 · 튜브 수입", url: "https://www.welltuned.co.kr/" },
     { id: "farsports", name: "파스포츠", cat: "부품·도매", memo: "FARSPORTS 카본 휠 (코메트)", url: "https://www.farsports.co.kr/" },
@@ -141,8 +143,8 @@ window.YMBIKE_OPS_CONFIG = {
     { id: "lucky", name: "럭키자전거", cat: "기타", memo: "대전 · 자전거 · 용품", url: "https://luckysports.kr/" },
     { id: "philshop", name: "필샵", cat: "기타", memo: "분당 자전거샵 · PHILSHOP", url: "http://www.philshop.co.kr/" },
     { id: "navimro", name: "나비엠알오", cat: "기타", memo: "MRO · 공구 · 자전거 용품", url: "https://www.navimro.com/" },
-    { id: "bikesell", name: "바이크셀", cat: "기타", memo: "자전거 중고시장 · 장터", url: "https://www.bikesell.co.kr/" },
-    { id: "twitter", name: "트위터 (X)", cat: "기타", memo: "자전거 브랜드 트위터 · B2B는 루트코리아 확인", url: "https://x.com/" }
+    { id: "bikesell", name: "바이크셀", cat: "기타", memo: "자전거 중고시장 · 장터", url: "https://www.bikesell.co.kr/", main: true },
+    { id: "twitter", name: "트위터 (X)", cat: "기타", memo: "자전거 브랜드 트위터 · B2B는 루트코리아 확인", url: "https://x.com/", main: true }
   ],
 
   /* 정비 부품 기본 단가 (원) — 정비 부품을 고르면 이 단가가 정비 금액에 더해집니다.

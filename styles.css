@@ -1525,6 +1525,23 @@ textarea.inp { height: auto; min-height: calc(66px * var(--ctl)); }
 .sup-btn.del:active { color: var(--red); border-color: rgba(180, 67, 42, 0.38); background: rgba(180, 67, 42, 0.08); }
 .sup-empty { padding: 26px 14px; text-align: center; font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
 .sup-empty b { display: block; color: var(--ink-2); font-size: 0.8125rem; margin-bottom: 2px; }
+
+/* v48: ★ 주수입사 전용 그룹(민트·틸 강조 헤더) · ★ 토글 · 행 수정 폼 */
+.pill.sup-pill-main { border-color: var(--brand-strong); background: var(--mint-soft); color: var(--brand-text); }
+.pill.sup-pill-main.on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
+.sup-group-main { border-top: 2px solid var(--brand); }
+.sup-group-main .sup-group-head { background: var(--mint); border-bottom-color: var(--brand-strong); }
+.sup-group-main .sup-group-head b { color: #0b4f4e; font-size: 0.8125rem; }
+.sup-group-main .sup-group-head span { color: #0b4f4e; }
+.sup-group-main .sup-row { background: var(--mint-soft); }
+.sup-btn.star { padding: 0; width: 30px; font-size: 0.875rem; color: var(--muted); }
+.sup-btn.star.on { color: var(--brand-text); border-color: var(--brand-strong); background: var(--brand-soft); }
+.sup-cat.sup-edited { background: var(--apricot); color: var(--warm-ink); }
+.sup-cat.sup-mine { background: var(--mint-soft); color: var(--brand-text); }
+.sup-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78125rem; font-weight: 700; color: var(--brand-text); cursor: pointer; }
+.sup-check input { width: 18px; height: 18px; accent-color: var(--brand-text); margin: 0; }
+.sup-row-edit { display: block; padding: 12px; background: var(--bg-2); }
+.sup-edit-form { display: flex; flex-direction: column; gap: 9px; }
 @media (max-width: 520px) {
   .sup-add-grid { grid-template-columns: 1fr; }
   .sup-row { flex-wrap: wrap; padding: 10px 11px; }

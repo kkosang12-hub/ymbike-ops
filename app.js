@@ -55,7 +55,7 @@
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     stock: { q: "", cat: "", brand: "", loc: "", sort: "stock", page: 1 },
-    sup: { q: "", cat: "", add: false }, /* 수입사·거래처 검색·분류·추가 폼 (v45) */
+    sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
     stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
@@ -116,11 +116,15 @@
     try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) { }
   }
 
-  /* ---------------------------------------------------------- 수입사·거래처 (v45)
+  /* ---------------------------------------------------------- 수입사·거래처 (v45 → v48)
      기본 목록은 config.js 의 suppliers(공개 업체명·메모·주소만).
-     이 기기에서 추가한 거래처(custom)와 기본 목록에서 뺀 것(hidden)은 localStorage 에만 저장한다. */
+     이 기기에서 추가한 거래처(custom), 기본 목록에서 뺀 것(hidden),
+     기본 거래처의 셀프 수정·★ 주수입사 지정(edits)은 localStorage 에만 저장한다.
+     ★ 주수입사 기본값은 config.js 의 main: true 15곳이다. */
+  var SUP_MAIN_KEY = "__main"; /* 분류 칩 — ★ 주수입사만 보기 */
+  var SUP_MAIN_LABEL = "★ 주수입사";
   function loadSupLocal() {
-    var o = { custom: [], hidden: [] };
+    var o = { custom: [], hidden: [], edits: {} };
     try {
       var raw = localStorage.getItem(SUPKEY);
       if (raw) {
@@ -130,17 +134,33 @@
             return {
               id: String(s.id || ("c" + i + Date.now().toString(36))),
               name: String(s.name), memo: String(s.memo || ""),
-              cat: String(s.cat || "기타"), url: String(s.url)
+              cat: String(s.cat || "기타"), url: String(s.url), main: !!s.main
             };
           });
         }
         if (Array.isArray(v.hidden)) o.hidden = v.hidden.map(String);
+        if (v.edits && typeof v.edits === "object" && !Array.isArray(v.edits)) {
+          Object.keys(v.edits).forEach(function (id) {
+            var e = v.edits[id];
+            if (!e || typeof e !== "object") return;
+            var c = {};
+            if (typeof e.name === "string" && e.name) c.name = e.name;
+            if (typeof e.memo === "string") c.memo = e.memo;
+            if (typeof e.cat === "string" && e.cat) c.cat = e.cat;
+            if (typeof e.url === "string" && e.url) c.url = e.url;
+            if (typeof e.main === "boolean") c.main = e.main;
+            if (Object.keys(c).length) o.edits[id] = c;
+          });
+        }
       }
     } catch (e) { }
     return o;
   }
   function saveSupLocal() {
     try { localStorage.setItem(SUPKEY, JSON.stringify(SUP)); } catch (e) { }
+  }
+  function supHasLocalChange() {
+    return !!(SUP.custom.length || SUP.hidden.length || Object.keys(SUP.edits || {}).length);
   }
   var SUP_CATS = ["수입·유통", "제조·완성차", "전기·모빌리티", "부품·도매", "의류·용품·캐리어", "기타"];
   function supCatRank(cat) {
@@ -156,19 +176,36 @@
     var na = String(a.name || ""), nb = String(b.name || "");
     try { return na.localeCompare(nb, "ko"); } catch (e) { return na < nb ? -1 : na > nb ? 1 : 0; }
   }
+  /* ★ 주수입사 그룹은 분류와 상관없이 가나다순 (v48) */
+  function supMainCompare(a, b) {
+    var na = String(a.name || ""), nb = String(b.name || "");
+    try { return na.localeCompare(nb, "ko"); } catch (e) { return na < nb ? -1 : na > nb ? 1 : 0; }
+  }
   function defaultSuppliers() {
     var list = CFG.suppliers || [], out = [];
     for (var i = 0; i < list.length; i++) {
       var s = list[i] || {};
-      out.push({ id: s.id || ("d" + i), name: s.name || "", memo: s.memo || "", cat: s.cat || "기타", url: s.url || "", builtin: true });
+      out.push({ id: s.id || ("d" + i), name: s.name || "", memo: s.memo || "", cat: s.cat || "기타", url: s.url || "", main: !!s.main, builtin: true });
     }
     return out;
   }
   function supplierList() {
     var out = [];
-    defaultSuppliers().forEach(function (s) { if (SUP.hidden.indexOf(s.id) < 0) out.push(s); });
+    defaultSuppliers().forEach(function (s) {
+      if (SUP.hidden.indexOf(s.id) >= 0) return;
+      var e = (SUP.edits && SUP.edits[s.id]) || null; /* 이 기기에서 고친 값 (v48) */
+      if (e) {
+        if (typeof e.name === "string" && e.name) s.name = e.name;
+        if (typeof e.memo === "string") s.memo = e.memo;
+        if (typeof e.cat === "string" && e.cat) s.cat = e.cat;
+        if (typeof e.url === "string" && e.url) s.url = e.url;
+        if (typeof e.main === "boolean") s.main = e.main;
+        s.edited = true;
+      }
+      out.push(s);
+    });
     (SUP.custom || []).forEach(function (s) {
-      out.push({ id: s.id, name: s.name, memo: s.memo || "", cat: s.cat || "기타", url: s.url, custom: true });
+      out.push({ id: s.id, name: s.name, memo: s.memo || "", cat: s.cat || "기타", url: s.url, main: !!s.main, custom: true });
     });
     return out.sort(supCompare);
   }
@@ -179,8 +216,14 @@
     var list = supplierList();
     var q = (UI.sup.q || "").trim();
     if (q) list = K.search(list, q, ["name", "memo", "url", "cat"]);
-    if (UI.sup.cat) list = list.filter(function (s) { return s.cat === UI.sup.cat; });
+    if (UI.sup.cat === SUP_MAIN_KEY) list = list.filter(function (s) { return s.main; });
+    else if (UI.sup.cat) list = list.filter(function (s) { return s.cat === UI.sup.cat; });
     return list;
+  }
+  function supUrlOk(raw) {
+    var valid = false;
+    try { var u = new URL(raw); valid = !!u.hostname && u.hostname.indexOf(".") > 0; } catch (e) { }
+    return valid;
   }
   function addSupplier() {
     var name = (el("supName").value || "").trim();
@@ -190,14 +233,70 @@
     if (!name) { toast("거래처 이름을 적어 주세요", true); el("supName").focus(); return; }
     if (!raw) { toast("사이트 주소를 적어 주세요", true); el("supUrl").focus(); return; }
     if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
-    var valid = false;
-    try { var u = new URL(raw); valid = !!u.hostname && u.hostname.indexOf(".") > 0; } catch (e) { }
-    if (!valid) { toast("주소를 확인해 주세요 (예: https://example.com)", true); el("supUrl").focus(); return; }
-    SUP.custom.push({ id: "c" + Date.now().toString(36), name: name, memo: memo, cat: cat, url: raw });
+    if (!supUrlOk(raw)) { toast("주소를 확인해 주세요 (예: https://example.com)", true); el("supUrl").focus(); return; }
+    SUP.custom.push({ id: "c" + Date.now().toString(36), name: name, memo: memo, cat: cat, url: raw, main: !!(el("supAddMain") && el("supAddMain").checked) });
     saveSupLocal();
-    UI.sup.add = false; UI.sup.q = ""; UI.sup.cat = "";
+    UI.sup.add = false; UI.sup.q = ""; UI.sup.cat = ""; UI.sup.edit = null;
     render();
     toast("거래처를 추가했습니다 · " + name);
+  }
+  /* 기본 거래처 한 곳의 항목을 이 기기에서 덮어쓴다 — 기본값과 같아지면 덮어쓴 흔적을 지운다 (v48) */
+  function supEditDefault(id, patch) {
+    var raw = null, list = CFG.suppliers || [];
+    for (var i = 0; i < list.length; i++) if ((list[i].id || "") === id) { raw = list[i]; break; }
+    if (!raw) return false;
+    var base = { name: raw.name || "", memo: raw.memo || "", cat: raw.cat || "기타", url: raw.url || "", main: !!raw.main };
+    var cur = SUP.edits[id] || {};
+    Object.keys(patch).forEach(function (k) {
+      if (patch[k] === base[k]) delete cur[k];
+      else cur[k] = patch[k];
+    });
+    if (Object.keys(cur).length) SUP.edits[id] = cur; else delete SUP.edits[id];
+    return true;
+  }
+  /* ★ / ☆ — 탭 한 번으로 주수입사에 넣거나 뺀다 (v48) */
+  function toggleSupplierMain(id) {
+    var list = supplierList(), hit = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { hit = list[i]; break; }
+    if (!hit) return;
+    var next = !hit.main;
+    if (hit.custom) {
+      SUP.custom.forEach(function (s) { if (s.id === id) s.main = next; });
+    } else {
+      supEditDefault(id, { main: next });
+    }
+    saveSupLocal();
+    paintSuppliers();
+    toast(next ? "★ 주수입사에 넣었습니다 · " + hit.name : "주수입사에서 뺐습니다 · " + hit.name);
+  }
+  function startSupplierEdit(id) {
+    UI.sup.edit = id;
+    paintSuppliers();
+  }
+  /* 거래처 셀프 수정 저장 — 이름·주소·메모·분류·★ 주수입사 여부 (v48) */
+  function saveSupplierEdit(id) {
+    var nameEl = el("supEditName"), urlEl = el("supEditUrl"), memoEl = el("supEditMemo"), catEl = el("supEditCat"), mainEl = el("supEditMain");
+    if (!nameEl || !urlEl) return;
+    var name = (nameEl.value || "").trim();
+    var raw = (urlEl.value || "").trim();
+    var memo = (memoEl && memoEl.value ? memoEl.value : "").trim();
+    var cat = (catEl && catEl.value ? catEl.value : "기타").trim() || "기타";
+    var main = !!(mainEl && mainEl.checked);
+    if (!name) { toast("거래처 이름을 적어 주세요", true); nameEl.focus(); return; }
+    if (!raw) { toast("사이트 주소를 적어 주세요", true); urlEl.focus(); return; }
+    if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+    if (!supUrlOk(raw)) { toast("주소를 확인해 주세요 (예: https://example.com)", true); urlEl.focus(); return; }
+    var mine = null;
+    (SUP.custom || []).forEach(function (s) { if (s.id === id) mine = s; });
+    if (mine) {
+      mine.name = name; mine.url = raw; mine.memo = memo; mine.cat = cat; mine.main = main;
+    } else if (!supEditDefault(id, { name: name, url: raw, memo: memo, cat: cat, main: main })) {
+      return;
+    }
+    saveSupLocal();
+    UI.sup.edit = null;
+    paintSuppliers();
+    toast("거래처를 수정했습니다 · " + name);
   }
   function removeSupplier(id) {
     var list = supplierList(), hit = null;
@@ -206,8 +305,9 @@
     if (!confirm(hit.name + " — 이 기기 목록에서 뺄까요?")) return;
     if (hit.custom) SUP.custom = SUP.custom.filter(function (s) { return s.id !== id; });
     else if (SUP.hidden.indexOf(id) < 0) SUP.hidden.push(id);
+    if (UI.sup.edit === id) UI.sup.edit = null;
     saveSupLocal();
-    render();
+    paintSuppliers();
     toast("목록에서 뺐습니다 · " + hit.name);
   }
 
@@ -1193,43 +1293,106 @@
           '<div class="field"><label for="supMemo">취급품목 메모 <span class="opt">선택</span></label><input id="supMemo" class="inp" placeholder="예: 시마노 · 툴레" maxlength="80" /></div>' +
           '<div class="field"><label for="supCat">분류</label><select id="supCat" class="inp">' + opts + '</select></div>' +
         '</div>' +
+        '<label class="sup-check"><input id="supAddMain" type="checkbox" /><span>' + SUP_MAIN_LABEL + '</span></label>' +
         '<div class="sup-add-actions"><button type="button" class="btn ghost sm" data-act="supAddToggle">취소</button><button type="submit" class="btn lime sm">추가</button></div>' +
       '</form></section>';
   }
   function supplierRowHtml(s) {
+    if (UI.sup.edit === s.id) return supplierEditHtml(s);
     var initial = String(s.name || "?").trim().charAt(0) || "?";
-    return '<article class="sup-row">' +
+    var starTitle = s.main ? "주수입사에서 빼기" : "주수입사로 넣기";
+    return '<article class="sup-row' + (s.main ? " is-main" : "") + '" data-id="' + h(s.id) + '">' +
       '<a class="sup-hit" href="' + h(s.url) + '" target="_blank" rel="noopener">' +
         '<span class="sup-ic" aria-hidden="true">' + h(initial) + '</span>' +
         '<span class="sup-main">' +
-          '<span class="sup-name"><strong>' + h(s.name) + '</strong><span class="sup-cat">' + h(s.cat) + '</span></span>' +
+          '<span class="sup-name"><strong>' + h(s.name) + '</strong>' +
+            '<span class="sup-cat">' + h(s.cat) + '</span>' +
+            (s.custom ? '<span class="sup-cat sup-mine">내가 추가</span>' : "") +
+            (s.edited ? '<span class="sup-cat sup-edited">수정됨</span>' : "") +
+          '</span>' +
           (s.memo ? '<span class="sup-memo">' + h(s.memo) + '</span>' : "") +
           '<span class="sup-url">' + h(supplierHost(s.url)) + '</span>' +
         '</span>' +
         '<svg class="sup-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>' +
       '</a>' +
       '<div class="sup-actions">' +
+        '<button type="button" class="sup-btn star' + (s.main ? " on" : "") + '" data-act="supMain" data-id="' + h(s.id) + '" aria-pressed="' + (s.main ? "true" : "false") + '" title="' + starTitle + '" aria-label="' + h(s.name) + " " + starTitle + '">' + (s.main ? "★" : "☆") + '</button>' +
         '<button type="button" class="sup-btn" data-act="copy" data-v="' + h(s.url) + '" title="주소 복사" aria-label="' + h(s.name) + ' 주소 복사">주소 복사</button>' +
+        '<button type="button" class="sup-btn" data-act="supEdit" data-id="' + h(s.id) + '" title="거래처 수정" aria-label="' + h(s.name) + ' 수정">수정</button>' +
         '<button type="button" class="sup-btn del" data-act="supDel" data-id="' + h(s.id) + '" title="목록에서 빼기" aria-label="' + h(s.name) + ' 목록에서 빼기">✕</button>' +
       '</div>' +
     '</article>';
   }
+  /* 거래처 셀프 수정 폼 — 행 자리에서 이름·주소·메모·분류·주수입사 여부를 고친다 (v48) */
+  function supplierEditHtml(s) {
+    var cats = SUP_CATS.slice();
+    if (s.cat && cats.indexOf(s.cat) < 0) cats.push(s.cat);
+    var opts = cats.map(function (c) {
+      return '<option value="' + h(c) + '"' + (c === s.cat ? " selected" : "") + '>' + h(c) + '</option>';
+    }).join("");
+    return '<article class="sup-row sup-row-edit">' +
+      '<form id="supEditForm" class="sup-edit-form" data-id="' + h(s.id) + '" autocomplete="off">' +
+        '<div class="sup-add-head"><b>거래처 수정</b><small>' + (s.custom ? "내가 추가한 거래처 · 이 기기에만 저장됩니다" : "기본 목록을 이 기기에서 고칩니다 · 기본 목록으로 되돌리기로 원복") + '</small></div>' +
+        '<div class="sup-add-grid">' +
+          '<div class="field"><label for="supEditName">이름</label><input id="supEditName" class="inp" maxlength="40" value="' + h(s.name) + '" /></div>' +
+          '<div class="field"><label for="supEditUrl">사이트 주소</label><input id="supEditUrl" class="inp" inputmode="url" maxlength="300" value="' + h(s.url) + '" /></div>' +
+          '<div class="field"><label for="supEditMemo">취급품목 메모 <span class="opt">선택</span></label><input id="supEditMemo" class="inp" maxlength="80" value="' + h(s.memo) + '" /></div>' +
+          '<div class="field"><label for="supEditCat">분류</label><select id="supEditCat" class="inp">' + opts + '</select></div>' +
+        '</div>' +
+        '<label class="sup-check"><input id="supEditMain" type="checkbox"' + (s.main ? " checked" : "") + ' /><span>' + SUP_MAIN_LABEL + '</span></label>' +
+        '<div class="sup-add-actions"><button type="button" class="btn ghost sm" data-act="supEditCancel">취소</button><button type="submit" class="btn lime sm">저장</button></div>' +
+      '</form>' +
+    '</article>';
+  }
+  /* 상단 분류 칩 — 전체 · ★ 주수입사 · 6종 분류 (v48: ★ 주수입사 칩을 전체 바로 옆에) */
+  function supplierPillsHtml() {
+    var all = supplierList();
+    var mainN = all.filter(function (s) { return s.main; }).length;
+    var cats = SUP_CATS.slice();
+    all.forEach(function (s) { if (s.cat && cats.indexOf(s.cat) < 0) cats.push(s.cat); });
+    var cur = UI.sup.cat;
+    return '<button type="button" class="pill' + (!cur ? " on" : "") + '" data-act="supCat" data-v="">전체 ' + all.length + '</button>' +
+      '<button type="button" class="pill sup-pill-main' + (cur === SUP_MAIN_KEY ? " on" : "") + '" data-act="supCat" data-v="' + SUP_MAIN_KEY + '">' + SUP_MAIN_LABEL + ' ' + mainN + '</button>' +
+      cats.map(function (c) {
+        var n = all.filter(function (s) { return s.cat === c; }).length;
+        return '<button type="button" class="pill' + (cur === c ? " on" : "") + '" data-act="supCat" data-v="' + h(c) + '">' + h(c) + ' ' + n + '</button>';
+      }).join("");
+  }
+  function supplierFootHtml() {
+    return supHasLocalChange() ? '<div class="sup-tool-foot"><button type="button" class="btn ghost sm" data-act="supReset">기본 목록으로 되돌리기</button></div>' : "";
+  }
   function refreshSuppliersList() {
     var box = el("supList");
     if (!box) return;
-    var total = supplierList().length;
+    var all = supplierList();
+    var total = all.length;
+    var mainN = all.filter(function (s) { return s.main; }).length;
     var list = supplierFiltered();
     var sum = el("supSummary");
-    if (sum) sum.innerHTML = (UI.sup.q || UI.sup.cat)
-      ? '검색 결과 <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳</span>'
-      : '전체 <b>' + total + '</b>곳 <span>· 분류순 가나다 정렬</span>';
+    if (sum) {
+      if (UI.sup.cat === SUP_MAIN_KEY) sum.innerHTML = (UI.sup.q ? '검색 결과 <b>' + list.length + '</b>곳 <span>/ ' + SUP_MAIN_LABEL + ' ' + mainN + '곳</span>'
+        : SUP_MAIN_LABEL + ' <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳</span>');
+      else if (UI.sup.q || UI.sup.cat) sum.innerHTML = '검색 결과 <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳</span>';
+      else sum.innerHTML = '전체 <b>' + total + '</b>곳 <span>· ' + SUP_MAIN_LABEL + ' ' + mainN + '곳 먼저 · 분류순 가나다 정렬</span>';
+    }
     if (!list.length) {
       box.innerHTML = '<div class="empty sup-empty"><b>조건에 맞는 거래처가 없습니다</b>검색어나 분류를 바꾸거나 <b>＋ 거래처 추가</b>로 넣어 보세요.</div>';
       return;
     }
-    var counts = {}, html = "", lastCat = null;
-    list.forEach(function (s) { var c = s.cat || "기타"; counts[c] = (counts[c] || 0) + 1; });
-    list.forEach(function (s) {
+    var html = "", rest = list;
+    /* 전체 보기·★ 주수입사 보기: 주수입사를 민트/틸 헤더 그룹으로 맨 위에 따로 모은다 (v48) */
+    if (!UI.sup.cat || UI.sup.cat === SUP_MAIN_KEY) {
+      var mains = list.filter(function (s) { return s.main; }).sort(supMainCompare);
+      if (mains.length) {
+        html += '<div class="sup-group sup-group-main" data-cat="' + SUP_MAIN_LABEL + '"><div class="sup-group-head"><b>' + SUP_MAIN_LABEL + '</b><span>' + mains.length + '곳</span></div>';
+        mains.forEach(function (s) { html += supplierRowHtml(s); });
+        html += '</div>';
+      }
+      rest = UI.sup.cat === SUP_MAIN_KEY ? [] : list.filter(function (s) { return !s.main; });
+    }
+    var counts = {}, lastCat = null;
+    rest.forEach(function (s) { var c = s.cat || "기타"; counts[c] = (counts[c] || 0) + 1; });
+    rest.forEach(function (s) {
       var c = s.cat || "기타";
       if (c !== lastCat) {
         if (lastCat !== null) html += '</div>';
@@ -1241,36 +1404,37 @@
     if (lastCat !== null) html += '</div>';
     box.innerHTML = html;
   }
+  /* 칩·요약·목록을 한 번에 다시 그린다 (v48) — 검색창·추가 폼은 그대로 둔다 */
+  function paintSuppliers() {
+    var pills = el("supPills");
+    if (pills) pills.innerHTML = supplierPillsHtml();
+    var foot = el("supFoot");
+    if (foot) foot.innerHTML = supplierFootHtml();
+    refreshSuppliersList();
+    var ef = el("supEditForm");
+    if (ef) ef.addEventListener("submit", function (e) { e.preventDefault(); saveSupplierEdit(ef.getAttribute("data-id")); });
+  }
   function bindSuppliers() {
     var q = el("supQ"), timer;
     if (q) q.addEventListener("input", function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { UI.sup.q = q.value; refreshSuppliersList(); }, 110);
+      timer = setTimeout(function () { UI.sup.q = q.value; paintSuppliers(); }, 110);
     });
     var form = el("supAddForm");
     if (form) form.addEventListener("submit", function (e) { e.preventDefault(); addSupplier(); });
-    refreshSuppliersList();
+    paintSuppliers();
     if (UI.sup.add) { var n = el("supName"); if (n) n.focus(); }
   }
   function viewSuppliers() {
-    var all = supplierList();
-    var cats = SUP_CATS.slice();
-    all.forEach(function (s) { if (s.cat && cats.indexOf(s.cat) < 0) cats.push(s.cat); });
-    var cur = UI.sup.cat;
-    var pills = '<button type="button" class="pill' + (!cur ? " on" : "") + '" data-act="supCat" data-v="">전체 ' + all.length + '</button>' +
-      cats.map(function (c) {
-        var n = all.filter(function (s) { return s.cat === c; }).length;
-        return '<button type="button" class="pill' + (cur === c ? " on" : "") + '" data-act="supCat" data-v="' + h(c) + '">' + h(c) + ' ' + n + '</button>';
-      }).join("");
     return '<div class="view-head sup-head"><div><h1>수입사 · 거래처</h1><p>재고 주문할 때 거래처 사이트를 바로 엽니다. 아이디·비밀번호는 이 앱에 넣지 않습니다.</p></div>' +
         '<button type="button" class="btn sm ' + (UI.sup.add ? "lime" : "ghost") + ' sup-add-toggle" data-act="supAddToggle" aria-expanded="' + (UI.sup.add ? "true" : "false") + '">＋ 거래처 추가</button></div>' +
       (UI.sup.add ? supplierAddHtml() : "") +
       '<section class="card sup-tools">' +
         '<div class="sup-searchrow"><div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
           '<input id="supQ" type="search" placeholder="거래처 · 취급품목 · 주소 검색" autocomplete="off" value="' + h(UI.sup.q) + '" /></div></div>' +
-        '<div class="pill-row sup-pills">' + pills + '</div>' +
+        '<div class="pill-row sup-pills" id="supPills">' + supplierPillsHtml() + '</div>' +
         '<div class="sup-summary" id="supSummary"></div>' +
-        (SUP.custom.length || SUP.hidden.length ? '<div class="sup-tool-foot"><button type="button" class="btn ghost sm" data-act="supReset">기본 목록으로 되돌리기</button></div>' : "") +
+        '<div id="supFoot">' + supplierFootHtml() + '</div>' +
       '</section>' +
       '<section class="card sup-card"><div id="supList"></div></section>';
   }
@@ -5014,6 +5178,7 @@
   function go(tab) {
     if (TABS.indexOf(tab) < 0) tab = "home";
     if (tab !== "home") UI.homeEdit = false;
+    if (tab !== "suppliers") UI.sup.edit = null; /* 거래처 수정 폼을 열어 둔 채 다른 탭으로 가면 닫는다 */
     UI.tab = tab;
     if (location.hash !== "#/" + tab) history.replaceState(null, "", "#/" + tab);
     render();
@@ -5293,14 +5458,17 @@
       else toast(v);
       return;
     }
-    /* 수입사·거래처 (v45) */
-    if (act === "supCat") { UI.sup.cat = btn.getAttribute("data-v") || ""; render(); return; }
-    if (act === "supAddToggle") { UI.sup.add = !UI.sup.add; render(); return; }
+    /* 수입사·거래처 (v45 → v48: ★ 주수입사 토글 · 셀프 수정) */
+    if (act === "supCat") { UI.sup.cat = btn.getAttribute("data-v") || ""; UI.sup.edit = null; paintSuppliers(); return; }
+    if (act === "supAddToggle") { UI.sup.add = !UI.sup.add; UI.sup.edit = null; render(); return; }
     if (act === "supDel") { removeSupplier(btn.getAttribute("data-id")); return; }
+    if (act === "supMain") { toggleSupplierMain(btn.getAttribute("data-id")); return; }
+    if (act === "supEdit") { startSupplierEdit(btn.getAttribute("data-id")); return; }
+    if (act === "supEditCancel") { UI.sup.edit = null; paintSuppliers(); return; }
     if (act === "supReset") {
-      SUP = { custom: [], hidden: [] };
+      SUP = { custom: [], hidden: [], edits: {} };
       saveSupLocal();
-      UI.sup.cat = ""; UI.sup.q = ""; UI.sup.add = false;
+      UI.sup.cat = ""; UI.sup.q = ""; UI.sup.add = false; UI.sup.edit = null;
       render();
       toast("기본 거래처 목록으로 되돌렸습니다");
       return;
