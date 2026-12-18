@@ -42,7 +42,6 @@
     if (tab === "repair-list") return "repair";
     if (tab === "sale-list") return "sale";
     if (tab === "task" || tab === "consent" || tab === "revenue") return "hub";
-    if (tab === "suppliers") return "hub";
     return tab;
   }
 

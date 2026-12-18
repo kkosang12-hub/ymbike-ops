@@ -134,10 +134,10 @@ svg path[fill] { fill: currentColor; stroke: none; }
 
 .view { padding: 16px 14px 24px; max-width: 1280px; margin: 0 auto; }
 
-/* 하단 탭바 (v37: 홈·정비·판매·재고·통합조회·출퇴근·내역 — 7탭) */
+/* 하단 탭바 (v46: 홈·정비·판매·재고·거래처·통합조회·출퇴근·내역 — 8탭) */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
   padding: 6px 2px calc(6px + env(safe-area-inset-bottom, 0px));
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(16px);
@@ -280,7 +280,7 @@ h1, h2, h3, p { margin: 0; }
   .btn-add { height: 38px; padding: 0 12px 0 8px; font-size: 0.78125rem; }
   .list-view-row .list-view-txt p { display: none; }
 
-  /* 예전 6탭 분기와 상관없이 이제 7탭 기준으로 맞춘다 */
+  /* 예전 6탭 분기와 상관없이 이제 8탭 기준으로 맞춘다 */
 }
 
 /* 내역·업무 */
