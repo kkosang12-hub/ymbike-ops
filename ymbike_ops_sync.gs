@@ -3,10 +3,14 @@
  *  유명바이크 업무관리 DB · 시트 연동 (Apps Script)
  *  YMBike OPS 앱 ↔ 구글 시트 2-way
  * ============================================================
- *  연결 시트 (v6 부터)
- *    · '유명바이크 업무관리 DB 시험판'
- *      https://docs.google.com/spreadsheets/d/1EwW4cT69Lfk64CPeR99_8BqL3QQ5Itqj1CXgKUpv-ls/edit
+ *  연결 시트 (v21 부터)
+ *    · '유명바이크 2026 업무일지_V3.0_이전백업'
+ *      https://docs.google.com/spreadsheets/d/1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w/edit
  *    · 아래 BOOK_ID 하나만 바꾸면 다른 시트로도 옮길 수 있다.
+ *    · v21: v20 까지 쓰던 '유명바이크 업무관리 DB 시험판' 시트에서 이 시트로 교체했다.
+ *          헤더·탭 구성은 같고, 이 시트에는 '타임스탬프' 열과 '재고이력' 탭이 아직 없다
+ *          (타임스탬프는 없으면 건너뛰고, 재고이력은 첫 재고 조정 때 자동 생성).
+ *          캐시 키 버전을 ymops14 → ymops15 로 올려 이전 시트의 캐시가 섞이지 않게 했다.
  *
  *  시트 탭 ↔ 앱 화면 (v6 매핑)
  *    정비  repair     ← '정비진행관리'      (완료 일시, 수입사(브랜드), 견적 / 처리결과, 성명 …)
@@ -51,13 +55,15 @@
  *    · v20: 시트를 오름차순(옛날 → 최신)으로 쓴다. doPost add(정비·판매)는 표의 마지막 기록 줄 바로 아래에
  *          붙이고(insertRowAfter(1) 없음) 바로 위 기록 줄의 서식을 복사한다. boot/recent 는
  *          readTailCompact/sliceTail 로 맨 아래(최신) 50·30행만 읽어 시작 속도를 지킨다.
+ *    · v21: 연결 시트를 '유명바이크 2026 업무일지_V3.0_이전백업'으로 교체(BOOK_ID 변경),
+ *          CACHE_VER ymops14 → ymops15 (이전 시트 캐시 충돌 방지). 로직은 v20 그대로다.
  * ============================================================
  */
 
 var TOKEN = "REPLACE_WITH_SECRET_TOKEN"; // 편집기에서만 실제 값으로 바꿀 것. 자리표시자면 전부 거부.
 
 /* 연결할 스프레드시트 ID. 비우면 이 스크립트가 붙어 있는 시트를 쓴다. */
-var BOOK_ID = "1EwW4cT69Lfk64CPeR99_8BqL3QQ5Itqj1CXgKUpv-ls";
+var BOOK_ID = "1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w";
 
 /* 읽기 캐시 유지 시간(초). 시트를 직접 고쳐도 onEdit 이 즉시 비운다.
    쓰기(doPost)나 onEdit 이 없으면 캐시를 그대로 재사용하므로 앱을 열 때 빠르다. */
@@ -68,7 +74,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops14";
+var CACHE_VER = "ymops15";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
