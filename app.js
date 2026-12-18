@@ -25,6 +25,7 @@
   var SKEY = "ymbike.ops.settings.v1";
   var DKEY = "ymbike.ops.data.v1";
   var SHEETKEY = "ymbike.ops.sheet.v1"; /* 마지막으로 받은 시트 스냅샷 (localStorage) */
+  var SUPKEY = "ymbike.ops.suppliers.v1"; /* 수입사·거래처 — 이 기기에서 추가·숨김한 것만 (v45) */
   var fullSyncAt = 0; /* 마지막 전체(action=all) 받기 시각 */
 
   /* 정비동의서 — 공개 data.js 에는 절대 넣지 않고, 토큰으로 연결된 시트 응답/localStorage 에만 둔다 */
@@ -35,17 +36,19 @@
   var VISIT = { open: true, timer: null }; /* 이전 방문 이력 패널 — 모바일 접기 상태 */
   var STOCKLOG = { open: false, q: "", loc: "", sheet: [], fetchedAt: 0, loading: false }; /* 재고 변경 이력 패널 (v36) */
 
-  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "hub", "task", "consent", "revenue", "customers", "attendance"];
+  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "hub", "task", "consent", "revenue", "customers", "attendance"];
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
   function navKey(tab) {
     if (tab === "repair-list") return "repair";
     if (tab === "sale-list") return "sale";
     if (tab === "task" || tab === "consent" || tab === "revenue") return "hub";
+    if (tab === "suppliers") return "hub";
     return tab;
   }
 
   var S = loadData();
   var SET = loadSettings();
+  var SUP = loadSupLocal();
 
   var UI = {
     tab: "home",
@@ -53,6 +56,7 @@
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     stock: { q: "", cat: "", brand: "", loc: "", sort: "stock", page: 1 },
+    sup: { q: "", cat: "", add: false }, /* 수입사·거래처 검색·분류·추가 폼 (v45) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
     stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
@@ -111,6 +115,88 @@
   }
   function saveSettings() {
     try { localStorage.setItem(SKEY, JSON.stringify(SET)); } catch (e) { }
+  }
+
+  /* ---------------------------------------------------------- 수입사·거래처 (v45)
+     기본 목록은 config.js 의 suppliers(공개 업체명·메모·주소만).
+     이 기기에서 추가한 거래처(custom)와 기본 목록에서 뺀 것(hidden)은 localStorage 에만 저장한다. */
+  function loadSupLocal() {
+    var o = { custom: [], hidden: [] };
+    try {
+      var raw = localStorage.getItem(SUPKEY);
+      if (raw) {
+        var v = JSON.parse(raw) || {};
+        if (Array.isArray(v.custom)) {
+          o.custom = v.custom.filter(function (s) { return s && s.name && s.url; }).map(function (s, i) {
+            return {
+              id: String(s.id || ("c" + i + Date.now().toString(36))),
+              name: String(s.name), memo: String(s.memo || ""),
+              cat: String(s.cat || "기타"), url: String(s.url)
+            };
+          });
+        }
+        if (Array.isArray(v.hidden)) o.hidden = v.hidden.map(String);
+      }
+    } catch (e) { }
+    return o;
+  }
+  function saveSupLocal() {
+    try { localStorage.setItem(SUPKEY, JSON.stringify(SUP)); } catch (e) { }
+  }
+  var SUP_CATS = ["수입사", "제조사", "부품·용품", "기타"];
+  function defaultSuppliers() {
+    var list = CFG.suppliers || [], out = [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i] || {};
+      out.push({ id: s.id || ("d" + i), name: s.name || "", memo: s.memo || "", cat: s.cat || "기타", url: s.url || "", builtin: true });
+    }
+    return out;
+  }
+  function supplierList() {
+    var out = [];
+    defaultSuppliers().forEach(function (s) { if (SUP.hidden.indexOf(s.id) < 0) out.push(s); });
+    (SUP.custom || []).forEach(function (s) {
+      out.push({ id: s.id, name: s.name, memo: s.memo || "", cat: s.cat || "기타", url: s.url, custom: true });
+    });
+    return out;
+  }
+  function supplierHost(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return url; }
+  }
+  function supplierFiltered() {
+    var list = supplierList();
+    var q = (UI.sup.q || "").trim();
+    if (q) list = K.search(list, q, ["name", "memo", "url", "cat"]);
+    if (UI.sup.cat) list = list.filter(function (s) { return s.cat === UI.sup.cat; });
+    return list;
+  }
+  function addSupplier() {
+    var name = (el("supName").value || "").trim();
+    var raw = (el("supUrl").value || "").trim();
+    var memo = (el("supMemo").value || "").trim();
+    var cat = (el("supCat").value || "기타").trim() || "기타";
+    if (!name) { toast("거래처 이름을 적어 주세요", true); el("supName").focus(); return; }
+    if (!raw) { toast("사이트 주소를 적어 주세요", true); el("supUrl").focus(); return; }
+    if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+    var valid = false;
+    try { var u = new URL(raw); valid = !!u.hostname && u.hostname.indexOf(".") > 0; } catch (e) { }
+    if (!valid) { toast("주소를 확인해 주세요 (예: https://example.com)", true); el("supUrl").focus(); return; }
+    SUP.custom.push({ id: "c" + Date.now().toString(36), name: name, memo: memo, cat: cat, url: raw });
+    saveSupLocal();
+    UI.sup.add = false; UI.sup.q = ""; UI.sup.cat = "";
+    render();
+    toast("거래처를 추가했습니다 · " + name);
+  }
+  function removeSupplier(id) {
+    var list = supplierList(), hit = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { hit = list[i]; break; }
+    if (!hit) return;
+    if (!confirm(hit.name + " — 이 기기 목록에서 뺄까요?")) return;
+    if (hit.custom) SUP.custom = SUP.custom.filter(function (s) { return s.id !== id; });
+    else if (SUP.hidden.indexOf(id) < 0) SUP.hidden.push(id);
+    saveSupLocal();
+    render();
+    toast("목록에서 뺐습니다 · " + hit.name);
   }
 
   /* ---------------------------------------------------------- 시트 주소·잠금 토큰 */
@@ -798,7 +884,8 @@
     consent: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 9h7M8.5 12.5h7M8.5 16h4"/>',
     stats: '<path d="M4 20V10M10 20V5M16 20v-7M22 20H2"/>',
     cust: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/>',
-    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    suppliers: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/>'
   };
   var LOC_COLORS = { "1층": "#55cbcd", "복층": "#a2e1db", "2층조립": "#ffdbcc", "4층박스": "#fcb9aa" };
 
@@ -833,6 +920,7 @@
     { id: "repair", href: "#/repair", nav: "repair", ic: "repair", t: "정비접수" },
     { id: "sale", href: "#/sale", nav: "sale", ic: "sale", t: "판매등록" },
     { id: "stock", href: "#/stock", nav: "stock", ic: "stock", t: "재고조정" },
+    { id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" },
     { id: "revenue", href: "#/revenue", nav: "revenue", ic: "stats", t: "매출현황" },
     { id: "customers", href: "#/customers", nav: "customers", ic: "cust", t: "통합조회" },
     { id: "consent", href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
@@ -1062,6 +1150,7 @@
       { href: "#/revenue", nav: "revenue", ic: "stats", title: "매출현황", sub: "캘린더 · 그래프 · 미수금", n: K.man(statKpis().total) + "원" },
       { href: "#/attendance", nav: "attendance", ic: "clock", title: "출퇴근 관리", sub: "출근 · 퇴근 · 월 근무시간", n: attBadgeText() },
       { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
+      { href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처", sub: "주문 사이트 바로 열기 · 주소 복사", n: K.comma(supplierList().length) + "곳" },
       { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() },
       { href: "#/task", nav: "task", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
     ];
@@ -1076,6 +1165,82 @@
     return '<div class="view-head"><h1>내역 · 업무</h1><p>매출현황·출퇴근과 전체 내역을 여기서 봅니다. 고객 통합조회는 아래 탭에서 바로 엽니다.</p></div>' +
       '<div class="hub-chart">' + chartCard() + "</div>" +
       '<section class="card link-list">' + rowHtml + "</section>";
+  }
+
+  /* 수입사·거래처 — 재고 주문용 사이트 목록 (v45) */
+  function supplierAddHtml() {
+    var opts = SUP_CATS.map(function (c) {
+      return '<option value="' + h(c) + '">' + h(c) + '</option>';
+    }).join("");
+    return '<section class="card sup-add-card">' +
+      '<form id="supAddForm" class="sup-add-form" autocomplete="off">' +
+        '<div class="sup-add-head"><b>거래처 추가</b><small>이 기기에만 저장됩니다 · 공개 목록에는 올라가지 않습니다</small></div>' +
+        '<div class="sup-add-grid">' +
+          '<div class="field"><label for="supName">이름</label><input id="supName" class="inp" placeholder="예: 나눅스네트웍스" maxlength="40" /></div>' +
+          '<div class="field"><label for="supUrl">사이트 주소</label><input id="supUrl" class="inp" placeholder="https://..." inputmode="url" maxlength="300" /></div>' +
+          '<div class="field"><label for="supMemo">취급품목 메모 <span class="opt">선택</span></label><input id="supMemo" class="inp" placeholder="예: 시마노 · 툴레" maxlength="80" /></div>' +
+          '<div class="field"><label for="supCat">분류</label><select id="supCat" class="inp">' + opts + '</select></div>' +
+        '</div>' +
+        '<div class="sup-add-actions"><button type="button" class="btn ghost sm" data-act="supAddToggle">취소</button><button type="submit" class="btn lime sm">추가</button></div>' +
+      '</form></section>';
+  }
+  function supplierRowHtml(s) {
+    var initial = String(s.name || "?").trim().charAt(0) || "?";
+    return '<article class="sup-row">' +
+      '<a class="sup-hit" href="' + h(s.url) + '" target="_blank" rel="noopener">' +
+        '<span class="sup-ic" aria-hidden="true">' + h(initial) + '</span>' +
+        '<span class="sup-main">' +
+          '<span class="sup-name"><strong>' + h(s.name) + '</strong><span class="sup-cat">' + h(s.cat) + '</span></span>' +
+          (s.memo ? '<span class="sup-memo">' + h(s.memo) + '</span>' : "") +
+          '<span class="sup-url">' + h(supplierHost(s.url)) + '</span>' +
+        '</span>' +
+        '<svg class="sup-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>' +
+      '</a>' +
+      '<div class="sup-actions">' +
+        '<button type="button" class="sup-btn" data-act="copy" data-v="' + h(s.url) + '" title="주소 복사" aria-label="' + h(s.name) + ' 주소 복사">주소 복사</button>' +
+        '<button type="button" class="sup-btn del" data-act="supDel" data-id="' + h(s.id) + '" title="목록에서 빼기" aria-label="' + h(s.name) + ' 목록에서 빼기">✕</button>' +
+      '</div>' +
+    '</article>';
+  }
+  function refreshSuppliersList() {
+    var box = el("supList");
+    if (!box) return;
+    var list = supplierFiltered();
+    box.innerHTML = list.length
+      ? list.map(supplierRowHtml).join("")
+      : '<div class="empty sup-empty"><b>조건에 맞는 거래처가 없습니다</b>검색어나 분류를 바꾸거나 <b>＋ 거래처 추가</b>로 넣어 보세요.</div>';
+  }
+  function bindSuppliers() {
+    var q = el("supQ"), timer;
+    if (q) q.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () { UI.sup.q = q.value; refreshSuppliersList(); }, 110);
+    });
+    var form = el("supAddForm");
+    if (form) form.addEventListener("submit", function (e) { e.preventDefault(); addSupplier(); });
+    refreshSuppliersList();
+    if (UI.sup.add) { var n = el("supName"); if (n) n.focus(); }
+  }
+  function viewSuppliers() {
+    var all = supplierList();
+    var cats = SUP_CATS.slice();
+    all.forEach(function (s) { if (s.cat && cats.indexOf(s.cat) < 0) cats.push(s.cat); });
+    var cur = UI.sup.cat;
+    var pills = '<button type="button" class="pill' + (!cur ? " on" : "") + '" data-act="supCat" data-v="">전체 ' + all.length + '</button>' +
+      cats.map(function (c) {
+        var n = all.filter(function (s) { return s.cat === c; }).length;
+        return '<button type="button" class="pill' + (cur === c ? " on" : "") + '" data-act="supCat" data-v="' + h(c) + '">' + h(c) + ' ' + n + '</button>';
+      }).join("");
+    return '<div class="view-head sup-head"><div><h1>수입사 · 거래처</h1><p>재고 주문할 때 거래처 사이트를 바로 엽니다. 아이디·비밀번호는 이 앱에 넣지 않습니다.</p></div>' +
+        '<button type="button" class="btn sm ' + (UI.sup.add ? "lime" : "ghost") + ' sup-add-toggle" data-act="supAddToggle" aria-expanded="' + (UI.sup.add ? "true" : "false") + '">＋ 거래처 추가</button></div>' +
+      (UI.sup.add ? supplierAddHtml() : "") +
+      '<section class="card sup-tools">' +
+        '<div class="sup-searchrow"><div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="supQ" type="search" placeholder="거래처 · 취급품목 · 주소 검색" autocomplete="off" value="' + h(UI.sup.q) + '" /></div></div>' +
+        '<div class="pill-row sup-pills">' + pills + '</div>' +
+        (SUP.custom.length || SUP.hidden.length ? '<div class="sup-tool-foot"><button type="button" class="btn ghost sm" data-act="supReset">기본 목록으로 되돌리기</button></div>' : "") +
+      '</section>' +
+      '<section class="card sup-card"><div id="supList"></div></section>';
   }
   /* 출퇴근 상태 한 줄 — 오늘 근무중인 사람 수 */
   function attBadgeText() {
@@ -3329,6 +3494,11 @@
 
     return '<div class="view-head stock-head"><div><h1>재고조정</h1><p>위치별 <b class="lime">+ −</b> 를 눌러 바로 조정하세요. 총재고가 즉시 바뀝니다.</p></div>' +
         '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button></div>" +
+      '<a class="stock-order-btn" href="#/suppliers" data-nav="suppliers">' +
+        '<span class="sob-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.suppliers + '</svg></span>' +
+        '<span class="sob-txt"><strong>수입사·거래처 주문</strong><small>거래처 사이트 ' + K.comma(supplierList().length) + '곳 바로 열기</small></span>' +
+        '<span class="sob-go">↗</span>' +
+      '</a>' +
       '<section class="card stock-summary">' +
         '<div class="ss-top"><b class="num" id="stockTotal">' + K.comma(st.total) + "</b><span>대 · 모델 " + K.comma(st.models) + "종</span>" +
           '<span style="margin-left:auto" class="muted" id="stockChanged"></span></div>' +
@@ -4776,6 +4946,7 @@
     sale: viewSale,
     "sale-list": viewSaleList,
     stock: viewStock,
+    suppliers: viewSuppliers,
     hub: viewHub,
     task: viewTask,
     consent: viewConsent,
@@ -4789,6 +4960,7 @@
     sale: bindSaleForm,
     "sale-list": bindSaleList,
     stock: bindStock,
+    suppliers: bindSuppliers,
     task: bindTask,
     consent: bindConsent,
     revenue: bindRevenue,
@@ -5087,6 +5259,18 @@
       var v = btn.getAttribute("data-v") || "";
       if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { toast("복사했습니다"); });
       else toast(v);
+      return;
+    }
+    /* 수입사·거래처 (v45) */
+    if (act === "supCat") { UI.sup.cat = btn.getAttribute("data-v") || ""; render(); return; }
+    if (act === "supAddToggle") { UI.sup.add = !UI.sup.add; render(); return; }
+    if (act === "supDel") { removeSupplier(btn.getAttribute("data-id")); return; }
+    if (act === "supReset") {
+      SUP = { custom: [], hidden: [] };
+      saveSupLocal();
+      UI.sup.cat = ""; UI.sup.q = ""; UI.sup.add = false;
+      render();
+      toast("기본 거래처 목록으로 되돌렸습니다");
       return;
     }
     if (act === "savePin") {

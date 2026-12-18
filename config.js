@@ -4,7 +4,7 @@
    ============================================================ */
 
 window.YMBIKE_OPS_CONFIG = {
-  version: "44",
+  version: "45",
   stage: "시험판",
 
   store: {
@@ -35,6 +35,29 @@ window.YMBIKE_OPS_CONFIG = {
     enabled: false,
     demoPin: "0000"
   },
+
+  /* 수입사·거래처 주문 사이트 (v45)
+     --------------------------------------------------------
+     공개 저장소에 올라가는 목록이므로 업체명 · 취급품목 메모 · 공식 웹사이트 주소만 둡니다.
+     아이디 · 비밀번호 · 계좌번호 · 개인 연락처는 절대 적지 마세요.
+     사용자가 기기(⚙ 기기 저장)에서 추가한 거래처는 이 파일이 아니라 localStorage 에만 저장됩니다. */
+  suppliers: [
+    { id: "nnx", name: "나눅스네트웍스", cat: "수입사", memo: "시마노 · PRO · 툴레", url: "https://www.nnxsports.com/" },
+    { id: "glnco", name: "지엘엔코", cat: "수입사", memo: "GL&Co · 예거 · 스램", url: "https://www.glnco.co.kr/" },
+    { id: "elfama", name: "엘파마", cat: "제조사", memo: "MBS코퍼레이션", url: "https://mbscorp.co.kr/" },
+    { id: "alton", name: "알톤스포츠", cat: "제조사", memo: "알톤 · 코렉스 · 인피자", url: "https://www.altonsports.co.kr/" },
+    { id: "highland", name: "하이랜드스포츠", cat: "수입사", memo: "토픽 · 아소스 · 맥시스", url: "https://www.hlsc.co.kr/" },
+    { id: "vllu", name: "블루레포츠", cat: "제조사", memo: "VLLU · PROBE", url: "https://www.vllu.co.kr/" },
+    { id: "sports55", name: "스포츠온55", cat: "수입사", memo: "BMC · AMFLOW · 파크툴", url: "https://www.sports55.co.kr/" },
+    { id: "revostar", name: "레보스타", cat: "부품·용품", memo: "아즈텍 · 레보 · 아이시스 · 타이어", url: "https://www.revostar.co.kr/" },
+    { id: "dhsports", name: "대한상사", cat: "부품·용품", memo: "디에이치스포츠 · 헬멧·페달·라이트 도매", url: "https://dhsports.kr/" },
+    { id: "csbike", name: "칠성바이크", cat: "부품·용품", memo: "타이어 · 튜브 · 전기자전거 부품 도매", url: "https://csbike.co.kr/" },
+    { id: "hmsports", name: "한맥스포츠", cat: "부품·용품", memo: "자전거 · 용품 · 부품 도매", url: "https://www.hmsports.co.kr/" },
+    { id: "imt", name: "IMT", cat: "부품·용품", memo: "IMT몰 · 스팽크 · iXS · SDG", url: "https://www.imtmall.co.kr/" },
+    { id: "sooho", name: "수호스포츠", cat: "부품·용품", memo: "엘리게이터 · KCNC · YBN · KMC", url: "http://www.soohosports.com/" },
+    { id: "bikesell", name: "바이크셀", cat: "기타", memo: "자전거 중고시장 · 장터", url: "https://www.bikesell.co.kr/" },
+    { id: "twitter", name: "트위터 (X)", cat: "기타", memo: "자전거 브랜드 트위터 · B2B는 루트코리아 확인", url: "https://x.com/" }
+  ],
 
   /* 정비 부품 기본 단가 (원) — 정비 부품을 고르면 이 단가가 정비 금액에 더해집니다.
      설정 · 부품 단가 설정에서 이 기기에서 얼마든 고칠 수 있고, 고친 값은 localStorage 에 저장됩니다. */
