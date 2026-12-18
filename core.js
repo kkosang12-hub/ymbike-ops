@@ -465,6 +465,35 @@
     if (token !== undefined) body.token = token;
     return body;
   }
+  /* action:"delete" 로 보낼 본문 (v44) — 서버가 expect 를 확인한 뒤 그 행을 지운다 */
+  function deletePayload(type, row, expect, token) {
+    var body = { action: "delete", type: type, row: Number(row) };
+    if (expect) body.expect = expect;
+    if (token !== undefined) body.token = token;
+    return body;
+  }
+  /* 시트에서 한 줄을 지운 뒤의 목록 — 지운 행을 빼고, 그 아래 행들의 _row(와 __key)를 하나씩 당긴다.
+     시트는 오름차순으로 쌓여 있고 한 줄이 빠지면 그 아래가 전부 위로 올라오므로,
+     이 보정 없이는 다음 수정·삭제가 엉뚱한 행을 가리킨다. (v44)
+     반환: { list, removed, shifted } — list 는 새 배열, 행 객체는 그 자리에서 고친다. */
+  function afterDeleteRows(list, deletedRow, prefix) {
+    var del = Number(deletedRow);
+    var out = [], removed = 0, shifted = 0;
+    if (!del || del < 2) return { list: (list || []).slice(), removed: 0, shifted: 0 };
+    (list || []).forEach(function (r) {
+      if (!r) return;
+      var rn = rowOf(r);
+      if (rn === null) { out.push(r); return; }
+      if (rn === del) { removed++; return; }
+      if (rn > del) {
+        r._row = rn - 1;
+        if (prefix) r.__key = prefix + "r" + r._row;
+        shifted++;
+      }
+      out.push(r);
+    });
+    return { list: out, removed: removed, shifted: shifted };
+  }
 
   /* ============================================================
      매출현황 — 기간·KPI·일별·캘린더·품목 분석
@@ -1078,7 +1107,7 @@
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
-    updatePayload: updatePayload,
+    updatePayload: updatePayload, deletePayload: deletePayload, afterDeleteRows: afterDeleteRows,
     /* 매출현황 */
     monthStart: monthStart, monthEnd: monthEnd, monthAdd: monthAdd, rangeOf: rangeOf, inRange: inRange,
     isCanceled: isCanceled, saleRestOf: saleRestOf, repairRestOf: repairRestOf,

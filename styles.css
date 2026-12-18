@@ -314,6 +314,9 @@ h1, h2, h3, p { margin: 0; }
 .btn:active { transform: translateY(1px); }
 .btn.lime { background: var(--brand); color: var(--brand-ink); border-color: transparent; }
 .btn.ghost { background: transparent; color: var(--ink-2); }
+/* 삭제처럼 되돌릴 수 없는 동작 — 빨간 테두리로 다른 버튼과 구분한다 (v44) */
+.btn.danger { background: transparent; color: var(--red); border-color: rgba(180, 67, 42, 0.38); }
+.btn.danger:active { background: rgba(180, 67, 42, 0.08); }
 .btn.sm { height: 34px; padding: 0 12px; font-size: 0.78125rem; border-radius: 10px; }
 .btn.block { width: 100%; }
 .btn:disabled { opacity: 0.45; }

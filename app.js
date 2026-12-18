@@ -289,6 +289,139 @@
     S.patches[kind + ":" + rec.__key] = data || {};
     saveData();
   }
+  /* ---------------------------------------------------------- 1-3. 기록 실제 삭제 (v44)
+     정비·판매 기록을 '취소' 상태로 두지 않고 지운다.
+       · 아직 시트에 안 올라간 이 기기 기록(_row 없음) → 이 기기 목록에서만 지운다.
+       · 시트에 있는 기록(_row 있음) → 서버가 고객명·모델명이 그대로인지 확인한 뒤 그 행을 지운다.
+         성공하면 목록에서 빼고, 그 아래 행들의 _row·__key 를 하나씩 당긴다(행이 밀리지 않게).
+       · 오프라인이거나 시트 연결이 없으면 지우지 않고 안내만 한다(시트와 어긋나는 삭제 방지). */
+  var DELETING = {}; /* 같은 기록을 두 번 눌러 두 번 지우는 것을 막는 표시 */
+
+  function localListOf(kind) {
+    return kind === "repair" ? S.repairs : kind === "sale" ? S.sales : S.tasks;
+  }
+  function baseKeyOf(kind) {
+    return kind === "repair" ? "repair" : kind === "sale" ? "sales" : "tasks";
+  }
+  function rowPrefixOf(kind) {
+    return kind === "task" ? "t" : "b";
+  }
+  /* 시트 상태·완료 표시는 __key(시트 행 번호)로 매달려 있다 → 지운 행 아래 키를 하나 당긴다 */
+  function remapRowKeys(kind, deletedRow) {
+    var prefix = rowPrefixOf(kind);
+    var del = Number(deletedRow);
+    [S.status, S.done].forEach(function (m) {
+      if (!m) return;
+      Object.keys(m).map(function (k) {
+        var hit = new RegExp("^" + prefix + "r(\\d+)$").exec(String(k));
+        return { key: k, row: hit ? Number(hit[1]) : null };
+      }).filter(function (x) { return x.row !== null; })
+        .sort(function (a, b) { return a.row - b.row; }) /* 위에서부터 옮겨 키가 겹치지 않게 */
+        .forEach(function (x) {
+          if (x.row < del) return;
+          var v = m[x.key];
+          delete m[x.key];
+          if (x.row > del) m[prefix + "r" + (x.row - 1)] = v;
+        });
+    });
+  }
+  /* 목록에서 지운다 — 이 기기 목록(S)과 시트 목록(BASE) 둘 다에서 빼고 행 번호를 당긴다 */
+  function removeRecord(kind, rec, row) {
+    var sl = localListOf(kind);
+    var at = sl.indexOf(rec);
+    if (at >= 0) sl.splice(at, 1);
+    var rowNum = (row === null || row === undefined) ? null : Number(row);
+    if (rowNum !== null) {
+      var bk = baseKeyOf(kind);
+      var fixed = K.afterDeleteRows(BASE[bk], rowNum, rowPrefixOf(kind));
+      BASE[bk] = fixed.list;
+      /* 아직 못 보낸 행 수정도 같은 행 번호를 쓴다 → 지운 행의 대기는 버리고 아래 행은 하나 당긴다 */
+      if (S.edits && S.edits.length) {
+        S.edits = S.edits.filter(function (e) {
+          if (e.type !== kind) return true;
+          var n = Number(e.row);
+          if (n === rowNum) return false;
+          if (n > rowNum) e.row = n - 1;
+          return true;
+        });
+      }
+      remapRowKeys(kind, rowNum);
+    }
+    delete S.status[rec.__key];
+    delete S.done[rec.__key];
+    saveData();
+  }
+  /* 상세 창의 [삭제] — 확인 → (시트면) 서버 삭제 → 목록·행 번호 정리 */
+  function deleteRecord(kind, key) {
+    var rec = findRecord(kind, key);
+    if (!rec) { toast("삭제할 기록을 찾지 못했습니다", true); return; }
+    if (DELETING[key]) return;
+    var row = K.rowOf(rec);
+    var name = String(rec.고객명 || "").trim() || "고객 미기재";
+    var model = String(rec.모델명 || rec.접수내용 || rec.내용 || "").trim();
+    var what = name + (model ? " · " + model : "");
+
+    if (row === null) {
+      if (!confirm(what + "\n\n이 기록을 이 기기에서 지울까요?\n(아직 시트에 안 올라간 기록입니다)")) return;
+      removeRecord(kind, rec, null);
+      closeSheet();
+      render();
+      toast("삭제했습니다");
+      return;
+    }
+
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) {
+      toast("시트 기록은 설정의 시트 주소·토큰이 있어야 지울 수 있습니다", true);
+      return;
+    }
+    if (navigator.onLine === false) {
+      toast("오프라인입니다 · 연결된 뒤에 지울 수 있습니다", true);
+      return;
+    }
+    if (!confirm(what + "\n\n구글 시트에서 이 줄을 완전히 지웁니다. 되돌릴 수 없습니다.\n삭제할까요?")) return;
+
+    DELETING[key] = true;
+    var body = K.deletePayload(kind, row, K.expectFields(kind, rec), conn.token || "");
+    var postUrl = withToken(conn.url, conn.token);
+    toast("시트에서 지우는 중…");
+    pushChain = pushChain.then(function () {
+      return fetch(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body)
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        delete DELETING[key];
+        if (!j || j.ok === false) {
+          var code = j && j.error;
+          if (code === "row_mismatch" || code === "row_not_found") {
+            /* 시트가 그새 바뀌었다 → 지우지 않고 시트 기준으로 다시 맞춘다 */
+            toast("시트 내용이 바뀌어 지우지 않았습니다 · 최신으로 맞춘 뒤 다시 시도해 주세요", true);
+            autoSyncFromSheet(true);
+          } else {
+            toast("삭제 실패 · " + ((j && (j.message || j.error)) || "시트 응답 오류"), true);
+          }
+          return;
+        }
+        removeRecord(kind, rec, row);
+        SET.lastSync = new Date().toTimeString().slice(0, 5);
+        saveSettings();
+        closeSheet();
+        render();
+        updateSync();
+        toast("삭제했습니다 · 시트에서도 지웠습니다");
+        /* 지운 행 아래가 하나씩 올라왔다 → 전체를 다시 받아 행 번호를 확실히 맞춘다 */
+        return pullSheet(conn, true).then(function () {
+          dropSynced();
+          if (autoRenderSafe()) render();
+        }).catch(function () { /* 다음 동기화 때 맞춰진다 */ });
+      }).catch(function (err) {
+        delete DELETING[key];
+        toast("삭제 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+      });
+    });
+  }
+
   function applyLocalPatches() {
     if (!S.patches) return;
     var types = { repair: BASE.repair, sale: BASE.sales, task: BASE.tasks };
@@ -3692,7 +3825,7 @@
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="repair" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         (phone ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '" style="color:var(--red)">삭제</button>' : "") +
+        '<button class="btn danger" type="button" data-act="delRecord" data-kind="repair" data-key="' + h(key) + '">삭제</button>' +
       "</div>",
       function (root) { }
     );
@@ -3724,7 +3857,7 @@
       '<div class="sheet-actions" style="margin-top:14px">' +
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="sale" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
-        (local ? '<button class="btn ghost" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '" style="color:var(--red)">삭제</button>' : "") +
+        '<button class="btn danger" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '">삭제</button>' +
       "</div>"
     );
   }
@@ -4874,15 +5007,8 @@
     if (act === "editRecord") { startEdit(btn.getAttribute("data-kind"), key); return; }
     if (act === "cancelEdit") { cancelEdit(); return; }
     if (act === "delRecord") {
-      var kind = btn.getAttribute("data-kind");
-      if (!confirm("이 기록을 이 기기에서 지울까요? (시트는 그대로)")) return;
-      if (kind === "repair") S.repairs = S.repairs.filter(function (r) { return r.__key !== key; });
-      if (kind === "sale") S.sales = S.sales.filter(function (r) { return r.__key !== key; });
-      if (kind === "task") S.tasks = S.tasks.filter(function (r) { return r.__key !== key; });
-      saveData();
-      closeSheet();
-      render();
-      toast("삭제했습니다");
+      /* v44: 로컬·시트 기록 모두 실제 삭제 — 시트 기록은 서버 확인 뒤 시트 행까지 지운다 */
+      deleteRecord(btn.getAttribute("data-kind"), key);
       return;
     }
     if (act === "taskToggle") {

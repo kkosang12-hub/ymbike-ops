@@ -34,6 +34,7 @@
  *  쓰기  : POST .../exec?token=...   {action:"add", type:"repair"|"sale"|"task", record:{...}, token:"..."}
  *          POST .../exec?token=...   {action:"update", type:"repair"|"sale"|"task", row:<시트 행>,
  *                                     data:{...바꿀 열만...}, expect:{고객명:"...",모델명:"..."}, token:"..."}
+ *          POST .../exec?token=...   {action:"delete", type:"repair"|"sale", row:<시트 행>, expect:{고객명:"...",모델명:"..."}, token:"..."}
  *          POST .../exec?token=...   {action:"stock", model:"...", color:"...", size:"...",
  *                                     locations:{"1층":3,"복층":0,"2층조립":1,"4층박스":0}, token:"..."}
  *          (v17: POST action:"attendance" 는 시트를 쓰지 않고 {ok:false, error:"local_only"} 를 돌려준다)
@@ -57,6 +58,9 @@
  *          readTailCompact/sliceTail 로 맨 아래(최신) 50·30행만 읽어 시작 속도를 지킨다.
  *    · v21: 연결 시트를 '유명바이크 2026 업무일지_V3.0_이전백업'으로 교체(BOOK_ID 변경),
  *          CACHE_VER ymops14 → ymops15 (이전 시트 캐시 충돌 방지). 로직은 v20 그대로다.
+ *    · v22: action:"delete" — 정비·판매 기록을 '취소' 대신 시트에서 실제로 지운다.
+ *          update 와 같은 안전 확인(expect: 고객명·모델명)이 맞을 때만 sh.deleteRow(row) 하고,
+ *          확인이 하나도 없거나 값이 다르면 row_mismatch 로 거부한다. 지운 뒤 조각 캐시를 비운다.
  * ============================================================
  */
 
@@ -450,6 +454,12 @@ function doPost(e) {
       if (res && res.ok) flushCache(); /* 고친 행이 다음 읽기에 바로 보이게 */
       return out(res);
     }
+    if (action === "delete") {
+      /* v22: 정비·판매 기록 줄을 시트에서 실제로 지운다 (아래 deleteRow) */
+      var del = deleteRow(body);
+      if (del && del.ok) flushCache(); /* 지운 뒤 행 번호가 하나씩 당겨진다 → 캐시를 비운다 */
+      return out(del);
+    }
     if (action === "attendance") {
       /* v17: 출퇴근 시트 연동 해제 — 시트를 쓰지 않는다 */
       return out({ ok: false, error: "local_only", message: "출퇴근은 앱 기기에만 저장합니다" });
@@ -602,6 +612,54 @@ function updateRow(body) {
   if (!updated) return { ok: true, sheet: def.tab, row: row, updated: 0 };
   range.setValues([vals]);
   return { ok: true, sheet: def.tab, row: row, updated: updated };
+}
+
+/* v22: 기록 줄 실제 삭제 — 앱이 보고 있던 고객명·모델명(expect)이 그대로일 때만 그 행을 지운다.
+   updateRow 와 같은 안전 확인을 쓰고, 확인 항목이 하나도 없으면 지우지 않는다.
+   지운 행 아래 기록들의 행 번호는 시트가 알아서 하나씩 당기고, 앱은 응답의 deleted 로 _row 를 보정한다. */
+function deleteRow(body) {
+  var type = TYPE_ALIAS[body.type] || body.type;
+  var def = TYPES[type];
+  if (!def) return { ok: false, message: "알 수 없는 type: " + body.type };
+  if (def.readOnly) return { ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab };
+  var sheet = tabOf(def);
+  if (!sheet) return { ok: false, message: "시트가 없습니다: " + def.tab };
+
+  var row = Math.floor(Number(body.row));
+  if (!row || row < 2) return { ok: false, error: "row_not_found", message: "행 번호가 올바르지 않습니다" };
+  var lastRow = sheet.getLastRow();
+  if (row > lastRow) return { ok: false, error: "row_not_found", message: "시트에 없는 행입니다: " + row };
+
+  var ix = mapOf(sheet, def);
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var disp = sheet.getRange(row, 1, 1, lastCol).getDisplayValues()[0];
+
+  /* 머리글 줄·빈 줄은 지우지 않는다 */
+  var bcols = boundsCols(ix, def);
+  var hasContent = false;
+  for (var bi = 0; bi < bcols.length; bi++) {
+    if (String(disp[bcols[bi]] == null ? "" : disp[bcols[bi]]).trim() !== "") { hasContent = true; break; }
+  }
+  if (!hasContent) return { ok: false, error: "row_not_found", message: "빈 행은 삭제할 수 없습니다" };
+
+  /* 안전 확인 — 앱이 보고 있던 고객명·모델명(업무는 진행업무)이 그대로인지 */
+  var expect = body.expect || {};
+  var checked = 0;
+  for (var ek in expect) {
+    if (!expect.hasOwnProperty(ek)) continue;
+    var eat = ix[ek];
+    if (eat === undefined) continue;
+    checked++;
+    var cur = String(disp[eat] == null ? "" : disp[eat]).trim();
+    var want = String(expect[ek] == null ? "" : expect[ek]).trim();
+    if (cur !== want) {
+      return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 삭제하지 않았습니다 (" + ek + ")" };
+    }
+  }
+  if (!checked) return { ok: false, error: "row_mismatch", message: "확인할 값(expect)이 없어 삭제하지 않았습니다" };
+
+  sheet.deleteRow(row);
+  return { ok: true, deleted: row, sheet: def.tab };
 }
 
 /* 시트를 손으로 고친 경우에도 캐시를 비운다 (간단 트리거 onEdit, 권한 승인 없이 동작) */
