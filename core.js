@@ -421,6 +421,33 @@
     (tags || []).forEach(function (t) { s += parsePartTagPrice(t, prices); });
     return s;
   }
+  /* 부품 단가 순서 (v49) — partOrder 에 적힌 이름을 먼저 그 순서대로, 빠진 이름은 단가 객체 순서대로 뒤에 붙인다 */
+  function partOrderNames(prices, order) {
+    var out = [], seen = {};
+    var src = (prices && typeof prices === "object") ? prices : {};
+    (order || []).forEach(function (n) {
+      var k = String(n == null ? "" : n).trim();
+      if (k && !seen[k] && Object.prototype.hasOwnProperty.call(src, k)) { seen[k] = true; out.push(k); }
+    });
+    Object.keys(src).forEach(function (k) {
+      if (!seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  }
+  /* partOrder 순서대로 다시 채운 새 단가 객체 — 저장 순서도 함께 맞춘다 */
+  function orderPartPrices(prices, order) {
+    var out = {}, src = (prices && typeof prices === "object") ? prices : {};
+    partOrderNames(src, order).forEach(function (k) { out[k] = num(src[k]); });
+    return out;
+  }
+  /* 목록의 항목을 위(dir<0)·아래(dir>0)로 한 칸 옮긴다 — 범위를 벗어나면 그대로 둔다 */
+  function moveItem(list, i, dir) {
+    if (!list) return list;
+    var j = i + (dir < 0 ? -1 : 1);
+    if (i < 0 || i >= list.length || j < 0 || j >= list.length) return list;
+    var t = list[i]; list[i] = list[j]; list[j] = t;
+    return list;
+  }
   /* 앱 상태 → 시트에 실제로 들어가야 하는 표기.
      시트의 작업진행사항·구분 열에는 데이터 확인(드롭다운) 규칙이 있어 그 목록의 값만 들어간다. */
   function statusToSheet(type, status) {
@@ -1106,6 +1133,7 @@
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
+    partOrderNames: partOrderNames, orderPartPrices: orderPartPrices, moveItem: moveItem,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
     updatePayload: updatePayload, deletePayload: deletePayload, afterDeleteRows: afterDeleteRows,
     /* 매출현황 */

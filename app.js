@@ -91,7 +91,7 @@
     try { localStorage.setItem(DKEY, JSON.stringify(S)); } catch (e) { }
   }
   function loadSettings() {
-    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {} };
+    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [] };
     /* 부품 단가 기본값 (config.js) */
     var defPP = CFG.partPrices || {};
     for (var pk in defPP) if (defPP.hasOwnProperty(pk)) o.partPrices[pk] = defPP[pk];
@@ -103,6 +103,11 @@
       }
     } catch (e) { }
     if (!o.partPrices || typeof o.partPrices !== "object") o.partPrices = {};
+    /* v49: 부품 순서 — 저장된 partOrder 를 먼저 두고, 거기 없는 부품은 뒤에 붙인다.
+       단가 객체의 키 순서도 같이 맞춰 두어 어디서 읽어도 같은 순서가 나오게 한다. */
+    if (!Array.isArray(o.partOrder)) o.partOrder = [];
+    o.partOrder = K.partOrderNames(o.partPrices, o.partOrder);
+    o.partPrices = K.orderPartPrices(o.partPrices, o.partOrder);
     /* 이 기기에 빈 주소가 저장돼 있어도 config.js 의 연동 주소를 따라간다 */
     if (!o.sheetUrl && CFG.sheetApiUrl) o.sheetUrl = CFG.sheetApiUrl;
     if (!o.sheetToken && CFG.sheetToken) o.sheetToken = CFG.sheetToken;
@@ -167,20 +172,14 @@
     var i = SUP_CATS.indexOf(cat || "기타");
     return i < 0 ? SUP_CATS.length : i;
   }
-  /* 분류 순서 → 가나다순 (v47: 90곳 규모에서도 찾기 쉽게) */
-  function supCompare(a, b) {
-    var ra = supCatRank(a.cat), rb = supCatRank(b.cat);
-    if (ra !== rb) return ra - rb;
-    var ca = String(a.cat || "기타"), cb = String(b.cat || "기타");
-    if (ca !== cb) { try { return ca.localeCompare(cb, "ko"); } catch (e) { return ca < cb ? -1 : 1; } }
+  /* v49: 거래처는 분류와 상관없이 가나다순 (분류는 드롭다운 필터와 행 안의 분류 배지로 구분) */
+  function supNameCompare(a, b) {
     var na = String(a.name || ""), nb = String(b.name || "");
     try { return na.localeCompare(nb, "ko"); } catch (e) { return na < nb ? -1 : na > nb ? 1 : 0; }
   }
+  function supCompare(a, b) { return supNameCompare(a, b); }
   /* ★ 주수입사 그룹은 분류와 상관없이 가나다순 (v48) */
-  function supMainCompare(a, b) {
-    var na = String(a.name || ""), nb = String(b.name || "");
-    try { return na.localeCompare(nb, "ko"); } catch (e) { return na < nb ? -1 : na > nb ? 1 : 0; }
-  }
+  function supMainCompare(a, b) { return supNameCompare(a, b); }
   function defaultSuppliers() {
     var list = CFG.suppliers || [], out = [];
     for (var i = 0; i < list.length; i++) {
@@ -1344,18 +1343,18 @@
       '</form>' +
     '</article>';
   }
-  /* 상단 분류 칩 — 전체 · ★ 주수입사 · 6종 분류 (v48: ★ 주수입사 칩을 전체 바로 옆에) */
-  function supplierPillsHtml() {
+  /* 분류 드롭다운 옵션 (v49) — 분류 전체 · ★ 주수입사 · 6종 분류, 각각 개수 표시 */
+  function supplierCatOptionsHtml() {
     var all = supplierList();
     var mainN = all.filter(function (s) { return s.main; }).length;
     var cats = SUP_CATS.slice();
     all.forEach(function (s) { if (s.cat && cats.indexOf(s.cat) < 0) cats.push(s.cat); });
-    var cur = UI.sup.cat;
-    return '<button type="button" class="pill' + (!cur ? " on" : "") + '" data-act="supCat" data-v="">전체 ' + all.length + '</button>' +
-      '<button type="button" class="pill sup-pill-main' + (cur === SUP_MAIN_KEY ? " on" : "") + '" data-act="supCat" data-v="' + SUP_MAIN_KEY + '">' + SUP_MAIN_LABEL + ' ' + mainN + '</button>' +
+    var cur = UI.sup.cat || "";
+    return '<option value=""' + (cur === "" ? " selected" : "") + '>분류 전체 (' + all.length + ')</option>' +
+      '<option value="' + SUP_MAIN_KEY + '"' + (cur === SUP_MAIN_KEY ? " selected" : "") + '>' + SUP_MAIN_LABEL + ' (' + mainN + ')</option>' +
       cats.map(function (c) {
         var n = all.filter(function (s) { return s.cat === c; }).length;
-        return '<button type="button" class="pill' + (cur === c ? " on" : "") + '" data-act="supCat" data-v="' + h(c) + '">' + h(c) + ' ' + n + '</button>';
+        return '<option value="' + h(c) + '"' + (cur === c ? " selected" : "") + '>' + h(c) + ' (' + n + ')</option>';
       }).join("");
   }
   function supplierFootHtml() {
@@ -1371,43 +1370,43 @@
     var sum = el("supSummary");
     if (sum) {
       if (UI.sup.cat === SUP_MAIN_KEY) sum.innerHTML = (UI.sup.q ? '검색 결과 <b>' + list.length + '</b>곳 <span>/ ' + SUP_MAIN_LABEL + ' ' + mainN + '곳</span>'
-        : SUP_MAIN_LABEL + ' <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳</span>');
-      else if (UI.sup.q || UI.sup.cat) sum.innerHTML = '검색 결과 <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳</span>';
-      else sum.innerHTML = '전체 <b>' + total + '</b>곳 <span>· ' + SUP_MAIN_LABEL + ' ' + mainN + '곳 먼저 · 분류순 가나다 정렬</span>';
+        : SUP_MAIN_LABEL + ' <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳 · 가나다순</span>');
+      else if (UI.sup.q || UI.sup.cat) sum.innerHTML = '검색 결과 <b>' + list.length + '</b>곳 <span>/ 전체 ' + total + '곳 · 가나다순</span>';
+      else sum.innerHTML = '전체 <b>' + total + '</b>곳 <span>· ' + SUP_MAIN_LABEL + ' ' + mainN + '곳 먼저 · 가나다순 정렬</span>';
     }
     if (!list.length) {
       box.innerHTML = '<div class="empty sup-empty"><b>조건에 맞는 거래처가 없습니다</b>검색어나 분류를 바꾸거나 <b>＋ 거래처 추가</b>로 넣어 보세요.</div>';
       return;
     }
-    var html = "", rest = list;
-    /* 전체 보기·★ 주수입사 보기: 주수입사를 민트/틸 헤더 그룹으로 맨 위에 따로 모은다 (v48) */
+    var html = "", rest = list, hasMainGroup = false;
+    /* 전체 보기·★ 주수입사 보기: ★ 주수입사만 민트/틸 헤더 그룹으로 맨 위에 따로 모은다 (v48) */
     if (!UI.sup.cat || UI.sup.cat === SUP_MAIN_KEY) {
       var mains = list.filter(function (s) { return s.main; }).sort(supMainCompare);
       if (mains.length) {
+        hasMainGroup = true;
         html += '<div class="sup-group sup-group-main" data-cat="' + SUP_MAIN_LABEL + '"><div class="sup-group-head"><b>' + SUP_MAIN_LABEL + '</b><span>' + mains.length + '곳</span></div>';
         mains.forEach(function (s) { html += supplierRowHtml(s); });
         html += '</div>';
       }
       rest = UI.sup.cat === SUP_MAIN_KEY ? [] : list.filter(function (s) { return !s.main; });
     }
-    var counts = {}, lastCat = null;
-    rest.forEach(function (s) { var c = s.cat || "기타"; counts[c] = (counts[c] || 0) + 1; });
-    rest.forEach(function (s) {
-      var c = s.cat || "기타";
-      if (c !== lastCat) {
-        if (lastCat !== null) html += '</div>';
-        html += '<div class="sup-group" data-cat="' + h(c) + '"><div class="sup-group-head"><b>' + h(c) + '</b><span>' + counts[c] + '곳</span></div>';
-        lastCat = c;
-      }
-      html += supplierRowHtml(s);
-    });
-    if (lastCat !== null) html += '</div>';
+    /* v49: 나머지 거래처는 분류 헤더로 쪼개지 않고 한 목록으로 가나다순 (분류는 각 행의 작은 배지로 표시) */
+    if (rest.length) {
+      var inCat = !!(UI.sup.cat && UI.sup.cat !== SUP_MAIN_KEY);
+      var title = inCat ? UI.sup.cat : (hasMainGroup ? "그 외 거래처" : "전체 거래처");
+      html += '<div class="sup-group sup-group-all" data-cat="' + h(inCat ? UI.sup.cat : "all") + '"><div class="sup-group-head"><b>' + h(title) + '</b><span>' + rest.length + '곳 · 가나다순</span></div>';
+      rest.forEach(function (s) { html += supplierRowHtml(s); });
+      html += '</div>';
+    }
     box.innerHTML = html;
   }
-  /* 칩·요약·목록을 한 번에 다시 그린다 (v48) — 검색창·추가 폼은 그대로 둔다 */
+  /* 분류 드롭다운·요약·목록을 한 번에 다시 그린다 (v49) — 검색창·추가 폼은 그대로 둔다 */
   function paintSuppliers() {
-    var pills = el("supPills");
-    if (pills) pills.innerHTML = supplierPillsHtml();
+    var sel = el("supCatSel");
+    if (sel) {
+      sel.innerHTML = supplierCatOptionsHtml();
+      if (sel.value !== (UI.sup.cat || "")) { UI.sup.cat = sel.value || ""; UI.sup.edit = null; }
+    }
     var foot = el("supFoot");
     if (foot) foot.innerHTML = supplierFootHtml();
     refreshSuppliersList();
@@ -1419,6 +1418,12 @@
     if (q) q.addEventListener("input", function () {
       clearTimeout(timer);
       timer = setTimeout(function () { UI.sup.q = q.value; paintSuppliers(); }, 110);
+    });
+    var catSel = el("supCatSel");
+    if (catSel) catSel.addEventListener("change", function () {
+      UI.sup.cat = catSel.value || "";
+      UI.sup.edit = null;
+      paintSuppliers();
     });
     var form = el("supAddForm");
     if (form) form.addEventListener("submit", function (e) { e.preventDefault(); addSupplier(); });
@@ -1432,7 +1437,8 @@
       '<section class="card sup-tools">' +
         '<div class="sup-searchrow"><div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
           '<input id="supQ" type="search" placeholder="거래처 · 취급품목 · 주소 검색" autocomplete="off" value="' + h(UI.sup.q) + '" /></div></div>' +
-        '<div class="pill-row sup-pills" id="supPills">' + supplierPillsHtml() + '</div>' +
+        '<div class="sup-catrow"><label class="sup-catlabel" for="supCatSel">분류</label>' +
+          '<select class="select-mini sup-cat-select" id="supCatSel" aria-label="분류 선택">' + supplierCatOptionsHtml() + '</select></div>' +
         '<div class="sup-summary" id="supSummary"></div>' +
         '<div id="supFoot">' + supplierFootHtml() + '</div>' +
       '</section>' +
@@ -2779,7 +2785,8 @@
   /* 부품 단가 설정칸의 미리쓰기 칩 — "튜브 · 15,000" 처럼 이름과 단가를 같이 보여 준다 */
   function partPresetList() {
     var prices = SET.partPrices || {};
-    return Object.keys(prices).map(function (name) {
+    /* v49: 부품 단가 수정에서 바꾼 순서(partOrder)를 그대로 따른다 — 정비접수 '쓰는 부품' 칩도 같은 순서 */
+    return K.partOrderNames(prices, SET.partOrder).map(function (name) {
       var pr = K.num(prices[name]);
       return { v: name, label: name + (pr ? " · " + K.comma(pr) : "") };
     });
@@ -4371,39 +4378,58 @@
   }
 
   /* ---------------------------------------------------------- 12-3. 부품 단가 설정 */
+  /* v49: 각 줄 왼쪽에 ↑/↓ 순서 이동 버튼. 첫 줄 ↑·마지막 줄 ↓ 는 disabled 로 잠근다 */
   function partPriceRowHtml(name, price) {
-    return '<div class="pp-row"><input class="inp pp-name" placeholder="부품 이름" value="' + h(name || "") + '" />' +
+    return '<div class="pp-row">' +
+      '<div class="pp-ord">' +
+        '<button type="button" class="pp-move pp-up" data-act="ppUp" aria-label="위로 옮기기" title="위로 옮기기">↑</button>' +
+        '<button type="button" class="pp-move pp-down" data-act="ppDown" aria-label="아래로 옮기기" title="아래로 옮기기">↓</button>' +
+      "</div>" +
+      '<input class="inp pp-name" placeholder="부품 이름" value="' + h(name || "") + '" />' +
       '<input class="inp money pp-price" inputmode="numeric" placeholder="0" value="' + (K.num(price) ? h(K.comma(price)) : "") + '" />' +
       '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
   }
+  /* 줄 순서가 바뀔 때마다 첫 줄 ↑·마지막 줄 ↓ 를 비활성으로 맞춘다 */
+  function refreshPartPriceMoves(box) {
+    var root = box || el("ppList");
+    if (!root) return;
+    var rows = $$(".pp-row", root);
+    rows.forEach(function (row, i) {
+      var up = $(".pp-up", row), down = $(".pp-down", row);
+      if (up) up.disabled = i === 0;
+      if (down) down.disabled = i === rows.length - 1;
+    });
+  }
+  /* 줄 하나를 위(-1)·아래(1)로 옮긴다 — 입력한 값은 그대로 둔 채 노드만 자리를 바꾼다 */
+  function movePartPriceRow(btn, dir) {
+    var row = btn ? btn.closest(".pp-row") : null;
+    var box = row ? row.parentNode : null;
+    if (!row || !box) return;
+    var sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
+    if (!sib || !sib.classList.contains("pp-row")) return;
+    if (dir < 0) box.insertBefore(row, sib);
+    else box.insertBefore(sib, row);
+    refreshPartPriceMoves(box);
+  }
   function openPartPrices() {
     var prices = SET.partPrices || {};
-    var names = Object.keys(prices);
+    var names = K.partOrderNames(prices, SET.partOrder);
     var rows = names.map(function (n) { return partPriceRowHtml(n, prices[n]); }).join("");
     rows += partPriceRowHtml("", ""); /* 새 부품 단가를 바로 적을 수 있는 빈 줄 */
     openSheet(
       '<h2 class="sheet-title">부품 단가 수정</h2>' +
-      '<p class="sheet-sub">정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0으로 두면 금액을 건드리지 않아 수기 입력 그대로 쓸 수 있습니다. 이 기기에만 저장됩니다.</p>' +
+      '<p class="sheet-sub">정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0으로 두면 금액을 건드리지 않아 수기 입력 그대로 쓸 수 있습니다. ↑ ↓ 로 순서를 바꾸면 정비접수 <b>쓰는 부품</b> 칩도 그 순서를 따릅니다. 이 기기에만 저장됩니다.</p>' +
       '<div class="pp-scroll" id="ppList">' + rows + "</div>" +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="savePartPrices">단가 저장</button>' +
+        '<button class="btn ghost" type="button" data-act="ppReset">기본값으로 되돌리기</button>' +
         '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
-      "</div>"
+      "</div>",
+      function () { refreshPartPriceMoves(); }
     );
   }
-  function savePartPrices() {
-    var box = el("ppList");
-    if (!box) return;
-    var next = {};
-    $$(".pp-row", box).forEach(function (row) {
-      var nEl = $(".pp-name", row), pEl = $(".pp-price", row);
-      var name = nEl ? nEl.value.trim() : "";
-      if (!name) return;
-      next[name] = pEl ? K.num(pEl.value) : 0;
-    });
-    SET.partPrices = next;
-    saveSettings();
-    closeSheet();
+  /* 단가·순서를 바꾼 뒤 정비접수 화면의 칩과 금액 합계를 맞춘다 */
+  function applyPartSettingsToRepair() {
     refreshPartPresets();
     var form = el("formRepair");
     if (form) {
@@ -4413,7 +4439,35 @@
       if (diff !== 0) { setMoney("f_price", Math.max(0, numOf("f_price") + diff)); recalc(form); }
       paintTags("f_part");
     }
-    toast("부품 단가를 저장했습니다");
+  }
+  function savePartPrices() {
+    var box = el("ppList");
+    if (!box) return;
+    var order = [], next = {};
+    $$(".pp-row", box).forEach(function (row) {
+      var nEl = $(".pp-name", row), pEl = $(".pp-price", row);
+      var name = nEl ? nEl.value.trim() : "";
+      if (!name) return;
+      if (order.indexOf(name) < 0) order.push(name); /* 화면에 보이는 순서 그대로 */
+      next[name] = pEl ? K.num(pEl.value) : 0;
+    });
+    SET.partOrder = order;
+    SET.partPrices = K.orderPartPrices(next, order);
+    saveSettings();
+    closeSheet();
+    applyPartSettingsToRepair();
+    toast("부품 단가·순서를 저장했습니다");
+  }
+  /* 기본 단가·기본 순서(config.js)로 되돌린다 */
+  function resetPartPrices() {
+    var defPP = CFG.partPrices || {};
+    var order = K.partOrderNames(defPP, []);
+    SET.partOrder = order;
+    SET.partPrices = K.orderPartPrices(defPP, order);
+    saveSettings();
+    openPartPrices();
+    applyPartSettingsToRepair();
+    toast("부품 단가·순서를 기본값으로 되돌렸습니다");
   }
 
   /* ---------------------------------------------------------- 13. 잠금 */
@@ -5458,8 +5512,7 @@
       else toast(v);
       return;
     }
-    /* 수입사·거래처 (v45 → v48: ★ 주수입사 토글 · 셀프 수정) */
-    if (act === "supCat") { UI.sup.cat = btn.getAttribute("data-v") || ""; UI.sup.edit = null; paintSuppliers(); return; }
+    /* 수입사·거래처 (v45 → v48: ★ 주수입사 토글 · 셀프 수정 / v49: 분류는 드롭다운 선택) */
     if (act === "supAddToggle") { UI.sup.add = !UI.sup.add; UI.sup.edit = null; render(); return; }
     if (act === "supDel") { removeSupplier(btn.getAttribute("data-id")); return; }
     if (act === "supMain") { toggleSupplierMain(btn.getAttribute("data-id")); return; }
@@ -5554,9 +5607,13 @@
     if (act === "ppDel") {
       var prow = btn.closest(".pp-row");
       if (prow && prow.parentNode) prow.parentNode.removeChild(prow);
+      refreshPartPriceMoves();
       return;
     }
+    if (act === "ppUp") { if (!btn.disabled) movePartPriceRow(btn, -1); return; }
+    if (act === "ppDown") { if (!btn.disabled) movePartPriceRow(btn, 1); return; }
     if (act === "savePartPrices") { savePartPrices(); return; }
+    if (act === "ppReset") { resetPartPrices(); return; }
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
       if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;
