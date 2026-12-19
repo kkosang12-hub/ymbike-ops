@@ -1019,9 +1019,12 @@
     var t = e.target;
     if (t && t.classList && t.classList.contains("money")) UI.lastMoney = t;
   });
-  function addMoney(amount) {
+  function addMoney(amount, targetId) {
+    /* targetId 가 있는 버튼(판매 입금액 +30만 등)은 초점과 상관없이 그 칸에만 더한다.
+       나머지 퀵버튼(+1천 등)은 지금 보고 있는 금액 칸(마지막으로 만진 칸), 없으면 판매가/정비 금액. */
+    var forced = targetId ? el(targetId) : null;
     var fallback = el(UI.tab === "sale" ? "s_price" : "f_price");
-    var target = UI.lastMoney && document.body.contains(UI.lastMoney) ? UI.lastMoney : fallback;
+    var target = forced || (UI.lastMoney && document.body.contains(UI.lastMoney) ? UI.lastMoney : fallback);
     if (!target) return;
     if (amount === 0) target.value = "";
     else target.value = K.comma(K.num(target.value) + amount);
@@ -3540,6 +3543,13 @@
               '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
             "</div>" +
           "</div>" +
+          '<div class="quick quick-paid" id="salePaidQuick" role="group" aria-label="입금액 빠른 금액">' +
+            '<span class="quick-label">입금액</span>' +
+            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="300000" aria-label="입금액에 30만원 더하기">+30만</button>' +
+            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="500000" aria-label="입금액에 50만원 더하기">+50만</button>' +
+            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="700000" aria-label="입금액에 70만원 더하기">+70만</button>' +
+            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="1000000" aria-label="입금액에 100만원 더하기">+100만</button>' +
+          "</div>" +
           '<div class="calc">' +
             '<span class="calc-i"><span class="c-label">결제총액</span><span class="c-value big" id="saleTotal">0원</span></span>' +
             '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
@@ -6042,7 +6052,7 @@
       if (sc === "consent") refreshConsentList();
       return;
     }
-    if (act === "addMoney") { addMoney(+btn.getAttribute("data-add")); return; }
+    if (act === "addMoney") { addMoney(+btn.getAttribute("data-add"), btn.getAttribute("data-target")); return; }
     if (act === "salePct") {
       var saleForm = el("formSale");
       if (!saleForm) return;

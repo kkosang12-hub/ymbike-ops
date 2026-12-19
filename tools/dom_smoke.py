@@ -147,7 +147,7 @@ function __click(act, attrs) {
 }
 """)
 
-    print("화면 조립 스모크 테스트 (v54~v55)")
+    print("화면 조립 스모크 테스트 (v54~v56)")
     try:
         js('window.__opsApp.go("repair")')
     except Exception as e:
@@ -289,6 +289,60 @@ function __click(act, attrs) {
     except Exception as e:
         print("  ✗ v55 쓰는 부품 중복 테스트 실패:", e)
         return 1
+
+    # ⑧ v56: 판매 등록 — 입금액 빠른 금액 +30만·+50만·+70만·+100만 은 언제나 입금액(s_paid)에만 더해진다
+    try:
+        js('window.__opsApp.go("sale")')
+    except Exception as e:
+        print("  ✗ 판매 등록 화면 render 실패:", e)
+        return 1
+    html_sale = js('document.getElementById("view").innerHTML')
+    check("v56: 판매 등록 화면이 그려진다", 'id="formSale"' in html_sale and 'id="salePaidQuick"' in html_sale, True)
+    check("v56: 입금액 버튼 4개(+30만·+50만·+70만·+100만)가 입금액 칸을 지정",
+          all(('data-target="s_paid" data-add="%s"' % a) in html_sale and ('>%s</button>' % t) in html_sale
+              for a, t in [("300000", "+30만"), ("500000", "+50만"), ("700000", "+70만"), ("1000000", "+100만")]), True)
+    for f in ["s_price", "s_disc", "s_paid", "s_cust", "s_model"]:
+        js('document.getElementById("%s").value = "";' % f)
+    ctx.eval(r"""
+      var __sf = document.getElementById("formSale");
+      ["s_price", "s_disc", "s_paid"].forEach(function (id) { document.getElementById(id).form = __sf; });
+      document.body.contains = function (n) { return !!n; };
+      document.getElementById("s_price").classList.add("money");
+      document.getElementById("s_paid").classList.add("money");
+      /* 마지막으로 만진 금액 칸이 판매가여도 입금액 버튼은 입금액에만 더해야 한다 */
+      (__docOn.focusin || []).forEach(function (fn) { fn({ target: document.getElementById("s_price") }); });
+    """)
+    js('document.getElementById("s_price").value = "2,000,000";')
+    # 판매가 200만 → +100만 → 입금 100만·잔금 100만
+    ctx.eval('__click("addMoney", { "data-target": "s_paid", "data-add": "1000000" })')
+    check("v56: +100만 → 입금액 1,000,000", js('document.getElementById("s_paid").value'), "1,000,000")
+    check("v56: +100만 → 입금액 표시 1,000,000원", js('document.getElementById("salePaid").textContent'), "1,000,000원")
+    check("v56: +100만 → 잔금 1,000,000원", js('document.getElementById("saleRest").textContent'), "1,000,000원")
+    # +50만 → 입금 150만·잔금 50만 (시나리오)
+    ctx.eval('__click("addMoney", { "data-target": "s_paid", "data-add": "500000" })')
+    check("v56: +50만 → 입금액 1,500,000 (누적)", js('document.getElementById("s_paid").value'), "1,500,000")
+    check("v56: +50만 → 입금액 표시 1,500,000원", js('document.getElementById("salePaid").textContent'), "1,500,000원")
+    check("v56: +50만 → 결제총액 2,000,000원", js('document.getElementById("saleTotal").textContent'), "2,000,000원")
+    check("v56: +50만 → 잔금 500,000원", js('document.getElementById("saleRest").textContent'), "500,000원")
+    check("v56: 잔금 표시는 '잔금'", js('document.getElementById("saleRestLabel").textContent'), "잔금")
+    check("v56: 판매가는 그대로 2,000,000 (입금액 버튼이 판매가를 건드리지 않음)", js('document.getElementById("s_price").value'), "2,000,000")
+    # +30만 → 180만·잔금 20만
+    ctx.eval('__click("addMoney", { "data-target": "s_paid", "data-add": "300000" })')
+    check("v56: +30만 → 입금액 1,800,000", js('document.getElementById("s_paid").value'), "1,800,000")
+    check("v56: +30만 → 잔금 200,000원", js('document.getElementById("saleRest").textContent'), "200,000원")
+    # 입금액을 비우고 +70만 → 70만·잔금 130만
+    js('document.getElementById("s_paid").value = "";')
+    ctx.eval('__click("addMoney", { "data-target": "s_paid", "data-add": "700000" })')
+    check("v56: +70만 → 입금액 700,000", js('document.getElementById("s_paid").value'), "700,000")
+    check("v56: +70만 → 잔금 1,300,000원", js('document.getElementById("saleRest").textContent'), "1,300,000원")
+    # 기존 퀵버튼(+1만, data-target 없음)은 지금 보는 칸(판매가)에 그대로 더한다
+    ctx.eval('__click("addMoney", { "data-add": "10000" })')
+    check("v56: 기존 +1만 은 보던 칸(판매가)에 더해짐", js('document.getElementById("s_price").value'), "2,010,000")
+    check("v56: 기존 +1만 은 입금액을 건드리지 않음", js('document.getElementById("s_paid").value'), "700,000")
+    # 초기화(data-add=0 · 입금액 지정)는 입금액만 비운다
+    ctx.eval('__click("addMoney", { "data-target": "s_paid", "data-add": "0" })')
+    check("v56: 입금액 초기화 → 입금액 비움", js('document.getElementById("s_paid").value'), "")
+    check("v56: 입금액 초기화 → 잔금 2,010,000원", js('document.getElementById("saleRest").textContent'), "2,010,000원")
 
     print()
     if not ok:
