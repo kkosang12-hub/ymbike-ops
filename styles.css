@@ -132,6 +132,19 @@ svg path[fill] { fill: currentColor; stroke: none; }
 .sync-chip.warn { color: var(--amber); border-color: rgba(180, 83, 9, 0.4); background: rgba(180, 83, 9, 0.1); }
 .sync-chip.warn .dot { background: var(--amber); }
 
+/* v61: 정비동의서 알림 ON/OFF · 테스트 버튼 */
+.chip.alert-chip {
+  display: inline-flex; align-items: center;
+  height: 26px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--panel);
+  font-size: 0.65625rem; font-weight: 700; color: var(--muted); white-space: nowrap;
+}
+.chip.alert-chip.on { color: var(--brand-text); border-color: rgba(58, 176, 178, 0.4); background: var(--brand-soft); }
+.chip.alert-chip:active { transform: scale(0.96); }
+.rc-alert { display: flex; gap: 3px; flex: none; }
+.rc-alert .rc-btn { flex: 1 1 0; justify-content: center; }
+.rc-alert .rc-btn.on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
+
 .view { padding: 16px 14px 24px; max-width: 1280px; margin: 0 auto; }
 
 /* 하단 탭바 (v46: 홈·정비·판매·재고·거래처·통합조회·출퇴근·내역 — 8탭) */

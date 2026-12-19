@@ -85,6 +85,8 @@ globalThis.matchMedia = function () { return { matches: false, addListener: func
 globalThis.scrollTo = function () { };
 globalThis.setTimeout = function (fn) { return 0; };
 globalThis.clearTimeout = function () { };
+globalThis.setInterval = function () { return 0; };
+globalThis.clearInterval = function () { };
 globalThis.fetch = function () { return { then: function () { return this; }, catch: function () { return this; } }; };
 globalThis.URL = { createObjectURL: function () { return "blob:x"; }, revokeObjectURL: function () { } };
 globalThis.addEventListener = function (t, fn) { (__winOn[t] = __winOn[t] || []).push(fn); };
@@ -998,6 +1000,191 @@ document.getElementById("s_qty").value = "1";
         check4("v60: 앱 단가 저장·초기화 때 repricePartTags 호출", app_src.count("repricePartTags(oldPrices, SET.partPrices);") == 2 and "K.repricePartTags(l, oldPrices, newPrices)" in app_src, True)
     except Exception as e:
         print("  ✗ v60 스모크 실패:", e)
+        return 1
+
+    # ⑭ v61: 새 정비동의서 자동 확인(10초) · 반영 즉시 딩동+한국어 음성 · 초기 로드 오탐 방지 · ON/OFF
+    print("v61: 새 정비동의서 알림 · 10초 확인 · ON/OFF · 초기 오탐 방지")
+    ctx5 = quickjs.Context()
+    ctx5.eval(PRELUDE)
+    CCOLS = ["타임스탬프", "동의", "고객명", "전화번호", "연령대", "방문일", "비고", "참고2", "참고3", "참고4", "참고5", "참고1", "레코드ID", "_row"]
+
+    def crow(row, name, stamp, agreed="동의합니다", phone="01011112222"):
+        d = {c: "" for c in CCOLS}
+        d.update({"타임스탬프": stamp, "동의": agreed, "고객명": name, "전화번호": phone, "레코드ID": "rid-%d" % row, "_row": row})
+        return d
+
+    live = [crow(10, "기존동의일", "2026. 12. 19 오후 5:00:00"), crow(11, "기존동의이", "2026. 12. 19 오후 5:10:00")]
+    seed61 = {
+        "at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "tasks": [],
+        "repair": [{"접수일": "2026-12-19", "고객명": "기존정비", "모델명": "테트라", "접수내용": "점검", "결제예정총액": 0, "_row": 10, "__i": 0}],
+        "sales": [{"계약일": "2026-12-19", "고객명": "기존판매", "모델명": "클라라", "내용": "판매", "결제총액": 0, "_row": 20, "__i": 0}],
+        "consent": live,
+    }
+    ctx5.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed61, ensure_ascii=False)))
+    ctx5.eval('localStorage.setItem("ymbike.ops.settings.v1", %s);' % json.dumps(json.dumps({"sheetUrl": "https://example.test/exec", "sheetToken": "abcdefghijklmnop1234"})))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx5.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx5.eval('var CCOLS61 = %s;' % json.dumps(CCOLS, ensure_ascii=False))
+    ctx5.eval('var __live61 = %s;' % json.dumps(live, ensure_ascii=False))
+    ctx5.eval(r"""
+function __rows61(list) { return (list || []).map(function (r) { return CCOLS61.map(function (c) { return r[c] == null ? "" : r[c]; }); }); }
+var __urls61 = [], __osc61 = [], __speech61 = [], __bufferStarts61 = 0;
+function __syncThen5(v, err) {
+  return {
+    then: function (f) { if (err) return __syncThen5(v, err); try { var r = f(v); return (r && r.then) ? r : __syncThen5(r, null); } catch (e) { return __syncThen5(null, e); } },
+    catch: function (f) { if (err) { try { return __syncThen5(f(err), null); } catch (e) { return __syncThen5(null, e); } } return __syncThen5(v, null); }
+  };
+}
+globalThis.AudioContext = function () {
+  this.state = "suspended"; this.currentTime = 0; this.destination = {};
+  var self = this;
+  this.resume = function () { self.state = "running"; };
+};
+AudioContext.prototype.createBuffer = function () { return {}; };
+AudioContext.prototype.createBufferSource = function () { return { buffer: null, connect: function () { }, start: function () { __bufferStarts61++; } }; };
+AudioContext.prototype.createOscillator = function () {
+  var o = { type: "", frequency: { value: 0 }, connect: function () { }, stop: function () { } };
+  o.start = function () { __osc61.push(o.frequency.value); };
+  return o;
+};
+AudioContext.prototype.createGain = function () {
+  return { gain: { setValueAtTime: function () { }, exponentialRampToValueAtTime: function () { } }, connect: function () { } };
+};
+globalThis.SpeechSynthesisUtterance = function (t) { this.text = t; this.lang = ""; };
+globalThis.speechSynthesis = {
+  speak: function (u) { __speech61.push({ text: u.text, lang: u.lang, voice: !!(u.voice) }); },
+  cancel: function () { }, getVoices: function () { return [{ lang: "ko-KR" }, { lang: "en-US" }]; }
+};
+globalThis.setTimeout = function (fn, ms) { if (ms === 650 && typeof fn === "function") fn(); return 0; };
+globalThis.setInterval = function () { return 0; };
+globalThis.clearInterval = function () { };
+globalThis.fetch = function (url, opts) {
+  var u = String(url); __urls61.push(u);
+  if (u.indexOf("action=boot") >= 0) {
+    var boot = { ok: true, boot: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: CCOLS61, rows: __rows61(__live61) } };
+    return __syncThen5({ text: function () { return __syncThen5(JSON.stringify(boot)); } }, null);
+  }
+  if (u.indexOf("action=all") >= 0) {
+    var all = { ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: CCOLS61, rows: __rows61(__live61) } };
+    return __syncThen5({ text: function () { return __syncThen5(JSON.stringify(all)); } }, null);
+  }
+  if (u.indexOf("action=tab") >= 0 && u.indexOf("tab=consent") >= 0) {
+    var tail = __live61.slice(-20);
+    var resp = { ok: true, compact: true, tab: "consent", data: { cols: CCOLS61, rows: __rows61(tail) }, meta: { fresh: true, limit: 20, returned: tail.length, lastRow: tail.length ? tail[tail.length - 1]._row : 0 } };
+    return __syncThen5({ text: function () { return __syncThen5(JSON.stringify(resp)); } }, null);
+  }
+  return __syncThen5({ text: function () { return __syncThen5(JSON.stringify({ ok: true })); } }, null);
+};
+function __click5(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind };
+      if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+    ctx5.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+
+    def js5(expr):
+        return ctx5.eval(expr)
+
+    def flush5():
+        while ctx5.execute_pending_job():
+            pass
+
+    def check5(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        flush5()
+        # 1) 첫 로드 — 기존 동의서 2건은 baseline 으로만 잡히고 알림이 울리지 않는다
+        cw0 = json.loads(js5('JSON.stringify(window.__opsApp.consentWatch())'))
+        check5("v61: 부팅 후 consentWatch 준비 완료", cw0.get("ready"), True)
+        check5("v61: 초기 baseline = 기존 동의서 2건", cw0.get("known"), 2)
+        check5("v61: 초기 로드에는 음성 안내 없음(오탐 방지)", js5("__speech61.length"), 0)
+        check5("v61: 초기 로드에는 딩동 차임 없음", js5("__osc61.length"), 0)
+        check5("v61: 초기 토스트는 알림 문구가 아님", "🔔" not in js5('document.getElementById("toast").textContent'), True)
+        check5("v61: 기본 알림 ON", cw0.get("on"), True)
+        # 2) 정비접수 화면의 동의서 칩 — 기존 동의서만
+        js5('window.__opsApp.go("repair")')
+        check5("v61: 초기 동의서 칩에 기존 동의서 표시", "기존동의이" in js5('document.getElementById("consentChips").innerHTML'), True)
+        # 3) 새 동의서 도착 → 10초 확인 tick → 즉시 반영 + 딩동 + 음성 + 토스트 + 패널·칩 최신화
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:05:00", 동의:"동의합니다", 고객명:"새고객", 전화번호:"01099998888", 연령대:"30대", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-12", _row:12});')
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        cw1 = json.loads(js5('JSON.stringify(window.__opsApp.consentWatch())'))
+        check5("v61: 확인 주소는 fresh=1&limit=20 가벼운 경로", "action=tab&tab=consent&compact=1&fresh=1&limit=20" in js5("__urls61[__urls61.length - 1]"), True)
+        check5("v61: 새 동의서가 BASE.consent 에 반영(3건)", js5("window.__opsApp.counts().consent"), 3)
+        check5("v61: baseline 키 3으로 갱신", cw1.get("known"), 3)
+        check5("v61: 알림 내용 — 새고객 님", js5("__speech61[0] && __speech61[0].text"), "새 정비 동의서가 접수됐습니다, 새고객 님")
+        check5("v61: 음성 언어 ko-KR + 한국어 음성 선택", js5("__speech61[0] && __speech61[0].lang") == "ko-KR" and js5("__speech61[0] && __speech61[0].voice"), True)
+        check5("v61: 딩동 2음 재생(E6→C6)", json.loads(js5('JSON.stringify(__osc61)')), [1318.51, 1046.5])
+        check5("v61: 토스트 표시", js5('document.getElementById("toast").textContent'), "🔔 새 정비 동의서가 접수됐습니다, 새고객 님")
+        check5("v61: 왼쪽 동의서 패널 최신화", "새고객" in js5('document.getElementById("railConsentList").innerHTML'), True)
+        check5("v61: 정비접수 폼 동의서 칩 최신화", "새고객" in js5('document.getElementById("consentChips").innerHTML'), True)
+        check5("v61: 첫 사용자 동작 없이도 AudioContext 잠금 해제 시도", js5("__bufferStarts61") >= 1, True)
+        # 4) 화면이 숨겨져 있으면 확인하지 않는다
+        js5('document.visibilityState = "hidden";')
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:06:00", 동의:"동의합니다", 고객명:"숨김고객", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-13", _row:13});')
+        js5("window.__opsApp.consentWatchTick()")
+        check5("v61: 숨김 상태에서는 요청하지 않음", js5("window.__opsApp.counts().consent"), 3)
+        js5('document.visibilityState = "visible";')
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v61: 다시 보이면 다음 tick 에서 바로 반영(4건)", js5("window.__opsApp.counts().consent"), 4)
+        check5("v61: 숨김 동안 받은 동의서도 음성 안내", js5("__speech61[1] && __speech61[1].text"), "새 정비 동의서가 접수됐습니다, 숨김고객 님")
+        # 5) 알림 OFF — 소리는 끄고 목록·토스트는 최신화
+        js5('__click5("consentAlertToggle")')
+        check5("v61: 알림 OFF 저장(localStorage '0')", js5('localStorage.getItem("ymbike.ops.consentAlert.v1")'), "0")
+        check5("v61: 알림 상태 OFF", json.loads(js5('JSON.stringify(window.__opsApp.consentWatch())')).get("on"), False)
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:07:00", 동의:"동의합니다", 고객명:"꺼둔고객", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-14", _row:14});')
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v61: OFF 여도 새 동의서는 목록에 반영(5건)", js5("window.__opsApp.counts().consent"), 5)
+        check5("v61: OFF 면 음성 안내 없음", js5("__speech61.length"), 2)
+        check5("v61: OFF 면 딩동 없음", js5("__osc61.length"), 4)
+        check5("v61: OFF 여도 표시 토스트는 뜸", js5('document.getElementById("toast").textContent'), "🔔 새 정비 동의서가 접수됐습니다, 꺼둔고객 님")
+        check5("v61: OFF 여도 왼쪽 패널 최신화", "꺼둔고객" in js5('document.getElementById("railConsentList").innerHTML'), True)
+        # 6) 다시 ON
+        js5('__click5("consentAlertToggle")')
+        check5("v61: 알림 ON 저장(localStorage '1')", js5('localStorage.getItem("ymbike.ops.consentAlert.v1")'), "1")
+        # 7) 여러 건 동시 도착 — 대표 고객명 + 외 N건
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:08:00", 동의:"동의합니다", 고객명:"김가", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-15", _row:15});')
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:09:00", 동의:"동의합니다", 고객명:"이나", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-16", _row:16});')
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v61: 여러 건 동시 도착 — 7건", js5("window.__opsApp.counts().consent"), 7)
+        check5("v61: 여러 건 음성 — 대표 고객명 + 외 1건", js5("__speech61[2] && __speech61[2].text"), "새 정비 동의서가 접수됐습니다, 이나 님 외 1건")
+        check5("v61: 여러 건은 한 번만 알림(딩동 2음 추가)", js5("__osc61.length"), 6)
+        # 8) 고객명 없는 동의서
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:10:00", 동의:"동의합니다", 고객명:"", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-17", _row:17});')
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v61: 고객명 없으면 기본 문구", js5("__speech61[3] && __speech61[3].text"), "새 정비 동의서가 접수됐습니다")
+        # 9) 테스트 버튼 — 딩동 + 음성(샘플)
+        before_osc = js5("__osc61.length")
+        js5('__click5("consentAlertTest")')
+        check5("v61: 테스트 버튼 — 샘플 음성 문구", js5("__speech61[4] && __speech61[4].text"), "새 정비 동의서가 접수됐습니다, 홍길동 님")
+        check5("v61: 테스트 버튼 — 딩동 2음 추가", js5("__osc61.length") - before_osc, 2)
+        check5("v61: 테스트 토스트", "알림 테스트" in js5('document.getElementById("toast").textContent'), True)
+        # 10) 같은 동의서를 다시 받아도 중복 알림 없음
+        n_speech = js5("__speech61.length")
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v61: 같은 동의서 재확인 시 중복 알림 없음", js5("__speech61.length"), n_speech)
+        check5("v61: 확인 요청 수 누적(polls)", json.loads(js5('JSON.stringify(window.__opsApp.consentWatch())')).get("polls"), 6)
+    except Exception as e:
+        print("  ✗ v61 스모크 실패:", e)
         return 1
 
     print()

@@ -1322,6 +1322,54 @@
     return ev;
   }
 
+  /* ---------------------------------------------------------- v61: 새 정비동의서 감지 · 알림 */
+  /* 동의서 한 행의 키 — __key 가 있으면 그대로, 없으면 _row 로 'cr{행}' */
+  function consentKeyOf(r) {
+    if (!r) return "";
+    if (r.__key) return String(r.__key);
+    var rn = rowOf(r);
+    return rn !== null ? "cr" + rn : "";
+  }
+  /* 목록의 동의서 키 집합 — 초기 baseline(이미 있던 동의서) 비교용 */
+  function consentKeySet(list) {
+    var o = {}, arr = list || [];
+    for (var i = 0; i < arr.length; i++) { var k = consentKeyOf(arr[i]); if (k) o[k] = 1; }
+    return o;
+  }
+  /* 알려진 키 집합(known)에 없던 새 동의서만 골라 최신(_row 큰 순)부터 돌려준다 */
+  function newConsents(known, list) {
+    var arr = (list || []).slice();
+    arr.sort(function (a, b) { return (rowOf(b) || 0) - (rowOf(a) || 0) || ((b && b._ts) || 0) - ((a && a._ts) || 0); });
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var k = consentKeyOf(arr[i]);
+      if (!k) continue;
+      if (known && known[k]) continue;
+      out.push(arr[i]);
+    }
+    return out;
+  }
+  /* 음성 안내 문구 — "새 정비 동의서가 접수됐습니다, {고객명} 님"
+     고객명이 없으면 "새 정비 동의서가 접수됐습니다", 여러 건이면 대표 고객명 + "외 N건" */
+  function consentAlertSpeech(list) {
+    var arr = [], src = list || [];
+    for (var i = 0; i < src.length; i++) { if (src[i] && (consentKeyOf(src[i]) || String(src[i].고객명 || "").trim())) arr.push(src[i]); }
+    if (!arr.length) return "";
+    var sorted = arr.slice().sort(function (a, b) { return (rowOf(b) || 0) - (rowOf(a) || 0) || ((b && b._ts) || 0) - ((a && a._ts) || 0); });
+    var rep = "";
+    for (var j = 0; j < sorted.length; j++) { var nm = String(sorted[j].고객명 || "").trim(); if (nm) { rep = nm; break; } }
+    var n = arr.length;
+    var base = "새 정비 동의서가 접수됐습니다";
+    if (!rep) return n > 1 ? base + ", " + n + "건" : base;
+    if (n === 1) return base + ", " + rep + " 님";
+    return base + ", " + rep + " 님 외 " + (n - 1) + "건";
+  }
+  /* 알림 ON/OFF 저장값 해석 — 저장값이 없거나 '0'/'off'/'false' 가 아니면 기본 ON */
+  function consentAlertPrefOn(raw) {
+    var s = String(raw == null ? "" : raw).trim().toLowerCase();
+    return !(s === "0" || s === "off" || s === "false");
+  }
+
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, normDate: normDate, fromISO: fromISO, addDays: addDays,
@@ -1358,7 +1406,10 @@
     stockLogKey: stockLogKey, mergeStockLogs: mergeStockLogs, filterStockLogs: filterStockLogs,
     /* 출퇴근 */
     ATT_LABELS: ATT_LABELS, hm: hm, hmText: hmText, attEvents: attEvents, attMinutes: attMinutes,
-    attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent
+    attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent,
+    /* v61 새 동의서 알림 */
+    consentKeyOf: consentKeyOf, consentKeySet: consentKeySet, newConsents: newConsents,
+    consentAlertSpeech: consentAlertSpeech, consentAlertPrefOn: consentAlertPrefOn
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

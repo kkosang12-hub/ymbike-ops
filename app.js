@@ -2377,6 +2377,163 @@
     });
   }
 
+  /* ---------------------------------------------------------- 6-3. v61 새 정비동의서 알림 (딩동 + 음성) */
+  var CONSENT_ALERT_KEY = "ymbike.ops.consentAlert.v1";
+  var consentAlertOn = true;
+  try { consentAlertOn = K.consentAlertPrefOn(localStorage.getItem(CONSENT_ALERT_KEY)); } catch (e) { }
+  var CONSENT_POLL_MS = 10000;
+  var CONSENT_POLL_LIMIT = 20;
+  var consentWatch = { timer: null, busy: false, ready: false, bootDone: false, consentDone: false, baseline: null, polls: 0, fails: 0, lastOkAt: 0 };
+  var ALERT_AUDIO = { ctx: null, unlocked: false };
+
+  function paintConsentAlertUi() {
+    var label = consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF";
+    $$('[data-act="consentAlertToggle"]').forEach(function (b) {
+      b.textContent = label;
+      b.classList.toggle("on", consentAlertOn);
+      b.setAttribute("aria-pressed", consentAlertOn ? "true" : "false");
+    });
+    var tb = el("topAlertToggle");
+    if (tb) { tb.textContent = consentAlertOn ? "🔊 ON" : "🔇 OFF"; tb.classList.toggle("on", consentAlertOn); }
+  }
+  function alertAudioCtx() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ALERT_AUDIO.ctx) ALERT_AUDIO.ctx = new AC();
+      return ALERT_AUDIO.ctx;
+    } catch (e) { return null; }
+  }
+  /* 브라우저 자동재생 정책 — 첫 클릭 같은 사용자 동작 안에서 AudioContext 를 깨워 둔다 */
+  function unlockAlertAudio() {
+    var c = alertAudioCtx();
+    if (!c) return;
+    try { if (c.state === "suspended" && c.resume) c.resume(); } catch (e) { }
+    if (ALERT_AUDIO.unlocked) return;
+    try {
+      var b = c.createBuffer(1, 1, 22050);
+      var s = c.createBufferSource();
+      s.buffer = b; s.connect(c.destination); s.start(0);
+      ALERT_AUDIO.unlocked = true;
+    } catch (e) { }
+  }
+  /* 딩동 두 음 차임 (E6 → C6) */
+  function playConsentChime() {
+    var c = alertAudioCtx();
+    if (!c) return;
+    try { if (c.state === "suspended" && c.resume) c.resume(); } catch (e) { }
+    try {
+      var now = c.currentTime || 0;
+      var notes = [[1318.51, 0], [1046.5, 0.24]];
+      notes.forEach(function (nn) {
+        try {
+          var o = c.createOscillator(), g = c.createGain();
+          o.type = "sine"; o.frequency.value = nn[0];
+          var t0 = now + nn[1];
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+          o.connect(g); g.connect(c.destination);
+          o.start(t0); o.stop(t0 + 0.55);
+        } catch (e) { }
+      });
+    } catch (e) { }
+  }
+  function speakConsentAlert(text) {
+    if (!text) return;
+    try {
+      var syn = window.speechSynthesis;
+      if (!syn || typeof SpeechSynthesisUtterance === "undefined") return;
+      try { syn.cancel(); } catch (e) { }
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "ko-KR"; u.rate = 0.96; u.pitch = 1; u.volume = 1;
+      try {
+        var vs = syn.getVoices ? syn.getVoices() : [];
+        for (var i = 0; i < vs.length; i++) { if (/^ko/i.test(vs[i].lang || "")) { u.voice = vs[i]; break; } }
+      } catch (e) { }
+      syn.speak(u);
+    } catch (e) { }
+  }
+  function notifyNewConsents(list) {
+    var text = K.consentAlertSpeech(list);
+    if (!text) return;
+    toast("🔔 " + text);
+    if (!consentAlertOn) return;
+    unlockAlertAudio();
+    playConsentChime();
+    setTimeout(function () { speakConsentAlert(text); }, 650);
+  }
+  function toggleConsentAlert() {
+    consentAlertOn = !consentAlertOn;
+    try { localStorage.setItem(CONSENT_ALERT_KEY, consentAlertOn ? "1" : "0"); } catch (e) { }
+    paintConsentAlertUi();
+    if (consentAlertOn) { unlockAlertAudio(); toast("정비동의서 새 접수 알림 ON · 딩동과 음성으로 알려 드립니다"); }
+    else toast("정비동의서 새 접수 알림 OFF · 소리 없이 목록만 최신화합니다");
+  }
+  function testConsentAlert() {
+    unlockAlertAudio();
+    playConsentChime();
+    var sample = K.consentAlertSpeech([{ __key: "test", 고객명: "홍길동" }]);
+    setTimeout(function () { speakConsentAlert(sample); }, 650);
+    toast("🔔 알림 테스트 · 딩동 소리와 음성 안내");
+  }
+  /* 첫 로드(boot·초기 동의서 불러오기)가 끝난 뒤의 동의서 키 집합을 baseline 으로 잡는다 → 기존 동의서로는 알림이 울리지 않는다 */
+  function consentWatchSeed() {
+    if (consentWatch.ready || !consentWatch.bootDone || !consentWatch.consentDone) return;
+    consentWatch.baseline = K.consentKeySet(BASE.consent);
+    consentWatch.ready = true;
+  }
+  function markConsentBootDone() { consentWatch.bootDone = true; consentWatchSeed(); }
+  function markConsentConsentDone() { consentWatch.consentDone = true; consentWatchSeed(); }
+  function sheetConsentTailUrl(conn) {
+    return sheetApiUrl(conn, "action=tab&tab=consent&compact=1&fresh=1&limit=" + CONSENT_POLL_LIMIT);
+  }
+  /* 10초마다(화면이 보일 때만) 캐시 없는 가벼운 경로로 새 동의서를 확인한다. 실패는 조용히 다음 주기에 재시도 */
+  function consentWatchTick() {
+    if (document.visibilityState !== "visible") return;
+    if (navigator.onLine === false) return;
+    if (!consentWatch.ready) return;
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) return;
+    if (consentWatch.busy || autoSyncBusy || pushActive > 0) return;
+    consentWatch.busy = true;
+    consentWatch.polls++;
+    fetchJson(sheetConsentTailUrl(conn), 9000).then(function (r) {
+      consentWatch.busy = false;
+      var got = fromAny(r.data && r.data.data, CONSENT_COLS, "c");
+      if (!got) return;
+      prepConsent(got);
+      var merged = K.mergeByRow(BASE.consent, got);
+      if (!merged.ok) return;
+      var changed = merged.changed;
+      BASE.consent = prepConsent(merged.list);
+      var freshOnes = K.newConsents(consentWatch.baseline, got);
+      if (freshOnes.length) {
+        consentWatch.baseline = K.consentKeySet(BASE.consent);
+        consentWatch.lastOkAt = Date.now();
+        saveSheetCache();
+        paintConsentWidgets();
+        var hubN = document.querySelector("[data-consent-hub]");
+        if (hubN) hubN.textContent = consentCountText();
+        if (UI.tab === "consent") refreshConsentList();
+        notifyNewConsents(freshOnes);
+      } else if (changed) {
+        consentWatch.baseline = K.consentKeySet(BASE.consent);
+        consentWatch.lastOkAt = Date.now();
+        saveSheetCache();
+        paintConsentWidgets();
+        if (UI.tab === "consent") refreshConsentList();
+      }
+    }).catch(function () {
+      consentWatch.busy = false;
+      consentWatch.fails++;
+    });
+  }
+  function startConsentWatch() {
+    if (consentWatch.timer) return;
+    consentWatch.timer = setInterval(consentWatchTick, CONSENT_POLL_MS);
+  }
+
   function viewConsent() {
     var kpi = [
       { label: "전체 동의서", id: "csTotal", sub: "QR·매장 접수" },
@@ -5213,6 +5370,7 @@
       el("lockSub").textContent = "4자리 PIN을 입력하세요";
       toast("잠금 해제");
       autoSyncFromSheet(false); /* 풀자마자 시트 최신 내용을 받아 온다 */
+      ensureConsent(); /* v61: 잠금 상태로 시작했다면 풀린 뒤 초기 동의서 불러오기를 마저 한다 */
     } else {
       el("lockSub").textContent = "PIN이 맞지 않습니다";
       pinBuf = "";
@@ -5713,9 +5871,9 @@
   }
   /* 연결돼 있고 아직 전체 동의서를 안 받았을 때만 조용히 한 번 불러온다 */
   function ensureConsent() {
-    if (consentFull || consentBusy) return;
+    if (consentFull || consentBusy) { if (consentFull && !consentBusy) markConsentConsentDone(); return; }
     var conn = sheetConn();
-    if (!conn.url || !conn.token || navigator.onLine === false) { paintConsentWidgets(); return; }
+    if (!conn.url || !conn.token || navigator.onLine === false) { paintConsentWidgets(); markConsentConsentDone(); return; }
     consentBusy = true;
     paintConsentWidgets();
     if (UI.tab === "consent") refreshConsentList();
@@ -5725,10 +5883,12 @@
       if (UI.tab === "consent") refreshConsentList();
       var hubN = document.querySelector("[data-consent-hub]");
       if (hubN) hubN.textContent = consentCountText();
+      markConsentConsentDone();
     }).catch(function (err) {
       consentBusy = false;
       paintConsentWidgets();
       if (UI.tab === "consent") refreshConsentList();
+      markConsentConsentDone();
       toast("정비동의서를 불러오지 못했습니다 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
     });
   }
@@ -5968,6 +6128,7 @@
       })
       .then(function () {
         var dropped = dropSynced();
+        markConsentBootDone(); /* v61: 첫 로드가 끝나면 기존 동의서를 알림 baseline 으로 잡는다 */
         SET.lastSync = new Date().toTimeString().slice(0, 5); /* 조용한 반영도 '최근 동기화' 시각을 갱신 */
         saveSettings();
         autoSyncBusy = false;
@@ -6096,6 +6257,10 @@
     render();
     window.scrollTo(0, 0);
   }
+
+  /* v61: 앱 안 아무 클릭·키 입력에서나 오디오 잠금을 풀어 둔다 (브라우저 자동재생 정책) */
+  document.addEventListener("click", function () { unlockAlertAudio(); }, true);
+  document.addEventListener("keydown", function () { unlockAlertAudio(); }, true);
 
   document.addEventListener("click", function (e) {
     var nav = e.target.closest("[data-nav]");
@@ -6304,6 +6469,8 @@
     if (act === "openConsent") { openConsentDetail(key); return; }
     if (act === "openConsentPicker") { openConsentPicker(btn.getAttribute("data-kind") || "repair"); return; }
     if (act === "consentRefresh") { refreshConsentFromSheet(btn); return; }
+    if (act === "consentAlertToggle") { toggleConsentAlert(); return; }
+    if (act === "consentAlertTest") { testConsentAlert(); return; }
     if (act === "pickConsent") {
       var pk = btn.getAttribute("data-kind") || "repair";
       var kr = btn.getAttribute("data-key");
@@ -6603,6 +6770,8 @@
   if (SET.lock && SET.pin) showLock();
   /* 연결돼 있으면 앱을 열 때 시트 최신 내용을 조용히 받아 온다 · 남은 대기 기록도 함께 올린다 (잠금 상태면 풀린 뒤에) */
   if (!(SET.lock && SET.pin)) { autoSyncFromSheet(true); ensureConsent(); }
+  paintConsentAlertUi();
+  startConsentWatch(); /* v61: 10초마다 새 정비동의서 확인 (화면이 보일 때만) */
 
   /* 서비스워커 */
   if ("serviceWorker" in navigator) {
@@ -6624,6 +6793,12 @@
     /* v26: 재고 드롭다운 목록 (인자 없으면 보기, 주면 넣기) */
     stockRules: function (rules) { if (rules) setStockRules(rules); return STOCKRULES.lists; },
     consent: function () { return { full: consentFull, busy: consentBusy, rows: (BASE.consent || []).slice(0, 3) }; },
+    /* v61: 새 동의서 알림 상태·수동 확인 (스모크 테스트용) */
+    consentWatch: function () {
+      var keys = consentWatch.baseline ? Object.keys(consentWatch.baseline) : [];
+      return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked };
+    },
+    consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
     repairTags: function () {
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
     },

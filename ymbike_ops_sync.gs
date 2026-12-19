@@ -105,6 +105,11 @@
  *          원래대로 되돌렸으므로 TYPES.repair·sales 에서 결제수단 항목을 뺀다.
  *          이제 앱이 결제수단 + 메모를 '비고' 한 칸에 합쳐 보낸다(예: "카드 · 헬멧 증정").
  *          CACHE_VER ymops18 → ymops19 (열 구성 변경 · 헤더 매핑 캐시 비움).
+ *    · v29: 정비동의서 가벼운 확인 경로 (2026-12-19).
+ *          GET .../exec?token=...&action=tab&tab=consent&compact=1&fresh=1&limit=20
+ *          → CacheService 를 전혀 거치지 않고(mapOf 포함) '정비동의서' 맨 아래 최근 limit행만 읽어 바로 돌려준다.
+ *            응답에 meta { fresh, limit, returned, lastRow, lastStamp } 를 붙인다.
+ *            (기존 action=tab&tab=consent 는 그대로 — fresh 없으면 조각 캐시, fresh=1 이면 전체 새로 읽기)
  * ============================================================
  */
 
@@ -132,6 +137,8 @@ var BOOT_SALES = 30;
 var BOOT_TASKS = 30;
 var BOOT_CONSENT = 25;
 var RECENT_CONSENT = 30;
+/* v29: action=tab&tab=consent&limit=N 가 한 번에 돌려주는 최대 행 수 */
+var CONSENT_TAIL_MAX = 100;
 
 /* 앱이 보내는 type 이름 → 탭 정의 (sale/task 단수형도 받아 준다) */
 var TYPE_ALIAS = {
@@ -420,9 +427,14 @@ function doGet(e) {
       }
       if (!TYPES[tabType]) return out({ ok: false, message: "알 수 없는 tab: " + p.tab });
       var gotTab = null;
+      var lim = Math.floor(Number(p.limit)) || 0;
       if (tabType === "stock_log") {
         /* 재고 이력은 필요할 때만 — 시트 맨 아래 최근 STOCK_LOG_READ 줄만 읽는다 (boot/recent/all 에는 없음) */
         gotTab = readTailCompact("stock_log", STOCK_LOG_READ);
+      } else if (tabType === "consent" && lim > 0) {
+        /* v29: 정비동의서 가벼운 확인 — CacheService 를 건너뛰고 맨 아래 최근 lim 행만 읽는다 */
+        if (lim > CONSENT_TAIL_MAX) lim = CONSENT_TAIL_MAX;
+        gotTab = readConsentTail(lim);
       } else {
         if (!fresh) {
           var cachedAll = cacheGetJSON(scriptCache(), cacheBase("all"));
@@ -439,6 +451,16 @@ function doGet(e) {
         data: gotTab
       };
       if (tabType === "inventory") tabResp.rules = getStockRules().lists; /* v26: 드롭다운 목록 */
+      if (tabType === "consent" && lim > 0) {
+        var lr = (gotTab.rows && gotTab.rows.length) ? gotTab.rows[gotTab.rows.length - 1] : null;
+        tabResp.meta = {
+          fresh: true,
+          limit: lim,
+          returned: gotTab.rows ? gotTab.rows.length : 0,
+          lastRow: lr ? lr[lr.length - 1] : 0,
+          lastStamp: lr ? String(lr[0] || "") : ""
+        };
+      }
       return out(tabResp);
     }
 
@@ -756,14 +778,14 @@ function readSheet(type) {
    표 범위를 한 번에 읽어 메모리에서 실제 내용이 있는 마지막 줄을 가림 →
    아래쪽에 깔린 빈 서식 줄(날짜·구분 기본값만 있는 줄)은 넣지 않는다.
    maxRows > 0 이면 마지막 maxRows 행만 남긴다(action=boot/recent 의 빠른 읽기). */
-function readCompact(type, maxRows) {
+function readCompact(type, maxRows, noCache) {
   var def = TYPES[type];
   var empty = { cols: [], rows: [] };
   if (!def) return empty;
   var sheet = tabOf(def);
   if (!sheet) return empty;
 
-  var ix = mapOf(sheet, def);
+  var ix = mapOf(sheet, def, noCache);
   var cols = [], take = [];
   for (var i = 0; i < def.cols.length; i++) {
     var k = def.cols[i].k;
@@ -839,13 +861,13 @@ function readSheetCompact(type) {
 
 /* 마지막 maxRows 행만 읽는다 (action=recent 용) — 전체를 읽지 않고
    keyCols 첫 열을 한 번 훑어 마지막 기록 줄을 찾은 뒤 그 근처만 읽는다. */
-function readTailCompact(type, maxRows) {
+function readTailCompact(type, maxRows, noCache) {
   var def = TYPES[type];
   var empty = { cols: [], rows: [] };
   if (!def) return empty;
   var sheet = tabOf(def);
   if (!sheet) return empty;
-  var ix = mapOf(sheet, def);
+  var ix = mapOf(sheet, def, noCache);
   var cols = [], take = [];
   for (var i = 0; i < def.cols.length; i++) {
     var k = def.cols[i].k;
@@ -861,7 +883,7 @@ function readTailCompact(type, maxRows) {
   if (!width || lastRow < 2) return { cols: colsOut, rows: [] };
 
   /* 작은 탭(업무 등)은 통째로 읽는 편이 적은 호출로 끝난다 */
-  if (lastRow - 1 <= maxRows + 50) return readCompact(type, maxRows);
+  if (lastRow - 1 <= maxRows + 50) return readCompact(type, maxRows, noCache);
 
   /* keyCols 첫 열 한 번 훑어 마지막 기록 줄 찾기 */
   var probeKey = (def.keyCols && def.keyCols.length) ? def.keyCols[0] : def.cols[0].k;
@@ -873,10 +895,36 @@ function readTailCompact(type, maxRows) {
       if (String(pv[r][0] == null ? "" : pv[r][0]).trim() !== "") { top = r + 2; break; }
     }
   }
-  if (top < 2) return readCompact(type, maxRows); /* 마지막 줄을 못 찾으면 전체로 */
+  if (top < 2) return readCompact(type, maxRows, noCache); /* 마지막 줄을 못 찾으면 전체로 */
   var start = Math.max(2, top - maxRows + 1);
   var values = sheet.getRange(start, 1, top - start + 1, width).getDisplayValues();
   return buildCompactRows(values, start, def, ix, cols, take);
+}
+
+/* v29: 정비동의서 가벼운 꼬리 읽기 — CacheService 를 전혀 쓰지 않는다.
+   시트 맨 아래 (maxRows + 60) 행만 한 번에 읽어, 내용 있는 마지막 줄부터 최대 maxRows 행만 돌려준다.
+   아래쪽이 빈 서식 줄로 길게 비어 있어 한 창 안에 내용이 없으면 기존 꼬리 찾기(readTailCompact)로 되돌아간다. */
+function readConsentTail(maxRows) {
+  var def = TYPES.consent;
+  var empty = { cols: [], rows: [] };
+  var sheet = tabOf(def);
+  if (!sheet) return empty;
+  var ix = mapOf(sheet, def, true);
+  var cols = [], take = [];
+  for (var i = 0; i < def.cols.length; i++) { cols.push(def.cols[i].k); take.push(ix[def.cols[i].k]); }
+  var colsOut = cols.concat(["_row"]);
+  var width = 0;
+  for (var t = 0; t < take.length; t++) if (take[t] !== undefined && take[t] + 1 > width) width = take[t] + 1;
+  var lastRow = sheet.getLastRow();
+  if (!width || lastRow < 2) return { cols: colsOut, rows: [] };
+  var want = Math.max(Math.floor(Number(maxRows)) || 0, 1);
+  var span = Math.min(lastRow - 1, want + 60);
+  var start = lastRow - span + 1;
+  var values = sheet.getRange(start, 1, span, width).getDisplayValues();
+  var got = buildCompactRows(values, start, def, ix, cols, take, 0);
+  if (!got.rows.length && start > 2) return readTailCompact("consent", want, true);
+  if (got.rows.length > want) got.rows = got.rows.slice(got.rows.length - want);
+  return got;
 }
 
 /* start 행부터 읽어 온 표시값 배열을 압축 행들로 만든다 */
@@ -938,12 +986,13 @@ function tabOf(def) {
 /* 앱 열 이름 → 시트 열 번호(0부터). 한 실행 안에서는 MAP_CACHE,
    실행이 바뀌어도 헤더를 매번 읽지 않도록 CacheService 에도 작게 담아 둔다. */
 var MAP_CACHE = {};
-function mapOf(sheet, def) {
+function mapOf(sheet, def, noCache) {
   var key = sheet.getSheetId() + "|" + def.tab;
   if (MAP_CACHE[key]) return MAP_CACHE[key];
-  var cache = scriptCache();
+  /* v29: noCache 이면 CacheService 를 읽지도 쓰지도 않는다 (정비동의서 가벼운 확인 경로) */
+  var cache = noCache ? null : scriptCache();
   var cbase = cacheBase("map:" + def.tab);
-  var hit = cacheGetJSON(cache, cbase);
+  var hit = cache ? cacheGetJSON(cache, cbase) : null;
   if (hit) { MAP_CACHE[key] = hit; return hit; }
 
   var last = Math.max(sheet.getLastColumn(), 1);
@@ -968,7 +1017,7 @@ function mapOf(sheet, def) {
     if (found !== undefined) ix[c.k] = found;
   }
   MAP_CACHE[key] = ix;
-  cachePutJSON(cache, cbase, ix);
+  if (cache) cachePutJSON(cache, cbase, ix);
   return ix;
 }
 
