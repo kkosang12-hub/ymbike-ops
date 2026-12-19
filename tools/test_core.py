@@ -1084,7 +1084,8 @@ print("26) v54: 정비 접수 — 하단 '정비 내역' 펼치기 패널 · 접
 # --- 접수 화면 구조: 위 폼(머리 + 접기 버튼) → 아래 정비 내역 바
 check("v54: 접수 폼 카드에 제목·접기 버튼", 'id="rpFormCard"' in APP and 'data-act="repairForm"' in APP and 'class="rp-formhead"' in APP, True)
 check("v54: 접기 버튼 이름 두 가지", '접수 폼 접기 ▴' in APP and '접수 폼 펼치기 ▾' in APP, True)
-check("v54: 폼 본문을 감싸는 접기 상자", 'class="rp-formbody"><div class="rp-forminner">' in APP and 'id="formRepair" class="rp-entry"' in APP, True)
+check("v54: 폼 본문을 감싸는 접기 상자", 'class="rp-formbody"' in APP and 'class="rp-forminner"' in APP and 'id="formRepair" class="rp-entry"' in APP, True)
+check("v54: 접힌 채 그려질 때는 aria-hidden·inert", "' aria-hidden=\"true\" inert'" in APP and "(open ? \"\" : ' aria-hidden=\"true\" inert')" in APP, True)
 check("v54: 폼 아래에 정비 내역 패널", 'repairSheetHtml()' in APP and APP.index('id="rpSheet"') > APP.index('id="formRepair"'), True)
 check("v54: 패널 바 '📋 정비 내역 N건 · 펼치기/접기'", '📋' in APP and 'data-act="repairSheet"' in APP and 'id="rpSheetState"' in APP and '"펼치기 ▾"' in APP and '"접기 ▴"' in APP, True)
 check("v54: 바의 건수는 setCnt 로 계속 맞춰진다", 'data-cnt="repair"' in APP and 'setCnt("repair", repairs().length);' in APP, True)

@@ -2938,7 +2938,7 @@
           '<button class="rp-fold" type="button" data-act="repairForm" aria-expanded="' + (formOpen ? "true" : "false") + '" aria-controls="formRepair" title="접수 폼을 접거나 펼칩니다">' +
             '<span class="rp-fold-t">' + (formOpen ? "접수 폼 접기 ▴" : "접수 폼 펼치기 ▾") + "</span></button>" +
         "</div>" +
-        '<div class="rp-formbody"><div class="rp-forminner">' +
+        '<div class="rp-formbody"' + (formOpen ? "" : ' aria-hidden="true" inert') + '><div class="rp-forminner">' +
       '<form id="formRepair" class="rp-entry" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "f_date", key: "date", label: "접수일", type: "date", value: today }) +
@@ -3071,7 +3071,7 @@
           '<span class="rp-auto-l">자동 접기</span><b>' + (auto ? "ON" : "OFF") + "</b>" +
         "</button>" +
       "</div>" +
-      '<div class="rp-sheetbody" id="rpSheetBody"><div class="rp-sheetinner">' +
+      '<div class="rp-sheetbody" id="rpSheetBody"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="rp-sheetinner">' +
         '<div class="rp-tools">' +
           rangePills("repair", pendRepairCount()) +
           '<div class="tools">' +
