@@ -3003,6 +3003,7 @@
      ON/OFF 는 이 기기(localStorage)에 기억하며 기본값은 ON. */
   var RP_FOLD_MS = 320;
   function repairAutoFold() { return SET.repairAutoFold !== false; }
+  function repairFormFolded() { return UI.repair.form === false; }
   function repairFoldReduce() {
     try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
   }
@@ -3010,6 +3011,8 @@
   function foldOpenBox(box) {
     if (!box) return;
     clearTimeout(box.__foldT);
+    box.removeAttribute("aria-hidden");
+    try { box.inert = false; } catch (e) { }
     box.style.transition = "none";
     box.style.overflow = "hidden";
     box.style.maxHeight = "none";
@@ -3034,7 +3037,13 @@
     void box.offsetHeight;
     box.style.transition = "max-height " + RP_FOLD_MS + "ms cubic-bezier(.3,.7,.2,1)";
     box.style.maxHeight = "0px";
-    box.__foldT = setTimeout(function () { box.style.maxHeight = "0px"; box.style.transition = ""; }, RP_FOLD_MS + 40);
+    box.__foldT = setTimeout(function () {
+      box.style.maxHeight = "0px";
+      box.style.transition = "";
+      /* 접힌 뒤에는 화면 낭독기·Tab 순서에서도 뺀다 */
+      box.setAttribute("aria-hidden", "true");
+      try { box.inert = true; } catch (e) { }
+    }, RP_FOLD_MS + 40);
   }
   function scrollBoxIntoView(box, gap) {
     if (!box) return;
@@ -3098,7 +3107,11 @@
       var fbody = $(".rp-formbody", card);
       if (fbody) {
         if (animate && !repairFoldReduce()) { if (folded) foldCloseBox(fbody); else foldOpenBox(fbody); }
-        else { fbody.style.transition = "none"; fbody.style.maxHeight = folded ? "0px" : "none"; fbody.style.overflow = folded ? "hidden" : "visible"; }
+        else {
+          fbody.style.transition = "none"; fbody.style.maxHeight = folded ? "0px" : "none"; fbody.style.overflow = folded ? "hidden" : "visible";
+          if (folded) { fbody.setAttribute("aria-hidden", "true"); try { fbody.inert = true; } catch (e) { } }
+          else { fbody.removeAttribute("aria-hidden"); try { fbody.inert = false; } catch (e) { } }
+        }
       }
     }
     if (sheet) {
@@ -3111,7 +3124,11 @@
       var sbody = el("rpSheetBody");
       if (sbody) {
         if (animate && !repairFoldReduce()) { if (open) foldOpenBox(sbody); else foldCloseBox(sbody); }
-        else { sbody.style.transition = "none"; sbody.style.maxHeight = open ? "none" : "0px"; sbody.style.overflow = open ? "visible" : "hidden"; }
+        else {
+          sbody.style.transition = "none"; sbody.style.maxHeight = open ? "none" : "0px"; sbody.style.overflow = open ? "visible" : "hidden";
+          if (open) { sbody.removeAttribute("aria-hidden"); try { sbody.inert = false; } catch (e) { } }
+          else { sbody.setAttribute("aria-hidden", "true"); try { sbody.inert = true; } catch (e) { } }
+        }
       }
     }
   }
@@ -5887,7 +5904,7 @@
       if (repairAutoFold()) UI.repair.form = !rpOpen; /* 자동 접기 ON: 펼때 폼을 접고, 다시 접으면 폼을 편다 */
       if (rpOpen) { UI.repair.panelPage = 1; refreshRepairPanel(); }
       applyRepairFold(true);
-      if (rpOpen) setTimeout(function () { scrollBoxIntoView(el("rpSheet"), 54); }, RP_FOLD_MS + 40);
+      if (rpOpen) setTimeout(function () { scrollBoxIntoView(repairFormFolded() ? el("rpFormCard") : el("rpSheet"), 54); }, RP_FOLD_MS + 40);
       else setTimeout(function () { scrollBoxIntoView(el("rpFormCard"), 54); }, 40);
       return;
     }
