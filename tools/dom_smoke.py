@@ -684,6 +684,130 @@ document.getElementById("s_qty").value = "1";
         print("  ✗ v58 스모크 실패:", e)
         return 1
 
+    # ⑫ v59: 정비접수 '쓰는 부품' → 시트 '견적 / 처리결과' 열
+    print("v59: 쓰는 부품 → 시트 견적/처리결과 반영")
+    ctx3 = quickjs.Context()
+    ctx3.eval(PRELUDE)
+    seed59 = {
+        "at": 1, "fullAt": 1, "inventory": [], "tasks": [], "sales": [], "consent": [], "consentFull": True,
+        "repair": [
+            {"완료일시": "", "작업진행사항": "7.출고/인수완료", "수입사": "스마트", "모델명": "블랙캣", "접수내용": "뒷튜브 펑크", "접수일": "2026-12-18", "완료예정일": "2026-12-18", "정비부품": "뒷튜브15000, 앞튜브15000", "견적": "", "고객명": "박부품", "전화번호": "01011112222", "결제예정총액": 30000, "선금": 30000, "잔액": 0, "비고": "", "결제수단": "현금", "_row": 10, "__i": 0},
+            {"완료일시": "", "작업진행사항": "7.출고/인수완료", "수입사": "트렉(TREK)", "모델명": "마돈SL6", "접수내용": "핸들바교체", "접수일": "2026-12-16", "완료예정일": "2026-12-18", "정비부품": "", "견적": "일체형핸들바로 교체 160000", "고객명": "양견적", "전화번호": "01029836332", "결제예정총액": "", "선금": "", "잔액": "", "비고": "", "결제수단": "", "_row": 11, "__i": 1}
+        ],
+    }
+    ctx3.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed59, ensure_ascii=False)))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx3.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx3.eval('location.hash = "#/repair";')
+    ctx3.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx3.eval(r"""
+function __click(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"] }; if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __syncThen3(v, err) {
+  return {
+    then: function (f) { if (err) return __syncThen3(v, err); try { var r = f(v); return (r && r.then) ? r : __syncThen3(r, null); } catch (e) { return __syncThen3(null, e); } },
+    catch: function (f) { if (err) { try { return __syncThen3(f(err), null); } catch (e) { return __syncThen3(null, e); } } return __syncThen3(v, null); }
+  };
+}
+var __posts59 = [];
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var body = JSON.parse(opts.body); __posts59.push(body);
+    var resp = { ok: true, row: 9001, sheet: "정비진행관리" };
+    return __syncThen3({ text: function () { return __syncThen3(JSON.stringify(resp)); }, json: function () { return __syncThen3(resp); } }, null);
+  }
+  var __ok59 = JSON.stringify({ ok: true });
+  return __syncThen3({ text: function () { return __syncThen3(__ok59); } }, null);
+};
+""")
+
+    def js3(expr):
+        return ctx3.eval(expr)
+
+    def flush3():
+        while ctx3.execute_pending_job():
+            pass
+
+    def check3(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        ctx3.eval('document.getElementById("formRepair").reset = function () { };')
+        ctx3.eval('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click("saveUrl");')
+        js3('window.__opsApp.go("repair")')
+        # 새 정비 접수: 쓰는 부품에 '타이어 25000' 선택 → 견적·정비부품 모두 같은 값으로 전송
+        ctx3.eval(r"""
+document.getElementById("f_date").value = "2026-12-19";
+document.getElementById("f_price").value = "";
+document.getElementById("f_cust").value = "부품고객";
+document.getElementById("f_phone").value = "010-1234-5678";
+document.getElementById("f_brand").value = "스마트";
+document.getElementById("f_model").value = "블랙캣";
+document.getElementById("f_pay").value = "현금";
+__click("tagAdd", { "data-target": "f_item", "data-val": "뒷타이어 교체" });
+__click("tagAdd", { "data-target": "f_part", "data-val": "타이어 25000" });
+""")
+        check3("v59: 쓰는 부품 칩 선택 → 정비 금액 25,000", js3('document.getElementById("f_price").value'), "25,000")
+        ctx3.eval('var __sr59 = document.getElementById("formRepair").__on.submit || []; __sr59[__sr59.length - 1]({ preventDefault: function () { } });')
+        flush3()
+        add59 = js3('JSON.stringify(__posts59.find(function (b) { return b.action === "add" && b.type === "repair"; }) || {})')
+        add59j = json.loads(add59) if add59 and add59 != "{}" else {}
+        rec59 = add59j.get("record", {})
+        check3("v59: 새 접수 전송 본문에 견적='타이어 25000'", rec59.get("견적"), "타이어 25000")
+        check3("v59: 새 접수 전송 본문에 정비부품도 같은 값", rec59.get("정비부품"), "타이어 25000")
+        check3("v59: 새 접수 견적 금액(결제예정총액)은 그대로 25000", rec59.get("결제예정총액"), 25000)
+
+        # 수정 ① 견적 칸에만 있던 옛 기록(br11) → 수정 폼의 쓰는 부품 칩으로 복원, 저장하면 견적·정비부품에 기록
+        js3('window.__opsApp.go("repair-list")')
+        ctx3.eval('__click("editRecord", { kind: "repair", key: "br11" })')
+        check3("v59: 견적에만 있던 옛 기록이 쓰는 부품 칩으로 복원된다", js3('window.__opsApp.repairTags().part.join("|")'), "일체형핸들바로 교체 160000")
+        check3("v59: 옛 견적 글 금액도 정비 금액으로 유지(160,000)", js3('document.getElementById("f_price").value'), "160,000")
+        ctx3.eval('var __sr59b = document.getElementById("formRepair").__on.submit || []; __sr59b[__sr59b.length - 1]({ preventDefault: function () { } });')
+        flush3()
+        upd59 = js3('JSON.stringify(__posts59.filter(function (b) { return b.action === "update"; }).pop() || {})')
+        upd59j = json.loads(upd59) if upd59 and upd59 != "{}" else {}
+        d59 = upd59j.get("data", {})
+        check3("v59: 옛 기록 수정 전송 row=11", upd59j.get("row"), 11)
+        check3("v59: 수정 전송 data.견적='일체형핸들바로 교체 160000'", d59.get("견적"), "일체형핸들바로 교체 160000")
+        check3("v59: 수정 전송 data.정비부품도 같은 값", d59.get("정비부품"), "일체형핸들바로 교체 160000")
+
+        # 수정 ② 정비부품 칸에만 있던 v58 기록(br10) → 복원 후 부품 하나 추가, 저장하면 견적에 함께 기록
+        js3('window.__opsApp.go("repair-list")')
+        ctx3.eval('__click("editRecord", { kind: "repair", key: "br10" })')
+        check3("v59: 정비부품 칸의 기록도 쓰는 부품 칩으로 복원된다", js3('window.__opsApp.repairTags().part.join("|")'), "뒷튜브15000|앞튜브15000")
+        ctx3.eval('__click("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이블" })')
+        check3("v59: 칩 추가 시 정비 금액 합산(30,000 + 8,000)", js3('document.getElementById("f_price").value'), "38,000")
+        ctx3.eval('var __sr59c = document.getElementById("formRepair").__on.submit || []; __sr59c[__sr59c.length - 1]({ preventDefault: function () { } });')
+        flush3()
+        upd59b = js3('JSON.stringify(__posts59.filter(function (b) { return b.action === "update"; }).pop() || {})')
+        upd59bj = json.loads(upd59b) if upd59b and upd59b != "{}" else {}
+        d59b = upd59bj.get("data", {})
+        check3("v59: v58 기록 수정 전송 data.견적에 쓰는 부품 전체", d59b.get("견적"), "뒷튜브15000, 앞튜브15000, 브레이크 케이블")
+        check3("v59: v58 기록 수정 전송 data.정비부품도 같은 값", d59b.get("정비부품"), "뒷튜브15000, 앞튜브15000, 브레이크 케이블")
+
+        # 상세 화면: 견적과 정비부품이 같으면 처리결과 줄을 중복으로 그리지 않는다
+        js3('window.__opsApp.go("repair-list")')
+        ctx3.eval('__click("openRepair", { key: "br10" })')
+        det59 = js3('document.getElementById("sheetContent").innerHTML')
+        check3("v59: 상세에 부품 줄은 있고 처리결과 줄은 중복되지 않는다", ("<dt>부품</dt>" in det59) and ("<dt>처리결과</dt>" not in det59), True)
+    except Exception as e:
+        print("  ✗ v59 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

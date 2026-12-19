@@ -3359,7 +3359,7 @@
         brand.value = cur.수입사 || "";
         model.value = cur.모델명 || "";
         TAGS.f_item = K.tagsFrom(cur.접수내용);
-        TAGS.f_part = K.tagsFrom(cur.정비부품);
+        TAGS.f_part = K.tagsFrom(cur.정비부품 || cur.견적); /* v59: 견적/처리결과에만 있는 기록도 쓰는 부품으로 복원 */
         paintTags("f_item"); paintTags("f_part");
         var disc0 = K.num(cur.할인);
         var total0 = repairAmount(cur);
@@ -3440,6 +3440,7 @@
       모델명: f.model.value.trim(),
       접수내용: content,
       정비부품: tagValue("f_part"),
+      견적: tagValue("f_part"), /* v59: 쓰는 부품 내용을 시트 '견적 / 처리결과' 열에도 기록 */
       정비금액: t.total,
       할인: t.discount,
       결제예정총액: t.total,
@@ -3478,6 +3479,7 @@
       모델명: f.model.value.trim(),
       접수내용: content,
       정비부품: tagValue("f_part"),
+      견적: tagValue("f_part"), /* v59: 쓰는 부품 내용을 시트 '견적 / 처리결과' 열에도 기록 */
       정비금액: t.total,
       할인: t.discount,
       결제예정총액: t.total,
@@ -3491,7 +3493,7 @@
     /* 시트에 보낼 열 — 시트에 없는 할인·결제수단 등은 서버가 무시한다 */
     var sheetData = {
       작업진행사항: K.statusToSheet("repair", status), 수입사: fields.수입사, 모델명: fields.모델명, 접수내용: fields.접수내용,
-      접수일: fields.접수일, 완료예정일: fields.완료예정일, 정비부품: fields.정비부품,
+      접수일: fields.접수일, 완료예정일: fields.완료예정일, 정비부품: fields.정비부품, 견적: fields.견적,
       고객명: fields.고객명, 전화번호: fields.전화번호, 결제예정총액: fields.결제예정총액,
       선금: fields.선금, 비고: fields.비고, 할인: fields.할인, 결제수단: fields.결제수단,
       상태: status, 정비금액: fields.정비금액
@@ -4652,7 +4654,7 @@
         (r.타임스탬프 ? "<dt>타임스탬프</dt><dd>" + h(r.타임스탬프) + "</dd>" : "") +
         "<dt>접수내용</dt><dd>" + h(r.접수내용 || "–") + "</dd>" +
         (r.정비부품 ? "<dt>부품</dt><dd>" + h(r.정비부품) + "</dd>" : "") +
-        (r.견적 && r.견적 !== r.접수내용 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
+        (r.견적 && r.견적 !== r.접수내용 && r.견적 !== r.정비부품 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
         (r.결제수단 || r.비고 ? "<dt>결제·비고</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
         "<dt>연락처</dt><dd>" + h(r.전화번호 || "–") + "</dd>" +
       "</dl>" +
