@@ -1309,6 +1309,42 @@ check("gs v25: 초기 입고 이력은 수량 있는 층만(1층·2층조립 2�
 check("gs v25: 초기 입고 이력에 모델·색상·사이즈·수입사·담당자", [logs57[0]["모델명"], logs57[0]["색상"], logs57[0]["사이즈"], logs57[0]["수입사"], logs57[0]["담당자"]], ["테스트 바이크", "블랙", "26", "테스트", "고상일"])
 ctx.eval("tabOf=TAB57; mapOf=MAP57; findTableLastRow=LAST57;")
 
+
+print()
+print("30) v57+: Apps Script v26 — 재고 데이터 확인(드롭다운) 목록을 지켜 쓰기")
+# --- gs: 목록 읽기·응답에 싣기·목록 밖 값 막기
+check("gs v26: dataValidationList · getStockRules · stockRuleViolate", "function dataValidationList(dv)" in GS and "function getStockRules()" in GS and "function stockRuleViolate(k, v)" in GS, True)
+check("gs v26: tab=inventory 응답에 rules 를 싣는다", 'if (tabType === "inventory") tabResp.rules = getStockRules().lists;' in GS and "rules: getStockRules().lists" in GS, True)
+check("gs v26: addStock 이 목록 밖 값을 invalid_value 로 막는다", 'if (allow) return { ok: false, error: "invalid_value", field: k, allowed: allow, message: k + " 값은 시트의 목록에서 골라 주세요: " + allow.join(", ") };' in GS, True)
+check("gs v26: editStock 도 같은 규칙으로 막는다", GS.count("var allow = stockRuleViolate(k, v);") == 2, True)
+check("gs v26: 머리 주석", "· v26: 재고 데이터 확인(드롭다운) 목록을 앱에 내려준다." in GS, True)
+check("gs v26: DATA VALIDATION VALUE_IN_LIST 판별", 'if (type.indexOf("VALUE_IN_LIST") < 0) return null;' in GS, True)
+# --- 목록 판별 모의 실행
+ctx.eval("var DV57={ getCriteriaType:function(){return 'VALUE_IN_LIST';}, getCriteriaValues:function(){return [['MTB','로드','로드','']];} };")
+check("gs v26 실행: VALUE_IN_LIST 목록 정리(빈 값·중복 제거)", js("JSON.stringify(dataValidationList(DV57))"), '["MTB","로드"]')
+ctx.eval("var DV57B={ getCriteriaType:function(){return 'NUMBER_GREATER';}, getCriteriaValues:function(){return [0];} };")
+check("gs v26 실행: 목록이 아닌 규칙은 null", js("dataValidationList(DV57B) === null"), True)
+ctx.eval("var DV57C={ getCriteriaType:function(){return 'VALUE_IN_LIST';}, getCriteriaValues:function(){return [{ getValues:function(){return [['삼천리'],['스마트']];} }];} };")
+check("gs v26 실행: 범위를 가리키는 목록도 읽는다", js("JSON.stringify(dataValidationList(DV57C))"), '["삼천리","스마트"]')
+# stockRuleViolate 는 getStockRules 를 캐시에서 읽는다 — 모의 캐시로 확인
+ctx.eval("""var __c57={}; var __sc57={ get:function(k){return __c57[k]||null;}, getAll:function(keys){var o={}; (keys||[]).forEach(function(k){ if(__c57[k]!=null) o[k]=__c57[k]; }); return o;}, putAll:function(){}, put:function(k,v){__c57[k]=v;}, removeAll:function(){} };
+var SRV57=getStockRules, SC57=scriptCache;
+scriptCache=function(){return __sc57;};
+__c57[cacheBase('rules:inventory')+':m']=JSON.stringify({n:1,gz:false,len:10});
+__c57[cacheBase('rules:inventory')+':0']=JSON.stringify({lists:{'카테고리':['MTB','로드'],'제조사':['삼천리','스마트']}});
+""")
+check("gs v26 실행: 목록 안의 값은 통과", js("stockRuleViolate('카테고리','MTB') === null"), True)
+check("gs v26 실행: 빈 값은 통과", js("stockRuleViolate('카테고리','') === null"), True)
+check("gs v26 실행: 목록 밖의 값은 그 목록을 돌려준다", js("JSON.stringify(stockRuleViolate('제조사','테스트제조'))"), '["삼천리","스마트"]')
+check("gs v26 실행: 목록이 없는 열은 통과", js("stockRuleViolate('프레임','아무거나') === null"), True)
+ctx.eval("scriptCache=SC57;")
+# --- app: rules 를 받아 모달에서 드롭다운으로
+check("app v26: STOCKRULES · setStockRules", "var STOCKRULES = { lists: {} };" in APP and "function setStockRules(rules)" in APP and 'localStorage.setItem("ymbike.ops.stockrules.v1"' in APP, True)
+check("app v26: 받은 rules 를 보관 (action=all · tab=inventory)", "if (j.rules) setStockRules(j.rules); /* v26: 재고 드롭다운 목록 */" in APP and "if (r.data && r.data.rules) setStockRules(r.data.rules); /* v26: 재고 드롭다운 목록 */" in APP, True)
+check("app v26: 카테고리·제조사 목록이 있으면 select 로", 'var catRule = (rl["카테고리"] && rl["카테고리"].length) ? rl["카테고리"] : null;' in APP and 'var brandRule = (rl["제조사"] && rl["제조사"].length) ? rl["제조사"] : null;' in APP and 'field({ id: "sf_cat", type: "select", label: "상품분류", options: selOpts(catRule, r.카테고리 || "", "선택 없음") })' in APP and 'field({ id: "sf_brand", type: "select", label: "제조사", options: selOpts(brandRule, r.제조사 || "", "선택 없음") })' in APP, True)
+check("app v26: 목록에 없는 기존 값도 선택지로 남긴다", "if (cur && arr.indexOf(cur) < 0) arr.unshift(cur);" in APP, True)
+check("app v26: 목록이 없으면 예전처럼 datalist 입력칸", 'field({ id: "sf_cat", label: "상품분류", value: r.카테고리 || "", ph: "MTB · 로드 · 아동용 …", list: "sfCatList" })' in APP, True)
+
 print()
 if fails:
     print(f"실패 {len(fails)} / 검사 {checks}")

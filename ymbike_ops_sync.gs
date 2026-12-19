@@ -87,6 +87,13 @@
  *            (수량은 action:"stock" 의 일). 값은 그대로/숫자로 정리해 쓰고 바뀐 칸 수(updated)를 돌려준다.
  *          - 둘 다 성공하면 조각 캐시를 비워 다음 boot·inventory 읽기가 바로 새 내용을 받는다.
  *          CACHE_VER ymops16 → ymops17.
+ *    · v26: 재고 데이터 확인(드롭다운) 목록을 앱에 내려준다.
+ *          재고관리표 ver2 의 카테고리(A열)·제조사(B열)처럼 '목록에서만 고르는' 열에 목록 밖의 값을 쓰면
+ *          시트가 데이터 확인 규칙 위반으로 거부한다(그 줄의 앞 몇 칸만 쓰이고 중단됨).
+ *          → getStockRules() 가 시트 2행의 DataValidation 에서 VALUE_IN_LIST 목록을 읽어
+ *            action=tab&tab=inventory 와 action=all 응답의 rules 로 내려준다(6시간 캐시, onEdit 비움).
+ *            앱은 그 목록을 카테고리·제조사 드롭다운으로 보여 주고,
+ *            addStock·editStock 도 목록 밖의 값은 { ok:false, error:"invalid_value", field, allowed, message } 로 먼저 막는다.
  * ============================================================
  */
 
@@ -412,14 +419,16 @@ function doGet(e) {
         }
         if (!gotTab) gotTab = readSheetCompact(tabType);
       }
-      return out({
+      var tabResp = {
         ok: true,
         generatedAt: iso(new Date()),
         compact: true,
         tab: tabType,
         book: BOOK_ID,
         data: gotTab
-      });
+      };
+      if (tabType === "inventory") tabResp.rules = getStockRules().lists; /* v26: 드롭다운 목록 */
+      return out(tabResp);
     }
 
     var all = getAllCompact(fresh);
@@ -433,7 +442,8 @@ function doGet(e) {
         sales: all.sales,
         inventory: all.inventory,
         tasks: all.tasks,
-        consent: all.consent
+        consent: all.consent,
+        rules: getStockRules().lists
       });
     }
 
@@ -446,7 +456,8 @@ function doGet(e) {
       sales: legacyRows(all.sales),
       inventory: legacyRows(all.inventory),
       tasks: legacyRows(all.tasks),
-      consent: legacyRows(all.consent)
+      consent: legacyRows(all.consent),
+      rules: getStockRules().lists
     });
   } catch (err) {
     return out({ ok: false, message: String(err) });
@@ -1360,6 +1371,69 @@ function stockAddLogs(rec, staff) {
   return out;
 }
 
+/* v26: 재고 표의 데이터 확인(드롭다운) 목록 — '카테고리'·'제조사' 처럼 목록에서만 고를 수 있는 열.
+   시트 2행의 DataValidation(VALUE_IN_LIST)을 읽어 CacheService 에 잠시 담아 둔다. */
+function dataValidationList(dv) {
+  try {
+    var type = String(dv.getCriteriaType());
+    if (type.indexOf("VALUE_IN_LIST") < 0) return null;
+    var vals = dv.getCriteriaValues();
+    if (!vals || !vals.length) return null;
+    var first = vals[0], raw = null;
+    if (Object.prototype.toString.call(first) === "[object Array]") raw = first;
+    else if (first && typeof first.getValues === "function") {
+      var got = first.getValues();
+      raw = [];
+      for (var i = 0; i < got.length; i++) raw.push(got[i][0]);
+    }
+    if (!raw) return null;
+    var out = [];
+    for (var j = 0; j < raw.length; j++) {
+      var s = String(raw[j] == null ? "" : raw[j]).trim();
+      if (s !== "" && out.indexOf(s) < 0) out.push(s);
+    }
+    return out;
+  } catch (e) { return null; }
+}
+function getStockRules() {
+  var cache = scriptCache();
+  var base = cacheBase("rules:inventory");
+  var hit = cacheGetJSON(cache, base);
+  if (hit) return hit;
+  var out = { lists: {} };
+  try {
+    var def = TYPES.inventory;
+    var sheet = tabOf(def);
+    if (sheet) {
+      var ix = mapOf(sheet, def);
+      var lastCol = Math.max(sheet.getLastColumn(), 1);
+      var rowAt = sheet.getLastRow() >= 2 ? 2 : 1;
+      var dvs = sheet.getRange(rowAt, 1, 1, lastCol).getDataValidations()[0];
+      for (var i = 0; i < def.cols.length; i++) {
+        var k = def.cols[i].k;
+        var at = ix[k];
+        if (at === undefined) continue;
+        var dv = dvs[at];
+        if (!dv) continue;
+        var list = dataValidationList(dv);
+        if (list && list.length) out.lists[k] = list;
+      }
+    }
+  } catch (ignore) { }
+  cachePutJSON(cache, base, out);
+  return out;
+}
+/* 목록이 있는 열에 목록 밖의 값이면 그 목록을 돌려준다(괜잡으면 null) */
+function stockRuleViolate(k, v) {
+  var sv = String(v == null ? "" : v).trim();
+  if (!sv) return null; /* 빈 칸은 허용 */
+  var lists = getStockRules().lists || {};
+  var list = lists[k];
+  if (!list || !list.length) return null;
+  for (var i = 0; i < list.length; i++) if (String(list[i]).trim() === sv) return null;
+  return list;
+}
+
 /* v25: action:"stock_add" — 새 상품을 '재고관리표 ver2' 표의 실제 마지막 기록 줄 바로 아래에 한 줄 추가한다.
    body = { record:{ 카테고리, 제조사, 연식, 모델명, 색상, 사이즈, 1층, 복층, 2층조립, 4층박스,
                      권장소비자가격, 프레임, 변속, 브레이크, 무게, 권장키, 비고, 관련링크 } }
@@ -1402,6 +1476,8 @@ function addStock(body) {
     if (STOCK_QTY_KEYS.indexOf(k) >= 0) v = Math.max(0, Number(String(v == null ? "" : v).replace(/[^\d]/g, "")) || 0);
     else v = stockCellValue(k, v);
     if (k === "모델명") v = model;
+    var allow = stockRuleViolate(k, v);
+    if (allow) return { ok: false, error: "invalid_value", field: k, allowed: allow, message: k + " 값은 시트의 목록에서 골라 주세요: " + allow.join(", ") };
     vals[at] = v;
     written[k] = v;
   }
@@ -1466,6 +1542,8 @@ function editStock(body) {
       v = String(v).trim();
       if (!v) return { ok: false, error: "missing_model", message: "모델명을 적어 주세요" };
     }
+    var allow = stockRuleViolate(k, v);
+    if (allow) return { ok: false, error: "invalid_value", field: k, allowed: allow, message: k + " 값은 시트의 목록에서 골라 주세요: " + allow.join(", ") };
     vals[at] = v;
     written[k] = v;
     updated++;

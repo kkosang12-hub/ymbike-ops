@@ -498,6 +498,27 @@ document.getElementById("sf_price").value = "1,300,000";
     check("v57: 바뀐 값 없음 안내", js('document.getElementById("toast").textContent'), "바뀐 내용이 없습니다")
     check("v57: v57 구간에서 화면 오류 없음", js('JSON.stringify(window.__opsErrors)'), "[]")
 
+
+    # v26: 시트의 데이터 확인(드롭다운) 목록(rules)을 받으면 카테고리·제조사를 select 로 보여 준다
+    ctx.eval('window.__opsApp.stockRules({ "카테고리": ["MTB", "로드", "기타"], "제조사": ["삼천리", "스마트"] })')
+    check("v26: 받은 드롭다운 목록이 저장된다", js('localStorage.getItem("ymbike.ops.stockrules.v1")'), '{"카테고리":["MTB","로드","기타"],"제조사":["삼천리","스마트"]}')
+    ctx.eval('__resetStockForm(); __click("stockAdd")')
+    modal_rules = js('document.getElementById("sheetContent").innerHTML')
+    check("v26: 상품분류가 select(목록) 로 바뀐다", '<select class="inp" id="sf_cat"' in modal_rules and '<option value="MTB"' in modal_rules and '<option value="로드"' in modal_rules and '<option value="">선택 없음</option>' in modal_rules, True)
+    check("v26: 제조사도 select(목록) 로 바뀐다", '<select class="inp" id="sf_brand"' in modal_rules and '<option value="삼천리"' in modal_rules and '<option value="스마트"' in modal_rules, True)
+    check("v26: select 로 바뀌면 옛 datalist 입력칸은 없다", 'id="sfCatList"' not in modal_rules and 'id="sfBrandList"' not in modal_rules, True)
+    # 목록에서 골라 저장 — 같은 값을 그대로 POST 한다
+    ctx.eval(r"""
+document.getElementById("sf_model").value = "목록테스트";
+document.getElementById("sf_cat").value = "MTB";
+document.getElementById("sf_brand").value = "삼천리";
+(document.getElementById("formStockEdit").__on.submit || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });
+""")
+    check("v26: 목록에서 고른 상품분류·제조사가 그대로 전송된다", '"action":"stock_add"' in js('JSON.stringify(__posts57[__posts57.length-1])') and '"카테고리":"MTB"' in js('JSON.stringify(__posts57[__posts57.length-1])') and '"제조사":"삼천리"' in js('JSON.stringify(__posts57[__posts57.length-1])'), True)
+    ctx.eval('__resetStockForm(); __click("stockEdit", { key: "br553" })')
+    m_edit56 = js('document.getElementById("sheetContent").innerHTML')
+    check("v26: 수정 모달도 목록의 제조사를 select 로 보여 준다", '<select class="inp" id="sf_brand"' in m_edit56 and '<option value="삼천리"' in m_edit56, True)
+    check("v26: v57 구간에서 화면 오류 없음(규칙 반영 뒤에도)", js('JSON.stringify(window.__opsErrors)'), "[]")
     print()
     if not ok:
         print("스모크 테스트 실패")

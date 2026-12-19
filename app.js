@@ -35,6 +35,18 @@
   var PICKER_KIND = "";      /* 열려 있는 동의서 선택 시트의 대상 폼(repair/sale) */
   var VISIT = { open: true, timer: null }; /* 이전 방문 이력 패널 — 모바일 접기 상태 */
   var STOCKLOG = { open: false, q: "", loc: "", sheet: [], fetchedAt: 0, loading: false }; /* 재고 변경 이력 패널 (v36) */
+  /* v26: 시트의 데이터 확인(드롭다운) 목록 — 상품분류·제조사 처럼 목록에서만 고르는 열 */
+  var STOCKRULES = { lists: {} };
+  function setStockRules(rules) {
+    if (rules && typeof rules === "object") {
+      STOCKRULES.lists = rules;
+      try { localStorage.setItem("ymbike.ops.stockrules.v1", JSON.stringify(rules)); } catch (e) { }
+    }
+  }
+  try {
+    var __sr = localStorage.getItem("ymbike.ops.stockrules.v1");
+    if (__sr) STOCKRULES.lists = JSON.parse(__sr) || {};
+  } catch (e) { }
 
   var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "hub", "task", "consent", "revenue", "customers", "attendance"];
   /* 상단 바 왼쪽에 보여 줄 페이지 제목 (v50) */
@@ -4725,6 +4737,17 @@
       return '<datalist id="' + id + '">' + list.map(function (v) { return '<option value="' + h(v) + '"></option>'; }).join("") + "</datalist>";
     }
     var priceTxt = K.num(r.권장소비자가격) ? K.comma(K.num(r.권장소비자가격)) : "";
+    /* v26: 시트에 데이터 확인(드롭다운) 목록이 있는 열(카테고리·제조사)은 그 목록에서만 고르게 한다 */
+    var rl = STOCKRULES.lists || {};
+    var catRule = (rl["카테고리"] && rl["카테고리"].length) ? rl["카테고리"] : null;
+    var brandRule = (rl["제조사"] && rl["제조사"].length) ? rl["제조사"] : null;
+    function selOpts(list, cur, first) {
+      var out = first != null ? '<option value="">' + h(first) + "</option>" : "";
+      var arr = list.slice();
+      if (cur && arr.indexOf(cur) < 0) arr.unshift(cur);
+      arr.forEach(function (v) { out += '<option value="' + h(v) + '"' + (String(v) === String(cur || "") ? " selected" : "") + ">" + h(v) + "</option>"; });
+      return out;
+    }
     var qtyHtml;
     if (isAdd) {
       qtyHtml = '<div class="sf-sec">층별 초기 재고</div>' +
@@ -4741,8 +4764,10 @@
       '<form id="formStockEdit" class="sf-form" data-mode="' + mode + '" data-key="' + h(r.__key || "") + '" autocomplete="off">' +
         '<div class="sf-grid">' +
           field({ id: "sf_model", label: "모델명", req: true, wide: true, value: r.모델명 || "", ph: "예: 스펙트럼 26" }) +
-          field({ id: "sf_cat", label: "상품분류", value: r.카테고리 || "", ph: "MTB · 로드 · 아동용 …", list: "sfCatList" }) +
-          field({ id: "sf_brand", label: "제조사", value: r.제조사 || "", ph: "예: 삼천리", list: "sfBrandList" }) +
+          (catRule ? field({ id: "sf_cat", type: "select", label: "상품분류", options: selOpts(catRule, r.카테고리 || "", "선택 없음") })
+                   : field({ id: "sf_cat", label: "상품분류", value: r.카테고리 || "", ph: "MTB · 로드 · 아동용 …", list: "sfCatList" })) +
+          (brandRule ? field({ id: "sf_brand", type: "select", label: "제조사", options: selOpts(brandRule, r.제조사 || "", "선택 없음") })
+                     : field({ id: "sf_brand", label: "제조사", value: r.제조사 || "", ph: "예: 삼천리", list: "sfBrandList" })) +
           field({ id: "sf_my", label: "연식 (MY)", value: r.연식 || "", ph: "예: 25MY · 24y" }) +
           field({ id: "sf_color", label: "색상", value: r.색상 || "", ph: "예: 블랙" }) +
           field({ id: "sf_size", label: "사이즈", value: r.사이즈 || "", ph: "예: 26 · 380 · M" }) +
@@ -4758,7 +4783,7 @@
           field({ id: "sf_key", label: "권장 키", value: r.권장키 || "" }) +
           field({ id: "sf_note", label: "비고", value: r.비고 || "", wide: true }) +
         "</div>" +
-        dl("sfCatList", cats) + dl("sfBrandList", brands) +
+        (catRule ? "" : dl("sfCatList", cats)) + (brandRule ? "" : dl("sfBrandList", brands)) +
         '<div class="sheet-actions">' +
           '<button class="btn lime" type="submit" id="sfSave">' + (isAdd ? "상품 추가 저장" : "수정 저장") + "</button>" +
           '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
@@ -5359,6 +5384,7 @@
       invBusy = false;
       invSyncedAt = Date.now();
       if (pushActive > 0) return; /* 그 사이 조정을 올리기 시작했다 — 기준이 엇갈리지 않게 다음에 다시 받는다 */
+      if (r.data && r.data.rules) setStockRules(r.data.rules); /* v26: 재고 드롭다운 목록 */
       var got = fromAny(r.data && r.data.data, COLS.inventory);
       if (!got) return;
       var oldInv = BASE.inventory;
@@ -5477,6 +5503,7 @@
     return fromSheet(src, cols, prefix);
   }
   function applySheetData(j) {
+    if (j.rules) setStockRules(j.rules); /* v26: 재고 드롭다운 목록 */
     var r = fromAny(j.repair, COLS.repair); if (r) BASE.repair = r;
     var s = fromAny(j.sales, COLS.sales); if (s) BASE.sales = s;
     var v = fromAny(j.inventory, COLS.inventory);
@@ -6516,6 +6543,8 @@
     /* v57: 재고 화면 상태·목록 (화면 조립 스모크 테스트용) */
     stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, page: UI.stock.page, total: invAll().length }; },
     inventory: function () { return BASE.inventory; },
+    /* v26: 재고 드롭다운 목록 (인자 없으면 보기, 주면 넣기) */
+    stockRules: function (rules) { if (rules) setStockRules(rules); return STOCKRULES.lists; },
     consent: function () { return { full: consentFull, busy: consentBusy, rows: (BASE.consent || []).slice(0, 3) }; },
     repairTags: function () {
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
