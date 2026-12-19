@@ -1070,6 +1070,11 @@ r, w = gs_call({"model":"스펙트럼","color":"블랙","size":26,"locations":{"
 check("gs v24 실행: row 없이 이름만으로 같은 행이 2개면 ambiguous_row, 안 씀", (r.get("updated"), r.get("error"), len(w)), (0, "ambiguous_row", 0))
 r, w = gs_call({"model":"스펙트럼","color":"티탄 실버 무광","size":26,"row":2,"base":{"1층":1,"복층":0,"2층조립":0,"4층박스":0},"locations":{"1층":1}})
 check("gs v24 실행: 보낸 층만 씀 — 빈 칸(2층조립)은 건드리지 않음", (r.get("updated"), r.get("row"), w), (1, 2, [[2,10,1]]))
+check("gs v24: 층별 수량 읽기는 앱처럼 숫자만 뽑음 (1걸→1)", (js("stockNum('1걸')"), js("stockNum('2(연식보기)')"), js("stockNum('')"), js("stockNum(3)")), (1, 2, 0, 3))
+ctx.eval("ROWS53[0][11]='1걸';")  # 2행(티탄 실버) 2층조립 칸에 메모가 붙은 수량
+r, w = gs_call({"model":"스펙트럼","color":"티탄 실버 무광","size":26,"row":2,"base":{"1층":1,"복층":0,"2층조립":1,"4층박스":0},"locations":{"1층":1,"2층조립":2}})
+check("gs v24 실행: \"1걸\" 칸도 앱 기준값(1)과 맞춰 쓰기 성공", (r.get("updated"), [x[1:3] for x in w]), (1, [[10, 1], [12, 2]]))
+ctx.eval("ROWS53[0][11]='';")
 r, w = gs_call({"model":"없는모델","row":0,"locations":{"1층":1}})
 check("gs v24 실행: 없는 상품은 row_not_found", (r.get("updated"), r.get("error")), (0, "row_not_found"))
 ctx.eval("tabOf=TAB_OLD; mapOf=MAP_OLD; findTableLastRow=LAST_OLD;")

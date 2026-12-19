@@ -1198,13 +1198,21 @@ function stockRowMatches(dataRow, ix, body) {
   if (body.size && ix["사이즈"] !== undefined && !sameNum(dataRow[ix["사이즈"]], body.size)) return false;
   return true;
 }
-/* 이 재고 행의 층별 현재 수량 (빈 칸·글자 → 0) */
+/* 층별 수량 칸의 숫자 읽기 — 앱(K.num)과 똑같이 숫자만 뽑아 읽는다.
+   시트에 "1걸" · "2(연식보기)" · "`1" 처럼 수량 뒤에 메모가 붙은 칸이 있어 Number() 로는 0 이 되어
+   앱이 보고 있는 값(base)과 어긋나기 때문이다. (예: "1걸" → 1) */
+function stockNum(v) {
+  if (typeof v === "number") return isFinite(v) ? Math.round(v) : 0;
+  var d = String(v == null ? "" : v).replace(/[^\d]/g, "");
+  return d ? parseInt(d, 10) : 0;
+}
+/* 이 재고 행의 층별 현재 수량 (빈 칸·글자 → 0, "1걸" → 1) */
 function stockLocsOf(dataRow, ix, def) {
   var o = {};
   for (var i = 0; i < def.sum.parts.length; i++) {
     var loc = def.sum.parts[i];
     var at = ix[loc];
-    if (at !== undefined) o[loc] = Number(dataRow[at]) || 0;
+    if (at !== undefined) o[loc] = stockNum(dataRow[at]);
   }
   return o;
 }
