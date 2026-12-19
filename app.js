@@ -405,6 +405,9 @@
   var COLS = D.cols || {};
   /* 정비 접수 저장 시 시트가 자동으로 찍는 '타임스탬프' 열 — 예전 data.js 의 cols 에 없어도 읽는다 */
   if (COLS.repair && COLS.repair.indexOf("타임스탬프") < 0) COLS.repair.push("타임스탬프");
+  /* v58: 결제수단 — 시트에 결제수단 열이 생겨(정비 P열·판매 O열) 앱으로 다시 읽어 온다 */
+  if (COLS.repair && COLS.repair.indexOf("결제수단") < 0) COLS.repair.push("결제수단");
+  if (COLS.sales && COLS.sales.indexOf("결제수단") < 0) COLS.sales.push("결제수단");
   var BASE = {
     repair: keyed(toObjs(COLS.repair || [], D.repair), "b"),
     sales: keyed(toObjs(COLS.sales || [], D.sales), "b"),
@@ -1894,7 +1897,7 @@
     var g = custGroups().filter(function (x) { return x.key === key; })[0];
     if (!g) return;
     PREFILL.cust = g.name || "";
-    PREFILL.phone = g.phone || g.tel || "";
+    PREFILL.phone = g.tel || g.phone || "";
     PREFILL.brand = g.brand || "";
     PREFILL.model = g.model || "";
     PREFILL.memo = "";
@@ -2146,9 +2149,21 @@
     return out;
   }
   function consentMemoText(r) { return consentMemoParts(r).join(" · "); }
+  /* v58: 전화번호는 시트에서 '연락처'·'전화번호' 등 여러 이름으로 올 수 있고(동의서 시트 머리글은 '연락처'),
+     다른 기록은 '전화번호'다. 어느 키로 오든 빠뜨리지 않고 꺼낸다. */
+  var PHONE_KEYS = ["전화번호", "연락처", "phone", "휴대폰", "전화", "연락처(전화번호)", "tel"];
+  function recPhone(r) {
+    if (!r) return "";
+    for (var i = 0; i < PHONE_KEYS.length; i++) {
+      var v = r[PHONE_KEYS[i]];
+      if (v !== undefined && v !== null && String(v).trim() !== "") return String(v).trim();
+    }
+    return "";
+  }
   function consentRowMeta(r) {
     var parts = [];
-    if (r.전화번호) parts.push(K.phone(r.전화번호));
+    var tel0 = recPhone(r);
+    if (tel0) parts.push(K.phone(tel0));
     if (r.연령대) parts.push(r.연령대);
     var memo = consentMemoText(r);
     if (memo) parts.push(memo);
@@ -2237,7 +2252,7 @@
       return;
     }
     var q = el("pickerQ") ? el("pickerQ").value : "";
-    var list = K.search(all, q, ["고객명", "전화번호", "연령대", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID", "타임스탬프"]);
+    var list = K.search(all, q, ["고객명", "전화번호", "연락처", "phone", "연령대", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID", "타임스탬프"]);
     list = sortConsent(list, "new");
     var total = list.length, limit = 40;
     var shown = list.slice(0, limit);
@@ -2309,7 +2324,7 @@
   function applyConsentToForm(kind, rec) {
     if (!rec) return;
     var name = String(rec.고객명 || "").trim();
-    var tel = String(rec.전화번호 || "").trim();
+    var tel = recPhone(rec);
     var memo = consentMemoText(rec);
     if (kind === "sale") {
       var sc = el("s_cust"), sp = el("s_phone"), sm = el("s_memo");
@@ -2333,7 +2348,7 @@
     if (!rec) return;
     var name = String(rec.고객명 || "").trim();
     PREFILL.cust = name;
-    PREFILL.phone = String(rec.전화번호 || "").trim();
+    PREFILL.phone = recPhone(rec);
     PREFILL.memo = consentMemoText(rec);
     PREFILL.model = "";
     if (EDIT) EDIT = null;
@@ -2436,7 +2451,7 @@
       }
     }
     var list = BASE.consent || [];
-    list = K.search(list, UI.consent.q, ["고객명", "전화번호", "연령대", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID", "타임스탬프", "동의"]);
+    list = K.search(list, UI.consent.q, ["고객명", "전화번호", "연락처", "phone", "연령대", "비고", "참고1", "참고2", "참고3", "참고4", "참고5", "레코드ID", "타임스탬프", "동의"]);
     if (UI.consent.filter === "yes") list = list.filter(function (r) { return K.isAgreed(r.동의); });
     if (UI.consent.filter === "no") list = list.filter(function (r) { return !K.isAgreed(r.동의); });
     list = sortConsent(list, UI.consent.sort);
@@ -2472,7 +2487,8 @@
     if (!r) return;
     var agreed = K.isAgreed(r.동의);
     var p = K.parseStamp(r.타임스탬프);
-    var tel = String(r.전화번호 || "").replace(/[^\d]/g, "");
+    var ph = recPhone(r);
+    var tel = String(ph || "").replace(/[^\d]/g, "");
     var memo = String(r.비고 || "").trim();
     var extras = [["참고 1열", r.참고1], ["참고 2열", r.참고2], ["참고 3열", r.참고3], ["참고 4열", r.참고4], ["참고 5열", r.참고5]]
       .filter(function (x) { return String(x[1] || "").trim(); });
@@ -2481,7 +2497,7 @@
       '<p class="sheet-sub">' + h(p ? (K.dateText(p.date) + (p.time ? " " + p.time : "")) : (r.타임스탬프 || "일시 없음")) + "</p>" +
       '<dl class="kv">' +
         "<dt>동의</dt><dd>" + (agreed ? '<span class="badge s5">동의합니다</span>' : '<span class="badge grey">' + h(r.동의 || "미확인") + "</span>") + "</dd>" +
-        "<dt>연락처</dt><dd>" + (r.전화번호 ? '<a href="tel:' + h(tel) + '">' + h(K.phone(r.전화번호)) + "</a>" : "–") + "</dd>" +
+        "<dt>연락처</dt><dd>" + (ph ? '<a href="tel:' + h(tel) + '">' + h(K.phone(ph)) + "</a>" : "–") + "</dd>" +
         (r.연령대 ? "<dt>연령대</dt><dd>" + h(r.연령대) + "</dd>" : "") +
         (r.방문일 ? "<dt>방문일</dt><dd>" + linkify(r.방문일) + "</dd>" : "") +
         (memo ? "<dt>비고</dt><dd>" + linkify(memo) + "</dd>" : "") +
@@ -2496,7 +2512,7 @@
       "</div>" +
       '<div class="sheet-actions">' +
         (tel ? '<a class="btn" href="tel:' + h(tel) + '">전화</a><a class="btn" href="sms:' + h(tel) + '">문자</a>' : "") +
-        (r.전화번호 ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
+        (ph ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(ph) + '">번호 복사</button>' : "") +
         '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
       "</div>"
     );
@@ -2592,7 +2608,7 @@
     var b = el(isSale ? "s_brand" : "f_brand"), m = el(isSale ? "s_model" : "f_model");
     if (!c) return;
     if (g.name) c.value = g.name;
-    if (g.tel) p.value = K.phone(g.tel);
+    if (g.tel || g.phone) p.value = K.phone(g.tel || g.phone);
     if (g.brand && !b.value) b.value = g.brand;
     if (g.model && !m.value) m.value = g.model;
     if (isSale && m.value) paintSaleStock(m.value.trim());
@@ -2642,7 +2658,7 @@
       (x.canceled ? '<span class="badge grey">취소</span>' : (st ? '<span class="badge ' + statusClass(st) + '">' + h(st) + "</span>" : ""));
     var who = showWho ? ' <em class="vp-who">' + h([rec.고객명, rec.전화번호 ? K.phone(rec.전화번호) : ""].filter(Boolean).join(" · ")) + "</em>" : "";
     var rest = x.rest ? '<span class="vp-rest">미수 ' + K.won(x.rest) + "</span>" : "";
-    var fill = (brand || model) ? '<button type="button" class="vp-fill" data-act="visitBike" data-kind="' + h(formKind) + '" data-brand="' + h(brand) + '" data-model="' + h(model) + '" data-size="' + h(rec.사이즈 || "") + '">이 자전거 채우기</button>' : "";
+    var fill = (brand || model) ? '<button type="button" class="vp-fill" data-act="visitBike" data-kind="' + h(formKind) + '" data-brand="' + h(brand) + '" data-model="' + h(model) + '" data-size="' + h(rec.사이즈 || "") + '" data-phone="' + h(recPhone(rec)) + '" data-name="' + h(rec.고객명 || "") + '">이 자전거 채우기</button>' : "";
     return '<div class="vp-row">' +
       '<div class="vp-row-top"><span class="vp-date num">' + h(dateTxt) + "</span>" + badges +
         '<span class="vp-amt num">' + h(x.amount ? K.won(x.amount) : "무상") + "</span></div>" +
@@ -2727,13 +2743,19 @@
     }
     refreshVisitPanel(kind);
   }
-  /* 과거 방문의 자전거를 지금 폼의 수입사·모델명에 한 번에 채운다 */
-  function fillBikeFromVisit(kind, brand, model, size) {
+  /* 과거 방문의 자전거·고객 정보를 지금 폼에 한 번에 채운다 (v58: 전화번호·고객명도 함께) */
+  function fillBikeFromVisit(kind, brand, model, size, phone, name) {
     var isSale = kind === "sale";
     var b = el(isSale ? "s_brand" : "f_brand"), m = el(isSale ? "s_model" : "f_model");
     if (!b || !m) return;
     if (brand) b.value = brand;
     if (model) m.value = model;
+    var tel = String(phone || "").trim();
+    var telInp = el(isSale ? "s_phone" : "f_phone");
+    if (tel && telInp) telInp.value = K.phone(tel);
+    var custInp = el(isSale ? "s_cust" : "f_cust");
+    var who = String(name || "").trim();
+    if (who && custInp) custInp.value = who;
     if (isSale) {
       var sz = el("s_size");
       if (size && sz && !sz.value.trim()) sz.value = size;
@@ -2742,8 +2764,9 @@
     var form = el(isSale ? "formSale" : "formRepair");
     recalc(form);
     paintQuickCheck(form);
+    refreshVisitPanel(kind);
     try { m.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { }
-    toast("이 자전거 정보를 폼에 채웠습니다 · " + [brand, model].filter(Boolean).join(" "));
+    toast("이 자전거 정보를 폼에 채웠습니다 · " + [brand, model].filter(Boolean).join(" ") + (tel ? " · " + K.phone(tel) : ""));
   }
 
   /* ---------------------------------------------------------- 7. 화면: 정비 */
@@ -6121,7 +6144,8 @@
     }
     if (act === "visitBike") {
       fillBikeFromVisit(btn.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair"),
-        btn.getAttribute("data-brand") || "", btn.getAttribute("data-model") || "", btn.getAttribute("data-size") || "");
+        btn.getAttribute("data-brand") || "", btn.getAttribute("data-model") || "", btn.getAttribute("data-size") || "",
+        btn.getAttribute("data-phone") || "", btn.getAttribute("data-name") || "");
       return;
     }
     if (act === "visitAll") {

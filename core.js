@@ -845,6 +845,17 @@
     var d = digits(v);
     return d ? d.slice(-(n || 8)) : "";
   }
+  /* v58: 전화번호는 기록마다 키 이름이 다를 수 있다 — 판매·정비는 '전화번호',
+     동의서 원본 시트는 '연락처'(서버가 전화번호로도 맞춰 주지만 예전 캐시·다른 원본도 받는다) */
+  var TEL_KEYS = ["전화번호", "연락처", "phone", "휴대폰", "전화", "연락처(전화번호)", "tel"];
+  function recTel(rec) {
+    if (!rec) return "";
+    for (var i = 0; i < TEL_KEYS.length; i++) {
+      var v = rec[TEL_KEYS[i]];
+      if (v !== undefined && v !== null && String(v).trim() !== "") return String(v).trim();
+    }
+    return "";
+  }
   function customerKey(name, tel) {
     var n = String(name == null ? "" : name).replace(/\s+/g, "").trim();
     var t = phoneTail(tel, 8);
@@ -862,7 +873,7 @@
     }
     function push(kind, rec, dateF) {
       var name = String((rec && rec.고객명) || "").replace(/\s+/g, " ").trim();
-      var tel = String((rec && rec.전화번호) || "").trim();
+      var tel = recTel(rec);
       if (!name && !digits(tel)) return;
       var k = customerKey(name, tel);
       var g;
@@ -883,7 +894,7 @@
     (consents || []).forEach(function (r) {
       var p = parseStamp(r.타임스탬프);
       push("consents", r, "");
-      var last = map[customerKey(r.고객명, r.전화번호)];
+      var last = map[customerKey(r.고객명, recTel(r))];
       if (last && p) last.consents[last.consents.length - 1].date = p.date;
     });
     out.forEach(function (g) {
@@ -1254,7 +1265,7 @@
     revenueRows: revenueRows, revenueKpis: revenueKpis, dailySeries: dailySeries, monthlySeries: monthlySeries,
     calendarGrid: calendarGrid, cellLines: cellLines, topItems: topItems,
     /* 고객 통합조회 */
-    phoneTail: phoneTail, customerKey: customerKey, customerBook: customerBook, findCustomers: findCustomers,
+    phoneTail: phoneTail, customerKey: customerKey, customerBook: customerBook, findCustomers: findCustomers, recTel: recTel,
     filterCustomers: filterCustomers, sortCustomers: sortCustomers,
     customerTimeline: customerTimeline, newestCompare: newestCompare, stampMs: stampMs,
     /* 이전 방문 이력 (v35) */

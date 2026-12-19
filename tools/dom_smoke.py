@@ -7,6 +7,7 @@
 """
 import os
 import sys
+import json
 
 import quickjs
 
@@ -519,6 +520,170 @@ document.getElementById("sf_brand").value = "삼천리";
     m_edit56 = js('document.getElementById("sheetContent").innerHTML')
     check("v26: 수정 모달도 목록의 제조사를 select 로 보여 준다", '<select class="inp" id="sf_brand"' in m_edit56 and '<option value="삼천리"' in m_edit56, True)
     check("v26: v57 구간에서 화면 오류 없음(규칙 반영 뒤에도)", js('JSON.stringify(window.__opsErrors)'), "[]")
+
+    # ⑪ v58: 결제수단(카드) 시트 반영 · 동의서/이전 방문의 자전거 채우기 전화번호
+    print("v58: 결제수단 시트 반영 · 동의서/이전 방문 전화번호 채우기")
+    ctx2 = quickjs.Context()
+    ctx2.eval(PRELUDE)
+    seed = {
+        "at": 1, "fullAt": 1, "inventory": [],
+        "tasks": [{"구분": "", "범주": "", "진행업무": "점검", "시작일": "2026-12-01", "마감일": "", "진행메모": "", "담당자": "", "비고": "", "_row": 30, "__i": 0}],
+        "repair": [{"완료일시": "", "작업진행사항": "완료", "수입사": "알톤", "모델명": "Z-X TWO", "접수내용": "타이어교환", "접수일": "2026-12-01", "완료예정일": "2026-12-01", "정비부품": "", "견적": "", "고객명": "이수혁", "전화번호": "01089926432", "결제예정총액": 25000, "선금": 0, "잔액": 25000, "비고": "", "결제수단": "", "_row": 10, "__i": 0}],
+        "sales": [{"완료일시": "", "구분": "완료", "수입사": "스마트", "내용": "판매", "계약일": "2026-12-02", "예정일": "2026-12-02", "모델명": "테트라", "진행메모": "", "고객명": "이수혁", "전화번호": "01089926432", "결제총액": 500000, "입금액": 500000, "잔금": 0, "비고": "", "결제수단": "카드", "_row": 20, "__i": 0}],
+        "consent": [
+            {"타임스탬프": "2026. 12. 19 오후 3:24:09", "동의": "동의합니다", "고객명": "이수혁", "전화번호": "01089926432", "연령대": "10대", "방문일": "", "비고": "", "참고1": "", "참고2": "", "참고3": "", "참고4": "", "참고5": "", "레코드ID": "r1", "_row": 841, "__i": 0},
+            {"타임스탬프": "2026. 12. 19 오후 3:30:00", "동의": "동의합니다", "고객명": "연락처고객", "연락처": "010-7777-8888", "연령대": "", "방문일": "", "비고": "", "참고1": "", "참고2": "", "참고3": "", "참고4": "", "참고5": "", "레코드ID": "r2", "_row": 842, "__i": 1}
+        ],
+        "consentFull": True,
+    }
+    ctx2.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed, ensure_ascii=False)))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx2.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx2.eval('location.hash = "#/repair";')
+    ctx2.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx2.eval(r"""
+function __click(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"] }; if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __syncThen2(v, err) {
+  return {
+    then: function (f) { if (err) return __syncThen2(v, err); try { var r = f(v); return (r && r.then) ? r : __syncThen2(r, null); } catch (e) { return __syncThen2(null, e); } },
+    catch: function (f) { if (err) { try { return __syncThen2(f(err), null); } catch (e) { return __syncThen2(null, e); } } return __syncThen2(v, null); }
+  };
+}
+var __posts58 = [], __boot58 = null;
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var body = JSON.parse(opts.body); __posts58.push(body);
+    var resp = { ok: true, row: 9001, sheet: "정비진행관리" };
+    var rt = JSON.stringify(resp);
+    return __syncThen2({ text: function () { return __syncThen2(rt); }, json: function () { return __syncThen2(resp); } }, null);
+  }
+  var payload = __boot58 || { ok: true };
+  return __syncThen2({ text: function () { return __syncThen2(JSON.stringify(payload)); } }, null);
+};
+""")
+
+    def js2(expr):
+        return ctx2.eval(expr)
+
+    def flush2():
+        while ctx2.execute_pending_job():
+            pass
+
+    def check2(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        js2('window.__opsApp.go("repair")')
+        html_rep = js2('document.getElementById("view").innerHTML')
+        check2("v58: 정비 접수 폼에 결제수단 select(f_pay)와 카드 선택지", 'id="f_pay"' in html_rep and 'value="카드"' in html_rep, True)
+        js2('window.__opsApp.go("sale")')
+        html_sale2 = js2('document.getElementById("view").innerHTML')
+        check2("v58: 판매 등록 폼에 결제수단 select(s_pay)와 카드 선택지", 'id="s_pay"' in html_sale2 and 'value="카드"' in html_sale2, True)
+
+        # 왼쪽 사이드바/폼 위 동의서 칩 → 지금 폼에 고객명·전화번호 채우기 (정비·판매)
+        js2('window.__opsApp.go("repair")')
+        ctx2.eval('__click("pickConsent", { kind: "auto", key: "cr841" })')
+        check2("v58: 동의서 클릭 → 정비폼 고객명·전화번호가 채워진다", js2('document.getElementById("f_cust").value') + "|" + js2('document.getElementById("f_phone").value'), "이수혁|010-8992-6432")
+        js2('window.__opsApp.go("sale")')
+        ctx2.eval('__click("pickConsent", { kind: "auto", key: "cr841" })')
+        check2("v58: 동의서 클릭 → 판매폼 고객명·전화번호가 채워진다", js2('document.getElementById("s_cust").value') + "|" + js2('document.getElementById("s_phone").value'), "이수혁|010-8992-6432")
+
+        # 동의서 탭 상세 → '정비접수로 채우기' (전화번호가 '연락처' 키로만 있어도 채워진다)
+        js2('window.__opsApp.go("consent")')
+        ctx2.eval('__click("openConsent", { key: "cr842" })')
+        det = js2('document.getElementById("sheetContent").innerHTML')
+        check2("v58: 동의서 상세에 연락처 키 전화번호 표시", "010-7777-8888" in det, True)
+        ctx2.eval('__click("consentToRepair", { key: "cr842" })')
+        check2("v58: 동의서 상세 → 정비접수로 채우기: 고객명·전화번호", js2('document.getElementById("f_cust").value') + "|" + js2('document.getElementById("f_phone").value'), "연락처고객|010-7777-8888")
+        js2('window.__opsApp.go("consent")')
+        ctx2.eval('__click("openConsent", { key: "cr842" })')
+        ctx2.eval('__click("consentToSale", { key: "cr842" })')
+        check2("v58: 동의서 상세 → 판매등록으로 채우기: 고객명·전화번호", js2('document.getElementById("s_cust").value') + "|" + js2('document.getElementById("s_phone").value'), "연락처고객|010-7777-8888")
+
+        # 이전 방문 이력 — 이름만 입력해 전화번호가 빈 상태에서 '이 자전거 채우기'
+        js2('window.__opsApp.go("repair")')
+        ctx2.eval('document.getElementById("f_cust").value = "이수혁"; document.getElementById("f_phone").value = ""; (document.getElementById("f_cust").__on.change || []).forEach(function (fn) { fn({}); });')
+        vbody = js2('document.getElementById("visitBody").innerHTML')
+        check2("v58: 이전 방문 버튼에 고객명·전화번호(data-name·data-phone)가 실린다", 'data-phone="01089926432"' in vbody and 'data-name="이수혁"' in vbody, True)
+        ctx2.eval('__click("visitBike", { kind: "repair", "data-brand": "알톤", "data-model": "Z-X TWO", "data-size": "", "data-phone": "01089926432", "data-name": "이수혁" })')
+        check2("v58: 이 자전거 채우기 → 수입사·모델명", js2('document.getElementById("f_brand").value') + "|" + js2('document.getElementById("f_model").value'), "알톤|Z-X TWO")
+        check2("v58: 이 자전거 채우기 → 전화번호·고객명도 채워진다", js2('document.getElementById("f_phone").value') + "|" + js2('document.getElementById("f_cust").value'), "010-8992-6432|이수혁")
+
+        # 시트 주소 저장(가짜) 후 정비 접수 저장 → POST 본문에 결제수단 '카드'
+        ctx2.eval('document.getElementById("formRepair").reset = function () { }; document.getElementById("formSale").reset = function () { };')
+        ctx2.eval('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click("saveUrl");')
+        js2('window.__opsApp.go("repair")')
+        ctx2.eval(r"""
+for (var k in window.__opsApp.repairTags()) { }
+""")
+        ctx2.eval(r"""
+document.getElementById("f_date").value = "2026-12-19";
+""")
+        vri = js2('Object.keys(window.__opsApp.repairTags())')
+        # repairTags() returns copy; clear tags by re-render of repair screen then fill
+        js2('window.__opsApp.go("repair")')
+        ctx2.eval(r"""
+document.getElementById("f_cust").value = "카드고객";
+document.getElementById("f_phone").value = "010-1234-5678";
+document.getElementById("f_brand").value = "알톤";
+document.getElementById("f_model").value = "Z-X TWO";
+document.getElementById("f_price").value = "25000";
+document.getElementById("f_pay").value = "카드";
+__click("tagAdd", { "data-target": "f_item", "data-val": "튜브교환" });
+""")
+        ctx2.eval('var __sr58 = document.getElementById("formRepair").__on.submit || []; __sr58[__sr58.length - 1]({ preventDefault: function () { } });')
+        flush2()
+        check2("v58: 정비 접수 저장이 시트로 전송된다", js2('__posts58.length') >= 1, True)
+        preq = js2('JSON.stringify(__posts58.find(function (b) { return b.action === "add" && b.type === "repair"; }) || {})')
+        check2("v58: 정비 접수 전송 본문에 결제수단 '카드'", '"결제수단":"카드"' in preq and '"고객명":"카드고객"' in preq, True)
+
+        # 판매 저장 → POST 본문에 결제수단 '카드'
+        js2('window.__opsApp.go("sale")')
+        ctx2.eval(r"""
+document.getElementById("s_cust").value = "카드고객";
+document.getElementById("s_phone").value = "010-1234-5678";
+document.getElementById("s_brand").value = "스마트";
+document.getElementById("s_model").value = "테트라";
+document.getElementById("s_price").value = "500000";
+document.getElementById("s_pay").value = "카드";
+document.getElementById("s_qty").value = "1";
+""")
+        ctx2.eval('document.getElementById("formSale").reset = function () { };')
+        ctx2.eval('var __ss58 = document.getElementById("formSale").__on.submit || []; __ss58[__ss58.length - 1]({ preventDefault: function () { } });')
+        flush2()
+        pseq = js2('JSON.stringify(__posts58.find(function (b) { return b.action === "add" && b.type === "sale"; }) || {})')
+        check2("v58: 판매 저장 전송 본문에 결제수단 '카드'", '"결제수단":"카드"' in pseq and '"고객명":"카드고객"' in pseq, True)
+
+        # 시트에서 다시 읽어 온 boot 응답의 결제수단이 상세 화면에 보인다 (저장된 기록 _row 10)
+        cols58 = ["완료일시", "작업진행사항", "수입사", "모델명", "접수내용", "접수일", "완료예정일", "정비부품", "견적", "고객명", "전화번호", "결제예정총액", "선금", "잔액", "비고", "결제수단", "타임스탬프", "_row"]
+        vals58 = {"수입사": "알톤", "모델명": "Z-X TWO", "접수내용": "타이어교환", "접수일": "2026-12-01", "고객명": "이수혁", "전화번호": "01089926432", "결제예정총액": "25000", "선금": "0", "잔액": "25000", "결제수단": "카드", "_row": 10}
+        boot = {"ok": True, "boot": True, "repair": {"cols": cols58, "rows": [[vals58.get(c, "") for c in cols58]]}, "sales": {"cols": [], "rows": []}, "tasks": {"cols": [], "rows": []}, "consent": {"cols": [], "rows": []}}
+        ctx2.eval('__boot58 = %s;' % json.dumps(boot, ensure_ascii=False))
+        js2('window.__opsApp.autoSync()')
+        flush2()
+        js2('window.__opsApp.go("repair-list")')
+        ctx2.eval('__click("openRepair", { key: "br10" })')
+        det2 = js2('document.getElementById("sheetContent").innerHTML')
+        check2("v58: 시트에서 다시 읽은 결제수단 '카드'가 상세 화면에 표시된다", "결제·비고" in det2 and "카드" in det2, True)
+    except Exception as e:
+        print("  ✗ v58 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")
