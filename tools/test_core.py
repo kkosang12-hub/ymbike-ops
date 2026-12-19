@@ -941,7 +941,20 @@ check("styles: 홈 빠른 실행 한 줄 타일", '.hm-q { flex-direction: row; 
 check("styles: 거래처 행 한 줄", '.sup-main { flex-direction: row; align-items: center; gap: 6px; overflow: hidden; }' in CSS and '.sup-row { padding: 5px 8px; gap: 5px; align-items: center; }' in CSS, True)
 check("styles: 그라데이션 없음 유지(v50)", "gradient" not in CSS, True)
 check("v50 버전 50", 'version: "50"' in CFGJS and "icon-192.png?v=50" in MAN and 'var VERSION = "ymbike-ops-v50";' in SW and "app.js?v=50" in IDX and "styles.css?v=50" in IDX and "config.js?v=50" in IDX and "?v=49" not in IDX and "?v=49" not in MAN and "?v=49" not in SW, True)
-
+# --- 상세 모달 가시성
+check("app: 상세 모달 3칸 금액 요약(결제예정·선금·잔액 / 결제총액·입금액·잔금)", APP.count('class="kv-amt"') == 2 and APP.count('class="kv-amt-i main"') == 2 and '<span>결제예정</span>' in APP and '<span>선금</span>' in APP and '<span>잔액</span>' in APP and '<span>결제총액</span>' in APP and '<span>입금액</span>' in APP and '<span>잔금</span>' in APP, True)
+check("app: 상세 모달 행 구분선용 kv-detail", APP.count('class="kv kv-detail"') == 2 and '.kv-detail dt, .kv-detail dd { padding: 7px 0; border-top: 1px solid var(--line-2); }' in CSS, True)
+check("styles: 상세 모달 숫자 줄바꿈 방지", '.kv-detail dd { margin: 0; font-weight: 600; color: var(--ink); line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }' in CSS, True)
+check("app: 상세 모달 액션 한 줄(detail-actions)", APP.count('class="sheet-actions detail-actions"') == 2 and '.detail-actions { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 8px; }' in CSS and '.detail-actions .btn {' in CSS, True)
+check("styles: 금액 요약 3칸 박스", '.kv-amt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px;' in CSS and '.kv-amt-i.main {' in CSS and '.kv-amt-i.warn {' in CSS, True)
+# --- 재고조정 2분할 표 + 상세 패널
+check("app: 상단 필터 바 1줄(검색·분류·제조사·재고상태·위치·건수)", 'class="card stock-filterbar"' in APP and 'id="stockQ"' in APP and 'id="stockCat"' in APP and 'id="stockBrand"' in APP and 'id="stockStatus"' in APP and 'id="stockLoc"' in APP and 'id="stockCount"' in APP and '재고 있는 상품' in APP and '>품절</option>' in APP, True)
+check("app: 재고표 열(모델명/제조사 · 색상/사이즈 · 총재고 · 소비자가)", 'function stockTableRowHtml(r)' in APP and 'class="stock-thead sorts"' in APP and '모델명 / 제조사</button>' in APP and '<span>색상 / 사이즈</span>' in APP and '>총재고</button>' in APP and '>소비자가</button>' in APP and 'class="stc-model"' in APP and 'class="stc-var"' in APP and 'class="stc-qty' in APP and 'class="stc-price' in APP, True)
+check("app: 행 클릭 → 선택 후 상세 패널", 'function selectStock(key)' in APP and 'if (window.innerWidth >= 1024 && UI.tab === "stock") { selectStock(key); return; }' in APP and 'function paintStockDetail()' in APP and 'function stockDetailHtml()' in APP, True)
+check("app: 상세 패널 층별 5칸 + 사양 + 최근 입출고 이력", 'class="sd-locs"' in APP and 'class="sd-loc l' in APP and 'class="sd-loc total"' in APP and '<b>상품 상세사양</b>' in APP and '["프레임", r.프레임]' in APP and '["변속", r.변속]' in APP and '["브레이크", r.브레이크]' in APP and '["무게", r.무게]' in APP and '["권장 키", r.권장키]' in APP and '["비고", r.비고]' in APP and '<b>최근 입출고 이력</b>' in APP and 'function stockDetailLogRow(l)' in APP and 'function stockLogsForRow(r)' in APP, True)
+check("app: 필터 상태 처리(재고 있는 상품/품절) · 두 목록 다 그림", 'if (UI.stock.status === "in") list = list.filter' in APP and 'else if (UI.stock.status === "out") list = list.filter' in APP and 'stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "stock", page: 1 }' in APP and 'el("stockListM")' in APP and 'shown.map(stockTableRowHtml)' in APP, True)
+check("app: 재고 조정 뒤 목록·상세 다시 그림", 'saveData();\n    refreshStockList();\n    refreshStockSummary();\n    refreshStockLogList();' in APP and 'paintStockDetail();' in APP and 'ensureStockLog();' in APP, True)
+check("styles: 재고 2분할 표·상세 패널", all(c in CSS for c in ['.stock-filterbar {', '.stock-split { display: block; }', '.stock-table-pane { display: none; }', '@media (min-width: 1024px)', '.stock-split { display: grid; grid-template-columns: minmax(0, 1fr) 368px;', '.stock-tr {', '.stock-tr.on { background: var(--brand-soft);', '.stc-model {', '.stc-qty {', '.stock-detail {', '.sd-locs {', '.sd-specs {', '.sd-log-row {', '.stock-mobile-pane { display: none; }']), True)
 print()
 if fails:
     print(f"실패 {len(fails)} / 검사 {checks}")

@@ -70,7 +70,7 @@
     chart: "sales",
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
-    stock: { q: "", cat: "", brand: "", loc: "", sort: "stock", page: 1 },
+    stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "stock", page: 1 },
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -3719,6 +3719,12 @@
       return '<div class="loc-tile"><span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + "</span>" +
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
     }).join("");
+    var status = UI.stock.status || "in";
+    var statusOpts =
+      '<option value="in"' + (status === "in" ? " selected" : "") + '>재고 있는 상품</option>' +
+      '<option value="all"' + (status === "all" ? " selected" : "") + '>전체</option>' +
+      '<option value="out"' + (status === "out" ? " selected" : "") + '>품절</option>';
+    function sortOn(v) { return UI.stock.sort === v ? " on" : ""; }
 
     return '<div class="view-head thin stock-head">' +
         '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button></div>" +
@@ -3736,24 +3742,30 @@
         '<div class="loc-summary">' + tiles + "</div>" +
       "</section>" +
       stockLogCardHtml() +
-      '<section class="card list-card">' +
-        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>재고 목록 <span class="muted" id="stockCount"></span></h2></div>' +
-          '<div class="tools"><div class="row1">' +
-            '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-              '<input id="stockQ" type="search" placeholder="모델 · 제조사 · 색상 검색" autocomplete="off" /></div>' +
-            '<select class="select-mini" id="stockCat">' + options(cats, "", "카테고리") + "</select>" +
+      '<div class="card stock-filterbar">' +
+        '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="stockQ" type="search" placeholder="모델명 · 제조사 · 색상 · 사이즈 검색" autocomplete="off" /></div>' +
+        '<select class="select-mini" id="stockCat" aria-label="상품분류">' + options(cats, UI.stock.cat, "전체 상품분류") + "</select>" +
+        '<select class="select-mini" id="stockBrand" aria-label="제조사">' + options(brands, UI.stock.brand, "전체 제조사") + "</select>" +
+        '<select class="select-mini" id="stockStatus" aria-label="재고 상태">' + statusOpts + "</select>" +
+        '<select class="select-mini" id="stockLoc" aria-label="위치">' + options(LOCS, UI.stock.loc, "전체 위치") + "</select>" +
+        '<span class="stock-count">조회 결과 <b id="stockCount"></b></span>' +
+      "</div>" +
+      '<div class="stock-split">' +
+        '<section class="card stock-table-pane">' +
+          '<div class="stock-thead sorts" id="stockSort">' +
+            '<button type="button" class="sort-btn' + sortOn("name") + '" data-act="sort" data-scope="stock" data-v="name">모델명 / 제조사</button>' +
+            '<span>색상 / 사이즈</span>' +
+            '<button type="button" class="sort-btn' + sortOn("stock") + '" data-act="sort" data-scope="stock" data-v="stock">총재고</button>' +
+            '<button type="button" class="sort-btn' + sortOn("price") + '" data-act="sort" data-scope="stock" data-v="price">소비자가</button>' +
           "</div>" +
-          '<div class="row1">' +
-            '<select class="select-mini" id="stockBrand">' + options(brands, "", "제조사 전체") + "</select>" +
-            '<select class="select-mini" id="stockLoc">' + options(LOCS, "", "위치 전체") + "</select>" +
-          "</div>" +
-          '<div class="sorts" id="stockSort">' +
-            '<button type="button" class="sort-btn on" data-act="sort" data-scope="stock" data-v="stock">재고 많은순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="stock" data-v="name">이름순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="stock" data-v="price">가격 높은순</button>' +
-          "</div></div>" +
-        "</div>" +
-        '<div id="stockList"></div>' +
+          '<div id="stockList" class="stock-rows"></div>' +
+        "</section>" +
+        '<aside class="card stock-detail" id="stockDetail" aria-live="polite"></aside>' +
+      "</div>" +
+      '<section class="card stock-mobile-pane">' +
+        '<div class="list-head"><div class="sec-head" style="margin:0"><h2>재고 목록</h2></div></div>' +
+        '<div id="stockListM"></div>' +
       "</section>";
   }
 
@@ -3776,11 +3788,101 @@
       "</article>";
   }
 
+  /* v50 · 데스크톱 재고표 한 줄 — 모델명/제조사 · 색상/사이즈 · 총재고 · 소비자가 */
+  function stockTableRowHtml(r) {
+    var s = K.stockOf(r, S.stock[r.__key]);
+    var price = K.num(r.권장소비자가격);
+    var sel = UI.stock.sel === r.__key;
+    return '<button type="button" class="stock-tr' + (sel ? " on" : "") + '" data-row="' + h(r.__key) + '" data-act="openStock" data-key="' + h(r.__key) + '">' +
+      '<span class="stc-model"><b>' + h(r.모델명 || "이름 없음") + '</b><small>' + h([r.제조사, r.카테고리, r.연식].filter(Boolean).join(" · ") || "–") + '</small></span>' +
+      '<span class="stc-var">' + h([r.색상, r.사이즈].filter(Boolean).join(" / ") || "–") + '</span>' +
+      '<span class="stc-qty num' + (s.총재고 ? "" : " z") + '">' + s.총재고 + '</span>' +
+      '<span class="stc-price num">' + (price ? K.won(price) : "–") + '</span></button>';
+  }
+  /* 오른쪽 상세 패널 — 선택 상품 금액·사양·층별 재고 조정·최근 입출고 이력 (v50) */
+  function stockLogsForRow(r) {
+    var name = String((r && r.모델명) || "").trim();
+    return stockLogAll().filter(function (l) {
+      if (l.key && l.key === r.__key) return true;
+      return !!name && String(l.모델명 || "").trim() === name;
+    });
+  }
+  function stockDetailLogRow(l) {
+    var deltaTxt = String(l.차이 == null ? "" : l.차이).trim();
+    if (!deltaTxt) {
+      var dd = K.num(l.변경후) - K.num(l.변경전);
+      deltaTxt = (dd > 0 ? "+" : "") + dd;
+    }
+    var plus = deltaTxt.charAt(0) !== "-";
+    var when = String(l.일시 || "");
+    var short = when.length >= 16 ? when.slice(5, 16) : (when || "–");
+    var kind = String(l.비고 || "").trim() || (plus ? "입고" : "출고");
+    return '<div class="sd-log-row">' +
+      '<span class="sd-log-d num">' + h(short) + '</span>' +
+      '<span class="sd-log-k">' + h(kind) + '</span>' +
+      '<span class="sd-log-l">' + h(l.위치 || "–") + '</span>' +
+      '<span class="sd-log-q num ' + (plus ? "plus" : "minus") + '">' + h(deltaTxt) + '</span></div>';
+  }
+  function stockDetailHtml() {
+    var r = BASE.inventory.filter(function (x) { return x.__key === UI.stock.sel; })[0];
+    if (!r) {
+      return '<div class="sd-empty"><p class="sd-empty-t">상품을 선택해 주세요</p>' +
+        '<p class="sd-empty-s">왼쪽 표에서 행을 누르면 상세 사양과 층별 재고 조정, 최근 입출고 이력이 여기 표시됩니다.</p></div>';
+    }
+    var s = K.stockOf(r, S.stock[r.__key]);
+    var price = K.num(r.권장소비자가격);
+    var locs = LOCS.map(function (l, i) {
+      return '<div class="sd-loc l' + (i + 1) + '"><span>' + h(l) + '</span>' +
+        '<div class="sd-loc-ctl"><button type="button" data-act="stk" data-key="' + h(r.__key) + '" data-loc="' + h(l) + '" data-d="-1" aria-label="' + h(l) + ' 줄이기">−</button>' +
+        '<b class="num">' + s[l] + '</b>' +
+        '<button type="button" data-act="stk" data-key="' + h(r.__key) + '" data-loc="' + h(l) + '" data-d="1" aria-label="' + h(l) + ' 늘리기">+</button></div></div>';
+    }).join("");
+    var specs = [["프레임", r.프레임], ["변속", r.변속], ["브레이크", r.브레이크], ["무게", r.무게], ["권장 키", r.권장키], ["비고", r.비고]].map(function (x) {
+      var v = String(x[1] || "").trim();
+      return '<div class="sd-spec"><span>' + h(x[0]) + '</span><b title="' + h(v) + '">' + h(v || "–") + "</b></div>";
+    }).join("");
+    var allLogs = stockLogsForRow(r);
+    var logs = allLogs.slice(0, 8);
+    return '<div class="sd-head">' +
+        '<div class="sd-title"><b class="sd-name">' + h(r.모델명 || "이름 없음") + '</b>' +
+          '<span class="sd-meta">' + h([r.제조사, r.카테고리, r.연식].filter(Boolean).join(" · ") || "–") + "</span></div>" +
+        '<div class="sd-price"><span>소비자가</span><b class="num">' + (price ? K.won(price) : "–") + "</b></div>" +
+      "</div>" +
+      '<div class="sd-tags">' +
+        (r.색상 ? '<span class="badge grey">' + h(r.색상) + "</span>" : "") +
+        (r.사이즈 ? '<span class="badge grey">' + h(r.사이즈) + "</span>" : "") +
+      "</div>" +
+      '<div class="sd-locs">' + locs +
+        '<div class="sd-loc total"><span>총재고</span><b class="num">' + s.총재고 + "</b></div>" +
+      "</div>" +
+      '<div class="sd-sec-h"><b>상품 상세사양</b></div>' +
+      '<div class="sd-specs">' + specs + "</div>" +
+      '<div class="sd-sec-h"><b>최근 입출고 이력</b>' +
+        '<button type="button" class="sd-refresh" data-act="stockLogRefresh" title="재고이력 새로고침" aria-label="재고이력 새로고침">↻</button></div>' +
+      (logs.length
+        ? '<div class="sd-log-head"><span>일자</span><span>구분</span><span>위치</span><span>수량</span></div>' + logs.map(stockDetailLogRow).join("")
+        : '<p class="sd-log-empty">' + (STOCKLOG.loading ? "불러오는 중…" : "최근 입출고 이력이 없습니다.") + "</p>") +
+      (allLogs.length > logs.length ? '<p class="sd-log-more">최근 ' + logs.length + "건 · 전체 " + K.comma(allLogs.length) + "건</p>" : "");
+  }
+  function paintStockDetail() {
+    var box = el("stockDetail");
+    if (!box) return;
+    box.innerHTML = stockDetailHtml();
+  }
+  function selectStock(key) {
+    UI.stock.sel = key;
+    $$(".stock-tr").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-key") === key); });
+    paintStockDetail();
+    ensureStockLog();
+  }
+
   function refreshStockList() {
     var list = K.search(invAll(), UI.stock.q, ["모델명", "제조사", "색상", "카테고리", "사이즈", "연식", "비고"]);
     if (UI.stock.cat) list = list.filter(function (r) { return r.카테고리 === UI.stock.cat; });
     if (UI.stock.brand) list = list.filter(function (r) { return r.제조사 === UI.stock.brand; });
     if (UI.stock.loc) list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key])[UI.stock.loc] > 0; });
+    if (UI.stock.status === "in") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 > 0; });
+    else if (UI.stock.status === "out") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 === 0; });
     if (UI.stock.sort === "stock") {
       list.sort(function (a, b) {
         return K.stockOf(b, S.stock[b.__key]).총재고 - K.stockOf(a, S.stock[a.__key]).총재고 || K.cmpText(a.모델명, b.모델명);
@@ -3790,27 +3892,33 @@
     } else {
       list = K.sortList(list, "name", { name: "모델명" });
     }
-    var limit = UI.stock.page * 40, shown = list.slice(0, limit), box = el("stockList");
-    if (!box) return;
-    box.innerHTML = shown.length
-      ? shown.map(function (r, i) { return stockRowHtml(r, i); }).join("") + (list.length > shown.length
-        ? '<div class="more-row"><button type="button" data-act="more" data-scope="stock">' + K.comma(list.length - shown.length) + "종 더 보기</button></div>"
-        : "")
-      : '<div class="empty"><b>조건에 맞는 재고가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>';
+    var limit = UI.stock.page * 40, shown = list.slice(0, limit);
+    var moreHtml = list.length > shown.length
+      ? '<div class="more-row"><button type="button" data-act="more" data-scope="stock">' + K.comma(list.length - shown.length) + "종 더 보기</button></div>"
+      : "";
+    var emptyHtml = '<div class="empty"><b>조건에 맞는 재고가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>';
+    var box = el("stockList");
+    if (box) box.innerHTML = shown.length ? shown.map(stockTableRowHtml).join("") + moreHtml : emptyHtml;
+    var boxM = el("stockListM");
+    if (boxM) boxM.innerHTML = shown.length ? shown.map(function (r, i) { return stockRowHtml(r, i); }).join("") + moreHtml : emptyHtml;
     var cnt = el("stockCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "종";
+    paintStockDetail();
   }
 
   function bindStock() {
     var q = el("stockQ"), timer;
-    q.addEventListener("input", function () {
+    if (q) q.addEventListener("input", function () {
       clearTimeout(timer);
       timer = setTimeout(function () { UI.stock.q = q.value; UI.stock.page = 1; refreshStockList(); }, 110);
     });
-    ["stockCat", "stockBrand", "stockLoc"].forEach(function (id) {
-      el(id).addEventListener("change", function (e) {
+    ["stockCat", "stockBrand", "stockStatus", "stockLoc"].forEach(function (id) {
+      var node = el(id);
+      if (!node) return;
+      node.addEventListener("change", function (e) {
         if (id === "stockCat") UI.stock.cat = e.target.value;
         if (id === "stockBrand") UI.stock.brand = e.target.value;
+        if (id === "stockStatus") UI.stock.status = e.target.value || "in";
         if (id === "stockLoc") UI.stock.loc = e.target.value;
         UI.stock.page = 1;
         refreshStockList();
@@ -3825,7 +3933,7 @@
     });
     if (slLoc) slLoc.addEventListener("change", function () { STOCKLOG.loc = slLoc.value; refreshStockLogList(); });
     refreshStockLogList();
-    if (STOCKLOG.open) ensureStockLog();
+    ensureStockLog();
   }
 
   /* ---------------------------------------------------------- 9-2. 재고 변경 이력 (v36)
@@ -3892,7 +4000,7 @@
     var cnt = el("stockLogCount");
     if (cnt) cnt.textContent = K.comma(all.length);
     var box = el("stockLogList");
-    if (!box) return;
+    if (!box) { paintStockDetail(); return; }
     var list = K.filterStockLogs(all, STOCKLOG.q, STOCKLOG.loc);
     var hint = el("stockLogHint");
     var pendingN = (S.stockLog || []).filter(function (l) { return l.synced === false; }).length;
@@ -3910,6 +4018,7 @@
         : "")
       : '<div class="empty"><b>' + (all.length ? "조건에 맞는 이력이 없습니다" : "재고 변경 이력이 없습니다") + "</b>" +
         (all.length ? "검색어나 위치 필터를 바꿔 보세요." : (conn.url && conn.token ? "재고를 + − 로 조정하면 여기에 바로 기록됩니다." : "재고를 + − 로 조정하면 이 기기에 바로 기록됩니다.")) + "</div>";
+    paintStockDetail();
   }
   function applyStockLogData(j) {
     var d = (j && (j.data || j.stock_log)) || {};
@@ -3995,12 +4104,7 @@
     /* v36: 실제 수량이 바뀐 경우에만 변경 이력을 한 줄 남긴다 (0에서 − 를 눌러 그대로면 기록 안 함) */
     if (next !== before) stockLogRecord(row, loc, before, next, "");
     saveData();
-    var node = document.querySelector('[data-row="' + key + '"]');
-    if (node) {
-      var holder = document.createElement("div");
-      holder.innerHTML = stockRowHtml(row);
-      node.parentNode.replaceChild(holder.firstChild, node);
-    }
+    refreshStockList();
     refreshStockSummary();
     refreshStockLogList();
     updateSync();
@@ -4203,22 +4307,26 @@
     }).join("");
     var phone = String(r.전화번호 || "").indexOf("*") >= 0 ? "" : String(r.전화번호 || "").replace(/[^\d]/g, "");
     var local = !!r.id;
+    var amt = repairAmount(r), paid = K.num(r.선금), rest = K.repairRestOf(r);
     openSheet(
       '<h2 class="sheet-title">' + h(r.고객명 || "고객 미기재") + " · " + h(r.모델명 || r.수입사 || "정비") + "</h2>" +
       '<p class="sheet-sub">' + h(K.dateText(r.접수일)) + " 접수 · 완료예정 " + h(K.shortDate(r.완료예정일) || "–") + "</p>" +
-      '<dl class="kv">' +
+      '<div class="kv-amt">' +
+        '<div class="kv-amt-i main"><span>결제예정</span><b class="num">' + K.won(amt) + "</b></div>" +
+        '<div class="kv-amt-i"><span>선금</span><b class="num">' + K.won(paid) + "</b></div>" +
+        '<div class="kv-amt-i ' + (rest > 0 ? "warn" : "ok") + '"><span>잔액</span><b class="num">' + K.won(rest) + "</b></div>" +
+      "</div>" +
+      '<dl class="kv kv-detail">' +
         "<dt>상태</dt><dd>" + badge(st) + "</dd>" +
         (r.타임스탬프 ? "<dt>타임스탬프</dt><dd>" + h(r.타임스탬프) + "</dd>" : "") +
         "<dt>접수내용</dt><dd>" + h(r.접수내용 || "–") + "</dd>" +
         (r.정비부품 ? "<dt>부품</dt><dd>" + h(r.정비부품) + "</dd>" : "") +
         (r.견적 && r.견적 !== r.접수내용 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
-        "<dt>결제예정</dt><dd class=\"big\">" + K.won(repairAmount(r)) + "</dd>" +
-        "<dt>선금·잔액</dt><dd>" + K.won(r.선금 || 0) + " · " + K.won(K.repairRestOf(r)) + "</dd>" +
         (r.결제수단 || r.비고 ? "<dt>결제·비고</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
         "<dt>연락처</dt><dd>" + h(r.전화번호 || "–") + "</dd>" +
       "</dl>" +
-      '<p class="kicker" style="margin-bottom:7px">상태 바꾸기</p><div class="chip-row">' + statusChips + "</div>" +
-      '<div class="sheet-actions" style="margin-top:14px">' +
+      '<p class="kicker detail-kicker">상태 바꾸기</p><div class="chip-row detail-chips">' + statusChips + "</div>" +
+      '<div class="sheet-actions detail-actions">' +
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="repair" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         (phone ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(r.전화번호) + '">번호 복사</button>' : "") +
@@ -4237,21 +4345,25 @@
     }).join("");
     var phone = String(r.전화번호 || "").indexOf("*") >= 0 ? "" : String(r.전화번호 || "").replace(/[^\d]/g, "");
     var local = !!r.id;
+    var amt = saleAmount(r), paid = K.num(r.입금액), rest = saleRest(r);
     openSheet(
       '<h2 class="sheet-title">' + h(r.고객명 || "고객 미기재") + " · " + h(r.모델명 || r.내용 || "판매") + "</h2>" +
       '<p class="sheet-sub">' + h(K.dateText(r.계약일)) + " 계약 · 인수예정 " + h(K.shortDate(r.예정일) || "–") + "</p>" +
-      '<dl class="kv">' +
+      '<div class="kv-amt">' +
+        '<div class="kv-amt-i main"><span>결제총액</span><b class="num">' + K.won(amt) + "</b></div>" +
+        '<div class="kv-amt-i"><span>입금액</span><b class="num">' + K.won(paid) + "</b></div>" +
+        '<div class="kv-amt-i ' + (rest > 0 ? "warn" : "ok") + '"><span>잔금</span><b class="num">' + K.won(rest) + "</b></div>" +
+      "</div>" +
+      '<dl class="kv kv-detail">' +
         "<dt>상태</dt><dd>" + badge(st) + "</dd>" +
         "<dt>모델</dt><dd>" + h([r.수입사, r.모델명].filter(Boolean).join(" ")) + "</dd>" +
         (r.사이즈 ? "<dt>사이즈</dt><dd>" + h(r.사이즈) + "</dd>" : "") +
-        "<dt>결제총액</dt><dd class=\"big\">" + K.won(saleAmount(r)) + "</dd>" +
-        "<dt>입금·잔금</dt><dd>" + K.won(r.입금액 || 0) + " · " + K.won(saleRest(r)) + "</dd>" +
         (r.판매가 ? "<dt>판매가·할인</dt><dd>" + K.won(r.판매가) + (r.할인 ? " − " + K.won(r.할인) : "") + "</dd>" : "") +
         (r.결제수단 || r.비고 ? "<dt>결제·메모</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
         "<dt>연락처</dt><dd>" + h(r.전화번호 || "–") + "</dd>" +
       "</dl>" +
-      '<p class="kicker" style="margin-bottom:7px">상태 바꾸기</p><div class="chip-row">' + statusChips + "</div>" +
-      '<div class="sheet-actions" style="margin-top:14px">' +
+      '<p class="kicker detail-kicker">상태 바꾸기</p><div class="chip-row detail-chips">' + statusChips + "</div>" +
+      '<div class="sheet-actions detail-actions">' +
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="sale" data-key="' + h(key) + '">수정</button>' +
         (phone ? '<a class="btn" href="tel:' + h(phone) + '">전화</a><a class="btn" href="sms:' + h(phone) + '">문자</a>' : "") +
         '<button class="btn danger" type="button" data-act="delRecord" data-kind="sale" data-key="' + h(key) + '">삭제</button>' +
@@ -5422,7 +5534,10 @@
     }
     if (act === "openRepair") { openRepairDetail(key); return; }
     if (act === "openSale") { openSaleDetail(key); return; }
-    if (act === "openStock") { openStockDetail(key); return; }
+    if (act === "openStock") {
+      if (window.innerWidth >= 1024 && UI.tab === "stock") { selectStock(key); return; }
+      openStockDetail(key); return;
+    }
     if (act === "openTask") { openTaskDetail(key); return; }
     if (act === "openConsent") { openConsentDetail(key); return; }
     if (act === "openConsentPicker") { openConsentPicker(btn.getAttribute("data-kind") || "repair"); return; }
