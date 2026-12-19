@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>YMBike OPS · 직원 업무관리 시험판</title>
+<title>YMBike OPS</title>
 <meta name="description" content="유명바이크 직원 업무관리 — 홈·정비접수·판매등록·재고조정·내역업무로 나뉜 화면. 자동완성, 자동 금액 계산, 1탭 재고 조정." />
 <meta name="theme-color" content="#ECEAE4" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -17,10 +17,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
-<link rel="manifest" href="./manifest.json?v=49" />
-<link rel="icon" href="./assets/favicon-32.png?v=49" sizes="32x32" />
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=49" />
-<link rel="stylesheet" href="./styles.css?v=49" />
+<link rel="manifest" href="./manifest.json?v=50" />
+<link rel="icon" href="./assets/favicon-32.png?v=50" sizes="32x32" />
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=50" />
+<link rel="stylesheet" href="./styles.css?v=50" />
 </head>
 <body>
 
@@ -29,10 +29,9 @@
   <!-- 데스크톱 좌측 레일 -->
   <aside class="rail">
     <div class="rail-brand">
-      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=49" alt="" /></span>
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=50" alt="" /></span>
       <span class="rail-brand-txt">
         <strong>YMBike OPS</strong>
-        <small>직원 업무관리</small>
       </span>
     </div>
 
@@ -71,23 +70,32 @@
       </a>
     </nav>
 
+    <!-- 왼쪽 빈 공간 — 동의서 불러오기 위젯 (v50) -->
+    <section class="rail-consent" id="railConsent" aria-label="동의서 불러오기">
+      <div class="rc-head">
+        <strong>📋 동의서 <span id="railConsentCount"></span></strong>
+        <span class="rc-actions">
+          <button type="button" class="rc-btn" data-act="consentRefresh" title="동의서 새로고침" aria-label="동의서 새로고침">↻</button>
+          <button type="button" class="rc-btn on" data-act="openConsentPicker" data-kind="auto" title="동의서 검색" aria-label="동의서 검색">검색</button>
+        </span>
+      </div>
+      <div class="rc-list" id="railConsentList"></div>
+    </section>
+
     <div class="rail-foot">
       <button class="rail-sync" id="railSync" type="button">
         <i class="dot"></i><span id="railSyncTxt">시트 미연결</span>
       </button>
-      <p class="rail-meta" id="railMeta">시험판 v1.0</p>
+      <p class="rail-meta" id="railMeta">v50</p>
     </div>
   </aside>
 
   <!-- 본문 -->
   <div class="main">
     <header class="topbar">
-      <div class="brand">
-        <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=49" alt="" /></span>
-        <span class="brand-txt">
-          <strong>YMBike OPS</strong>
-          <small id="brandSub">유명바이크 · 직원 업무관리</small>
-        </span>
+      <div class="topbar-title">
+        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=50" alt="" /></span>
+        <h1 class="page-title" id="pageTitle">홈</h1>
       </div>
       <div class="top-actions">
         <button class="chip sync-chip" id="syncChip" type="button" title="구글 시트 동기화">
@@ -157,7 +165,7 @@
 <!-- PIN 잠금 -->
 <div class="lock" id="lock" hidden>
   <div class="lock-box">
-    <img class="lock-mark" src="./assets/mark.png?v=49" alt="" />
+    <img class="lock-mark" src="./assets/mark.png?v=50" alt="" />
     <p class="lock-title">YMBike OPS</p>
     <p class="lock-sub" id="lockSub">4자리 PIN을 입력하세요</p>
     <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
@@ -174,9 +182,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./config.js?v=49"></script>
-<script src="./data.js?v=49"></script>
-<script src="./core.js?v=49"></script>
-<script src="./app.js?v=49"></script>
+<script src="./config.js?v=50"></script>
+<script src="./data.js?v=50"></script>
+<script src="./core.js?v=50"></script>
+<script src="./app.js?v=50"></script>
 </body>
 </html>

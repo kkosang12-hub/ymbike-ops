@@ -37,6 +37,22 @@
   var STOCKLOG = { open: false, q: "", loc: "", sheet: [], fetchedAt: 0, loading: false }; /* 재고 변경 이력 패널 (v36) */
 
   var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "hub", "task", "consent", "revenue", "customers", "attendance"];
+  /* 상단 바 왼쪽에 보여 줄 페이지 제목 (v50) */
+  var PAGE_TITLES = {
+    home: "홈", repair: "정비 접수", "repair-list": "정비 내역", sale: "판매 등록", "sale-list": "판매 내역",
+    stock: "재고조정", suppliers: "수입사 · 거래처", hub: "내역 · 업무", task: "주기업무",
+    consent: "정비동의서", revenue: "매출현황", customers: "통합조회", attendance: "출퇴근"
+  };
+  function pageTitleFor(tab) {
+    if (EDIT && EDIT.kind === tab) return tab === "repair" ? "정비 수정" : tab === "sale" ? "판매 수정" : "주기업무 수정";
+    if (tab === "home" && UI.homeEdit) return "홈 편집";
+    return PAGE_TITLES[tab] || "YMBike OPS";
+  }
+  function setPageTitle(t) {
+    var n = el("pageTitle");
+    if (n) n.textContent = t;
+    try { document.title = t + " · YMBike OPS"; } catch (e) { }
+  }
   /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
   function navKey(tab) {
     if (tab === "repair-list") return "repair";
@@ -1044,7 +1060,7 @@
     return {
       sections: HOME_SECTIONS.map(function (s) { return { id: s.id, on: true }; }),
       quick: HOME_SHORTCUTS.map(function (q) { return { id: q.id, on: true }; }),
-      cols: 3, tab: "pending", collapsed: false
+      cols: 4, tab: "pending", collapsed: false
     };
   }
   /* 저장된 홈 배치를 기본값과 합친다 — 새로 생긴 항목은 뒤에 붙이고, 모르는 항목은 뺀다 */
@@ -1066,7 +1082,7 @@
     out.sections = merge(v.sections, def.sections);
     out.quick = merge(v.quick, def.quick);
     var c = Number(v.cols);
-    out.cols = (c === 2 || c === 3 || c === 4) ? c : 3;
+    out.cols = (c === 2 || c === 3 || c === 4) ? c : 4;
     out.tab = v.tab === "recent" ? "recent" : "pending";
     out.collapsed = !!v.collapsed;
     return out;
@@ -1111,7 +1127,7 @@
     });
     if (!body) body = '<section class="card empty hm-none"><b>홈에 표시할 항목이 모두 꺼져 있어요</b>오른쪽 위 <b>홈 편집</b>에서 다시 켤 수 있습니다.</section>';
     return '<section class="hm-head">' +
-        '<div class="hm-head-txt"><p class="hm-kicker">TODAY</p><h1 class="hm-date">' + h(K.dateText(today)) + '</h1></div>' +
+        '<span class="hm-date">' + h(K.dateText(today)) + '</span>' +
         '<button type="button" class="hm-edit-btn" data-act="homeEdit" aria-label="홈 편집">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/></svg><span>홈 편집</span></button>' +
       '</section>' + body;
@@ -1217,8 +1233,7 @@
     }).join("");
 
     return '<section class="hm-head hm-head-edit">' +
-        '<div class="hm-head-txt"><p class="hm-kicker">홈 편집</p><h1 class="hm-date">홈 화면 꾸미기</h1>' +
-          '<p class="hm-edit-sub">항목을 켜고 끄거나 위아래로 옮기면 이 기기에 바로 저장됩니다.</p></div>' +
+        '<span class="hm-edit-sub">켜고 끄기 · 순서 · 열 수 · 글씨 크기</span>' +
         '<button type="button" class="hm-edit-btn done" data-act="homeDone">완료</button>' +
       "</section>" +
       '<div class="hm-ed">' + homeFontBlock() + secHtml + "</div>" +
@@ -1273,8 +1288,7 @@
         '<svg class="lr-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
     }).join("");
 
-    return '<div class="view-head"><h1>내역 · 업무</h1><p>매출현황·출퇴근과 전체 내역을 여기서 봅니다. 고객 통합조회는 아래 탭에서 바로 엽니다.</p></div>' +
-      '<div class="hub-chart">' + chartCard() + "</div>" +
+    return '<div class="hub-chart">' + chartCard() + "</div>" +
       '<section class="card link-list">' + rowHtml + "</section>";
   }
 
@@ -1285,7 +1299,7 @@
     }).join("");
     return '<section class="card sup-add-card">' +
       '<form id="supAddForm" class="sup-add-form" autocomplete="off">' +
-        '<div class="sup-add-head"><b>거래처 추가</b><small>이 기기에만 저장됩니다 · 공개 목록에는 올라가지 않습니다</small></div>' +
+        '<div class="sup-add-head"><b>거래처 추가</b><small>이 기기에만 저장</small></div>' +
         '<div class="sup-add-grid">' +
           '<div class="field"><label for="supName">이름</label><input id="supName" class="inp" placeholder="예: 나눅스네트웍스" maxlength="40" /></div>' +
           '<div class="field"><label for="supUrl">사이트 주소</label><input id="supUrl" class="inp" placeholder="https://..." inputmode="url" maxlength="300" /></div>' +
@@ -1331,7 +1345,7 @@
     }).join("");
     return '<article class="sup-row sup-row-edit">' +
       '<form id="supEditForm" class="sup-edit-form" data-id="' + h(s.id) + '" autocomplete="off">' +
-        '<div class="sup-add-head"><b>거래처 수정</b><small>' + (s.custom ? "내가 추가한 거래처 · 이 기기에만 저장됩니다" : "기본 목록을 이 기기에서 고칩니다 · 기본 목록으로 되돌리기로 원복") + '</small></div>' +
+        '<div class="sup-add-head"><b>거래처 수정</b><small>' + (s.custom ? "내가 추가 · 이 기기에만 저장" : "기본 목록을 이 기기에서 고침") + '</small></div>' +
         '<div class="sup-add-grid">' +
           '<div class="field"><label for="supEditName">이름</label><input id="supEditName" class="inp" maxlength="40" value="' + h(s.name) + '" /></div>' +
           '<div class="field"><label for="supEditUrl">사이트 주소</label><input id="supEditUrl" class="inp" inputmode="url" maxlength="300" value="' + h(s.url) + '" /></div>' +
@@ -1431,7 +1445,7 @@
     if (UI.sup.add) { var n = el("supName"); if (n) n.focus(); }
   }
   function viewSuppliers() {
-    return '<div class="view-head sup-head"><div><h1>수입사 · 거래처</h1><p>재고 주문할 때 거래처 사이트를 바로 엽니다. 아이디·비밀번호는 이 앱에 넣지 않습니다.</p></div>' +
+    return '<div class="view-head sup-head thin">' +
         '<button type="button" class="btn sm ' + (UI.sup.add ? "lime" : "ghost") + ' sup-add-toggle" data-act="supAddToggle" aria-expanded="' + (UI.sup.add ? "true" : "false") + '">＋ 거래처 추가</button></div>' +
       (UI.sup.add ? supplierAddHtml() : "") +
       '<section class="card sup-tools">' +
@@ -1520,9 +1534,9 @@
       return '<button type="button" class="' + (st.view === v[0] ? "on" : "") + '" data-act="statView" data-v="' + v[0] + '">' + v[1] + "</button>";
     }).join("");
 
-    return '<div class="view-head">' +
+    return '<div class="view-head thin">' +
         '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
-        '<h1>매출현황</h1><p>' + h(range.label) + " " + h(K.shortDate(range.start)) + " ~ " + h(K.shortDate(range.end)) + " · " + K.comma(k.count) + "건</p></div>" +
+        '<span class="view-meta">' + h(range.label) + " " + h(K.shortDate(range.start)) + " ~ " + h(K.shortDate(range.end)) + " · " + K.comma(k.count) + "건</span></div>" +
       '<div class="stat-filters">' +
         '<div class="pill-row">' + pills + '</div>' +
         custom +
@@ -1703,8 +1717,7 @@
     var sorts = CUST_SORTS.map(function (s) {
       return '<button type="button" class="sort-btn' + (sort === s[0] ? " on" : "") + '" data-act="custSort" data-v="' + s[0] + '">' + s[1] + "</button>";
     }).join("");
-    return '<div class="view-head cust-view-head"><div>' +
-        '<h1>통합조회</h1><p>이름 · 전화번호 뒤 4자리 · 모델명으로 찾아 판매·정비·동의서·미수금을 한 번에 봅니다.</p></div>' +
+    return '<div class="view-head thin cust-view-head">' +
         '<button class="btn ghost sm cust-refresh" type="button" data-act="custRefresh">↻ 시트 최신화</button></div>' +
       '<section class="card cust-search">' +
         '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
@@ -1744,8 +1757,7 @@
     }
     box.innerHTML = shown.length ? shown.map(function (g) {
       return '<button class="row cust-row" type="button" data-act="openCust" data-key="' + h(g.key) + '">' +
-        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(g.name || "이름 없음") + "</span>" + (g.phone ? '<span class="r-tel">' + h(g.phone) + "</span>" : "") + "</div>" +
-          '<div class="r-meta cust-badges">' + custBadges(g) + "</div>" +
+        '<div style="min-width:0"><div class="r-top cust-top"><span class="r-name">' + h(g.name || "이름 없음") + "</span>" + (g.phone ? '<span class="r-tel">' + h(g.phone) + "</span>" : "") + custBadges(g) + "</div>" +
           '<div class="r-meta">' + h([g.brand, g.model].filter(Boolean).join(" ") || "자전거 기록 없음") + "</div></div>" +
         '<div class="r-right"><span class="r-amount num">' + (g.total ? K.man(g.total) + "원" : "–") + '</span>' +
           '<span class="r-date">' + h(g.lastDate ? K.shortDate(g.lastDate) + " " + K.weekday(g.lastDate) : "") + "</span></div></button>";
@@ -1930,9 +1942,7 @@
       return '<div class="att-t"><span>' + t[0] + '</span><b class="num">' + h(v) + "</b></div>";
     }).join("");
 
-    return '<div class="view-head">' +
-        '<h1>출퇴근 관리</h1><p>버튼 한 번으로 출근·외출·복귀·퇴근을 남기고, 월 근무시간을 확인합니다.</p></div>' +
-      staffChips +
+    return staffChips +
       '<section class="card att-card">' +
         '<div class="att-top"><div class="att-who"><span class="kicker">' + h(K.dateText(today)) + '</span><strong>' + h(staff) + "</strong></div>" +
           '<span class="att-badge ' + attStateClass(st) + '">' + h(st) + "</span></div>" +
@@ -1940,7 +1950,7 @@
         '<div class="att-net"><span>오늘 근무</span><b class="num">' + h(K.hmText(m.gross)) + "</b>" +
           (m.outing ? '<small>외출 ' + h(K.hmText(m.outing)) + " · " + m.count + "회 · 실근무 " + h(K.hmText(m.net)) + "</small>" : "") + "</div>" +
         '<div class="att-actions">' + btn("출근", "lime") + btn("외출", "") + btn("복귀", "") + btn("퇴근", "ghost") + "</div>" +
-        '<p class="hint" style="margin-top:9px">출퇴근 기록은 이 기기에만 저장됩니다 · 구글 시트와 연동하지 않습니다.</p>' +
+        '<p class="hint" style="margin-top:6px">이 기기에만 저장 · 시트 연동 없음</p>' +
       "</section>" +
       attMonth() +
       attRecent();
@@ -2116,11 +2126,9 @@
 
   /* 폼 위의 최근 동의서 칩 + 검색 선택 시트 */
   function consentQuickCard(kind) {
-    var label = kind === "sale" ? "판매 등록" : "정비 접수";
     return '<section class="card consent-quick" id="consentQuick">' +
       '<div class="cq-head">' +
-        '<div class="cq-txt"><strong>📋 동의서에서 불러오기</strong>' +
-          '<small>QR로 제출된 최근 동의서를 누르면 고객명·전화번호·메모가 ' + h(label) + ' 폼에 자동으로 채워집니다</small></div>' +
+        '<div class="cq-txt"><strong>📋 동의서에서 불러오기</strong></div>' +
         '<div class="cq-actions">' +
           '<button class="btn sm ghost" type="button" data-act="consentRefresh" title="새로 제출된 동의서 바로 불러오기">↻ 새로고침</button>' +
           '<button class="btn sm lime" type="button" data-act="openConsentPicker" data-kind="' + kind + '">검색</button>' +
@@ -2137,8 +2145,8 @@
       var conn = sheetConn();
       var linked = !!(conn.url && conn.token);
       box.innerHTML = consentBusy
-        ? '<span class="tag-empty">동의서를 불러오는 중…</span>'
-        : '<span class="tag-empty">' + (linked ? '최근 동의서가 없습니다 · <b>검색</b>으로 전체 보기' : '시트를 연결하면 최근 동의서가 여기 표시됩니다') + '</span>';
+        ? '<span class="tag-empty">불러오는 중…</span>'
+        : '<span class="tag-empty">' + (linked ? '최근 동의서 없음 · <b>검색</b>' : '시트 연결 후 표시') + '</span>';
       return;
     }
     var recent = sortConsent(all, "new").slice(0, 6);
@@ -2190,10 +2198,10 @@
   }
   function openConsentPicker(kind) {
     PICKER_KIND = kind;
-    var label = kind === "sale" ? "판매등록" : "정비접수";
+    var label = kind === "sale" ? "판매등록" : kind === "repair" ? "정비접수" : "지금 폼";
     openSheet(
       '<h2 class="sheet-title">📋 동의서에서 불러오기</h2>' +
-      '<p class="sheet-sub">고객명·전화번호로 검색해 고르면 ' + h(label) + ' 폼에 자동으로 채워집니다.</p>' +
+      '<p class="sheet-sub">고르면 ' + h(label) + ' 폼에 자동으로 채워집니다.</p>' +
       '<div class="picker-tools">' +
         '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
           '<input id="pickerQ" type="search" placeholder="고객명 · 전화번호 · 비고 검색" autocomplete="off" /></div>' +
@@ -2217,9 +2225,32 @@
         ensureConsent();
       });
   }
+  /* 왼쪽 사이드바(레일)의 동의서 불러오기 위젯 (v50) — 누르면 지금 폼(정비/판매)에 바로 채운다 */
+  function paintRailConsent() {
+    var box = el("railConsentList");
+    if (!box) return;
+    var all = BASE.consent || [];
+    var cnt = el("railConsentCount");
+    if (cnt) cnt.textContent = all.length ? K.comma(all.length) + "건" : "";
+    if (consentBusy) { box.innerHTML = '<p class="rc-empty">불러오는 중…</p>'; return; }
+    if (!all.length) {
+      var conn = sheetConn(), linked = !!(conn.url && conn.token);
+      box.innerHTML = '<p class="rc-empty">' + (linked ? '최근 동의서 없음' : '시트 연결 후 표시') + '</p>';
+      return;
+    }
+    var recent = sortConsent(all, "new").slice(0, 8);
+    box.innerHTML = recent.map(function (r) {
+      var p = K.parseStamp(r.타임스탬프);
+      var sub = p ? (K.shortDate(p.date) + (p.time ? " " + p.time : "")) : "";
+      var ok = K.isAgreed(r.동의);
+      return '<button type="button" class="rc-row" data-act="pickConsent" data-kind="auto" data-key="' + h(r.__key) + '">' +
+        '<b>' + h(r.고객명 || "이름 없음") + (ok ? "" : ' <i class="cc-no">미동의</i>') + '</b><span>' + h(sub) + '</span></button>';
+    }).join("");
+  }
   function paintConsentWidgets() {
     if (UI.tab === "repair" || UI.tab === "sale") paintConsentChips(UI.tab);
     if (el("pickerList") && PICKER_KIND) renderPickerList(PICKER_KIND);
+    paintRailConsent();
   }
   /* 동의서 → 폼 칸 채우기 (지금 열려 있는 폼에 바로) */
   function applyConsentToForm(kind, rec) {
@@ -2292,9 +2323,9 @@
         '<span class="k-value num"><span id="' + k.id + '">…</span></span>' +
         '<span class="k-sub">' + h(k.sub) + '</span></article>';
     }).join("");
-    return '<div class="view-head">' +
+    return '<div class="view-head thin">' +
         '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
-        '<h1>정비동의서</h1><p>QR로 제출된 고객 동의 기록을 검색하고, 정비접수·판매등록 폼으로 바로 불러옵니다.</p></div>' +
+        '<span class="view-meta">' + h(consentCountText()) + "</span></div>" +
       '<div class="kpis four consent-kpis">' + kpi + '</div>' +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>동의 기록 <span class="muted" id="consentCount"></span></h2>' +
@@ -2419,15 +2450,17 @@
   }
 
   /* ---------------------------------------------------------- 7-0. 기존 고객 불러오기 · 빠른 확인 */
-  function customerQuickCard(kind) {
-    var label = kind === "sale" ? "판매 등록" : "정비 접수";
-    return '<section class="card cust-quick" id="custQuick">' +
-      '<div class="cq-head">' +
-        '<div class="cq-txt"><strong>🔎 기존 고객 검색</strong>' +
-          '<small>이름 · 번호 뒤 4자리로 지난 기록을 찾아 고객명·전화번호·브랜드·모델명을 ' + h(label) + ' 폼에 그대로 채웁니다</small></div>' +
-        '<div class="cq-actions"><button class="btn sm lime" type="button" data-act="openCustPicker" data-kind="' + kind + '">검색</button></div>' +
-      '</div>' +
-    '</section>';
+  /* 오른쪽 보조 칼럼(이전 방문 이력 위) — 기존 고객 검색 · 내역 보기 1줄 버튼 (v50) */
+  function entryLinks(kind) {
+    var isSale = kind === "sale";
+    var href = isSale ? "#/sale-list" : "#/repair-list";
+    var label = isSale ? "판매 내역" : "정비 내역";
+    var cnt = isSale ? "sale" : "repair";
+    var n = isSale ? salesAll().length : repairs().length;
+    return '<div class="side-links">' +
+      '<button type="button" class="side-btn cust" data-act="openCustPicker" data-kind="' + kind + '">🔎 기존 고객 검색</button>' +
+      '<a class="side-btn" href="' + href + '" data-nav="' + cnt + '-list">' + label + ' <b class="num" data-cnt="' + cnt + '">' + K.comma(n) + '</b> →</a>' +
+      '</div>';
   }
   /* 저장 전 한 줄 확인 — 고객 · 상태 · 모델 · 금액/잔액 */
   function quickCheckStrip(kind) {
@@ -2459,7 +2492,7 @@
   function openCustPicker(kind) {
     openSheet(
       '<h2 class="sheet-title">🔎 기존 고객 검색</h2>' +
-      '<p class="sheet-sub">고객명 · 번호 뒤 4자리 · 모델명으로 찾아 고르면 ' + (kind === "sale" ? "판매등록" : "정비접수") + ' 폼에 그대로 채워집니다.</p>' +
+      '<p class="sheet-sub">고르면 ' + (kind === "sale" ? "판매등록" : "정비접수") + ' 폼에 그대로 채워집니다.</p>' +
       '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
         '<input id="custPickQ" type="search" placeholder="고객명 · 번호 뒤 4자리 · 모델" autocomplete="off" /></div>' +
       '<p class="hint" id="custPickHint" style="margin:7px 0 8px"></p>' +
@@ -2524,7 +2557,7 @@
     return '<aside class="card visit-panel" id="visitPanel" data-kind="' + h(kind) + '" aria-live="polite">' +
       '<div class="vp-head">' +
         '<div class="vp-title"><strong>🕒 이전 방문 이력</strong>' +
-          '<small id="visitSub">고객명이나 전화번호 뒤 4자리를 입력하면 지난 방문이 여기 표시됩니다</small></div>' +
+          '<small id="visitSub">고객명 · 번호 입력 시 표시</small></div>' +
         '<button type="button" class="vp-toggle" data-act="visitToggle" aria-expanded="' + (VISIT.open ? "true" : "false") + '">' + (VISIT.open ? "접기" : "보기") + '</button>' +
       '</div>' +
       '<div class="vp-body" id="visitBody"></div>' +
@@ -2591,7 +2624,7 @@
     }
     if (!hasQuery) {
       panel.classList.remove("has-hits");
-      if (sub) sub.textContent = "고객명이나 전화번호 뒤 4자리를 입력하면 지난 방문이 여기 표시됩니다";
+      if (sub) sub.textContent = "고객명 · 번호 입력 시 표시";
       body.innerHTML = "";
       return;
     }
@@ -2599,7 +2632,7 @@
     if (!hist.groups.length) {
       panel.classList.remove("has-hits");
       if (sub) sub.textContent = "일치하는 기존 고객이 없습니다";
-      body.innerHTML = '<p class="vp-empty"><b>' + h(name || K.phone(tel)) + '</b> 로 찾은 이전 기록이 없습니다 · 신규 고객이면 그대로 저장하세요.</p>';
+      body.innerHTML = '<p class="vp-empty"><b>' + h(name || K.phone(tel)) + '</b> 이전 기록 없음 · 신규 고객이면 그대로 저장</p>';
       return;
     }
     panel.classList.add("has-hits");
@@ -2684,7 +2717,7 @@
     }
   }
   function field(cfg) {
-    var cls = "field" + (cfg.wide ? " wide" : "") + (cfg.req ? " req need" : "");
+    var cls = "field" + (cfg.wide ? " wide" : "") + (cfg.cls ? " " + cfg.cls : "") + (cfg.req ? " req need" : "");
     var id = cfg.id;
     var label = '<label for="' + id + '">' + h(cfg.label) + (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + (cfg.req ? reqMarks() : "") + "</label>";
     var body;
@@ -2765,7 +2798,7 @@
           return '<span class="tag">' + h(v) + extra +
             '<button type="button" data-act="tagDel" data-target="' + id + '" data-val="' + h(v) + '" aria-label="' + h(v) + ' 지우기">×</button></span>';
         }).join("")
-      : '<span class="tag-empty">아직 없음 · 아래에서 고르거나 직접 적고 Enter</span>';
+      : '<span class="tag-empty">없음 · 고르거나 적고 Enter</span>';
     box.classList.toggle("has", !!l.length);
     if (hostForm) paintRequired(hostForm);
   }
@@ -2855,14 +2888,8 @@
 
     var editing = !!(EDIT && EDIT.kind === "repair");
     VISIT.open = true;
-    return '<div class="entry-layout"><div class="view-head"><h1>' + (editing ? "정비 수정" : "정비 접수") + '</h1><p>' +
-        (editing ? "등록된 정비 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "고객명·접수내용만 적으면 금액과 잔액은 자동으로 계산됩니다.") + '</p></div>' +
-      (editing ? "" : consentQuickCard("repair")) +
-      (editing ? "" : customerQuickCard("repair")) +
-      '<a class="page-jump" href="#/repair-list" data-nav="repair-list">' +
-        '<span>정비 내역 보기 <b class="num" data-cnt="repair">' + K.comma(repairs().length) + "</b></span>" +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
-      "</a>" +
+    return '<div class="entry-layout">' +
+      '<div class="entry-bars">' + (editing ? "" : consentQuickCard("repair")) + '</div>' +
       '<div class="entry-body"><div class="entry-formcol">' +
       '<form id="formRepair" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
@@ -2873,44 +2900,48 @@
           brandField("f_brand", "수입사 · 브랜드", "삼천리", true) +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5", req: true }) +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true }) +
-          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 가능 · 단가 자동 합산 · 이름 25000처럼 금액도 함께", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
+          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
 
         '<div class="money-block">' +
-          '<div class="mb-title">정비 금액 <span class="muted" style="text-transform:none;letter-spacing:0">— 금액만 쓰면 자동 계산</span></div>' +
+          '<div class="mb-title">정비 금액</div>' +
           '<div class="money-grid">' +
-            field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원", wide: true }) +
+            field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "f_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "f_deposit", key: "deposit", label: "선금", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
           "</div>" +
-          '<div class="quick">' +
-            '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
-            '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
-            '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
-            '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
-            '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
+          '<div class="money-tools">' +
+            '<div class="quick">' +
+              '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
+              '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
+              '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
+              '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
+              '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
+            "</div>" +
           "</div>" +
           '<div class="calc">' +
-            '<span class="c-label">결제예정총액</span><span class="c-value big" id="calcTotal">0원</span>' +
-            '<span class="c-label">선금</span><span class="c-value ok" id="calcPaid">0원</span>' +
-            '<span class="c-label" id="calcRestLabel">잔액</span><span class="c-value ok" id="calcRest">0원</span>' +
+            '<span class="calc-i"><span class="c-label">결제예정총액</span><span class="c-value big" id="calcTotal">0원</span></span>' +
+            '<span class="calc-i"><span class="c-label">선금</span><span class="c-value ok" id="calcPaid">0원</span></span>' +
+            '<span class="calc-i"><span class="c-label" id="calcRestLabel">잔액</span><span class="c-value ok" id="calcRest">0원</span></span>' +
           "</div>" +
         "</div>" +
 
-        '<div class="form-grid" style="margin-top:12px">' +
+        '<div class="form-grid form-grid-bottom" style="margin-top:8px">' +
           field({ id: "f_status", key: "status", label: "상태", type: "select", options: options(REPAIR_STATUS, DEF.repairStatus || "접수중") }) +
           field({ id: "f_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
-          field({ id: "f_memo", key: "memo", label: "메모", opt: "선택", type: "textarea", ph: "특이사항 · 증정 · 연락 메모", wide: true }) +
+          field({ id: "f_memo", key: "memo", label: "메모", opt: "선택", type: "textarea", ph: "특이사항 · 증정 · 연락 메모", cls: "span2" }) +
         "</div>" +
-        quickCheckStrip("repair") +
-        '<div class="form-actions">' +
-          '<button class="btn lime" type="submit">접수 저장</button>' +
-          '<button class="btn ghost" type="button" data-act="resetRepair">비우기</button>' +
+        '<div class="form-foot">' +
+          quickCheckStrip("repair") +
+          '<div class="form-actions">' +
+            '<button class="btn lime" type="submit">접수 저장</button>' +
+            '<button class="btn ghost" type="button" data-act="resetRepair">비우기</button>' +
+          "</div>" +
         "</div>" +
       "</form>" +
       "</div>" +
-      visitPanelHtml("repair") +
+      '<div class="entry-side">' + entryLinks("repair") + visitPanelHtml("repair") + "</div>" +
       "</div></div>";
   }
 
@@ -2923,9 +2954,8 @@
   /* 정비 내역 — 접수 화면과 분리한 전체 기록 */
   function viewRepairList() {
     return '<div class="view-head">' +
-        '<a class="back-link" href="#/repair" data-nav="repair">← 정비 접수</a>' +
         '<div class="list-view-row">' +
-          '<div class="list-view-txt"><h1>정비 내역</h1><p>전체 정비 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>' +
+          '<a class="back-link" href="#/repair" data-nav="repair">← 정비 접수</a>' +
           newEntryBtn("repair", "신규 정비접수") +
         "</div></div>" +
       '<section class="card list-card">' +
@@ -3072,8 +3102,7 @@
         setSelectValue(el("f_pay"), cur.결제수단 || DEF.pay || "현금");
         el("f_memo").value = cur.비고 || cur.메모 || "";
         recalc(form);
-        var rh = $(".view-head h1"); if (rh) rh.textContent = "정비 수정";
-        var rp = $(".view-head p"); if (rp) rp.textContent = "등록된 정비 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다.";
+        setPageTitle("정비 수정");
         var rs = $('button[type="submit"]', form); if (rs) rs.textContent = "수정 저장";
         var rc = $('[data-act="resetRepair"]', form); if (rc) { rc.setAttribute("data-act", "cancelEdit"); rc.textContent = "취소"; }
       }
@@ -3239,21 +3268,15 @@
     hint.classList.toggle("on", on);
     hint.textContent = on
       ? UI.salePct + "% = " + K.won(Math.round(numOf("s_price") * UI.salePct / 100)) + " 할인"
-      : "할인 금액은 직접 적어도 됩니다";
+      : "";
   }
 
   function viewSale() {
     var today = K.today();
     var editingSale = !!(EDIT && EDIT.kind === "sale");
     VISIT.open = true;
-    return '<div class="entry-layout"><div class="view-head"><h1>' + (editingSale ? "판매 수정" : "판매 등록") + '</h1><p>' +
-        (editingSale ? "등록된 판매 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다." : "모델명을 고르면 판매가와 보유 재고가 자동으로 채워집니다.") + '</p></div>' +
-      (editingSale ? "" : consentQuickCard("sale")) +
-      (editingSale ? "" : customerQuickCard("sale")) +
-      '<a class="page-jump" href="#/sale-list" data-nav="sale-list">' +
-        '<span>판매 내역 보기 <b class="num" data-cnt="sale">' + K.comma(salesAll().length) + "</b></span>" +
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>' +
-      "</a>" +
+    return '<div class="entry-layout">' +
+      '<div class="entry-bars">' + (editingSale ? "" : consentQuickCard("sale")) + '</div>' +
       '<div class="entry-body"><div class="entry-formcol">' +
       '<form id="formSale" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
@@ -3269,54 +3292,57 @@
         '<p class="hint" id="saleStockHint"></p>' +
 
         '<div class="money-block">' +
-          '<div class="mb-title">판매 금액 <span class="muted" style="text-transform:none;letter-spacing:0">— 금액만 쓰면 자동 계산</span></div>' +
+          '<div class="mb-title">판매 금액</div>' +
           '<div class="money-grid">' +
             field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
             field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
           "</div>" +
-          salePctChips() +
-          '<div class="quick">' +
-            '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
-            '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
-            '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
-            '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
-            '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
+          '<div class="money-tools">' +
+            salePctChips() +
+            '<div class="quick">' +
+              '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
+              '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
+              '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
+              '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
+              '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
+            "</div>" +
           "</div>" +
           '<div class="calc">' +
-            '<span class="c-label">결제총액</span><span class="c-value big" id="saleTotal">0원</span>' +
-            '<span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span>' +
-            '<span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span>' +
+            '<span class="calc-i"><span class="c-label">결제총액</span><span class="c-value big" id="saleTotal">0원</span></span>' +
+            '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
+            '<span class="calc-i"><span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span></span>' +
           "</div>" +
         "</div>" +
 
-        '<div class="form-grid" style="margin-top:12px">' +
+        '<div class="form-grid form-grid-bottom" style="margin-top:8px">' +
           field({ id: "s_status", key: "status", label: "상태", type: "select", options: options(SALE_STATUS, DEF.saleStatus || "계약완료") }) +
           field({ id: "s_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
-          field({ id: "s_memo", key: "memo", label: "증정 · 메모", opt: "선택", type: "textarea", ph: "번호키 · 자전거끈 증정", wide: true }) +
+          '<div class="field s-deduct-field">' +
+            '<label class="chk-label"><input type="checkbox" id="s_deduct" /> 재고에서 차감</label>' +
+            '<select class="inp" id="s_deductLoc">' + options(LOCS, DEF.location || "1층") + '</select>' +
+            '<span class="hint s-deduct-hint" id="s_deductHint">모델을 고르면 표시</span>' +
+          '</div>' +
+          field({ id: "s_memo", key: "memo", label: "증정 · 메모", opt: "선택", type: "textarea", ph: "번호키 · 자전거끈 증정" }) +
         "</div>" +
-        '<div class="field wide" style="margin-top:10px">' +
-          '<label style="cursor:pointer"><input type="checkbox" id="s_deduct" style="width:18px;height:18px;accent-color:#2fa9ab" /> 재고에서 차감</label>' +
-          '<div class="set-row"><select class="inp" id="s_deductLoc" style="height:38px">' + options(LOCS, DEF.location || "1층") + "</select>" +
-          '<span class="hint" id="s_deductHint">모델을 고르면 차감할 재고가 표시됩니다</span></div>' +
-        "</div>" +
-        quickCheckStrip("sale") +
-        '<div class="form-actions">' +
-          '<button class="btn lime" type="submit">판매 저장</button>' +
-          '<button class="btn ghost" type="reset">비우기</button>' +
+        '<div class="form-foot">' +
+          quickCheckStrip("sale") +
+          '<div class="form-actions">' +
+            '<button class="btn lime" type="submit">판매 저장</button>' +
+            '<button class="btn ghost" type="reset">비우기</button>' +
+          "</div>" +
         "</div>" +
       "</form>" +
       "</div>" +
-      visitPanelHtml("sale") +
+      '<div class="entry-side">' + entryLinks("sale") + visitPanelHtml("sale") + "</div>" +
       "</div></div>";
   }
 
   /* 판매 내역 — 등록 화면과 분리한 전체 기록 */
   function viewSaleList() {
     return '<div class="view-head">' +
-        '<a class="back-link" href="#/sale" data-nav="sale">← 판매 등록</a>' +
         '<div class="list-view-row">' +
-          '<div class="list-view-txt"><h1>판매 내역</h1><p>전체 판매 기록에서 검색·정렬하고 상태를 바꿉니다.</p></div>' +
+          '<a class="back-link" href="#/sale" data-nav="sale">← 판매 등록</a>' +
           newEntryBtn("sale", "신규 판매등록") +
         "</div></div>" +
       '<section class="card list-card">' +
@@ -3482,8 +3508,7 @@
           var dfield = dchk.closest(".field"); if (dfield) dfield.style.display = "none";
         }
         recalc(form);
-        var sh = $(".view-head h1"); if (sh) sh.textContent = "판매 수정";
-        var sp = $(".view-head p"); if (sp) sp.textContent = "등록된 판매 기록을 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다.";
+        setPageTitle("판매 수정");
         var ss = $('button[type="submit"]', form); if (ss) ss.textContent = "수정 저장";
         var sc = $('button[type="reset"]', form); if (sc) { sc.type = "button"; sc.setAttribute("data-act", "cancelEdit"); sc.textContent = "취소"; }
       }
@@ -3695,11 +3720,11 @@
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
     }).join("");
 
-    return '<div class="view-head stock-head"><div><h1>재고조정</h1><p>위치별 <b class="lime">+ −</b> 를 눌러 바로 조정하세요. 총재고가 즉시 바뀝니다.</p></div>' +
+    return '<div class="view-head thin stock-head">' +
         '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button></div>" +
       '<a class="stock-order-btn" href="#/suppliers" data-nav="suppliers">' +
         '<span class="sob-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.suppliers + '</svg></span>' +
-        '<span class="sob-txt"><strong>수입사·거래처 주문</strong><small>거래처 사이트 ' + K.comma(supplierList().length) + '곳 바로 열기</small></span>' +
+        '<span class="sob-txt"><strong>수입사·거래처 주문</strong><small>거래처 사이트 ' + K.comma(supplierList().length) + '곳</small></span>' +
         '<span class="sob-go">↗</span>' +
       '</a>' +
       '<section class="card stock-summary">' +
@@ -3832,7 +3857,7 @@
     var conn = sheetConn();
     return '<section class="card stock-log-card" id="stockLogCard"' + (STOCKLOG.open ? "" : " hidden") + '>' +
       '<div class="sl-head"><div class="sl-title"><strong>📋 재고 변경 이력</strong>' +
-        '<small id="stockLogSub">' + (conn.url && conn.token ? "이 기기 기록을 먼저 보여 주고, 시트의 재고이력 탭을 불러옵니다" : "시트를 연결하면 다른 기기의 조정 이력도 함께 불러옵니다") + '</small></div>' +
+        '<small id="stockLogSub">' + (conn.url && conn.token ? "이 기기 + 시트" : "이 기기 기록") + '</small></div>' +
         '<div class="sl-actions"><button type="button" class="btn sm ghost" data-act="stockLogRefresh">↻ 새로고침</button>' +
         '<button type="button" class="btn sm" data-act="toggleStockLog">닫기</button></div></div>' +
       '<div class="sl-tools">' +
@@ -4001,9 +4026,8 @@
       });
     });
     people = people.slice(0, 8);
-    return '<div class="view-head">' +
-        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
-        '<h1>주기업무</h1><p>마감일과 담당자를 한눈에. 체크하면 완료로 정리됩니다.</p></div>' +
+    return '<div class="view-head thin">' +
+        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a></div>' +
       '<form id="formTask" class="card task-add" autocomplete="off">' +
         '<div class="ta-grid">' +
           field({ id: "t_title", key: "title", label: "업무", ph: "2층 리퍼 재고 매장 구성하기", wide: true }) +
@@ -4086,8 +4110,7 @@
         setSelectValue(el("t_group"), cur.구분 || "");
         if (el("t_memo")) el("t_memo").value = cur.진행메모 || "";
         if (el("t_note")) el("t_note").value = cur.비고 || "";
-        var th = $(".view-head h1"); if (th) th.textContent = "주기업무 수정";
-        var tp = $(".view-head p"); if (tp) tp.textContent = "등록된 업무를 고칩니다. 저장하면 구글 시트의 같은 행도 바뀝니다.";
+        setPageTitle("주기업무 수정");
       }
     }
     form.addEventListener("submit", function (e) {
@@ -4168,6 +4191,7 @@
     el("sheetContent").innerHTML = "";
     document.body.style.overflow = "";
     PICKER_KIND = "";
+    setPageTitle(pageTitleFor(UI.tab));
   }
 
   function openRepairDetail(key) {
@@ -4304,7 +4328,7 @@
         '<div class="hm-ed-row">' +
           '<span class="hm-ed-num" aria-hidden="true">가</span>' +
           '<div class="hm-ed-info"><b>글씨 크기</b>' +
-            '<small>앱 전체 글씨가 한 번에 커지고 작아집니다 · 설정과 같은 값</small></div>' +
+            '<small>앱 전체 글씨 · 설정과 같은 값</small></div>' +
           '<span class="hm-font-cur">' + h(fontLabel(cur)) + "</span>" +
         "</div>" +
         '<div class="font-seg hm-font-seg">' + FONT_STEPS.map(function (f) {
@@ -4316,7 +4340,7 @@
   function fontBlock() {
     var cur = Number(SET.fontScale) || 1;
     return '<div class="set-block"><h3>글씨 크기</h3>' +
-      "<p>화면 전체 글씨를 한 번에 키우거나 줄입니다. 이 기기에만 저장됩니다.</p>" +
+      "<p>앱 전체 글씨 크기 · 이 기기에만 저장</p>" +
       '<div class="seg font-seg">' + FONT_STEPS.map(function (f) {
         return '<button type="button" class="' + (f.v === cur ? "on" : "") + '" data-act="font" data-v="' + f.v + '">' + h(f.label) + "</button>";
       }).join("") + "</div>" +
@@ -4327,11 +4351,12 @@
     var localCount = S.repairs.length + S.sales.length + S.tasks.length;
     var st = K.stockSummary(invAll(), S.stock);
     var conn = sheetConn();
+    setPageTitle("설정");
     openSheet(
-      '<h2 class="sheet-title">설정</h2><p class="sheet-sub">시험판 v' + h(CFG.version || "1.0") + " · 내장 데이터 " + h(D.meta && D.meta.generated || "") + " 기준</p>" +
+      '<h2 class="sheet-title">설정</h2><p class="sheet-sub">v' + h(CFG.version || "1.0") + " · 데이터 " + h(D.meta && D.meta.generated || "") + "</p>" +
 
       '<div class="set-block"><h3>화면 잠금</h3>' +
-        "<p>4자리 PIN. 켜 두면 앱을 열 때 PIN을 묻습니다. 시험판 기본값은 0000입니다.</p>" +
+        "<p>4자리 PIN · 기본 0000</p>" +
         '<div class="set-row"><input class="inp" id="setPin" inputmode="numeric" maxlength="4" placeholder="4자리 PIN" value="' + h(SET.pin || "") + '" /></div>' +
         '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="savePin">PIN 저장 · 잠금 켜기</button>' +
         (SET.lock ? '<button class="btn sm ghost" type="button" data-act="lockOff">잠금 끄기</button>' : "") +
@@ -4340,7 +4365,7 @@
       "</div>" +
 
       '<div class="set-block"><h3>구글 시트 연동</h3>' +
-        "<p>Apps Script 웹 앱 주소를 <b>?token=…</b> 까지 한 번에 붙여 넣으세요. 시트는 잠겨 있어 토큰이 없으면 열리지 않고, 토큰은 이 기기에만 저장됩니다.</p>" +
+        "<p>웹 앱 주소 + <b>?token=…</b> 한 번에 붙여넣기 · 이 기기에만 저장</p>" +
         '<div class="set-row"><input class="inp" id="setUrl" placeholder="https://script.google.com/macros/s/.../exec?token=..." value="' + h(SET.sheetUrl || "") + '" /></div>' +
         "<p style=\"margin-top:6px\">잠금 토큰 " + (conn.token ? '<b class="lime">저장됨</b> · ' + h(maskToken(conn.token)) : "<b>없음</b> · 주소만으로는 시트가 열리지 않습니다") + "</p>" +
         '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="saveUrl">주소·토큰 저장</button>' +
@@ -4350,11 +4375,11 @@
         '<div id="pendListBox">' + pendingInnerHtml() + "</div>" +
       "</div>" +
 
-      '<div class="set-block"><h3>기본값</h3><p>새 업무의 담당자로 자동 입력됩니다.</p>' +
+      '<div class="set-block"><h3>기본값</h3><p>새 업무 기본 담당자</p>' +
         '<div class="set-row"><input class="inp" id="setStaff" value="' + h(SET.staff || "") + '" /><button class="btn sm" type="button" data-act="saveStaff">저장</button></div>' +
       "</div>" +
 
-      '<div class="set-block"><h3>부품 단가 수정</h3><p>정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0이면 금액에 영향 없이 수기 입력 그대로 씁니다. 바꾼 값은 이 기기에 저장됩니다.</p>' +
+      '<div class="set-block"><h3>부품 단가 수정</h3><p>부품을 고르면 정비 금액에 합산 · 0이면 수기 그대로</p>' +
         '<p class="hint">지금 단가 — ' + h(partPresetList().map(function (p) { return p.label; }).join(" · ")) + "</p>" +
         '<div class="sheet-actions"><button class="btn lime block" type="button" data-act="partPrices">⚙️ 부품 단가 수정</button></div>' +
       "</div>" +
@@ -4418,7 +4443,7 @@
     rows += partPriceRowHtml("", ""); /* 새 부품 단가를 바로 적을 수 있는 빈 줄 */
     openSheet(
       '<h2 class="sheet-title">부품 단가 수정</h2>' +
-      '<p class="sheet-sub">정비 부품을 고르면 이 단가가 정비 금액에 더해집니다. 0으로 두면 금액을 건드리지 않아 수기 입력 그대로 쓸 수 있습니다. ↑ ↓ 로 순서를 바꾸면 정비접수 <b>쓰는 부품</b> 칩도 그 순서를 따릅니다. 이 기기에만 저장됩니다.</p>' +
+      '<p class="sheet-sub">단가 0이면 수기 그대로 · ↑ ↓ 로 순서를 바꾸면 정비접수 <b>쓰는 부품</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
       '<div class="pp-scroll" id="ppList">' + rows + "</div>" +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="savePartPrices">단가 저장</button>' +
@@ -4632,7 +4657,7 @@
       if (pair.label) pair.label.textContent = txt;
     });
     var meta = el("railMeta");
-    if (meta) meta.textContent = "시험판 v" + (CFG.version || "1.0") + " · 데이터 " + ((D.meta && D.meta.generated) || "—");
+    if (meta) meta.textContent = "v" + (CFG.version || "1.0") + " · 데이터 " + ((D.meta && D.meta.generated) || "—");
   }
 
 
@@ -5221,12 +5246,14 @@
   function render() {
     var tab = UI.tab;
     var key = navKey(tab);
+    setPageTitle(pageTitleFor(tab));
     el("view").innerHTML = (VIEWS[tab] || viewHome)();
     $$("[data-nav]").forEach(function (a) {
       a.classList.toggle("active", a.getAttribute("data-nav") === key);
     });
     if (BINDS[tab]) BINDS[tab]();
     updateSync();
+    paintRailConsent();
   }
 
   function go(tab) {
@@ -5406,6 +5433,12 @@
       var rc = (BASE.consent || []).filter(function (x) { return x.__key === kr; })[0];
       if (!rc) return;
       if (!el("sheet").hidden) closeSheet();
+      if (pk === "auto") {
+        /* 왼쪽 사이드바 동의서 위젯: 정비/판매 화면이면 그 폼에, 다른 화면이면 정비접수로 이동해 채운다 */
+        if (UI.tab === "repair" || UI.tab === "sale") applyConsentToForm(UI.tab, rc);
+        else setPrefillFromConsent("repair", rc);
+        return;
+      }
       applyConsentToForm(pk, rc);
       return;
     }
@@ -5690,7 +5723,7 @@
   render();
   if (SET.lock && SET.pin) showLock();
   /* 연결돼 있으면 앱을 열 때 시트 최신 내용을 조용히 받아 온다 · 남은 대기 기록도 함께 올린다 (잠금 상태면 풀린 뒤에) */
-  if (!(SET.lock && SET.pin)) autoSyncFromSheet(true);
+  if (!(SET.lock && SET.pin)) { autoSyncFromSheet(true); ensureConsent(); }
 
   /* 서비스워커 */
   if ("serviceWorker" in navigator) {
