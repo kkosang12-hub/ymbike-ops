@@ -61,6 +61,10 @@
  *    · v22: action:"delete" — 정비·판매 기록을 '취소' 대신 시트에서 실제로 지운다.
  *          update 와 같은 안전 확인(expect: 고객명·모델명)이 맞을 때만 sh.deleteRow(row) 하고,
  *          확인이 하나도 없거나 값이 다르면 row_mismatch 로 거부한다. 지운 뒤 조각 캐시를 비운다.
+ *    · v23: 재고이력에 색상·사이즈 열 추가(J·K, 예전 9열 머리글에는 자동으로 머리글만 덧붙임).
+ *          같은 모델명의 다른 색상·사이즈 이력을 구분해 보여 주기 위해서다.
+ *          appendStockLog 는 같은 건(일시·모델·색상·사이즈·위치·전후·차이)이 이미 있으면 또 적지 않는다(재전송 중복 방지).
+ *          CACHE_VER ymops15 → ymops16 (열 구성 변경).
  * ============================================================
  */
 
@@ -78,7 +82,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops15";
+var CACHE_VER = "ymops16";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -275,7 +279,9 @@ var TYPES = {
       { k: "변경후", h: ["변경후"] },
       { k: "차이", h: ["차이"] },
       { k: "담당자", h: ["담당자"] },
-      { k: "비고", h: ["비고"] }
+      { k: "비고", h: ["비고"] },
+      { k: "색상", h: ["색상"] },
+      { k: "사이즈", h: ["사이즈", "규격"] }
     ],
     date: [],
     time: ["일시"],
@@ -289,7 +295,7 @@ var TYPES = {
 };
 
 var STOCK_LOG_TAB = "재고이력";
-var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고"];
+var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고", "색상", "사이즈"];
 var STOCK_LOG_READ = 300;
 
 /* 예전 이름 (다른 코드에서 참고할 때) */
@@ -1230,24 +1236,52 @@ function stockLogSheet() {
       sh.setFrozenRows(1);
       sh.getRange(1, 1, 1, STOCK_LOG_HEADERS.length).setFontWeight("bold");
     } catch (ignore) { }
+  } else {
+    /* v23: 예전 9열 머리글에는 맨 끝 색상·사이즈 머리글만 덧붙인다 (기존 데이터는 그대로) */
+    if (String(head[9] == null ? "" : head[9]).trim() === "") sh.getRange(1, 10).setValue("색상");
+    if (String(head[10] == null ? "" : head[10]).trim() === "") sh.getRange(1, 11).setValue("사이즈");
   }
   return sh;
+}
+/* 재고이력 한 줄의 동일 여부 키 — 재전송·재수집으로 같은 건이 두 번 쌓이지 않게 */
+function stockLogRowKey(v) {
+  return [
+    String(v[0] == null ? "" : v[0]).trim(), String(v[1] == null ? "" : v[1]).trim(),
+    String(v[9] == null ? "" : v[9]).trim(), String(v[10] == null ? "" : v[10]).trim(),
+    String(v[3] == null ? "" : v[3]).trim(),
+    String(v[4] == null ? "" : v[4]).replace(/[,\s]/g, "").replace(/\.0+$/, ""),
+    String(v[5] == null ? "" : v[5]).replace(/[,\s]/g, "").replace(/\.0+$/, ""),
+    String(v[6] == null ? "" : v[6]).trim()
+  ].join("|");
 }
 function appendStockLog(logs) {
   var list = logs && logs.length !== undefined ? logs : (logs ? [logs] : []);
   if (!list.length) return 0;
   var sh = stockLogSheet();
+  /* 이미 시트에 있는 같은 건(최근 50줄)과 이번 요청 안의 중복은 건너뛴다 */
+  var seen = {};
+  var lastRow = sh.getLastRow();
+  if (lastRow >= 2) {
+    var tailN = Math.min(lastRow - 1, 50);
+    var tail = sh.getRange(lastRow - tailN + 1, 1, tailN, STOCK_LOG_HEADERS.length).getDisplayValues();
+    for (var t = 0; t < tail.length; t++) seen[stockLogRowKey(tail[t])] = 1;
+  }
   var rows = [];
   for (var i = 0; i < list.length; i++) {
     var l = list[i] || {};
     var when = String(l.일시 || "").trim();
     if (!when) when = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
-    rows.push([
+    var row = [
       when, String(l.모델명 || ""), String(l.수입사 || ""), String(l.위치 || ""),
       Number(l.변경전) || 0, Number(l.변경후) || 0, String(l.차이 || ""),
-      String(l.담당자 || ""), String(l.비고 || "")
-    ]);
+      String(l.담당자 || ""), String(l.비고 || ""), String(l.색상 || ""), String(l.사이즈 || "")
+    ];
+    var rowKey = stockLogRowKey(row);
+    if (seen[rowKey]) continue;
+    seen[rowKey] = 1;
+    rows.push(row);
   }
+  if (!rows.length) return 0;
   var start = Math.max(sh.getLastRow() + 1, 2);
   sh.getRange(start, 1, rows.length, STOCK_LOG_HEADERS.length).setValues(rows);
   /* 시트가 '일시' 문자열을 날짜로 읽어도 00:42:00 처럼 두 자리 시각으로 보이게 */

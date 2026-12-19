@@ -2439,6 +2439,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .rc-row { padding: 7px 8px; border-radius: 8px; }
 .rc-row b { font-size: 0.75rem; }
 .rc-row span { font-size: 0.625rem; }
+.sl-var { font-size: 0.625rem; font-weight: 700; color: var(--brand-text); }
 
 /* --- 데스크톱: 폼 카드가 화면 높이를 여유 있게 채우도록 --- */
 @media (min-width: 1000px) {

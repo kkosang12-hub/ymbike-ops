@@ -3800,11 +3800,19 @@
       '<span class="stc-price num">' + (price ? K.won(price) : "–") + '</span></button>';
   }
   /* 오른쪽 상세 패널 — 선택 상품 금액·사양·층별 재고 조정·최근 입출고 이력 (v50) */
+  /* 선택한 상품(한 행)의 이력만 — 이 기기 기록은 행 키로, 시트 기록은 모델명+색상+사이즈가
+     모두 같은 줄만 돌려준다. 같은 모델명의 다른 색상·사이즈 이력은 섞지 않는다. */
   function stockLogsForRow(r) {
-    var name = String((r && r.모델명) || "").trim();
+    if (!r) return [];
+    var name = String(r.모델명 || "").trim();
+    var color = String(r.색상 || "").trim();
+    var size = String(r.사이즈 || "").trim();
     return stockLogAll().filter(function (l) {
       if (l.key && l.key === r.__key) return true;
-      return !!name && String(l.모델명 || "").trim() === name;
+      if (!name) return false;
+      if (String(l.모델명 || "").trim() !== name) return false;
+      /* 시트 기록은 새로 쌓인 것(색상·사이즈 포함)만 이 상품으로 인정한다 */
+      return String(l.색상 || "").trim() === color && String(l.사이즈 || "").trim() === size;
     });
   }
   function stockDetailLogRow(l) {
@@ -3861,7 +3869,7 @@
         '<button type="button" class="sd-refresh" data-act="stockLogRefresh" title="재고이력 새로고침" aria-label="재고이력 새로고침">↻</button></div>' +
       (logs.length
         ? '<div class="sd-log-head"><span>일자</span><span>구분</span><span>위치</span><span>수량</span></div>' + logs.map(stockDetailLogRow).join("")
-        : '<p class="sd-log-empty">' + (STOCKLOG.loading ? "불러오는 중…" : "최근 입출고 이력이 없습니다.") + "</p>") +
+        : '<p class="sd-log-empty">' + (STOCKLOG.loading ? "불러오는 중…" : "이 상품의 입출고 이력이 없습니다.") + "</p>") +
       (allLogs.length > logs.length ? '<p class="sd-log-more">최근 ' + logs.length + "건 · 전체 " + K.comma(allLogs.length) + "건</p>" : "");
   }
   function paintStockDetail() {
@@ -3946,6 +3954,8 @@
       ts: Date.now(),
       일시: K.dateTime(),
       모델명: row.모델명 || "",
+      색상: row.색상 || "",
+      사이즈: row.사이즈 || "",
       수입사: row.제조사 || row.수입사 || "",
       위치: loc,
       변경전: before,
@@ -3985,7 +3995,9 @@
     var short = when.length >= 16 ? when.slice(5, 16) : when;
     return '<div class="sl-row">' +
       '<div class="sl-main">' +
-        '<div class="sl-top"><b>' + h(l.모델명 || "모델 미기재") + "</b>" + (l.수입사 ? ' <em>' + h(l.수입사) + "</em>" : "") +
+        '<div class="sl-top"><b>' + h(l.모델명 || "모델 미기재") + "</b>" +
+          (l.색상 || l.사이즈 ? ' <span class="sl-var">' + h([l.색상, l.사이즈].filter(Boolean).join(" / ")) + "</span>" : "") +
+          (l.수입사 ? ' <em>' + h(l.수입사) + "</em>" : "") +
           (l.synced ? "" : ' <span class="badge grey">시트 대기</span>') + "</div>" +
         '<div class="sl-meta"><span class="badge s1">' + h(l.위치 || "–") + '</span>' +
           '<span class="sl-qty num">' + K.num(l.변경전) + " → " + K.num(l.변경후) + "</span>" +
@@ -5108,7 +5120,7 @@
         var logs = (S.stockLog || []).filter(function (l) { return l.synced === false && l.key === p.key; });
         if (logs.length) {
           body.logs = logs.map(function (l) {
-            return { 일시: l.일시, 모델명: l.모델명, 수입사: l.수입사, 위치: l.위치, 변경전: l.변경전, 변경후: l.변경후, 차이: l.차이, 담당자: l.담당자, 비고: l.비고 };
+            return { 일시: l.일시, 모델명: l.모델명, 색상: l.색상 || "", 사이즈: l.사이즈 || "", 수입사: l.수입사, 위치: l.위치, 변경전: l.변경전, 변경후: l.변경후, 차이: l.차이, 담당자: l.담당자, 비고: l.비고 };
           });
         }
       } else {

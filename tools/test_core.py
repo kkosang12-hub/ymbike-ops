@@ -368,7 +368,7 @@ check("gs boot 정비 50행", "var BOOT_REPAIR = 50;" in GS, True)
 check("gs boot 판매 30행", "var BOOT_SALES = 30;" in GS, True)
 check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
-check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops15";' in GS, True)
+check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops16";' in GS, True)
 check("gs 연결 시트 새 ID(1hCmwv6Q…)", 'var BOOK_ID = "1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w";' in GS and "1EwW4cT69" not in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
 check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v52";' in SW, True)
@@ -609,7 +609,7 @@ check("이력 검색: 담당자", js("K.filterStockLogs(SLM,'고상일','').leng
 check("이력 검색: 위치 필터", js("K.filterStockLogs(SLM,'','복층').length"), 1)
 check("이력 검색: 모델+위치", js("K.filterStockLogs(SLM,'테트라','복층').length"), 0)
 check("gs 재고이력 탭 정의", 'tab: "재고이력"' in GS and 'stock_log: "stock_log"' in GS, True)
-check("gs 재고이력 머리글", 'var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고"];' in GS, True)
+check("gs 재고이력 머리글", 'var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고", "색상", "사이즈"];' in GS, True)
 check("gs 재고이력 탭 자동 생성", "ss.insertSheet(STOCK_LOG_TAB)" in GS, True)
 check("gs stock 응답에 logged", "logged: logged" in GS and "appendStockLog(body.logs || body.log)" in GS, True)
 check("gs action=tab stock_log 최근 줄 읽기", 'readTailCompact("stock_log", STOCK_LOG_READ)' in GS, True)
@@ -649,7 +649,7 @@ check("같은 날 오래된순: _row 작은 쪽 먼저", js("K.sortList(U1,'old'
 ctx.eval("var U2=[{날짜:'2026-12-16',고객명:'A',_row:9},{날짜:'2026-12-16',고객명:'B',_row:10,타임스탬프:'2026-12-16 09:00:00'},{날짜:'2026-12-16',고객명:'C',_row:11,타임스탬프:'2026-12-16 18:00:00'}];")
 check("같은 날 타임스탬프가 _row 보다 우선", js("K.sortList(U2,'new',{date:'날짜'}).map(function(x){return x.고객명}).join('')"), "CBA")
 check("시트에 방금 저장한 기록(_row 없음)이 맨 앞", js("K.newestCompare('2026-12-16',{_row:null},'2026-12-16',{_row:1012}) < 0"), True)
-check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops15";' in GS, True)
+check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops16";' in GS, True)
 check("gs 정비·판매 bottomAdd", GS.count("bottomAdd: true") == 2 and "topAdd" not in GS, True)
 check("gs doPost add 맨 아래(nextRow)", "var target = nextRow(sheet, ix, def);" in GS and "sheet.insertRowAfter(1);" not in GS and "target = 2;" not in GS, True)
 check("gs 이전 기록 줄 서식 복사", "sheet.getRange(target - 1, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, target, target)" in GS, True)
@@ -977,6 +977,38 @@ check("styles v52: 홈 최근 내역 행 간격", '.hm-recent { padding: 14px 16
 check("styles v52: 동의서 위젯 위쪽 여백·행 간격", '.rail-consent { margin-top: 16px; padding: 12px 11px 10px; gap: 8px; max-height: 420px; border-radius: 14px; }' in CSS and '.rc-row { padding: 7px 8px; border-radius: 8px; }' in CSS, True)
 # --- 버전
 check("v52 버전 52", 'version: "52"' in CFGJS and "icon-192.png?v=52" in MAN and 'var VERSION = "ymbike-ops-v52";' in SW and "app.js?v=52" in IDX and "styles.css?v=52" in IDX and "config.js?v=52" in IDX, True)
+
+print()
+print("24) v52: 재고 상세 '최근 입출고 이력' — 선택한 상품만 엄격 필터 + 중복 제거")
+CORE = open(os.path.join(ROOT, "core.js"), encoding="utf-8").read()
+# --- 코어: 비교 키에 색상·사이즈 포함, 일시 표기 정규화
+ctx.set("SLX", json.dumps([
+    {"일시": "2026-12-19 11:05:09", "모델명": "스펙트럼", "색상": "실버", "사이즈": "24", "위치": "1층", "변경전": 3, "변경후": 2, "차이": "-1", "key": "br329", "synced": True},
+    {"일시": "2026-12-19 11:05:09", "모델명": "스펙트럼", "색상": "블랙", "사이즈": "24", "위치": "1층", "변경전": 3, "변경후": 2, "차이": "-1", "key": "br328", "synced": True}
+], ensure_ascii=False))
+ctx.set("SLY", json.dumps([
+    {"일시": "2026-12-19T11:05:09", "모델명": " 스펙트럼 ", "색상": "실버", "사이즈": "24", "위치": "1층", "변경전": "3", "변경후": "2", "차이": "-1"},
+    {"일시": "2026-12-19 11:05:09", "모델명": "스펙트럼", "위치": "1층", "변경전": 3, "변경후": 2, "차이": "-1"}
+], ensure_ascii=False))
+ctx.eval("var SLX=JSON.parse(SLX), SLY=JSON.parse(SLY); var SLX2=K.mergeStockLogs(SLX, SLY);")
+check("이력 키: 색상·사이즈가 다르면 다른 건(2건 유지)", js("SLX2.filter(function(l){return l.색상==='실버'||l.색상==='블랙'}).length"), 2)
+check("이력 합치기: T 구분·공백만 다른 같은 건은 하나로", js("SLX2.filter(function(l){return l.모델명==='스펙트럼' && l.색상==='실버'}).length"), 1)
+check("이력 합치기: 색상 없는 시트 옛 기록은 섞이지 않고 따로 남음", js("SLX2.filter(function(l){return l.모델명==='스펙트럼' && !l.색상}).length"), 1)
+check("코어: 일시 표기 정규화 함수", "function stockLogTimeKey(v)" in CORE and "replace(\"T\", \" \")" in CORE, True)
+# --- 앱: 기기 기록에 색상·사이즈 저장 · 전송 · 엄격 필터
+check("app: 재고 이력 기록에 색상·사이즈 포함", "색상: row.색상 || \"\"" in APP and "사이즈: row.사이즈 || \"\"" in APP, True)
+check("app: 시트로 보내는 logs 에 색상·사이즈 포함", "색상: l.색상 || \"\"" in APP and "사이즈: l.사이즈 || \"\"" in APP, True)
+check("app: stockLogsForRow — 모델명만으로 맞추던 옛 규칙 제거", 'return !!name && String(l.모델명 || "").trim() === name;' not in APP, True)
+check("app: stockLogsForRow — 행 키 → 모델+색상+사이즈 모두 일치", 'if (l.key && l.key === r.__key) return true;' in APP and 'String(l.색상 || "").trim() === color && String(l.사이즈 || "").trim() === size' in APP, True)
+check("app: 이력 없음 문구", "이 상품의 입출고 이력이 없습니다." in APP and "최근 입출고 이력이 없습니다." not in APP, True)
+check("app: 변경 이력 목록에 색상/사이즈 표시", 'class="sl-var"' in APP and '.sl-var {' in CSS, True)
+# --- Apps Script v23: 재고이력 색상·사이즈 열 + 중복 append 방지
+check("gs v23: 재고이력 머리글에 색상·사이즈", 'var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고", "색상", "사이즈"];' in GS, True)
+check("gs v23: stock_log 정의에 색상·사이즈", 'stock_log:' in GS and '{ k: "색상", h: ["색상"] }' in GS and '{ k: "사이즈", h: ["사이즈", "규격"] }' in GS, True)
+check("gs v23: 예전 9열 머리글에 색상·사이즈 머리글 추가", 'sh.getRange(1, 10).setValue("색상")' in GS and 'sh.getRange(1, 11).setValue("사이즈")' in GS, True)
+check("gs v23: appendStockLog 색상·사이즈 기록", 'String(l.색상 || ""), String(l.사이즈 || "")' in GS, True)
+check("gs v23: appendStockLog 중복 건 스킵", 'function stockLogRowKey(v)' in GS and 'if (seen[rowKey]) continue;' in GS and 'var tailN = Math.min(lastRow - 1, 50);' in GS, True)
+check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops16";' in GS, True)
 print()
 if fails:
     print(f"실패 {len(fails)} / 검사 {checks}")

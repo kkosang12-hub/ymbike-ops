@@ -956,10 +956,26 @@
   /* ============================================================
      재고 변경 이력 (v36) — 기기 기록 + 시트 재고이력 탭을 합친다
      ============================================================ */
-  /* 같은 이력인지 비교하는 키 (일시·모델·위치·변경전·변경후·차이) */
+  /* 일시 문자열을 비교하기 좋게 맞춘다 — 앞뒤 공백·T 구분 없애고, 초가 빠졌으면 :00 으로.
+     (기기 기록과 시트에서 읽은 값의 표시 형식이 조금 달라도 같은 건으로 묶는다) */
+  function stockLogTimeKey(v) {
+    var s = String(v == null ? "" : v).trim().replace("T", " ").replace(/\s+/g, " ");
+    var m = /^(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})\.?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(s);
+    if (m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]) + " " + pad2(m[4]) + ":" + m[5] + ":" + (m[6] || "00");
+    return s;
+  }
+  /* 같은 이력인지 비교하는 키 (일시·모델·색상·사이즈·위치·변경전·변경후·차이) */
   function stockLogKey(l) {
     l = l || {};
-    return [l.일시 || "", l.모델명 || "", l.위치 || "", num(l.변경전), num(l.변경후), String(l.차이 == null ? "" : l.차이)].join("|");
+    var diff = String(l.차이 == null ? "" : l.차이).trim();
+    if (!diff) {
+      var dd = num(l.변경후) - num(l.변경전);
+      diff = (dd > 0 ? "+" : "") + dd;
+    }
+    return [
+      stockLogTimeKey(l.일시), String(l.모델명 || "").trim(), String(l.색상 || "").trim(), String(l.사이즈 || "").trim(),
+      String(l.위치 || "").trim(), num(l.변경전), num(l.변경후), diff
+    ].join("|");
   }
   /* 기기(localStorage) 로그와 시트에서 받은 로그를 합친다 — 겹치는 줄은 한 번만, 일시 내림차순 */
   function mergeStockLogs(local, sheet) {
