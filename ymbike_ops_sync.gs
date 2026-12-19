@@ -65,6 +65,15 @@
  *          같은 모델명의 다른 색상·사이즈 이력을 구분해 보여 주기 위해서다.
  *          appendStockLog 는 같은 건(일시·모델·색상·사이즈·위치·전후·차이)이 이미 있으면 또 적지 않는다(재전송 중복 방지).
  *          CACHE_VER ymops15 → ymops16 (열 구성 변경).
+ *    · v24: 재고 조정(action:"stock") 정확한 행에만 쓰기 + 충돌 방지.
+ *          - 앱이 보내는 row(시트 행 번호)를 확인하고, 그 행이 정말 같은 상품(모델·색상·사이즈)일 때만 고친다.
+ *            예전처럼 모델·색상·사이즈 이름으로만 찾으면 같은 이름의 행이 여러 개일 때 전부 덮어쓰게 된다.
+ *          - 앱이 보내는 base(앱이 보고 있던 층별 수량)가 시트 현재 값과 다르면 쓰지 않고
+ *            { ok:true, updated:0, error:"stock_conflict", current:{층별 현재 수량} } 를 돌려준다.
+ *            (시트에서 직접 고쳤거나 다른 기기가 먼저 바꾼 경우 — 낡은 앱 값으로 시트를 덮어쓰지 않는다)
+ *          - locations 에 들어 있는 층만 쓴다(빈 칸을 0으로 채우지 않는다).
+ *          - appendStockLog 는 이번 요청의 logs 가 이미 시트에 있는 건까지 '반영됨(logged)' 으로 센다
+ *            (재전송 때 일부만 새로 적혀도 앱의 '시트 대기' 표시가 풀리도록).
  * ============================================================
  */
 
@@ -449,11 +458,14 @@ function doPost(e) {
 
     var action = body.action || "add";
     if (action === "stock") {
-      var n = setStock(body);
+      var setRes = setStock(body);
+      var n = (setRes && setRes.updated) || 0;
       /* v19: 재고 조정과 함께 재고이력 탭에 변경 이력을 덧붙인다 (시트에서 해당 재고 행을 찾았을 때만) */
       var logged = n > 0 ? appendStockLog(body.logs || body.log) : 0;
       flushCache(); /* 다음 읽기가 새 재고를 받도록 */
-      return out({ ok: true, updated: n, logged: logged });
+      /* v24: 쓰지 못했으면 이유(error)와 시트 현재 값(current)을 함께 돌려준다 */
+      if (!n) return out({ ok: true, updated: 0, logged: 0, error: (setRes && setRes.error) || "row_not_found", message: (setRes && setRes.message) || "", current: (setRes && setRes.current) || null, row: (setRes && setRes.row) || 0 });
+      return out({ ok: true, updated: n, logged: logged, row: (setRes && setRes.row) || 0, current: (setRes && setRes.current) || null });
     }
     if (action === "update") {
       var res = updateRow(body);
@@ -1178,6 +1190,31 @@ function getRecentCompact(fresh) {
 }
 
 /* ---------------------------------------------------------- 재고 위치 맞추기 */
+/* 이 재고 행이 요청한 상품(모델·색상·사이즈)이 맞는지 */
+function stockRowMatches(dataRow, ix, body) {
+  var model = String(dataRow[ix["모델명"]] || "").trim();
+  if (model !== String(body.model || "").trim()) return false;
+  if (body.color && ix["색상"] !== undefined && String(dataRow[ix["색상"]] || "").trim() !== String(body.color).trim()) return false;
+  if (body.size && ix["사이즈"] !== undefined && !sameNum(dataRow[ix["사이즈"]], body.size)) return false;
+  return true;
+}
+/* 이 재고 행의 층별 현재 수량 (빈 칸·글자 → 0) */
+function stockLocsOf(dataRow, ix, def) {
+  var o = {};
+  for (var i = 0; i < def.sum.parts.length; i++) {
+    var loc = def.sum.parts[i];
+    var at = ix[loc];
+    if (at !== undefined) o[loc] = Number(dataRow[at]) || 0;
+  }
+  return o;
+}
+/* v24: action:"stock" — 정확히 그 재고 행에만 쓴다.
+   body = { model, color, size, row(시트 행 번호·선택), base(앱이 보고 있던 층별 수량·선택), locations:{층:수량} }
+   돌려주는 값: { updated: 1|0, row: 시트 행 번호, current: 쓴 뒤의 층별 수량, error: "..", message: ".." }
+     error "row_mismatch"  = row 번호 자리의 행이 이 상품이 아니다 (시트 행이 밀렸다)
+     error "ambiguous_row" = row 없이 이름으로만 찾았는데 같은 상품 행이 여러 개다
+     error "row_not_found" = 찾는 상품 행이 없다
+     error "stock_conflict"= base 로 보낸 값과 시트 현재 값이 다르다 → 쓰지 않았다 (current 에 시트 현재 값) */
 function setStock(body) {
   var def = TYPES.inventory;
   var sheet = tabOf(def);
@@ -1192,30 +1229,61 @@ function setStock(body) {
     var at0 = ix[def.cols[c].k];
     if (at0 !== undefined && at0 + 1 > width) width = at0 + 1;
   }
-  if (last < 2 || !width) return 0;
+  if (last < 2 || !width) return { updated: 0, error: "row_not_found", message: "재고 표가 비어 있습니다" };
   var data = sheet.getRange(2, 1, last - 1, width).getValues();
-  var count = 0;
   var locs = body.locations || {};
-  for (var r = 0; r < data.length; r++) {
-    var model = String(data[r][ix["모델명"]] || "").trim();
-    if (model !== String(body.model || "").trim()) continue;
-    if (body.color && ix["색상"] !== undefined && String(data[r][ix["색상"]] || "").trim() !== String(body.color).trim()) continue;
-    if (body.size && ix["사이즈"] !== undefined && !sameNum(data[r][ix["사이즈"]], body.size)) continue;
 
-    var total = 0;
-    for (var i = 0; i < def.sum.parts.length; i++) {
-      var loc = def.sum.parts[i];
-      var at = ix[loc];
-      if (at === undefined) continue;
-      var next = locs[loc] !== undefined ? Number(locs[loc]) || 0 : Number(data[r][at]) || 0;
-      if (locs[loc] !== undefined) sheet.getRange(r + 2, at + 1).setValue(next);
-      total += next;
+  var hit = -1; /* data 안의 0부터 시작하는 행 위치 */
+  var wantRow = Math.floor(Number(body.row)) || 0;
+  if (body.row !== undefined && body.row !== null && body.row !== "" && wantRow >= 2) {
+    /* 앱이 시트 행 번호를 보냈다 → 그 행이 정말 이 상품일 때만 쓴다 (다른 행은 건드리지 않는다) */
+    if (wantRow - 2 >= data.length || !stockRowMatches(data[wantRow - 2], ix, body)) {
+      return { updated: 0, row: wantRow, error: "row_mismatch", message: "시트 " + wantRow + "행이 이 상품이 아닙니다 (시트 행이 바뀌었습니다)" };
     }
-    var totAt = ix["총재고"];
-    if (totAt !== undefined) sheet.getRange(r + 2, totAt + 1).setValue(total);
-    count++;
+    hit = wantRow - 2;
+  } else {
+    var found = [];
+    for (var r = 0; r < data.length; r++) {
+      if (stockRowMatches(data[r], ix, body)) found.push(r);
+    }
+    if (!found.length) return { updated: 0, error: "row_not_found", message: "재고 시트에서 해당 상품 행을 찾지 못했습니다" };
+    if (found.length > 1) return { updated: 0, error: "ambiguous_row", message: "같은 모델·색상·사이즈의 재고 행이 " + found.length + "개라 어느 행인지 정할 수 없습니다" };
+    hit = found[0];
   }
-  return count;
+
+  var cur = stockLocsOf(data[hit], ix, def);
+  /* v24: 앱이 보고 있던 값(base)과 시트 현재 값이 다르면 덮어쓰지 않는다 —
+     시트에서 직접 고쳤거나 다른 기기가 먼저 바꾼 것이라, 낡은 앱 값으로 시트를 망가뜨리지 않기 위해서다. */
+  if (body.base && typeof body.base === "object") {
+    var differ = false;
+    for (var bi = 0; bi < def.sum.parts.length; bi++) {
+      var bl = def.sum.parts[bi];
+      if (cur[bl] === undefined) continue;
+      var raw = body.base[bl];
+      var bn = (raw === undefined || raw === null || raw === "") ? 0 : (Number(raw) || 0);
+      if (bn !== cur[bl]) { differ = true; break; }
+    }
+    if (differ) return { updated: 0, row: hit + 2, error: "stock_conflict", message: "시트의 재고가 이미 바뀌어 있습니다", current: cur };
+  }
+
+  var total = 0;
+  for (var i = 0; i < def.sum.parts.length; i++) {
+    var loc = def.sum.parts[i];
+    var at = ix[loc];
+    if (at === undefined) continue;
+    var next = locs[loc] !== undefined ? Number(locs[loc]) || 0 : cur[loc];
+    if (locs[loc] !== undefined) sheet.getRange(hit + 2, at + 1).setValue(next);
+    total += next;
+  }
+  var totAt = ix["총재고"];
+  if (totAt !== undefined) sheet.getRange(hit + 2, totAt + 1).setValue(total);
+  var after = {};
+  for (var ai = 0; ai < def.sum.parts.length; ai++) {
+    var al = def.sum.parts[ai];
+    if (cur[al] === undefined) continue;
+    after[al] = locs[al] !== undefined ? (Number(locs[al]) || 0) : cur[al];
+  }
+  return { updated: 1, row: hit + 2, current: after };
 }
 
 /* v19: 재고 변경 이력 — '재고이력' 탭이 없으면 머리글과 함께 만들고, action:"stock" 의 logs 를 한 줄씩 덧붙인다. */
@@ -1267,6 +1335,9 @@ function appendStockLog(logs) {
     for (var t = 0; t < tail.length; t++) seen[stockLogRowKey(tail[t])] = 1;
   }
   var rows = [];
+  /* v24: accepted = 이번 logs 중 '지금 시트에 있는 것이 확인된 줄 수' (새로 적은 줄 + 이미 있던 줄).
+     재전송 때 이미 있던 건을 빼고 세면 logged < body.logs.length 가 되어 앱의 '시트 대기' 표시가 영영 안 풀린다. */
+  var accepted = 0;
   for (var i = 0; i < list.length; i++) {
     var l = list[i] || {};
     var when = String(l.일시 || "").trim();
@@ -1277,16 +1348,17 @@ function appendStockLog(logs) {
       String(l.담당자 || ""), String(l.비고 || ""), String(l.색상 || ""), String(l.사이즈 || "")
     ];
     var rowKey = stockLogRowKey(row);
-    if (seen[rowKey]) continue;
+    if (seen[rowKey]) { accepted++; continue; }
     seen[rowKey] = 1;
     rows.push(row);
+    accepted++;
   }
-  if (!rows.length) return 0;
+  if (!rows.length) return accepted;
   var start = Math.max(sh.getLastRow() + 1, 2);
   sh.getRange(start, 1, rows.length, STOCK_LOG_HEADERS.length).setValues(rows);
   /* 시트가 '일시' 문자열을 날짜로 읽어도 00:42:00 처럼 두 자리 시각으로 보이게 */
   try { sh.getRange(start, 1, rows.length, 1).setNumberFormat("yyyy-mm-dd hh:mm:ss"); } catch (ignore) { }
-  return rows.length;
+  return accepted;
 }
 
 /* v17: 출퇴근 시트 연동 코드는 제거했다 — 출퇴근은 앱 기기(localStorage)에만 저장한다.

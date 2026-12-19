@@ -64,6 +64,7 @@
   var S = loadData();
   var SET = loadSettings();
   var SUP = loadSupLocal();
+  migrateStockState(); /* v53: 예전 버전에서 꼬인 재고 조정(delta)을 한 번 비운다 */
 
   var UI = {
     tab: "home",
@@ -99,12 +100,26 @@
         base.edits = o.edits || [];       /* 시트 행에 대한 대기 중 수정 (action:"update") */
         base.patches = o.patches || {};   /* 시트 연결 전(내장 데이터) 기록에 대한 이 기기 수정 */
         base.att = o.att || {};                         /* 출퇴근 — 이 기기 localStorage 에만 저장 (시트 연동 없음) */
+        base.stockVer = o.stockVer || 0;               /* v53: 재고 조정 상태 방식 버전 */
       }
     } catch (e) { /* 저장소를 못 쓰면 메모리로만 동작 */ }
     return base;
   }
   function saveData() {
     try { localStorage.setItem(DKEY, JSON.stringify(S)); } catch (e) { }
+  }
+  /* v53: 예전 버전은 시트에 이미 반영된 재고 조정(delta)을 지우지 않았다.
+     그래서 시트를 새로 받을 때마다 같은 조정이 기준값 위에 한 번 더 얹혀(예: 시트 1층 1인데 앱은 0)
+     앱과 시트 숫자가 어긋났다. 이제 delta 는 '시트에 아직 못 올린 조정'일 때만 남기므로,
+     한 번 비우고 시트 값 기준으로 다시 시작한다. */
+  var STOCK_STATE_VER = 3;
+  function migrateStockState() {
+    if (Number(S.stockVer) >= STOCK_STATE_VER) return;
+    S.stock = {};
+    S.stockPending = {};
+    if (S.stockLog) S.stockLog.forEach(function (l) { if (l.synced === false) l.synced = true; });
+    S.stockVer = STOCK_STATE_VER;
+    saveData();
   }
   function loadSettings() {
     var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [] };
@@ -3942,6 +3957,7 @@
     if (slLoc) slLoc.addEventListener("change", function () { STOCKLOG.loc = slLoc.value; refreshStockLogList(); });
     refreshStockLogList();
     ensureStockLog();
+    ensureInventoryFresh(false); /* v53: 시트에서 직접 고친 재고도 재고 탭을 열면 바로 최신으로 */
   }
 
   /* ---------------------------------------------------------- 9-2. 재고 변경 이력 (v36)
@@ -4748,6 +4764,8 @@
     if (!confirm("시트에 아직 못 보낸 대기 기록 " + n + "건을 이 기기에서 지웁니다. 시트에는 반영되지 않습니다. 계속할까요?")) return;
     S.edits = [];
     S.stockPending = {};
+    S.stock = {}; /* v53: 대기 중이던 재고 조정도 함께 비운다 — 남겨 두면 시트 값과 화면이 어긋난다 */
+    if (S.stockLog) S.stockLog = S.stockLog.filter(function (l) { return l.synced !== false; });
     S.repairs = S.repairs.filter(function (r) { return r.synced; });
     S.sales = S.sales.filter(function (r) { return r.synced; });
     S.tasks = S.tasks.filter(function (r) { return r.synced; });
@@ -4864,9 +4882,40 @@
     return fetchJson(sheetAllUrl(conn, fresh), 20000).then(function (r) {
       applySheetData(r.data);
       fullSyncAt = Date.now();
+      invSyncedAt = Date.now();
       saveSheetCache();
       return r;
     });
+  }
+  /* v53: 재고 탭을 열 때 — 재고가 낡았으면(30초 이상) 재고 탭만 빠르게 다시 받아
+     시트에서 직접 고친 재고도 바로 화면에 반영한다. (boot/recent 응답에는 재고가 없다) */
+  var INV_SYNC_GAP = 30000;
+  var invSyncedAt = 0, invBusy = false;
+  function ensureInventoryFresh(force) {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) return;
+    if (navigator.onLine === false) return;
+    if (invBusy || pushActive > 0) return; /* 올리는 중에 받으면 기준이 엇갈린다 */
+    if (!force && invSyncedAt && Date.now() - invSyncedAt < INV_SYNC_GAP) return;
+    invBusy = true;
+    var url = sheetApiUrl(conn, "action=tab&tab=inventory&compact=1&fresh=1");
+    fetchJson(url, 15000).then(function (r) {
+      invBusy = false;
+      invSyncedAt = Date.now();
+      if (pushActive > 0) return; /* 그 사이 조정을 올리기 시작했다 — 기준이 엇갈리지 않게 다음에 다시 받는다 */
+      var got = fromAny(r.data && r.data.data, COLS.inventory);
+      if (!got) return;
+      var oldInv = BASE.inventory;
+      BASE.inventory = got;
+      var changed = reconcileStockAfterPull(oldInv, got);
+      saveSheetCache();
+      if (changed) saveData();
+      if (UI.tab === "stock") {
+        refreshStockList();
+        refreshStockSummary();
+      }
+      updateSync();
+    }).catch(function () { invBusy = false; });
   }
   /* 앱 시작용 — 최근 정비 50 + 최근 판매 30 + 업무 전체만 (재고 없음) */
   function pullBoot(conn) {
@@ -4974,7 +5023,12 @@
   function applySheetData(j) {
     var r = fromAny(j.repair, COLS.repair); if (r) BASE.repair = r;
     var s = fromAny(j.sales, COLS.sales); if (s) BASE.sales = s;
-    var v = fromAny(j.inventory, COLS.inventory); if (v) BASE.inventory = v;
+    var v = fromAny(j.inventory, COLS.inventory);
+    if (v) {
+      var oldInv = BASE.inventory;
+      BASE.inventory = v;
+      if (reconcileStockAfterPull(oldInv, v)) saveData();
+    }
     var t = fromAny(j.tasks, COLS.tasks); if (t) BASE.tasks = t;
     if (j.consent) {
       var c = fromAny(j.consent, CONSENT_COLS, "c");
@@ -4982,6 +5036,55 @@
       consentFull = true;
     }
     applyPendingEdits();
+  }
+  /* v53: 시트에서 재고를 새로 받은 뒤, 아직 시트에 못 올린 조정(S.stock)을 새 시트 값과 대조해 정리한다.
+     (예전에는 조정을 시트에 보낸 뒤에도 지우지 않아, 새 시트 값 위에 또 얹혀 앱·시트가 어긋났다)
+     · 시트 값이 이미 조정 결과와 같다 → 반영된 것 → 조정을 비운다 (done)
+     · 시트 값이 그대로다 → 아직 못 올라간 조정 → 그대로 둔다 (keep)
+     · 시트 값이 전과도 조정 결과와도 다르다 → 시트에서 직접 고쳤거나 다른 기기가 먼저 바꿈
+       → 시트 값을 기준으로 되돌리고(조정을 비운다) 알린다 (conflict)
+     · 행 번호가 밀려 다른 상품이 됐거나 행이 사라졌다 → 조정을 비운다 */
+  function reconcileStockAfterPull(oldInv, newInv) {
+    if (!S.stock) return false;
+    var oldBy = {}, newBy = {};
+    (oldInv || []).forEach(function (r) { if (r && r.__key) oldBy[r.__key] = r; });
+    (newInv || []).forEach(function (r) { if (r && r.__key) newBy[r.__key] = r; });
+    var keys = Object.keys(S.stock);
+    if (!keys.length) return false;
+    var changed = false, conflictNames = [];
+    keys.forEach(function (key) {
+      var oldRow = oldBy[key] || null;
+      var newRow = newBy[key] || null;
+      var st;
+      if (!newRow) st = "gone";
+      else if (!oldRow) st = "conflict";
+      else if (String(oldRow.모델명 || "") !== String(newRow.모델명 || "") || String(oldRow.색상 || "") !== String(newRow.색상 || "") || String(oldRow.사이즈 || "") !== String(newRow.사이즈 || "")) st = "conflict";
+      else st = K.stockDeltaState(oldRow, newRow, S.stock[key]);
+      if (st === "keep") return;
+      delete S.stock[key];
+      if (S.stockPending) delete S.stockPending[key];
+      changed = true;
+      if (st === "done") {
+        (S.stockLog || []).forEach(function (l) { if (l.key === key && l.synced === false) l.synced = true; });
+      } else if (st === "conflict") {
+        if (S.stockLog) S.stockLog = S.stockLog.filter(function (l) { return !(l.key === key && l.synced === false); });
+        conflictNames.push(newRow.모델명 || "상품");
+      }
+    });
+    if (conflictNames.length) toast("시트 재고가 바뀌어 있어 최신 값으로 맞췄습니다 · " + conflictNames.slice(0, 2).join(", ") + (conflictNames.length > 2 ? " 외" : ""), true);
+    return changed;
+  }
+  /* v53: 시트가 재고 조정을 받아 준 뒤 — 시트에 쓴 값을 새 기준으로 삼고, 그 사이 더 눌린 만큼만 조정으로 남긴다 */
+  function commitStockPush(p, body) {
+    var sent = body.locations || null;
+    var hasDelta = !!(S.stock && S.stock[p.key]);
+    var res = K.stockAfterPush(p.row, sent, hasDelta ? S.stock[p.key] : null);
+    LOCS.forEach(function (l) { p.row[l] = res.row[l]; });
+    p.row.총재고 = res.total;
+    if (res.delta) S.stock[p.key] = res.delta;
+    else delete S.stock[p.key];
+    if (S.stockPending && S.stockPending[p.key] === p.rev) delete S.stockPending[p.key];
+    saveSheetCache();
   }
   /* boot/recent 의 최근 행들을 _row 기준으로 기존 목록에 합친다.
      시트 행 번호가 밀렸으면(다른 기기 등록·정렬 등) misaligned:true 를 돌려주고 합치지 않는다. */
@@ -5078,11 +5181,15 @@
     return n;
   }
 
-  /* 재고 행 하나의 현재 위치별 수량을 통째로 보낸다 (ymbike_ops_sync.gs 의 action:"stock" 형식) */  function stockBody(row, key, token) {
+  /* 재고 행 하나의 현재 위치별 수량을 통째로 보낸다 (ymbike_ops_sync.gs 의 action:"stock" 형식)
+     v53: 시트의 정확한 그 행에만 쓰도록 시트 행 번호(_row)와, 앱이 보고 있던 기준값(base)을 함께 보낸다.
+     서버는 그 행이 이 상품이 아니거나(row_mismatch) 시트 현재 값이 base 와 다르면(stock_conflict)
+     덮어쓰지 않고 이유와 현재 값을 돌려준다. */  function stockBody(row, key, token) {
     var s = K.stockOf(row, S.stock[key]);
-    var locs = {};
-    LOCS.forEach(function (l) { locs[l] = s[l]; });
-    var body = { action: "stock", model: row.모델명 || "", locations: locs, token: token || "" };
+    var locs = {}, base = {};
+    LOCS.forEach(function (l) { locs[l] = s[l]; base[l] = K.num(row[l]); });
+    var body = { action: "stock", model: row.모델명 || "", locations: locs, base: base, token: token || "" };
+    if (row._row !== undefined && row._row !== null && row._row !== "") body.row = Number(row._row);
     if (row.색상) body.color = row.색상;
     if (row.사이즈) body.size = row.사이즈;
     return body;
@@ -5107,7 +5214,8 @@
       });
     }
     var postUrl = withToken(conn.url, conn.token); /* 주소에도, 본문에도 토큰을 넣어 둔다 */
-    var i = 0, ok = 0, failed = 0, added = 0;
+    var i = 0, ok = 0, failed = 0, added = 0, needPull = false;
+    pushActive++;
     function step() {
       if (i >= pend.length) return Promise.resolve({ total: pend.length, ok: ok, failed: failed, added: added });
       var p = pend[i++];
@@ -5115,7 +5223,11 @@
       if (p.edit) {
         body = K.updatePayload(p.op.type, p.op.row, p.op.data, p.op.expect, conn.token || "");
       } else if (p.stock) {
-        body = stockBody(p.row, p.key, conn.token);
+        /* 보내는 사이에 재고를 다시 받았을 수 있어, 지금 기준(Base)의 같은 행으로 다시 찾는다 */
+        var liveRow = BASE.inventory.filter(function (r) { return r.__key === p.key; })[0];
+        if (!liveRow) { if (S.stockPending) delete S.stockPending[p.key]; failed++; return step(); }
+        p.row = liveRow;
+        body = stockBody(liveRow, p.key, conn.token);
         /* v36: 이 재고 행에 아직 시트로 못 보낸 변경 이력이 있으면 함께 보낸다 */
         var logs = (S.stockLog || []).filter(function (l) { return l.synced === false && l.key === p.key; });
         if (logs.length) {
@@ -5142,11 +5254,29 @@
             /* 다시 보내도 안 되는 오류(행이 바뀜·삭제됨)는 대기열에서 빼고 시트 기준으로 돌아간다 */
             if (j && (j.error === "row_mismatch" || j.error === "row_not_found")) removeEdit(p.op.id);
           }
+        } else if (p.stock && !good && j && (j.error === "stock_conflict" || j.error === "row_mismatch" || j.error === "row_not_found" || j.error === "ambiguous_row")) {
+          /* v53: 시트 값이 앱이 보고 있던 값과 다르다(시트에서 직접 고쳤거나 다른 기기가 먼저 바꿈, 행이 밀림)
+             → 덮어쓰지 않고 시트 기준으로 이 행을 되돌린다. 이 조정으로 생긴 아직 못 보낸 이력도 버린다. */
+          failed++;
+          needPull = true;
+          if (S.stockPending && S.stockPending[p.key] === p.rev) {
+            delete S.stockPending[p.key];
+            delete S.stock[p.key];
+            if (j.current) {
+              LOCS.forEach(function (l) { if (j.current[l] !== undefined) p.row[l] = Number(j.current[l]) || 0; });
+              p.row.총재고 = LOCS.reduce(function (a, l) { return a + (Number(p.row[l]) || 0); }, 0);
+            }
+            if (S.stockLog) S.stockLog = S.stockLog.filter(function (l) { return !(l.synced === false && l.key === p.key); });
+            saveSheetCache();
+            toast("시트 재고가 이미 바뀌어 있어 시트 값으로 맞췄습니다 · " + (p.row.모델명 || "재고"), true);
+            if (autoRenderSafe()) render();
+          }
         } else if (good) {
           ok++;
           if (p.stock) {
-            /* 보내는 사이에 또 조정됐으면(rev 가 바뀌면) 대기 상태를 남겨 두고 다음 차례에 다시 보낸다 */
-            if (S.stockPending && S.stockPending[p.key] === p.rev) delete S.stockPending[p.key];
+            /* v53: 시트가 받아 준 값(sent)을 새 기준으로 삼는다 — 조정(delta)을 지우고,
+               보내는 사이에 더 눌렀으면(rev 가 바뀌면) 새 기준에 맞춘 차이만 남겨 다음 차례에 다시 보낸다 */
+            commitStockPush(p, body);
             /* 시트가 로그를 실제로 받았다고 알려 줄 때만(logged) 시트 반영으로 표시한다 */
             if (body.logs && body.logs.length && j && j.logged !== undefined && Number(j.logged) >= body.logs.length) {
               (S.stockLog || []).forEach(function (l) { if (l.synced === false && l.key === p.key) l.synced = true; });
@@ -5165,11 +5295,24 @@
         return step();
       }).catch(function () { failed++; return step(); });
     }
-    return step();
+    return step().then(function (res) {
+      pushActive--;
+      if (needPull) {
+        /* 행 번호가 밀렸거나 시트 값이 달라졌을 수 있다 → 전체를 다시 받아 맞춘다 */
+        return pullSheet(conn, true).then(function () {
+          dropSynced();
+          if (autoRenderSafe()) render();
+          updateSync();
+          return res;
+        }).catch(function () { return res; });
+      }
+      return res;
+    });
   }
 
   /* 저장 직후 자동 전송 — 시트 연결(주소+토큰)이 있을 때만. 실패하면 synced:false 로 남아 다음 기회에 다시 간다 */
   var pushChain = Promise.resolve();
+  var pushActive = 0; /* 올리는 중인지 — 그 사이 재고 탭을 다시 받아 기준이 엇갈리지 않게 */
   function autoPushPending(baseMsg) {
     var conn = sheetConn();
     if (!conn.url || !conn.token) { updateSync(); toast(baseMsg); return; }
@@ -5228,7 +5371,7 @@
   }
   /* 지금 화면이 보여 주는 데이터의 지문 — 받아 온 뒤와 비교해 "바뀌었을 때만" 다시 그린다 */
   function dataSig() {
-    return hashStr(JSON.stringify([BASE.repair, BASE.sales, BASE.inventory, BASE.tasks, BASE.consent, consentFull]));
+    return hashStr(JSON.stringify([BASE.repair, BASE.sales, BASE.inventory, BASE.tasks, BASE.consent, consentFull, S.stock]));
   }
   /* 전체(action=all)는 이 간격으로만 — 그 사이에는 boot/recent 로 빠르게 맞춘다 */
   var FULL_SYNC_GAP = 180000;
@@ -5832,9 +5975,9 @@
 
   /* 앱으로 다시 돌아오면(탭 전환·홈 화면에서 복귀) 시트에 고친 내용을 조용히 받아 온다 (25초 쿨다운) */
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") autoSyncFromSheet(false);
+    if (document.visibilityState === "visible") { autoSyncFromSheet(false); if (UI.tab === "stock") ensureInventoryFresh(false); }
   });
-  window.addEventListener("focus", function () { autoSyncFromSheet(false); });
+  window.addEventListener("focus", function () { autoSyncFromSheet(false); if (UI.tab === "stock") ensureInventoryFresh(false); });
   window.addEventListener("online", function () { autoSyncFromSheet(true); });
   function parseHash() {
     var m = /^#\/([\w-]+)/.exec(location.hash || "");

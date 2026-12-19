@@ -264,6 +264,49 @@
     return { total: total, byLoc: byLoc, byCat: byCat, models: inv.length };
   }
 
+  /* v53: 시트가 재고 조정을 받아 준 뒤의 새 기준값과 남은 조정을 계산한다.
+     row   = 앱이 보고 있던 재고 행 (아직 시트에 쓰기 전의 값)
+     sent  = 방금 시트에 쓴 층별 수량 {1층:…, …}
+     delta = 지금 앱에 남아 있는 조정 (보내는 사이에 더 눌렀으면 그 변화까지 들어 있다)
+     → 시트에 쓴 sent 를 새 기준으로 삼고, 그보다 더 바뀐 만큼만 delta 로 남긴다.
+     (예전에는 쓴 뒤에도 delta 를 그대로 두어, 시트를 새로 받을 때마다 같은 조정이 한 번 더 얹혔다) */
+  function stockAfterPush(row, sent, delta) {
+    var base = {}, left = {}, hasLeft = false, total = 0;
+    var now = delta ? stockOf(row, delta) : null;
+    for (var i = 0; i < LOCS.length; i++) {
+      var l = LOCS[i];
+      var v = (sent && sent[l] !== undefined) ? num(sent[l]) : num(row[l]);
+      base[l] = v;
+      total += v;
+      if (now) {
+        var d = now[l] - v;
+        if (d) { left[l] = d; hasLeft = true; }
+      }
+    }
+    return { row: base, total: total, delta: hasLeft ? left : null };
+  }
+  /* v53: 시트에서 재고를 새로 받은 뒤, 아직 시트에 못 올린 조정(delta)을 새 시트 값과 대조한다.
+       "done"     = 시트 값이 이미 조정 결과와 같다 → 반영된 것, 조정을 비운다
+       "keep"     = 시트 값이 그대로다 → 아직 못 올라간 조정, 그대로 둔다
+       "conflict" = 시트 값이 전과도 조정 결과와도 다르다(시트에서 직접 고쳤거나 다른 기기가 먼저 바꿈)
+                    → 시트 값을 기준으로 되돌린다(조정을 비운다)
+       "gone"     = 새 시트에 그 행이 없다 */
+  function stockDeltaState(oldRow, newRow, delta) {
+    if (!newRow) return "gone";
+    if (!delta || !Object.keys(delta).length) return "done";
+    var target = stockOf(oldRow || newRow, delta);
+    var sameTarget = true, sameBase = true;
+    for (var i = 0; i < LOCS.length; i++) {
+      var l = LOCS[i];
+      var nv = num(newRow[l]);
+      if (nv !== target[l]) sameTarget = false;
+      if (oldRow && nv !== num(oldRow[l])) sameBase = false;
+    }
+    if (sameTarget) return "done";
+    if (sameBase) return "keep";
+    return "conflict";
+  }
+
   /* ---------------------------------------------------------- 집계 */
   function sumField(list, f) {
     var s = 0;
@@ -1145,6 +1188,7 @@
     repairTotals: repairTotals, saleTotals: saleTotals,
     search: search, sortList: sortList, cmpText: cmpText,
     stockOf: stockOf, stockSummary: stockSummary,
+    stockAfterPush: stockAfterPush, stockDeltaState: stockDeltaState,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
