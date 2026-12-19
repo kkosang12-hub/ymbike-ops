@@ -2334,3 +2334,140 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
 .sd-log-empty { margin: 0; padding: 8px 2px; font-size: 0.65625rem; color: var(--muted); }
 .sd-log-more { margin: 4px 0 0; font-size: 0.59375rem; color: var(--muted); text-align: center; }
 
+/* ==========================================================================
+   v52 · 세로 여백 · 균형 조정 — 과하게 압축했던 높이·간격을 여유 있게 (스크롤 0 유지)
+   ========================================================================== */
+
+/* --- 홈: 카드 패딩·행 간격을 자연스럽게 --- */
+.hm-head { margin: 0 2px 12px; min-height: 30px; }
+.hm-date { font-size: 1.0625rem; }
+.hm-edit-btn { height: calc(32px * var(--ctl)); padding: 0 12px; font-size: 0.75rem; border-radius: 10px; }
+.hm-sec { margin-bottom: 16px; }
+.hm-sec-head { margin: 0 2px 8px; }
+.hm-sec-head h2 { font-size: 0.9375rem; }
+.hm-kpis { gap: 10px; }
+.hm-kpi { padding: 10px 14px 11px; border-radius: 14px; gap: 2px; }
+.hm-kpi .k-label { font-size: 0.71875rem; }
+.hm-kpi .k-value { font-size: 1.3125rem; }
+.hm-kpi .k-value small { font-size: 0.75rem; }
+.hm-kpi .k-sub { font-size: 0.6875rem; }
+.hm-qgrid { gap: 8px; }
+.hm-q { min-height: 46px; padding: 8px 14px; gap: 10px; border-radius: 12px; font-size: 0.8125rem; }
+.hm-q-ic { width: 30px; height: 30px; border-radius: 9px; }
+.hm-q-ic svg { width: 16px; height: 16px; }
+.hm-recent { padding: 14px 16px 8px; border-radius: 14px; }
+.hm-seg { margin: 8px 0 4px; padding: 3px; border-radius: 10px; }
+.hm-seg button { height: calc(28px * var(--ctl)); padding: 0 12px; font-size: 0.75rem; }
+.hm-list { margin-top: 2px; }
+.hm-item { padding: 9px 4px; gap: 12px; }
+.hm-item-main b { font-size: 0.8125rem; }
+.hm-item-main small { font-size: 0.6875rem; }
+.hm-item-right b { font-size: 0.8125rem; }
+.hm-item-right small { font-size: 0.65625rem; }
+
+/* --- 다른 화면: 카드 패딩 · 목록 행 숨통 --- */
+.card-pad { padding: 14px; }
+.kpis { gap: 8px; margin-bottom: 10px; }
+.kpi { padding: 9px 11px; border-radius: 12px; gap: 2px; }
+.kpi .k-label { font-size: 0.6875rem; }
+.kpi .k-value { font-size: 1.125rem; }
+.kpi .k-sub { font-size: 0.65625rem; }
+.sec-head { margin-bottom: 8px; }
+.list-head { padding: 10px 12px 0; }
+.tools { gap: 6px; margin: 8px 0; }
+.rows .row { padding: 9px 12px; gap: 2px 12px; }
+.row .r-name { font-size: 0.84375rem; }
+.row .r-meta { font-size: 0.71875rem; margin-top: 2px; }
+.row .r-amount { font-size: 0.84375rem; }
+.row .r-date { font-size: 0.65625rem; }
+.link-row { padding: 9px 12px; }
+.chart-card { padding: 12px; }
+.cal-card { padding: 10px; }
+.cust-search { padding: 10px 12px; }
+.att-card, .task-add { padding: 10px 12px; }
+.task-row, .ev-row { padding: 8px 12px; }
+.sup-tools { padding: 9px 10px; }
+.sup-row { padding: 7px 10px; }
+
+/* --- 판매 등록 · 정비 접수 폼: 여유 있는 높이와 간격 --- */
+.form-card { padding: 16px; margin-bottom: 10px; }
+.form-grid { gap: 12px 14px; }
+.field { gap: 4px; }
+.field.wide { gap: 3px; }
+.field > label, .field-head > label { font-size: 0.65625rem; }
+.inp, select.inp, textarea.inp {
+  height: calc(42px * var(--ctl)); padding: 0 11px; border-radius: 10px;
+  font-size: 0.9375rem;
+}
+.inp::placeholder { font-size: 0.875rem; }
+textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
+.form-grid-bottom { margin-top: 12px; }
+.form-grid-bottom textarea.inp { height: calc(56px * var(--ctl)); min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
+.money-block { margin-top: 12px; padding: 14px 16px; border-radius: 12px; }
+.money-block .mb-title { margin-bottom: 6px; font-size: 0.6875rem; }
+.money-grid { gap: 8px 10px; }
+.money-tools { margin-top: 7px; gap: 5px 10px; }
+.quick { gap: 5px; }
+.quick button, .pill.pct { height: calc(27px * var(--ctl)); padding: 0 10px; font-size: 0.75rem; }
+.pct-row { gap: 5px; }
+.calc { margin-top: 7px; padding-top: 7px; gap: 4px 12px; }
+.calc .c-label { font-size: 0.6875rem; }
+.calc .c-value { font-size: 0.875rem; }
+.calc .c-value.big { font-size: 1.0625rem; }
+.hint { font-size: 0.6875rem; margin: 2px 0 0; }
+.hint:empty { display: none; }
+.form-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-2); gap: 10px; }
+.form-foot .form-actions .btn { height: calc(40px * var(--ctl)); padding: 0 18px; font-size: 0.875rem; border-radius: 11px; }
+.form-foot .qc-i em { font-size: 0.625rem; }
+.form-foot .qc-i b { font-size: 0.75rem; }
+.tag-box { min-height: 32px; padding: 5px; gap: 5px; border-radius: 10px; }
+.field.req.need .tag-box, .field.req.ok .tag-box { min-height: 32px; padding: 4px 5px; }
+.tag-empty { font-size: 0.6875rem; }
+.tag { height: calc(25px * var(--ctl)); font-size: 0.75rem; }
+.tag-add, .tag-price-btn { height: calc(25px * var(--ctl)); padding: 0 9px; font-size: 0.6875rem; }
+.chip { height: calc(27px * var(--ctl)); padding: 0 10px; font-size: 0.75rem; }
+.chip-row { gap: 5px; }
+.entry-side { gap: 8px; }
+.side-links { gap: 8px; }
+.side-btn { height: calc(34px * var(--ctl)); font-size: 0.75rem; }
+.visit-panel { padding: 10px 12px; }
+
+/* --- 왼쪽 사이드바 동의서 위젯: 위쪽 여백 · 행 간격 --- */
+.rail-consent { margin-top: 16px; padding: 12px 11px 10px; gap: 8px; max-height: 420px; border-radius: 14px; }
+.rc-head strong { font-size: 0.75rem; }
+.rc-btn { height: 26px; padding: 0 8px; font-size: 0.6875rem; }
+.rc-list { gap: 4px; }
+.rc-row { padding: 7px 8px; border-radius: 8px; }
+.rc-row b { font-size: 0.75rem; }
+.rc-row span { font-size: 0.625rem; }
+
+/* --- 데스크톱: 폼 카드가 화면 높이를 여유 있게 채우도록 --- */
+@media (min-width: 1000px) {
+  .main { padding-bottom: 0; }
+  .view { padding: 12px 18px 20px; }
+  .form-card { display: flex; flex-direction: column; padding: 18px 20px; }
+  #formSale { min-height: min(700px, calc(100vh - 170px)); justify-content: space-between; }
+}
+
+/* --- 낮은 화면(1280×800 등): 스크롤 없이 들어가도록 살짝 조임 --- */
+@media (min-width: 1000px) and (max-height: 840px) {
+  .view { padding: 10px 18px 16px; }
+  .form-card { padding: 12px 16px; margin-bottom: 8px; }
+  .form-grid { gap: 8px 12px; }
+  .field, .field.wide { gap: 3px; }
+  .inp, select.inp, textarea.inp { height: calc(38px * var(--ctl)); }
+  textarea.inp { min-height: calc(44px * var(--ctl)); padding: 7px 10px; }
+  .form-grid-bottom { margin-top: 8px; }
+  .form-grid-bottom textarea.inp { height: calc(44px * var(--ctl)); min-height: calc(44px * var(--ctl)); padding: 7px 10px; }
+  .money-block { margin-top: 8px; padding: 10px 12px; }
+  .money-tools { margin-top: 6px; }
+  .quick button, .pill.pct { height: calc(24px * var(--ctl)); padding: 0 8px; font-size: 0.6875rem; }
+  .calc { margin-top: 6px; padding-top: 6px; }
+  .form-foot { margin-top: 8px; padding-top: 8px; }
+  .form-foot .form-actions .btn { height: calc(38px * var(--ctl)); padding: 0 16px; }
+  .tag-box, .field.req.need .tag-box, .field.req.ok .tag-box { min-height: 28px; padding: 4px; }
+  .tag, .tag-add, .tag-price-btn { height: calc(22px * var(--ctl)); }
+  .chip { height: calc(24px * var(--ctl)); padding: 0 8px; }
+  #formSale { min-height: min(660px, calc(100vh - 150px)); }
+}
+

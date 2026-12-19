@@ -2927,7 +2927,7 @@
           "</div>" +
         "</div>" +
 
-        '<div class="form-grid form-grid-bottom" style="margin-top:8px">' +
+        '<div class="form-grid form-grid-bottom">' +
           field({ id: "f_status", key: "status", label: "상태", type: "select", options: options(REPAIR_STATUS, DEF.repairStatus || "접수중") }) +
           field({ id: "f_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
           field({ id: "f_memo", key: "memo", label: "메모", opt: "선택", type: "textarea", ph: "특이사항 · 증정 · 연락 메모", cls: "span2" }) +
@@ -3315,7 +3315,7 @@
           "</div>" +
         "</div>" +
 
-        '<div class="form-grid form-grid-bottom" style="margin-top:8px">' +
+        '<div class="form-grid form-grid-bottom">' +
           field({ id: "s_status", key: "status", label: "상태", type: "select", options: options(SALE_STATUS, DEF.saleStatus || "계약완료") }) +
           field({ id: "s_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
           '<div class="field s-deduct-field">' +
