@@ -964,7 +964,7 @@ check("styles v52: 폼 카드 패딩 16px · 데스크톱 18px 20px", '.form-car
 check("styles v52: 필드 행 간격 12px 14px", '.form-grid { gap: 12px 14px; }' in CSS, True)
 check("styles v52: 금액 박스 여백 14px 16px", '.money-block { margin-top: 12px; padding: 14px 16px; border-radius: 12px; }' in CSS, True)
 check("styles v52: 메모 칸 56px", '.form-grid-bottom textarea.inp { height: calc(56px * var(--ctl)); min-height: calc(56px * var(--ctl)); padding: 9px 11px; }' in CSS, True)
-check("styles v52: 하단 저장 버튼 영역 여백·버튼 40px", '.form-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-2); gap: 10px; }' in CSS and '.form-foot .form-actions .btn { height: calc(40px * var(--ctl)); padding: 0 18px; font-size: 0.875rem; border-radius: 11px; }' in CSS, True)
+check("styles v52: 하단 저장 버튼 영역 여백·버튼 38px", '.form-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-2); gap: 10px; }' in CSS and '.form-foot .form-actions .btn { height: calc(38px * var(--ctl)); padding: 0 18px; font-size: 0.875rem; border-radius: 11px; }' in CSS, True)
 check("styles v52: 판매 폼이 화면 높이를 채움(최소 700px)", '#formSale { min-height: min(700px, calc(100vh - 170px)); justify-content: space-between; }' in CSS, True)
 check("styles v52: 데스크톱 main 하단 패딩 제거", '@media (min-width: 1000px) {\n  .main { padding-bottom: 0; }' in CSS, True)
 check("styles v52: 낮은 화면(≤840px) 압축 규칙", '@media (min-width: 1000px) and (max-height: 840px)' in CSS and '#formSale { min-height: min(660px, calc(100vh - 150px)); }' in CSS, True)

@@ -2392,8 +2392,7 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
 /* --- 판매 등록 · 정비 접수 폼: 여유 있는 높이와 간격 --- */
 .form-card { padding: 16px; margin-bottom: 10px; }
 .form-grid { gap: 12px 14px; }
-.field { gap: 4px; }
-.field.wide { gap: 3px; }
+.field, .field.wide { gap: 3px; }
 .field > label, .field-head > label { font-size: 0.65625rem; }
 .inp, select.inp, textarea.inp {
   height: calc(42px * var(--ctl)); padding: 0 11px; border-radius: 10px;
@@ -2401,23 +2400,23 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
 }
 .inp::placeholder { font-size: 0.875rem; }
 textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
-.form-grid-bottom { margin-top: 12px; }
+.form-grid-bottom { margin-top: 10px; }
 .form-grid-bottom textarea.inp { height: calc(56px * var(--ctl)); min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .money-block { margin-top: 12px; padding: 14px 16px; border-radius: 12px; }
-.money-block .mb-title { margin-bottom: 6px; font-size: 0.6875rem; }
+.money-block .mb-title { margin-bottom: 5px; font-size: 0.6875rem; }
 .money-grid { gap: 8px 10px; }
-.money-tools { margin-top: 7px; gap: 5px 10px; }
+.money-tools { margin-top: 6px; gap: 5px 10px; }
 .quick { gap: 5px; }
-.quick button, .pill.pct { height: calc(27px * var(--ctl)); padding: 0 10px; font-size: 0.75rem; }
+.quick button, .pill.pct { height: calc(26px * var(--ctl)); padding: 0 10px; font-size: 0.75rem; }
 .pct-row { gap: 5px; }
-.calc { margin-top: 7px; padding-top: 7px; gap: 4px 12px; }
+.calc { margin-top: 6px; padding-top: 6px; gap: 4px 12px; }
 .calc .c-label { font-size: 0.6875rem; }
 .calc .c-value { font-size: 0.875rem; }
 .calc .c-value.big { font-size: 1.0625rem; }
 .hint { font-size: 0.6875rem; margin: 2px 0 0; }
 .hint:empty { display: none; }
-.form-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-2); gap: 10px; }
-.form-foot .form-actions .btn { height: calc(40px * var(--ctl)); padding: 0 18px; font-size: 0.875rem; border-radius: 11px; }
+.form-foot { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-2); gap: 10px; }
+.form-foot .form-actions .btn { height: calc(38px * var(--ctl)); padding: 0 18px; font-size: 0.875rem; border-radius: 11px; }
 .form-foot .qc-i em { font-size: 0.625rem; }
 .form-foot .qc-i b { font-size: 0.75rem; }
 .tag-box { min-height: 32px; padding: 5px; gap: 5px; border-radius: 10px; }
