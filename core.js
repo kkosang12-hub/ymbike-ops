@@ -1370,6 +1370,40 @@
     return !(s === "0" || s === "off" || s === "false");
   }
 
+  /* v62: 사이드바 메뉴 순서 — 저장값 해석 · 기본 목록과 합치기 · 위/아래 이동 */
+  function navOrderParse(raw) {
+    if (Array.isArray(raw)) return raw.slice();
+    if (typeof raw !== "string" || !raw) return [];
+    try {
+      var v = JSON.parse(raw);
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  /* 저장된 순서(saved)를 기본 목록(defaults) 기준으로 정리한다.
+     모르는 항목·중복은 빼고, 새로 생긴 기본 항목은 맨 뒤에 붙인다. */
+  function navOrderMerge(saved, defaults) {
+    var def = (defaults || []).slice();
+    var out = [];
+    (saved || []).forEach(function (id) {
+      id = String(id == null ? "" : id);
+      if (def.indexOf(id) < 0 || out.indexOf(id) >= 0) return;
+      out.push(id);
+    });
+    def.forEach(function (id) { if (out.indexOf(id) < 0) out.push(id); });
+    return out;
+  }
+  /* id 항목을 dir(-1 위 / +1 아래) 방향으로 한 칸 옮긴 새 목록을 돌려준다 (원본은 그대로) */
+  function navOrderMove(list, id, dir) {
+    var out = (list || []).slice();
+    var i = out.indexOf(id);
+    if (i < 0) return out;
+    var j = i + (dir < 0 ? -1 : 1);
+    if (j < 0 || j >= out.length) return out;
+    out[i] = out[j];
+    out[j] = id;
+    return out;
+  }
+
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, normDate: normDate, fromISO: fromISO, addDays: addDays,
@@ -1409,7 +1443,9 @@
     attStatus: attStatus, attNextActions: attNextActions, attSummary: attSummary, attAddEvent: attAddEvent,
     /* v61 새 동의서 알림 */
     consentKeyOf: consentKeyOf, consentKeySet: consentKeySet, newConsents: newConsents,
-    consentAlertSpeech: consentAlertSpeech, consentAlertPrefOn: consentAlertPrefOn
+    consentAlertSpeech: consentAlertSpeech, consentAlertPrefOn: consentAlertPrefOn,
+    /* v62 사이드바 메뉴 순서 */
+    navOrderParse: navOrderParse, navOrderMerge: navOrderMerge, navOrderMove: navOrderMove
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

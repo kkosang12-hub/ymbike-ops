@@ -17,10 +17,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
-<link rel="manifest" href="./manifest.json?v=61" />
-<link rel="icon" href="./assets/favicon-32.png?v=61" sizes="32x32" />
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=61" />
-<link rel="stylesheet" href="./styles.css?v=61" />
+<link rel="manifest" href="./manifest.json?v=62" />
+<link rel="icon" href="./assets/favicon-32.png?v=62" sizes="32x32" />
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=62" />
+<link rel="stylesheet" href="./styles.css?v=62" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
   <!-- 데스크톱 좌측 레일 -->
   <aside class="rail">
     <div class="rail-brand">
-      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=61" alt="" /></span>
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=62" alt="" /></span>
       <span class="rail-brand-txt">
         <strong>YMBike OPS</strong>
       </span>
@@ -44,9 +44,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/></svg>
         <span>정비접수</span>
       </a>
+      <a class="rail-item" data-nav="repair-list" href="#/repair-list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="4" cy="18" r="1.1"/></svg>
+        <span>정비내역</span>
+      </a>
       <a class="rail-item" data-nav="sale" href="#/sale">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/></svg>
         <span>판매등록</span>
+      </a>
+      <a class="rail-item" data-nav="sale-list" href="#/sale-list">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h5"/></svg>
+        <span>판매내역</span>
       </a>
       <a class="rail-item" data-nav="stock" href="#/stock">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/></svg>
@@ -55,6 +63,10 @@
       <a class="rail-item" data-nav="suppliers" href="#/suppliers">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
         <span>수입사·거래처</span>
+      </a>
+      <a class="rail-item" data-nav="task" href="#/task">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
+        <span>업무리포트</span>
       </a>
       <a class="rail-item" data-nav="customers" href="#/customers">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/></svg>
@@ -65,7 +77,7 @@
         <span>출퇴근</span>
       </a>
       <a class="rail-item" data-nav="hub" href="#/hub">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
         <span>내역·업무</span>
       </a>
     </nav>
@@ -90,7 +102,8 @@
       <button class="rail-sync" id="railSync" type="button">
         <i class="dot"></i><span id="railSyncTxt">시트 미연결</span>
       </button>
-      <p class="rail-meta" id="railMeta">v59</p>
+      <button class="rail-order" id="railOrderBtn" type="button" data-act="openNavOrder" title="사이드바 메뉴 순서 바꾸기">⇅ 순서</button>
+      <p class="rail-meta" id="railMeta">v62</p>
     </div>
   </aside>
 
@@ -98,7 +111,7 @@
   <div class="main">
     <header class="topbar">
       <div class="topbar-title">
-        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=61" alt="" /></span>
+        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=62" alt="" /></span>
         <h1 class="page-title" id="pageTitle">홈</h1>
       </div>
       <div class="top-actions">
@@ -132,9 +145,17 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l9.5-9.5a4 4 0 0 0 2.2-5.2z"/></svg>
       <span>정비접수</span>
     </a>
+    <a class="tab" data-nav="repair-list" href="#/repair-list">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="4" cy="18" r="1.1"/></svg>
+      <span>정비내역</span>
+    </a>
     <a class="tab" data-nav="sale" href="#/sale">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h15l-1.5 8H8z"/><circle cx="9" cy="19" r="1.6"/><circle cx="18" cy="19" r="1.6"/><path d="M3 4h3"/></svg>
       <span>판매등록</span>
+    </a>
+    <a class="tab" data-nav="sale-list" href="#/sale-list">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h5"/></svg>
+      <span>판매내역</span>
     </a>
     <a class="tab" data-nav="stock" href="#/stock">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 9v7l9 5 9-5V9"/></svg>
@@ -143,6 +164,10 @@
     <a class="tab" data-nav="suppliers" href="#/suppliers">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
       <span>거래처</span>
+    </a>
+    <a class="tab" data-nav="task" href="#/task">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
+      <span>업무리포트</span>
     </a>
     <a class="tab" data-nav="customers" href="#/customers">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/></svg>
@@ -153,7 +178,7 @@
       <span>출퇴근</span>
     </a>
     <a class="tab" data-nav="hub" href="#/hub">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
       <span>내역·업무</span>
     </a>
   </nav>
@@ -171,7 +196,7 @@
 <!-- PIN 잠금 -->
 <div class="lock" id="lock" hidden>
   <div class="lock-box">
-    <img class="lock-mark" src="./assets/mark.png?v=61" alt="" />
+    <img class="lock-mark" src="./assets/mark.png?v=62" alt="" />
     <p class="lock-title">YMBike OPS</p>
     <p class="lock-sub" id="lockSub">4자리 PIN을 입력하세요</p>
     <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
@@ -188,9 +213,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./config.js?v=61"></script>
-<script src="./data.js?v=61"></script>
-<script src="./core.js?v=61"></script>
-<script src="./app.js?v=61"></script>
+<script src="./config.js?v=62"></script>
+<script src="./data.js?v=62"></script>
+<script src="./core.js?v=62"></script>
+<script src="./app.js?v=62"></script>
 </body>
 </html>

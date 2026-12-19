@@ -1187,6 +1187,176 @@ function __click5(act, attrs) {
         print("  ✗ v61 스모크 실패:", e)
         return 1
 
+    # ⑮ v62: 사이드바 탭 개편(업무리포트·정비내역·판매내역) · 메뉴 순서 조정
+    print("v62: 사이드바 탭 개편 · 메뉴 순서 이동·저장·초기화 · 활성 탭 하이라이트")
+    NAV62_DEFAULT = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "customers", "attendance", "hub"]
+    NAV62_OLD = ["home", "repair", "sale", "stock", "suppliers", "customers", "attendance", "hub", "repair-list", "sale-list", "task"]
+
+    def make_ctx62(saved_order=None):
+        c = quickjs.Context()
+        c.eval(PRELUDE)
+        c.eval(r"""
+function __mkNavBox(ids) {
+  var box = __mk("nav");
+  box.__items = {};
+  box.appendChild = function (c) {
+    box.children = box.children.filter(function (x) { return x !== c; });
+    box.children.push(c); c.parentNode = box; return c;
+  };
+  box.querySelectorAll = function (sel) {
+    if (sel === "[data-nav]") return box.children.slice();
+    return [];
+  };
+  ids.forEach(function (id) {
+    var a = __mk("a");
+    a.setAttribute("data-nav", id);
+    a.parentNode = box; box.children.push(a); box.__items[id] = a;
+  });
+  return box;
+}
+var __rail62 = __mkNavBox(%s);
+var __tabbar62 = __mkNavBox(%s);
+document.querySelector = function (sel) {
+  if (sel === ".rail-nav") return __rail62;
+  if (sel === ".tabbar") return __tabbar62;
+  return null;
+};
+document.querySelectorAll = function (sel) {
+  if (sel === ".rail-nav") return [__rail62];
+  if (sel === ".tabbar") return [__tabbar62];
+  if (sel === "[data-nav]") return __rail62.children.concat(__tabbar62.children);
+  return [];
+};
+function __domOrder62(box) { return box.children.map(function (x) { return x.getAttribute("data-nav"); }).join(","); }
+function __click62(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (k === "data-id") return attrs.id != null ? String(attrs.id) : null;
+      if (k === "data-v") return attrs["data-v"] != null ? String(attrs["data-v"]) : null;
+      if (k === "data-key") return attrs.key != null ? String(attrs.key) : null;
+      if (k === "data-kind") return attrs.kind != null ? String(attrs.kind) : null;
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) {
+    if (sel === "[data-act]") return btn;
+    if (sel === "#sheet") return attrs.__sheet ? __byId("sheet") : null;
+    return null;
+  };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""" % (json.dumps(NAV62_OLD), json.dumps(NAV62_OLD)))
+        if saved_order is not None:
+            c.eval('localStorage.setItem("ymbike.ops.navOrder.v1", %s);' % json.dumps(json.dumps(saved_order)))
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        return c
+
+    def check6(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        ctx6 = make_ctx62()
+
+        def js6(expr):
+            return ctx6.eval(expr)
+
+        # 1) 시작하자마자 저장된 순서(기본 11개)로 레일·하단 탭이 재배치된다
+        check6("v62: 기본 순서 11개", js6("window.__opsApp.navOrder().join(',')"), ",".join(NAV62_DEFAULT))
+        check6("v62: 레일이 기본 순서로 재배치", js6("__domOrder62(__rail62)"), ",".join(NAV62_DEFAULT))
+        check6("v62: 모바일 하단 탭도 같은 순서", js6("__domOrder62(__tabbar62)"), ",".join(NAV62_DEFAULT))
+
+        # 2) 업무리포트 탭 — 독립 탭으로 열리고 하이라이트가 task 에 켜진다
+        js6('window.__opsApp.go("task")')
+        html = js6('document.getElementById("view").innerHTML')
+        check6("v62: 업무리포트 화면이 그려진다", 'id="formTask"' in html and 'id="taskList"' in html, True)
+        check6("v62: 업무리포트 화면에 '← 내역·업무' 없음", "← 내역·업무" not in html, True)
+        check6("v62: 상단 바 제목 업무리포트", js6('document.getElementById("pageTitle").textContent'), "업무리포트")
+        check6("v62: 활성 탭 = 업무리포트", js6('__rail62.__items["task"].classList.contains("active") && !__rail62.__items["hub"].classList.contains("active")'), True)
+        check6("v62: 하단 탭 활성도 업무리포트", js6('__tabbar62.__items["task"].classList.contains("active")'), True)
+
+        # 3) 정비내역·판매내역 탭 — 각자 활성 하이라이트
+        js6('window.__opsApp.go("repair-list")')
+        html = js6('document.getElementById("view").innerHTML')
+        check6("v62: 정비내역 화면이 그려진다", 'id="repairQ"' in html, True)
+        check6("v62: 정비내역 활성 — repair 가 아니라 repair-list", js6('__rail62.__items["repair-list"].classList.contains("active") && !__rail62.__items["repair"].classList.contains("active")'), True)
+        check6("v62: 상단 바 제목 정비 내역", js6('document.getElementById("pageTitle").textContent'), "정비 내역")
+        js6('window.__opsApp.go("sale-list")')
+        html = js6('document.getElementById("view").innerHTML')
+        check6("v62: 판매내역 화면이 그려진다", 'id="saleQ"' in html, True)
+        check6("v62: 판매내역 활성 — sale 이 아니라 sale-list", js6('__rail62.__items["sale-list"].classList.contains("active") && !__rail62.__items["sale"].classList.contains("active")'), True)
+        check6("v62: navKey — 매출현황·동의서는 hub 유지", js6('window.__opsApp.navKey("revenue") + "," + window.__opsApp.navKey("consent")'), "hub,hub")
+
+        # 4) 내역·업무(hub) — 주기업무 줄은 빠지고 판매 내역 줄은 판매내역 탭으로
+        js6('window.__opsApp.go("hub")')
+        html = js6('document.getElementById("view").innerHTML')
+        check6("v62: hub 에서 주기업무(업무리포트) 줄 제거", '#/task' not in html and "주기업무" not in html, True)
+        check6("v62: hub 판매 내역 줄은 #/sale-list · data-nav sale-list", 'href="#/sale-list" data-nav="sale-list"' in html, True)
+
+        # 5) 순서 편집 시트 — 열기 · 한 칸 이동 · 저장 · DOM 즉시 반영
+        js6('__click62("openNavOrder")')
+        sheet = js6('document.getElementById("sheetContent").innerHTML')
+        check6("v62: 순서 편집 시트가 열린다", js6('document.getElementById("sheet").hidden'), False)
+        check6("v62: 시트 제목 사이드바 순서", "사이드바 순서" in sheet, True)
+        check6("v62: 시트에 11개 행", sheet.count('class="nav-ord-row"'), 11)
+        check6("v62: 시트에 새 탭 이름", "업무리포트" in sheet and "정비내역" in sheet and "판매내역" in sheet, True)
+        check6("v62: 첫 줄 ▲ · 마지막 줄 ▼ 는 disabled", sheet.count("disabled") == 2, True)
+        js6('__click62("navOrderUp", { id: "task", __sheet: true })')
+        want1 = NAV62_DEFAULT[:]
+        i_task = want1.index("task")
+        want1[i_task - 1], want1[i_task] = want1[i_task], want1[i_task - 1]
+        check6("v62: 업무리포트를 위로 한 칸 — 상태 반영", js6("window.__opsApp.navOrder().join(',')"), ",".join(want1))
+        check6("v62: 레일 DOM 즉시 반영", js6("__domOrder62(__rail62)"), ",".join(want1))
+        check6("v62: 하단 탭 DOM 즉시 반영", js6("__domOrder62(__tabbar62)"), ",".join(want1))
+        check6("v62: localStorage 에 저장", js6('JSON.parse(localStorage.getItem("ymbike.ops.navOrder.v1")).join(",")'), ",".join(want1))
+        check6("v62: 시트도 새 순서로 다시 그려진다", js6('document.getElementById("sheetContent").innerHTML').index("업무리포트") < js6('document.getElementById("sheetContent").innerHTML').index("수입사·거래처"), True)
+        js6('__click62("navOrderDown", { id: "home", __sheet: true })')
+        want2 = want1[:]
+        want2[0], want2[1] = want2[1], want2[0]
+        check6("v62: 홈을 아래로 한 칸", js6("window.__opsApp.navOrder().join(',')"), ",".join(want2))
+        check6("v62: 맨 위에서 위로는 그대로", (js6('__click62("navOrderUp", { id: "repair", __sheet: true })'), js6("window.__opsApp.navOrder().join(',')"))[1], ",".join(want2))
+        check6("v62: 순서를 바꿔도 마지막 화면(hub) 활성 표시는 그대로", js6('__rail62.__items["hub"].classList.contains("active") && !__rail62.__items["home"].classList.contains("active")'), True)
+
+        # 6) 새로고침 시뮬레이션 — 저장된 순서로 시작
+        ctx6b = make_ctx62(want2)
+        check6("v62: 새로고침 후에도 바뀐 순서 유지", ctx6b.eval("window.__opsApp.navOrder().join(',')"), ",".join(want2))
+        check6("v62: 새로고침 후 레일 DOM 도 저장된 순서", ctx6b.eval("__domOrder62(__rail62)"), ",".join(want2))
+        # 모르는 항목·빠진 항목이 섞인 저장값도 기본 목록과 합쳐진다
+        ctx6c = make_ctx62(["hub", "bogus", "hub", "home"])
+        check6("v62: 저장값에 모르는 항목·중복이 있으면 정리하고 나머지는 뒤에", ctx6c.eval("window.__opsApp.navOrder().join(',')"), "hub,home,repair,repair-list,sale,sale-list,stock,suppliers,task,customers,attendance")
+
+        # 7) 기본 순서로 되돌리기
+        js6('__click62("navOrderReset", { __sheet: true })')
+        check6("v62: 초기화 — 기본 순서로", js6("window.__opsApp.navOrder().join(',')"), ",".join(NAV62_DEFAULT))
+        check6("v62: 초기화 — 레일 DOM 도 기본 순서", js6("__domOrder62(__rail62)"), ",".join(NAV62_DEFAULT))
+        check6("v62: 초기화 — 저장값 지움", js6('String(localStorage.getItem("ymbike.ops.navOrder.v1"))'), "null")
+        check6("v62: 초기화 후 시트는 열린 채 유지", js6('document.getElementById("sheet").hidden'), False)
+        js6('__click62("navOrderDone", { __sheet: true })')
+        check6("v62: 완료를 누르면 시트가 닫힌다", js6('document.getElementById("sheet").hidden'), True)
+
+        # 8) 설정 시트의 메뉴 순서 편집 버튼
+        js6('__click62("openSettings")')
+        check6("v62: 설정에 사이드바 순서 편집 버튼", "⇅ 메뉴 순서 편집" in js6('document.getElementById("sheetContent").innerHTML'), True)
+        js6('__click62("openNavOrder")')
+        check6("v62: 설정에서 그 버튼으로 순서 편집 시트가 열린다", "사이드바 순서" in js6('document.getElementById("sheetContent").innerHTML'), True)
+    except Exception as e:
+        print("  ✗ v62 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

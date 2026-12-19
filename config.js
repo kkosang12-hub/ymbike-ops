@@ -4,7 +4,7 @@
    ============================================================ */
 
 window.YMBIKE_OPS_CONFIG = {
-  version: "61",
+  version: "62",
   stage: "시험판",
 
   store: {

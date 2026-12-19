@@ -52,11 +52,11 @@
   /* 상단 바 왼쪽에 보여 줄 페이지 제목 (v50) */
   var PAGE_TITLES = {
     home: "홈", repair: "정비 접수", "repair-list": "정비 내역", sale: "판매 등록", "sale-list": "판매 내역",
-    stock: "재고조정", suppliers: "수입사 · 거래처", hub: "내역 · 업무", task: "주기업무",
+    stock: "재고조정", suppliers: "수입사 · 거래처", hub: "내역 · 업무", task: "업무리포트",
     consent: "정비동의서", revenue: "매출현황", customers: "통합조회", attendance: "출퇴근"
   };
   function pageTitleFor(tab) {
-    if (EDIT && EDIT.kind === tab) return tab === "repair" ? "정비 수정" : tab === "sale" ? "판매 수정" : "주기업무 수정";
+    if (EDIT && EDIT.kind === tab) return tab === "repair" ? "정비 수정" : tab === "sale" ? "판매 수정" : "업무리포트 수정";
     if (tab === "home" && UI.homeEdit) return "홈 편집";
     return PAGE_TITLES[tab] || "YMBike OPS";
   }
@@ -65,13 +65,69 @@
     if (n) n.textContent = t;
     try { document.title = t + " · YMBike OPS"; } catch (e) { }
   }
-  /* 하단 탭·레일에서 켜 둘 탭 (내역 화면은 상위 탭을 켜 둔다) */
+  /* 레일·모바일 탭에서 켜 둘 탭 — v62: 정비내역·판매내역·업무리포트는 각자 탭이 되었다.
+     매출현황·정비동의서는 지금도 내역·업무(hub)를 통해 들어간다. */
   function navKey(tab) {
-    if (tab === "repair-list") return "repair";
-    if (tab === "sale-list") return "sale";
-    if (tab === "task" || tab === "consent" || tab === "revenue") return "hub";
+    if (tab === "consent" || tab === "revenue") return "hub";
     return tab;
   }
+
+  /* v62: 사이드바·모바일 메뉴 순서 — 이 기기에만 저장한다 (localStorage)
+     기본 순서: 홈 · 정비접수 · 정비내역 · 판매등록 · 판매내역 · 재고조정 · 수입사·거래처 · 업무리포트 · 통합조회 · 출퇴근 · 내역·업무 */
+  var NAVORDER_KEY = "ymbike.ops.navOrder.v1";
+  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "customers", "attendance", "hub"];
+  var NAV_LABELS = {
+    home: "홈", repair: "정비접수", "repair-list": "정비내역", sale: "판매등록", "sale-list": "판매내역",
+    stock: "재고조정", suppliers: "수입사·거래처", task: "업무리포트", customers: "통합조회", attendance: "출퇴근", hub: "내역·업무"
+  };
+  function loadNavOrder() {
+    var raw = null;
+    try { raw = localStorage.getItem(NAVORDER_KEY); } catch (e) { }
+    return K.navOrderMerge(K.navOrderParse(raw), NAV_DEFAULTS);
+  }
+  var NAV_ORDER = loadNavOrder();
+  function saveNavOrder(list) {
+    NAV_ORDER = K.navOrderMerge(list, NAV_DEFAULTS);
+    try { localStorage.setItem(NAVORDER_KEY, JSON.stringify(NAV_ORDER)); } catch (e) { }
+    return NAV_ORDER;
+  }
+  /* 왼쪽 레일과 모바일 하단 탭의 항목을 NAV_ORDER 순서대로 다시 붙인다 */
+  function applyNavOrder() {
+    [".rail-nav", ".tabbar"].forEach(function (sel) {
+      var box = document.querySelector(sel);
+      if (!box || !box.querySelectorAll) return;
+      var map = {}, rest = [];
+      $$("[data-nav]", box).forEach(function (a) {
+        var id = a.getAttribute("data-nav");
+        if (id && !map[id]) map[id] = a; else rest.push(a);
+      });
+      NAV_ORDER.forEach(function (id) {
+        if (map[id]) { box.appendChild(map[id]); delete map[id]; }
+      });
+      Object.keys(map).forEach(function (id) { rest.push(map[id]); });
+      rest.forEach(function (a) { box.appendChild(a); });
+    });
+  }
+  /* 사이드바 순서 편집 시트 — ▲▼ 로 한 칸씩 옮기면 바로 레일·하단 탭에 반영된다 */
+  function navOrderSheetHtml() {
+    var rows = NAV_ORDER.map(function (id, i) {
+      return '<div class="nav-ord-row">' +
+        '<span class="nav-ord-num num">' + (i + 1) + '</span>' +
+        '<b class="nav-ord-name">' + h(NAV_LABELS[id] || id) + '</b>' +
+        '<div class="nav-ord-ctl">' +
+          '<button type="button" class="hm-ed-arrow" data-act="navOrderUp" data-id="' + h(id) + '" aria-label="위로" title="위로"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+          '<button type="button" class="hm-ed-arrow" data-act="navOrderDown" data-id="' + h(id) + '" aria-label="아래로" title="아래로"' + (i === NAV_ORDER.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '</div></div>';
+    }).join("");
+    return '<h2 class="sheet-title">사이드바 순서</h2>' +
+      '<p class="sheet-sub">▲ ▼ 로 메뉴 순서를 바꿉니다 · 왼쪽 사이드바와 모바일 하단 메뉴에 바로 반영 · 이 기기에 저장</p>' +
+      '<div class="nav-ord-list">' + rows + '</div>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn sm ghost" type="button" data-act="navOrderReset">기본 순서로</button>' +
+        '<button class="btn sm lime" type="button" data-act="navOrderDone">완료</button>' +
+      '</div>';
+  }
+  function openNavOrder() { openSheet(navOrderSheetHtml(), null); }
 
   var S = loadData();
   var SET = loadSettings();
@@ -1105,7 +1161,7 @@
     { id: "customers", href: "#/customers", nav: "customers", ic: "cust", t: "통합조회" },
     { id: "consent", href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
     { id: "attendance", href: "#/attendance", nav: "attendance", ic: "clock", t: "출퇴근" },
-    { id: "task", href: "#/task", nav: "task", ic: "hub", t: "주기업무" },
+    { id: "task", href: "#/task", nav: "task", ic: "hub", t: "업무리포트" },
     { id: "repair-list", href: "#/repair-list", nav: "repair-list", ic: "repair", t: "정비내역" },
     { id: "sale-list", href: "#/sale-list", nav: "sale-list", ic: "sale", t: "판매내역" }
   ];
@@ -1321,17 +1377,15 @@
       "</div>";
   }
 
-  /* 내역·업무 — 월별 차트와 전체 내역·주기업무 입구 */
+  /* 내역·업무 — 월별 차트와 전체 내역 입구 (v62: 업무리포트는 사이드바 독립 탭으로 이동) */
   function viewHub() {
     var reps = repairs().length, sls = salesAll().length;
-    var openT = tasksAll().filter(function (t) { return !isTaskDone(t); }).length;
     var rows = [
       { href: "#/revenue", nav: "revenue", ic: "stats", title: "매출현황", sub: "캘린더 · 그래프 · 미수금", n: K.man(statKpis().total) + "원" },
       { href: "#/attendance", nav: "attendance", ic: "clock", title: "출퇴근 관리", sub: "출근 · 퇴근 · 월 근무시간", n: attBadgeText() },
-      { href: "#/sale-list", nav: "sale", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
+      { href: "#/sale-list", nav: "sale-list", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
       { href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처", sub: "주문 사이트 바로 열기 · 주소 복사", n: K.comma(supplierList().length) + "곳" },
-      { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() },
-      { href: "#/task", nav: "task", ic: "hub", title: "주기업무", sub: "마감일·담당자별", n: "진행 " + K.comma(openT) + "건" }
+      { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() }
     ];
     var rowHtml = rows.map(function (r) {
       return '<a class="link-row" href="' + r.href + '" data-nav="' + r.nav + '">' +
@@ -4638,7 +4692,7 @@
     autoPushPending("재고 조정 · " + (row.모델명 || "상품") + (row.색상 ? " " + row.색상 : "") + " " + loc + " " + (d > 0 ? "+1" : "−1") + " → " + next + "대");
   }
 
-  /* ---------------------------------------------------------- 10. 화면: 주기업무 */
+  /* ---------------------------------------------------------- 10. 화면: 업무리포트 (시트 '업무리포트' 탭) */
   function taskDone(t) {
     if (S.done[t.__key] !== undefined) return !!S.done[t.__key];
     return String(t.구분 || "").indexOf("3.") === 0 || String(t.구분 || "").indexOf("완료") >= 0;
@@ -4657,9 +4711,7 @@
       });
     });
     people = people.slice(0, 8);
-    return '<div class="view-head thin">' +
-        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a></div>' +
-      '<form id="formTask" class="card task-add" autocomplete="off">' +
+    return '<form id="formTask" class="card task-add" autocomplete="off">' +
         '<div class="ta-grid">' +
           field({ id: "t_title", key: "title", label: "업무", ph: "2층 리퍼 재고 매장 구성하기", wide: true }) +
           field({ id: "t_who", key: "who", label: "담당자", value: SET.staff || "고상일" }) +
@@ -4741,7 +4793,7 @@
         setSelectValue(el("t_group"), cur.구분 || "");
         if (el("t_memo")) el("t_memo").value = cur.진행메모 || "";
         if (el("t_note")) el("t_note").value = cur.비고 || "";
-        setPageTitle("주기업무 수정");
+        setPageTitle("업무리포트 수정");
       }
     }
     form.addEventListener("submit", function (e) {
@@ -5229,6 +5281,9 @@
       "</div>" +
 
       fontBlock() +
+      '<div class="set-block"><h3>사이드바 순서</h3><p>왼쪽 메뉴와 모바일 하단 메뉴의 순서를 바꿉니다</p>' +
+        '<div class="sheet-actions"><button class="btn sm" type="button" data-act="openNavOrder">⇅ 메뉴 순서 편집</button></div>' +
+      "</div>" +
       '<div class="set-block"><h3>이 기기에 저장된 기록</h3>' +
         "<p>새로 입력 " + localCount + "건 · 재고 조정 " + Object.keys(S.stock).length + "종 · 합계 " + K.comma(st.total) + "대</p>" +
         '<div class="sheet-actions"><button class="btn sm" type="button" data-act="export">JSON 내보내기</button>' +
@@ -6241,6 +6296,12 @@
     $$("[data-nav]").forEach(function (a) {
       a.classList.toggle("active", a.getAttribute("data-nav") === key);
     });
+    /* v62: 모바일 하단 탭이 가로로 넘칠 때 현재 탭이 보이도록 가운데로 */
+    var tb = document.querySelector(".tabbar");
+    if (tb && tb.scrollWidth > tb.clientWidth && tb.querySelector) {
+      var actTab = tb.querySelector(".tab.active");
+      if (actTab && actTab.scrollIntoView) { try { actTab.scrollIntoView({ inline: "center", block: "nearest" }); } catch (e) { } }
+    }
     if (BINDS[tab]) BINDS[tab]();
     updateSync();
     paintRailConsent();
@@ -6494,6 +6555,23 @@
       return;
     }
     if (act === "openSettings") { openSettings(); return; }
+    /* v62: 사이드바 순서 편집 — 이 기기에만 저장하고 레일·하단 탭에 바로 반영 */
+    if (act === "openNavOrder") { openNavOrder(); return; }
+    if (act === "navOrderUp" || act === "navOrderDown") {
+      saveNavOrder(K.navOrderMove(NAV_ORDER, btn.getAttribute("data-id"), act === "navOrderUp" ? -1 : 1));
+      applyNavOrder();
+      if (btn.closest && btn.closest("#sheet")) openNavOrder(); /* 시트 목록을 새 순서로 다시 그린다 */
+      return;
+    }
+    if (act === "navOrderReset") {
+      try { localStorage.removeItem(NAVORDER_KEY); } catch (e) { }
+      NAV_ORDER = loadNavOrder();
+      applyNavOrder();
+      if (btn.closest && btn.closest("#sheet")) openNavOrder();
+      toast("사이드바를 기본 순서로 되돌렸습니다");
+      return;
+    }
+    if (act === "navOrderDone") { closeSheet(); toast("사이드바 순서를 저장했습니다"); return; }
     if (act === "setStatus") {
       var stv = btn.getAttribute("data-v");
       var skind = btn.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair");
@@ -6766,6 +6844,7 @@
   /* ---------------------------------------------------------- 17. 시작 */
   UI.tab = parseHash();
   applyFontScale();
+  applyNavOrder(); /* v62: 저장해 둔 사이드바 순서를 레일·하단 탭에 반영 */
   render();
   if (SET.lock && SET.pin) showLock();
   /* 연결돼 있으면 앱을 열 때 시트 최신 내용을 조용히 받아 온다 · 남은 대기 기록도 함께 올린다 (잠금 상태면 풀린 뒤에) */
@@ -6799,6 +6878,10 @@
       return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked };
     },
     consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
+    /* v62: 사이드바 메뉴 순서 (스모크 테스트용) */
+    navOrder: function () { return NAV_ORDER.slice(); },
+    navKey: function (tab) { return navKey(tab); },
+    applyNavOrder: applyNavOrder,
     repairTags: function () {
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
     },
