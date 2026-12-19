@@ -2808,16 +2808,22 @@
   var TAGS = { f_item: [], f_part: [] };
   var PARTS_SUM = 0; /* 지금 고른 정비 부품들의 단가 합계 */
   function tagList(id) { if (!TAGS[id]) TAGS[id] = []; return TAGS[id]; }
+  /* v55: 쓰는 부품은 같은 부품을 여러 번 고를 수 있다 (앞뒤 브레이크 케이블 2개 등) — 접수 내용은 한 번만 */
+  function tagAllowsDup(id) { return id === "f_part"; }
   function addTags(id, raw) {
     /* "타이어 25,000" 처럼 숫자 사이에 쓴 콤마는 태그 구분자로 보지 않는다 */
+    var dup = tagAllowsDup(id);
     String(raw || "").replace(/(\d),(?=\d)/g, "$1\u0000").split(/[,，]/).forEach(function (v) {
       v = v.replace(/\u0000/g, ",").trim();
-      if (v && tagList(id).indexOf(v) < 0) tagList(id).push(v);
+      if (v && (dup || tagList(id).indexOf(v) < 0)) tagList(id).push(v);
     });
     paintTags(id);
   }
-  function delTag(id, val) {
-    var l = tagList(id), i = l.indexOf(val);
+  /* 같은 이름의 칩이 여러 개일 수 있으므로 누른 칩의 자리(idx)로 지운다 */
+  function delTag(id, val, idx) {
+    var l = tagList(id), i = -1;
+    if (idx !== null && idx !== undefined && idx !== "") i = Number(idx);
+    if (!(i >= 0 && i < l.length) || (val !== null && val !== undefined && l[i] !== val)) i = l.indexOf(val);
     if (i >= 0) l.splice(i, 1);
     paintTags(id);
   }
@@ -2827,14 +2833,14 @@
     var hostForm = box.closest ? box.closest("form") : null;
     var l = tagList(id);
     box.innerHTML = l.length
-      ? l.map(function (v) {
+      ? l.map(function (v, i) {
           var extra = "";
           if (id === "f_part") {
             var pr = K.parsePartTagPrice(v, SET.partPrices);
             if (pr) extra = '<span class="tag-price">' + h(K.comma(pr)) + "</span>";
           }
           return '<span class="tag">' + h(v) + extra +
-            '<button type="button" data-act="tagDel" data-target="' + id + '" data-val="' + h(v) + '" aria-label="' + h(v) + ' 지우기">×</button></span>';
+            '<button type="button" data-act="tagDel" data-target="' + id + '" data-val="' + h(v) + '" data-idx="' + i + '" aria-label="' + h(v) + ' 지우기">×</button></span>';
         }).join("")
       : '<span class="tag-empty">없음 · 고르거나 적고 Enter</span>';
     box.classList.toggle("has", !!l.length);
@@ -2844,7 +2850,8 @@
     var l = tagList(id).slice();
     var inp = el(id);
     var typed = inp ? String(inp.value || "").trim() : "";
-    if (typed && l.indexOf(typed) < 0) l.push(typed);
+    /* v55: 쓰는 부품은 칩에 이미 있어도 입력칸에 적은 같은 부품을 한 번 더 쌓는다 (접수 내용은 중복 제거) */
+    if (typed && (tagAllowsDup(id) || l.indexOf(typed) < 0)) l.push(typed);
     return l.join(", ");
   }
   function resetTags() {
@@ -2872,7 +2879,7 @@
     if (box) box.innerHTML = partPresetList().map(function (p) { return presetChipHtml("f_part", p); }).join("");
   }
   /* 아직 태그로 확정하지 않고 입력칸에 적어 둔 부품까지 합쳐 지금 부품 목록을 만든다.
-     입력칸의 글은 콤마로 나눠(addTags 와 같은 규칙) 보고, 이미 태그에 있는 것은 한 번만 센다. */
+     입력칸의 글은 콤마로 나눠(addTags 와 같은 규칙) 보고, 쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55). */
   function livePartTags() {
     var l = tagList("f_part").slice();
     var inp = el("f_part");
@@ -2880,7 +2887,7 @@
     if (raw) {
       raw.replace(/(\d),(?=\d)/g, "$1\u0000").split(/[,，]/).forEach(function (v) {
         v = v.replace(/\u0000/g, ",").trim();
-        if (v && l.indexOf(v) < 0) l.push(v);
+        if (v) l.push(v);
       });
     }
     return l;
@@ -6158,7 +6165,7 @@
     }
     if (act === "tagDel") {
       var tDel = btn.getAttribute("data-target");
-      delTag(tDel, btn.getAttribute("data-val"));
+      delTag(tDel, btn.getAttribute("data-val"), btn.getAttribute("data-idx"));
       if (tDel === "f_part") onPartsChanged();
       return;
     }
@@ -6266,6 +6273,9 @@
       return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, consent: (BASE.consent || []).length, stock: K.stockSummary(invAll(), S.stock).total };
     },
     consent: function () { return { full: consentFull, busy: consentBusy, rows: (BASE.consent || []).slice(0, 3) }; },
+    repairTags: function () {
+      return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
+    },
     go: go,
     autoSync: function () { autoSyncFromSheet(true); },
     syncedAt: function () { return autoSyncAt; },

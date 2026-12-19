@@ -137,7 +137,7 @@ function __click(act, attrs) {
       if (alias[k] != null) return String(alias[k]);
       return attrs[k] != null ? String(attrs[k]) : null;
     },
-    hasAttribute: function (k) { return k === "data-act"; }, focus: function () { }, removeChild: function () { }, appendChild: function () { }
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { }
   };
   btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
   btn.parentNode = null;
@@ -147,7 +147,7 @@ function __click(act, attrs) {
 }
 """)
 
-    print("v54 화면 조립 스모크 테스트")
+    print("화면 조립 스모크 테스트 (v54~v55)")
     try:
         js('window.__opsApp.go("repair")')
     except Exception as e:
@@ -241,6 +241,54 @@ function __click(act, attrs) {
         return 1
     html2 = js('document.getElementById("view").innerHTML')
     check("정비 내역 화면 유지", 'id="repairQ"' in html2 and '신규 정비접수' in html2, True)
+
+    # ⑦ v55: 쓰는 부품 — 같은 부품을 두 번 눌러도 2개로 쌓이고 정비 금액에 합산
+    try:
+        js('window.__opsApp.go("repair")')
+        for f in ["f_price", "f_disc", "f_deposit", "f_part", "f_item"]:
+            js('document.getElementById("%s").value = "";' % f)
+        # 접수 화면을 다시 그리면 태그도 비워진다
+        check("v55: 쓰는 부품 기본 단가(브레이크 케이블 8,000)", js('window.__opsApp.settings().partPrices["브레이크 케이블"]'), 8000)
+        check("v55: 시작은 태그 없음", js('window.__opsApp.repairTags().part.length'), 0)
+        # + 브레이크 케이블 칩 첫 번째 클릭
+        ctx.eval('__click("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이블" })')
+        check("v55: 한 번 누르면 칩 1개", js('window.__opsApp.repairTags().part.join("|")'), "브레이크 케이블")
+        check("v55: 한 번 누르면 정비 금액 8,000", js('document.getElementById("f_price").value'), "8,000")
+        check("v55: 한 번 누르면 결제예정총액 8,000원", js('document.getElementById("calcTotal").textContent'), "8,000원")
+        # 두 번째 클릭 — 전에는 여기서 막혔습니다
+        ctx.eval('__click("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이블" })')
+        check("v55: 두 번 누르면 칩 2개", js('window.__opsApp.repairTags().part.join("|")'), "브레이크 케이블|브레이크 케이블")
+        check("v55: 두 번 누르면 정비 금액 16,000", js('document.getElementById("f_price").value'), "16,000")
+        check("v55: 두 번 누르면 결제예정총액 16,000원", js('document.getElementById("calcTotal").textContent'), "16,000원")
+        tags_html = js('document.getElementById("f_part_tags").innerHTML')
+        check("v55: 칩 2개가 각각 × 버튼(자리 idx)을 가진다", tags_html.count('data-act="tagDel"') == 2 and 'data-idx="0"' in tags_html and 'data-idx="1"' in tags_html, True)
+        check("v55: 칩 2개에 각각 8,000 금액 표시", tags_html.count('tag-price') == 2, True)
+        check("v55: 시트 저장 문자열에 같은 부품이 두 번 들어간다", js('window.__opsApp.repairTags().partValue'), "브레이크 케이블, 브레이크 케이블")
+        # × 로 하나만 지우면 한 개·8,000 이 남는다
+        ctx.eval('__click("tagDel", { "data-target": "f_part", "data-val": "브레이크 케이블", "data-idx": "1" })')
+        check("v55: × 하나 지우면 칩 1개", js('window.__opsApp.repairTags().part.join("|")'), "브레이크 케이블")
+        check("v55: × 하나 지우면 정비 금액 8,000", js('document.getElementById("f_price").value'), "8,000")
+        ctx.eval('__click("tagDel", { "data-target": "f_part", "data-val": "브레이크 케이블", "data-idx": "0" })')
+        check("v55: 나머지도 지우면 칩 없음·금액 비움", js('window.__opsApp.repairTags().part.length === 0 && document.getElementById("f_price").value === ""'), True)
+        # 수기 입력 "브레이크 케이블 8000" 을 두 번 (+ 추가)
+        for _ in range(2):
+            js('document.getElementById("f_part").value = "브레이크 케이블 8000";')
+            ctx.eval('__click("tagAdd", { "data-target": "f_part" })')
+        check("v55: 수기 입력 두 번 → 칩 2개", js('window.__opsApp.repairTags().part.join("|")'), "브레이크 케이블 8000|브레이크 케이블 8000")
+        check("v55: 수기 입력 두 번 → 16,000 합산", js('document.getElementById("f_price").value'), "16,000")
+        check("v55: 수기 입력 저장 문자열", js('window.__opsApp.repairTags().partValue'), "브레이크 케이블 8000, 브레이크 케이블 8000")
+        # 입력칸에 적어 둔 같은 부품도 합산 미리보기에 한 번 더 세진다
+        js('document.getElementById("f_part").value = "브레이크 케이블 8000";')
+        ctx.eval('(document.getElementById("f_part").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("f_part") }); })')
+        check("v55: 입력 중 같은 부품도 한 번 더 합산(24,000)", js('document.getElementById("f_price").value'), "24,000")
+        # 접수 내용(f_item)은 이전처럼 한 번만
+        ctx.eval('document.getElementById("f_part").value = ""; document.getElementById("f_part").__on.input.forEach(function (fn) { fn({ target: document.getElementById("f_part") }); })')
+        ctx.eval('__click("tagAdd", { "data-target": "f_item", "data-val": "튜브교환" })')
+        ctx.eval('__click("tagAdd", { "data-target": "f_item", "data-val": "튜브교환" })')
+        check("v55: 접수 내용은 같은 칩을 두 번 눌러도 하나만", js('window.__opsApp.repairTags().item.join("|")'), "튜브교환")
+    except Exception as e:
+        print("  ✗ v55 쓰는 부품 중복 테스트 실패:", e)
+        return 1
 
     print()
     if not ok:
