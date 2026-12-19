@@ -5277,6 +5277,8 @@
             /* v53: 시트가 받아 준 값(sent)을 새 기준으로 삼는다 — 조정(delta)을 지우고,
                보내는 사이에 더 눌렀으면(rev 가 바뀌면) 새 기준에 맞춘 차이만 남겨 다음 차례에 다시 보낸다 */
             commitStockPush(p, body);
+            /* 시트에 반영됐으니 '조정 N종'·행 강조도 미전송 대기 기준으로 바로 맞춘다 */
+            if (UI.tab === "stock") { refreshStockSummary(); refreshStockList(); }
             /* 시트가 로그를 실제로 받았다고 알려 줄 때만(logged) 시트 반영으로 표시한다 */
             if (body.logs && body.logs.length && j && j.logged !== undefined && Number(j.logged) >= body.logs.length) {
               (S.stockLog || []).forEach(function (l) { if (l.synced === false && l.key === p.key) l.synced = true; });

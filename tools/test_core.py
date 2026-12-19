@@ -1027,7 +1027,7 @@ check("stockDeltaState: 빈 칸과 0은 같은 값", js("K.stockDeltaState({'1�
 check("core export: stockAfterPush·stockDeltaState", "stockAfterPush: stockAfterPush" in CORE and "stockDeltaState: stockDeltaState" in CORE, True)
 # --- app: 보내는 본문에 시트 행 번호·기준값, 받은 뒤 재기준화, 충돌 처리, 시작 시 1회 정리
 check("app v53: stockBody 에 시트 행 번호(row)와 기준값(base)", 'if (row._row !== undefined && row._row !== null && row._row !== "") body.row = Number(row._row);' in APP and "base: base" in APP and 'body = { action: "stock", model: row.모델명 || "", locations: locs, base: base, token: token || "" };' in APP, True)
-check("app v53: 성공 시 commitStockPush 로 재기준화", "commitStockPush(p, body);" in APP and "K.stockAfterPush(p.row, sent, hasDelta ? S.stock[p.key] : null)" in APP and "p.row.총재고 = res.total;" in APP, True)
+check("app v53: 성공 시 commitStockPush 로 재기준화", "commitStockPush(p, body);" in APP and "K.stockAfterPush(p.row, sent, hasDelta ? S.stock[p.key] : null)" in APP and "p.row.총재고 = res.total;" in APP and "if (UI.tab === \"stock\") { refreshStockSummary(); refreshStockList(); }" in APP, True)
 check("app v53: 충돌·행 밀림이면 덮어쓰지 않고 시트 값으로 되돌림", 'j.error === "stock_conflict"' in APP and 'j.error === "ambiguous_row"' in APP and "시트 재고가 이미 바뀌어 있어 시트 값으로 맞췄습니다" in APP and "needPull = true;" in APP, True)
 check("app v53: 시트 다시 받을 때 조정 대조(reconcileStockAfterPull)", "reconcileStockAfterPull(oldInv, v)" in APP and "reconcileStockAfterPull(oldInv, got)" in APP and "K.stockDeltaState(oldRow, newRow, S.stock[key])" in APP, True)
 check("app v53: 예전 버전에서 꼬인 조정 한 번 비우기", "var STOCK_STATE_VER = 3;" in APP and "function migrateStockState()" in APP and "migrateStockState();" in APP and "base.stockVer = o.stockVer || 0;" in APP, True)
