@@ -69,7 +69,8 @@
   var UI = {
     tab: "home",
     chart: "sales",
-    repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
+    /* v54: sheet = 하단 '정비 내역' 패널 펼침, form = 위 '정비 접수' 폼 펼침, panelPage = 패널 더 보기 */
+    repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true, panelPage: 1 },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
     stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "stock", page: 1 },
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
@@ -579,6 +580,18 @@
     delete S.done[rec.__key];
     saveData();
   }
+  /* v54: 정비 접수 화면에서도 기록을 지울 수 있게 되었으니, 화면을 통째로 다시 그리지 않고
+     목록·패널만 새로 그려 접수 폼에 적던 내용을 지킨다. */
+  function refreshAfterRecordDelete() {
+    if (UI.tab === "repair") {
+      refreshRepairList();
+      refreshRepairPanel();
+      setCnt("repair", repairs().length);
+      updateSync();
+      return;
+    }
+    render();
+  }
   /* 상세 창의 [삭제] — 확인 → (시트면) 서버 삭제 → 목록·행 번호 정리 */
   function deleteRecord(kind, key) {
     var rec = findRecord(kind, key);
@@ -593,7 +606,7 @@
       if (!confirm(what + "\n\n이 기록을 이 기기에서 지울까요?\n(아직 시트에 안 올라간 기록입니다)")) return;
       removeRecord(kind, rec, null);
       closeSheet();
-      render();
+      refreshAfterRecordDelete();
       toast("삭제했습니다");
       return;
     }
@@ -635,13 +648,13 @@
         SET.lastSync = new Date().toTimeString().slice(0, 5);
         saveSettings();
         closeSheet();
-        render();
+        refreshAfterRecordDelete();
         updateSync();
         toast("삭제했습니다 · 시트에서도 지웠습니다");
         /* 지운 행 아래가 하나씩 올라왔다 → 전체를 다시 받아 행 번호를 확실히 맞춘다 */
         return pullSheet(conn, true).then(function () {
           dropSynced();
-          if (autoRenderSafe()) render();
+          if (autoRenderSafe()) refreshAfterRecordDelete();
         }).catch(function () { /* 다음 동기화 때 맞춰진다 */ });
       }).catch(function (err) {
         delete DELETING[key];
@@ -746,8 +759,9 @@
   function startEdit(kind, key) {
     var rec = findRecord(kind, key);
     if (!rec) { toast("수정할 기록을 찾지 못했습니다", true); return; }
-    EDIT = { kind: kind, key: key, orig: snapshotRecord(rec) };
+    EDIT = { kind: kind, key: key, orig: snapshotRecord(rec), from: (UI.tab === "repair" && UI.repair.sheet) ? "panel" : "" };
     PREFILL.model = "";
+    if (kind === "repair") { UI.repair.form = true; UI.repair.sheet = false; } /* v54: 수정은 접수 폼에서 */
     closeSheet();
     UI.tab = kind === "repair" ? "repair" : kind === "sale" ? "sale" : "task";
     if (location.hash !== "#/" + UI.tab) history.replaceState(null, "", "#/" + UI.tab);
@@ -756,14 +770,23 @@
   }
   function cancelEdit() {
     var kind = EDIT ? EDIT.kind : "";
+    var back = !!(EDIT && EDIT.from === "panel");
     EDIT = null;
-    if (kind === "repair") go("repair-list");
-    else if (kind === "sale") go("sale-list");
+    if (kind === "repair") {
+      if (back) backToRepairPanel(); else go("repair-list");
+    } else if (kind === "sale") go("sale-list");
     else render();
     toast("수정을 취소했습니다");
   }
+  /* v54: 하단 정비 내역 패널에서 연 수정은 저장·취소 뒤에도 그 패널로 돌아간다 */
+  function backToRepairPanel() {
+    UI.repair.sheet = true;
+    if (repairAutoFold()) UI.repair.form = false;
+    go("repair");
+  }
   /* 수정 저장 뒤 마무리 — 폼을 비우고 목록으로 돌아가 시트로 보낸다 */
   function finishEdit(kind, form, msg, queued) {
+    var backToPanel = !!(EDIT && EDIT.from === "panel");
     EDIT = null;
     if (form) { try { form.reset(); } catch (e) { } }
     if (kind === "repair") {
@@ -771,7 +794,7 @@
       setCnt("repair", repairs().length);
       UI.repair.page = 1;
       updateSync();
-      go("repair-list");
+      if (backToPanel) backToRepairPanel(); else go("repair-list");
     } else if (kind === "sale") {
       recalc(form); UI.lastMoney = null;
       paintSaleStock("");
@@ -2902,11 +2925,21 @@
     var itemChips = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
 
     var editing = !!(EDIT && EDIT.kind === "repair");
+    /* v54: 정비 수정·고객 불러오기로 들어오면 폼은 반드시 펼쳐 둔다 */
+    if (editing || PREFILL.cust || PREFILL.phone || PREFILL.model || PREFILL.brand || PREFILL.memo) UI.repair.form = true;
+    var formOpen = UI.repair.form !== false;
     VISIT.open = true;
     return '<div class="entry-layout">' +
       '<div class="entry-bars">' + (editing ? "" : consentQuickCard("repair")) + '</div>' +
       '<div class="entry-body"><div class="entry-formcol">' +
-      '<form id="formRepair" class="card form-card" autocomplete="off">' +
+      '<section class="card form-card rp-form' + (formOpen ? "" : " is-folded") + '" id="rpFormCard">' +
+        '<div class="rp-formhead">' +
+          '<span class="rp-formhead-t"><strong>정비 접수</strong><small>' + (editing ? "등록된 기록을 고치는 중" : "새 정비 한 건을 적고 저장") + "</small></span>" +
+          '<button class="rp-fold" type="button" data-act="repairForm" aria-expanded="' + (formOpen ? "true" : "false") + '" aria-controls="formRepair" title="접수 폼을 접거나 펼칩니다">' +
+            '<span class="rp-fold-t">' + (formOpen ? "접수 폼 접기 ▴" : "접수 폼 펼치기 ▾") + "</span></button>" +
+        "</div>" +
+        '<div class="rp-formbody"><div class="rp-forminner">' +
+      '<form id="formRepair" class="rp-entry" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "f_date", key: "date", label: "접수일", type: "date", value: today }) +
           field({ id: "f_due", key: "due", label: "완료예정일", type: "date", value: today }) +
@@ -2955,9 +2988,132 @@
           "</div>" +
         "</div>" +
       "</form>" +
+        "</div></div>" +
+      "</section>" +
       "</div>" +
       '<div class="entry-side">' + entryLinks("repair") + visitPanelHtml("repair") + "</div>" +
-      "</div></div>";
+      "</div>" +
+      repairSheetHtml() +
+      "</div>";
+  }
+
+  /* ---------------------------------------------------------- v54. 정비 내역 하단 펼치기 패널
+     #/repair 화면에서 접수 폼 아래로 '정비 내역'을 펼쳐 바로 검색·조회·상세·수정한다.
+     자동 접기 ON 이면 패널을 펼 때 접수 폼이 접히고, 패널을 다시 접으면 폼이 펼쳐진다.
+     ON/OFF 는 이 기기(localStorage)에 기억하며 기본값은 ON. */
+  var RP_FOLD_MS = 320;
+  function repairAutoFold() { return SET.repairAutoFold !== false; }
+  function repairFoldReduce() {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
+  }
+  /* 높이를 재어 0 → 실제 높이로 부드럽게 펴고, 끝나면 auto 로 풀어 자동완성 목록이 잘리지 않게 한다 */
+  function foldOpenBox(box) {
+    if (!box) return;
+    clearTimeout(box.__foldT);
+    box.style.transition = "none";
+    box.style.overflow = "hidden";
+    box.style.maxHeight = "none";
+    var hgt = box.scrollHeight;
+    box.style.maxHeight = "0px";
+    void box.offsetHeight; /* 다시 흐르게 해 0 에서 시작 */
+    box.style.transition = "max-height " + RP_FOLD_MS + "ms cubic-bezier(.3,.7,.2,1)";
+    box.style.maxHeight = hgt + "px";
+    box.__foldT = setTimeout(function () {
+      box.style.maxHeight = "none";
+      box.style.overflow = "visible";
+      box.style.transition = "";
+    }, RP_FOLD_MS + 40);
+  }
+  function foldCloseBox(box) {
+    if (!box) return;
+    clearTimeout(box.__foldT);
+    var hgt = box.scrollHeight;
+    box.style.transition = "none";
+    box.style.overflow = "hidden";
+    box.style.maxHeight = (hgt || 0) + "px";
+    void box.offsetHeight;
+    box.style.transition = "max-height " + RP_FOLD_MS + "ms cubic-bezier(.3,.7,.2,1)";
+    box.style.maxHeight = "0px";
+    box.__foldT = setTimeout(function () { box.style.maxHeight = "0px"; box.style.transition = ""; }, RP_FOLD_MS + 40);
+  }
+  function scrollBoxIntoView(box, gap) {
+    if (!box) return;
+    var y = window.scrollY + box.getBoundingClientRect().top - (gap || 54);
+    if (y < 0) y = 0;
+    try { window.scrollTo({ top: y, behavior: "smooth" }); } catch (e) { window.scrollTo(0, y); }
+  }
+
+  /* 접수 폼 아래 '📋 정비 내역 N건 · 펼치기 ▾' 바 + 펼쳐지는 목록 */
+  function repairSheetHtml() {
+    var open = !!UI.repair.sheet;
+    var auto = repairAutoFold();
+    var sorts = [["new", "최신순"], ["old", "오래된순"], ["amount", "금액 높은순"], ["name", "이름순"]].map(function (s) {
+      return '<button type="button" class="sort-btn' + (UI.repair.sort === s[0] ? " on" : "") + '" data-act="sort" data-scope="repair" data-v="' + s[0] + '">' + s[1] + "</button>";
+    }).join("");
+    return '<section class="card rp-sheet' + (open ? " open" : "") + '" id="rpSheet">' +
+      '<div class="rp-sheetbar">' +
+        '<button type="button" class="rp-sheet-toggle" id="rpSheetToggle" data-act="repairSheet" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="rpSheetBody" title="정비 내역을 ' + (open ? "접습니다" : "펼칩니다") + '">' +
+          '<span class="rp-sheet-ic" aria-hidden="true">📋</span>' +
+          '<span class="rp-sheet-t">정비 내역</span>' +
+          '<b class="rp-sheet-n num" data-cnt="repair">' + K.comma(repairs().length) + '</b><span class="rp-sheet-unit">건</span>' +
+          '<span class="rp-sheet-state" id="rpSheetState">' + (open ? "접기 ▴" : "펼치기 ▾") + "</span>" +
+        "</button>" +
+        '<button type="button" class="rp-auto' + (auto ? " on" : "") + '" id="rpAutoBtn" data-act="repairAuto" aria-pressed="' + (auto ? "true" : "false") + '" title="정비 내역을 펼치면 접수 폼을 자동으로 접습니다">' +
+          '<span class="rp-auto-l">자동 접기</span><b>' + (auto ? "ON" : "OFF") + "</b>" +
+        "</button>" +
+      "</div>" +
+      '<div class="rp-sheetbody" id="rpSheetBody"><div class="rp-sheetinner">' +
+        '<div class="rp-tools">' +
+          rangePills("repair", pendRepairCount()) +
+          '<div class="tools">' +
+            '<div class="row1">' +
+              '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+                '<input id="rpQ" type="search" placeholder="고객 · 모델 · 내용 검색" autocomplete="off" value="' + h(UI.repair.q) + '" /></div>' +
+              '<select class="select-mini" id="rpStatus">' + options(REPAIR_STATUS, UI.repair.status, "상태 전체") + "</select>" +
+            "</div>" +
+            '<div class="row1">' +
+              '<select class="select-mini" id="rpBrand">' + options((SUG.brands || []).slice(0, 30), UI.repair.brand, "브랜드 전체") + "</select>" +
+            "</div>" +
+            '<div class="sorts" id="rpSort">' + sorts + "</div>" +
+          "</div>" +
+        "</div>" +
+        '<div class="rp-sheetcount" id="rpSheetCount"></div>' +
+        '<div id="rpList" class="rows"></div>' +
+      "</div></div>" +
+    "</section>";
+  }
+
+  /* 접수 폼·하단 패널의 펼침 상태를 화면에 반영한다 (animate=true 면 부드럽게) */
+  function applyRepairFold(animate) {
+    var card = el("rpFormCard"), sheet = el("rpSheet");
+    if (card) {
+      var folded = UI.repair.form === false;
+      card.classList.toggle("is-folded", folded);
+      var fb = $(".rp-fold", card);
+      if (fb) {
+        fb.setAttribute("aria-expanded", folded ? "false" : "true");
+        var ft = $(".rp-fold-t", fb);
+        if (ft) ft.textContent = folded ? "접수 폼 펼치기 ▾" : "접수 폼 접기 ▴";
+      }
+      var fbody = $(".rp-formbody", card);
+      if (fbody) {
+        if (animate && !repairFoldReduce()) { if (folded) foldCloseBox(fbody); else foldOpenBox(fbody); }
+        else { fbody.style.transition = "none"; fbody.style.maxHeight = folded ? "0px" : "none"; fbody.style.overflow = folded ? "hidden" : "visible"; }
+      }
+    }
+    if (sheet) {
+      var open = !!UI.repair.sheet;
+      sheet.classList.toggle("open", open);
+      var tg = el("rpSheetToggle");
+      if (tg) tg.setAttribute("aria-expanded", open ? "true" : "false");
+      var st = el("rpSheetState");
+      if (st) st.textContent = open ? "접기 ▴" : "펼치기 ▾";
+      var sbody = el("rpSheetBody");
+      if (sbody) {
+        if (animate && !repairFoldReduce()) { if (open) foldOpenBox(sbody); else foldCloseBox(sbody); }
+        else { sbody.style.transition = "none"; sbody.style.maxHeight = open ? "none" : "0px"; sbody.style.overflow = open ? "visible" : "hidden"; }
+      }
+    }
   }
 
   /* 내역 화면 제목 줄 오른쪽 — 새 접수·등록 화면으로 바로 가는 버튼 */
@@ -3011,23 +3167,57 @@
       "</div></button>";
   }
 
-  function refreshRepairList() {
+  /* 검색어·상태·브랜드·기간·정렬을 적용한 정비 내역 — 내역 화면과 하단 패널이 함께 쓴다 (v54) */
+  function repairFiltered() {
     var list = K.search(repairs(), UI.repair.q, ["고객명", "전화번호", "모델명", "수입사", "접수내용", "정비부품", "견적", "비고"]);
     if (UI.repair.status) list = list.filter(function (r) { return repStatus(r) === UI.repair.status; });
     if (UI.repair.brand) list = list.filter(function (r) { return r.수입사 === UI.repair.brand; });
     list = filterRange(list, "접수일", UI.repair.range, function (r) { return repStatus(r) !== "출고완료"; });
-    list = K.sortList(list, UI.repair.sort, { date: "접수일", money: "결제예정총액", name: "고객명" });
-    var limit = UI.repair.page * 30;
-    var shown = list.slice(0, limit);
+    return K.sortList(list, UI.repair.sort, { date: "접수일", money: "결제예정총액", name: "고객명" });
+  }
+  function repairRowsHtml(list, shown, moreAct) {
+    if (!shown.length) return '<div class="empty"><b>조건에 맞는 기록이 없습니다</b>검색어를 지우거나 새로 접수해 보세요.</div>';
+    return shown.map(repairRow).join("") + (list.length > shown.length
+      ? '<div class="more-row"><button type="button" data-act="' + moreAct + '" data-scope="repair">' + K.comma(list.length - shown.length) + "건 더 보기</button></div>"
+      : "");
+  }
+
+  function refreshRepairList() {
     var box = el("repairList");
     if (!box) return;
-    box.innerHTML = shown.length
-      ? shown.map(repairRow).join("") + (list.length > shown.length
-        ? '<div class="more-row"><button type="button" data-act="more" data-scope="repair">' + K.comma(list.length - shown.length) + "건 더 보기</button></div>"
-        : "")
-      : '<div class="empty"><b>조건에 맞는 기록이 없습니다</b>검색어를 지우거나 새로 접수해 보세요.</div>';
+    var list = repairFiltered();
+    box.innerHTML = repairRowsHtml(list, list.slice(0, UI.repair.page * 30), "more");
     var cnt = el("repairCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "건";
+  }
+
+  /* 하단 '정비 내역' 패널 — 같은 목록·검색·상세를 그 자리에서 (페이지는 따로 센다) */
+  function refreshRepairPanel() {
+    var box = el("rpList");
+    if (!box) return;
+    var list = repairFiltered();
+    var shown = list.slice(0, (UI.repair.panelPage || 1) * 30);
+    box.innerHTML = repairRowsHtml(list, shown, "rpMore");
+    setCnt("repair", repairs().length);
+    var cnt = el("rpSheetCount");
+    if (cnt) {
+      var narrowed = !!(UI.repair.q || UI.repair.status || UI.repair.brand || (UI.repair.range && UI.repair.range !== "all"));
+      cnt.innerHTML = (narrowed ? "검색 결과 <b>" + K.comma(list.length) + "건</b>" : "전체 <b>" + K.comma(list.length) + "건</b>") +
+        "<span> · 최근 " + K.comma(shown.length) + "건 표시</span>";
+    }
+  }
+
+  function bindRepairPanel() {
+    var q = el("rpQ");
+    if (!q) return;
+    var qTimer;
+    q.addEventListener("input", function () {
+      clearTimeout(qTimer);
+      qTimer = setTimeout(function () { UI.repair.q = q.value; UI.repair.panelPage = 1; refreshRepairPanel(); }, 110);
+    });
+    el("rpStatus").addEventListener("change", function (e) { UI.repair.status = e.target.value; UI.repair.panelPage = 1; refreshRepairPanel(); });
+    el("rpBrand").addEventListener("change", function (e) { UI.repair.brand = e.target.value; UI.repair.panelPage = 1; refreshRepairPanel(); });
+    if (UI.repair.sheet) refreshRepairPanel(); /* 펼쳐 둔 상태로 다시 그려졌으면 목록을 바로 채운다 */
   }
 
   /* Enter 키가 다른 입력칸(특히 정비 금액)으로 포커스를 옮기거나 폼을 제출하지 않게 한다.
@@ -3096,6 +3286,7 @@
 
     /* 수정 모드 — 등록된 정비 기록을 폼에 그대로 채워 넣는다 */
     if (EDIT && EDIT.kind === "repair") {
+      UI.repair.form = true; /* 수정할 때는 폼이 펼쳐져 있어야 한다 (v54) */
       var cur = findRecord("repair", EDIT.key);
       if (cur) {
         el("f_date").value = cur.접수일 || "";
@@ -3125,6 +3316,7 @@
 
     /* 동의서·고객에서 넘어온 정보 채우기 (정비 수정 모드가 아닐 때만) */
     if (!(EDIT && EDIT.kind === "repair") && (PREFILL.cust || PREFILL.phone || PREFILL.memo || PREFILL.brand || PREFILL.model)) {
+      UI.repair.form = true; /* 불러온 값이 보이게 폼을 펼쳐 둔다 (v54) */
       if (PREFILL.cust) cust.value = PREFILL.cust;
       if (PREFILL.phone) phone.value = K.phone(PREFILL.phone);
       if (PREFILL.memo) el("f_memo").value = PREFILL.memo;
@@ -3148,6 +3340,7 @@
         refreshVisitPanel("repair");
       }, 0);
     });
+    bindRepairPanel(); /* v54: 하단 정비 내역 패널 */
   }
 
   function bindRepairList() {
@@ -5529,6 +5722,8 @@
     if (TABS.indexOf(tab) < 0) tab = "home";
     if (tab !== "home") UI.homeEdit = false;
     if (tab !== "suppliers") UI.sup.edit = null; /* 거래처 수정 폼을 열어 둔 채 다른 탭으로 가면 닫는다 */
+    /* v54: 정비 접수로 들어오면 '접수 폼 펼침 + 하단 정비 내역 접힘' 기본 화면으로 */
+    if (tab === "repair" && UI.tab !== "repair") { UI.repair.sheet = false; UI.repair.form = true; }
     UI.tab = tab;
     if (location.hash !== "#/" + tab) history.replaceState(null, "", "#/" + tab);
     render();
@@ -5680,13 +5875,55 @@
       attSetEvents(ddate, dstaff, dev, (removed ? removed[0] + " " + removed[1].slice(0, 5) + " 삭제" : "기록 삭제") + " · " + dstaff);
       return;
     }
+    /* v54: 정비 접수 — 접수 폼 접기/펼치기 · 하단 정비 내역 펼치기 · 자동 접기 ON/OFF */
+    if (act === "repairForm") {
+      UI.repair.form = UI.repair.form === false;
+      applyRepairFold(true);
+      return;
+    }
+    if (act === "repairSheet") {
+      var rpOpen = !UI.repair.sheet;
+      UI.repair.sheet = rpOpen;
+      if (repairAutoFold()) UI.repair.form = !rpOpen; /* 자동 접기 ON: 펼때 폼을 접고, 다시 접으면 폼을 편다 */
+      if (rpOpen) { UI.repair.panelPage = 1; refreshRepairPanel(); }
+      applyRepairFold(true);
+      if (rpOpen) setTimeout(function () { scrollBoxIntoView(el("rpSheet"), 54); }, RP_FOLD_MS + 40);
+      else setTimeout(function () { scrollBoxIntoView(el("rpFormCard"), 54); }, 40);
+      return;
+    }
+    if (act === "repairAuto") {
+      var rpAuto = !repairAutoFold();
+      SET.repairAutoFold = rpAuto;
+      saveSettings();
+      var ab = el("rpAutoBtn");
+      if (ab) {
+        ab.classList.toggle("on", rpAuto);
+        ab.setAttribute("aria-pressed", rpAuto ? "true" : "false");
+        var abt = $("b", ab);
+        if (abt) abt.textContent = rpAuto ? "ON" : "OFF";
+      }
+      if (rpAuto && UI.repair.sheet) { UI.repair.form = false; applyRepairFold(true); }
+      else if (!rpAuto) { UI.repair.form = true; applyRepairFold(true); } /* OFF 로 바꾸면 폼을 다시 펴 둔다 */
+      toast(rpAuto ? "자동 접기 ON · 정비 내역을 펼치면 접수 폼이 접힙니다" : "자동 접기 OFF · 접수 폼과 정비 내역을 함께 봅니다");
+      return;
+    }
+    if (act === "rpMore") {
+      UI.repair.panelPage = (UI.repair.panelPage || 1) + 1;
+      refreshRepairPanel();
+      return;
+    }
     if (act === "listRange") {
       var lscope = btn.getAttribute("data-scope");
-      UI[lscope].range = btn.getAttribute("data-v");
+      var lval = btn.getAttribute("data-v");
+      UI[lscope].range = lval;
       UI[lscope].page = 1;
-      if (lscope === "repair") refreshRepairList();
+      if (lscope === "repair") UI.repair.panelPage = 1;
+      /* 화면 전체를 다시 그리지 않고 칩 표시만 바꾼다 — 접수 폼에 적던 내용이 지워지지 않게 (v54) */
+      $$('[data-act="listRange"][data-scope="' + lscope + '"]').forEach(function (b) {
+        b.classList.toggle("on", b.getAttribute("data-v") === lval);
+      });
+      if (lscope === "repair") { refreshRepairList(); refreshRepairPanel(); }
       if (lscope === "sale") refreshSaleList();
-      render();
       return;
     }
     if (act === "openRepair") { openRepairDetail(key); return; }
@@ -5727,7 +5964,7 @@
       var skind = btn.getAttribute("data-kind") || (UI.tab === "sale" ? "sale" : "repair");
       closeSheet();
       applyStatus(skind, key, stv);
-      if (UI.tab === "repair") refreshRepairList();
+      if (UI.tab === "repair") { refreshRepairList(); refreshRepairPanel(); }
       else if (UI.tab === "sale") refreshSaleList();
       else render();
       return;
@@ -5766,7 +6003,7 @@
       UI[scope].page = 1;
       var box = btn.closest(".sorts");
       if (box) $$(".sort-btn", box).forEach(function (b) { b.classList.toggle("on", b === btn); });
-      if (scope === "repair") refreshRepairList();
+      if (scope === "repair") { refreshRepairList(); refreshRepairPanel(); }
       if (scope === "sale") refreshSaleList();
       if (scope === "stock") refreshStockList();
       if (scope === "consent") refreshConsentList();

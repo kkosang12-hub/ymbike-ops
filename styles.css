@@ -2471,3 +2471,86 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   #formSale { min-height: min(660px, calc(100vh - 150px)); }
 }
 
+/* ==========================================================================
+   v54 · 정비 접수 — 하단 '정비 내역' 펼치기 패널 · 접수 폼 접기 · 자동 접기 ON/OFF
+   ========================================================================== */
+
+/* --- 접수 폼 카드 머리: 제목 + '접수 폼 접기 ▴' --- */
+.rp-form { display: flex; flex-direction: column; }
+.rp-formhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 10px; }
+.rp-formhead-t { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.rp-formhead-t strong { font-family: var(--font-head); font-size: 0.875rem; font-weight: 800; letter-spacing: -0.3px; color: var(--ink); }
+.rp-formhead-t small { font-size: 0.65625rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-fold {
+  flex: none; display: inline-flex; align-items: center; height: calc(28px * var(--ctl));
+  padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel);
+  color: var(--ink-2); font-size: 0.6875rem; font-weight: 700; white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.rp-fold:hover { color: var(--brand-text); border-color: rgba(58, 176, 178, 0.45); background: var(--brand-soft); }
+.rp-fold:active { transform: translateY(1px); }
+.rp-form.is-folded .rp-formhead { margin-bottom: 0; }
+/* 펼친 상태에서는 overflow 를 열어 두어야 자동완성 목록이 잘리지 않는다 (접는 순간만 JS 가 hidden) */
+.rp-formbody { overflow: visible; }
+.rp-form.is-folded .rp-formbody { max-height: 0; overflow: hidden; }
+.rp-forminner { min-width: 0; }
+.rp-entry { display: block; margin: 0; }
+
+/* --- 하단 '📋 정비 내역 N건 · 펼치기 ▾' 바 --- */
+.rp-sheet { margin-top: 10px; border-radius: 12px; }
+.rp-sheetbar { display: flex; align-items: stretch; gap: 6px; padding: 6px; }
+.rp-sheet-toggle {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px;
+  height: calc(38px * var(--ctl)); padding: 0 10px; border-radius: 9px;
+  border: 1px solid var(--line-2); background: var(--bg-2); color: var(--ink-2);
+  font-size: 0.75rem; font-weight: 700; text-align: left;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.rp-sheet-toggle:hover { border-color: rgba(58, 176, 178, 0.45); }
+.rp-sheet.open .rp-sheet-toggle { background: var(--brand-soft); border-color: rgba(58, 176, 178, 0.45); color: var(--brand-text); }
+.rp-sheet-ic { font-size: 0.875rem; line-height: 1; }
+.rp-sheet-t { font-family: var(--font-head); font-size: 0.8125rem; font-weight: 800; letter-spacing: -0.2px; }
+.rp-sheet-n { font-size: 0.8125rem; font-weight: 800; color: var(--brand-text); }
+.rp-sheet-unit { font-size: 0.6875rem; color: var(--muted); margin-left: -3px; }
+.rp-sheet-state { margin-left: auto; flex: none; font-size: 0.6875rem; font-weight: 700; color: var(--muted); }
+.rp-sheet.open .rp-sheet-state { color: var(--brand-text); }
+.rp-auto {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: calc(38px * var(--ctl)); padding: 0 9px; border-radius: 9px;
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--muted);
+  font-size: 0.6875rem; font-weight: 700; white-space: nowrap;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.rp-auto b { font-family: var(--font-num); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.02em; }
+.rp-auto.on { background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.35); color: var(--brand-text); }
+.rp-auto:active { transform: translateY(1px); }
+
+/* --- 펼쳐지는 목록 --- */
+.rp-sheetbody { overflow: visible; }
+.rp-sheet:not(.open) .rp-sheetbody { max-height: 0; overflow: hidden; }
+.rp-sheetinner { padding: 0 8px 8px; }
+.rp-sheetinner .list-pills { margin: 0 0 6px; }
+.rp-sheetinner .tools { margin: 0 0 6px; }
+.rp-sheetcount { font-size: 0.65625rem; color: var(--muted); padding: 2px 2px 4px; }
+.rp-sheetcount b { color: var(--ink); font-weight: 800; }
+.rp-sheetinner .rows { border-top: 1px solid var(--line); }
+
+@media (min-width: 760px) {
+  .rp-sheetbar { padding: 7px 8px; }
+  .rp-sheetinner { padding: 0 10px 10px; }
+  .rp-sheet-toggle, .rp-auto { height: calc(40px * var(--ctl)); }
+}
+@media (max-width: 560px) {
+  /* 좁은 화면: 바를 두 줄로 — 위 '정비 내역 펼치기', 아래 '자동 접기 ON/OFF' */
+  .rp-sheetbar { flex-wrap: wrap; }
+  .rp-sheet-toggle { flex: 1 1 100%; gap: 5px; padding: 0 9px; }
+  .rp-sheet-state { font-size: 0.625rem; }
+  .rp-auto { flex: 1 1 100%; justify-content: center; height: calc(30px * var(--ctl)); gap: 6px; }
+}
+@media (max-width: 420px) {
+  .rp-formhead-t small { display: none; }
+  .rp-fold { padding: 0 8px; font-size: 0.65625rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-fold, .rp-sheet-toggle, .rp-auto { transition: none; }
+}
