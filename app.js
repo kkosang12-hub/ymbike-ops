@@ -4012,7 +4012,7 @@
         '<span class="sob-go">↗</span>' +
       '</a>' +
       '<section class="card stock-summary">' +
-        '<div class="ss-top"><b class="num" id="stockTotal">' + K.comma(st.total) + "</b><span>대 · 모델 " + K.comma(st.models) + "종</span>" +
+        '<div class="ss-top"><b class="num" id="stockTotal">' + K.comma(st.total) + "</b><span>대 · 모델 <span id=\"stockModels\">" + K.comma(st.models) + "</span>종</span>" +
           '<span style="margin-left:auto" class="muted" id="stockChanged"></span></div>' +
         '<div class="stack" id="stockStack">' + LOCS.map(function (l) {
           return '<i data-stack="' + l + '" style="width:' + (st.total ? (st.byLoc[l] / st.total * 100).toFixed(2) : 0) + "%;background:" + locColors[l] + '"></i>';
@@ -4382,6 +4382,8 @@
     var st = K.stockSummary(invAll(), S.stock);
     var t = el("stockTotal");
     if (t) t.textContent = K.comma(st.total);
+    var sm = el("stockModels"); /* v57: 새로 받은 재고에 행이 늘거나 줄면 모델 수 표시도 함께 갱신 */
+    if (sm) sm.textContent = K.comma(st.models);
     LOCS.forEach(function (l) {
       var node = document.querySelector('[data-locsum="' + l + '"]');
       if (node) node.innerHTML = K.comma(st.byLoc[l]) + "<small>대</small>";

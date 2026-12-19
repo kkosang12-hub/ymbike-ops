@@ -1344,6 +1344,7 @@ check("app v26: 받은 rules 를 보관 (action=all · tab=inventory)", "if (j.r
 check("app v26: 카테고리·제조사 목록이 있으면 select 로", 'var catRule = (rl["카테고리"] && rl["카테고리"].length) ? rl["카테고리"] : null;' in APP and 'var brandRule = (rl["제조사"] && rl["제조사"].length) ? rl["제조사"] : null;' in APP and 'field({ id: "sf_cat", type: "select", label: "상품분류", options: selOpts(catRule, r.카테고리 || "", "선택 없음") })' in APP and 'field({ id: "sf_brand", type: "select", label: "제조사", options: selOpts(brandRule, r.제조사 || "", "선택 없음") })' in APP, True)
 check("app v26: 목록에 없는 기존 값도 선택지로 남긴다", "if (cur && arr.indexOf(cur) < 0) arr.unshift(cur);" in APP, True)
 check("app v26: 목록이 없으면 예전처럼 datalist 입력칸", 'field({ id: "sf_cat", label: "상품분류", value: r.카테고리 || "", ph: "MTB · 로드 · 아동용 …", list: "sfCatList" })' in APP, True)
+check("app v57: 새로 받은 재고로 모델 수 표시도 갱신", (("id=" + chr(92) + chr(34) + "stockModels" + chr(92) + chr(34)) in APP) and ('var sm = el("stockModels");' in APP) and ('if (sm) sm.textContent = K.comma(st.models);' in APP), True)
 
 print()
 if fails:
