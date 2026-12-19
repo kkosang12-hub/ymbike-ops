@@ -368,11 +368,11 @@ check("gs boot 정비 50행", "var BOOT_REPAIR = 50;" in GS, True)
 check("gs boot 판매 30행", "var BOOT_SALES = 30;" in GS, True)
 check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
-check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops16";' in GS, True)
+check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops17";' in GS, True)
 check("gs 연결 시트 새 ID(1hCmwv6Q…)", 'var BOOK_ID = "1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w";' in GS and "1EwW4cT69" not in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v56";' in SW, True)
-check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=56" in IDX and "core.js?v=56" in IDX and "styles.css?v=56" in IDX, True)
+check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v57";' in SW, True)
+check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=57" in IDX and "core.js?v=57" in IDX and "styles.css?v=57" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -649,7 +649,7 @@ check("같은 날 오래된순: _row 작은 쪽 먼저", js("K.sortList(U1,'old'
 ctx.eval("var U2=[{날짜:'2026-12-16',고객명:'A',_row:9},{날짜:'2026-12-16',고객명:'B',_row:10,타임스탬프:'2026-12-16 09:00:00'},{날짜:'2026-12-16',고객명:'C',_row:11,타임스탬프:'2026-12-16 18:00:00'}];")
 check("같은 날 타임스탬프가 _row 보다 우선", js("K.sortList(U2,'new',{date:'날짜'}).map(function(x){return x.고객명}).join('')"), "CBA")
 check("시트에 방금 저장한 기록(_row 없음)이 맨 앞", js("K.newestCompare('2026-12-16',{_row:null},'2026-12-16',{_row:1012}) < 0"), True)
-check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops16";' in GS, True)
+check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops17";' in GS, True)
 check("gs 정비·판매 bottomAdd", GS.count("bottomAdd: true") == 2 and "topAdd" not in GS, True)
 check("gs doPost add 맨 아래(nextRow)", "var target = nextRow(sheet, ix, def);" in GS and "sheet.insertRowAfter(1);" not in GS and "target = 2;" not in GS, True)
 check("gs 이전 기록 줄 서식 복사", "sheet.getRange(target - 1, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, target, target)" in GS, True)
@@ -658,7 +658,7 @@ check("gs boot 정비 50·판매 30 꼬리", "sliceTail(fast.repair, BOOT_REPAIR
 check("gs getFastCompact 정비·판매 tail", 'readTailCompact("repair", RECENT_REPAIR)' in GS and 'readTailCompact("sales", RECENT_SALES)' in GS, True)
 check("gs readTopCompact·sliceHead 제거", "readTopCompact" not in GS and "sliceHead" not in GS, True)
 check("gs stock_log 는 boot/fast/all 밖", "stock_log" not in GS[GS.index("function getBootCompact"):GS.index("function getRecentCompact")] and "stock_log" not in GS[GS.index("function getFastCompact"):GS.index("function getBootCompact")] and "stock_log" not in GS[GS.index("function getAllCompact"):GS.index("function getFastCompact")], True)
-check("app v49 캐시", 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "core.js?v=56" in IDX, True)
+check("app v49 캐시", 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "core.js?v=57" in IDX, True)
 # 중간에 빈 줄이 있어도 실제 마지막 기록 줄 바로 아래에 붙인다
 ctx.eval("function mkSheet(rows){return {getLastRow:function(){return rows.length;},getRange:function(r,c,nr,nc){return {getDisplayValues:function(){var out=[];for(var i=0;i<nr;i++){var row=rows[r-1+i]||[];var seg=[];for(var j=0;j<nc;j++)seg.push(row[c-1+j]==null?'':row[c-1+j]);out.push(seg);}return out;}};}};}")
 ctx.eval("var GR=[['h','h','h','모델명','접수내용'],['','','','A','a'],['','','','',''],['','','','B','b'],['','','','',''],['','','','','']];")
@@ -668,8 +668,8 @@ print()
 print("13) v42: 대기 동기화 건 확인·비우기 · 전송 실패 안내")
 CFGJS = open(os.path.join(ROOT, "config.js"), encoding="utf-8").read()
 MAN = open(os.path.join(ROOT, "manifest.json"), encoding="utf-8").read()
-check("config CFG.version 49", 'version: "56"' in CFGJS, True)
-check("manifest 자산 v49", "icon-192.png?v=56" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("config CFG.version 49", 'version: "57"' in CFGJS, True)
+check("manifest 자산 v49", "icon-192.png?v=57" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
 check("대기 목록 함수 있음", "function pendingItems()" in APP and "function pendingInnerHtml()" in APP and "function paintPendingList()" in APP, True)
 check("대기 비우기 함수 있음", "function clearPending()" in APP and 'data-act="clearPending"' in APP and "대기 기록 비우기" in APP, True)
 check("대기 종류 5가지 표시", all(('kind: "' + k + '"') in APP for k in ["정비", "판매", "업무", "수정", "재고조정"]), True)
@@ -689,7 +689,7 @@ check("홈 KPI 강조 단색 민트", ".hm-kpi.hl { background: var(--mint);" in
 check("버튼 단색 틸", ".btn.lime { background: var(--brand);" in CSS, True)
 check("동의서 카드 민트소프트·고객검색 살구", "background: var(--mint-soft);" in CSS and "background: var(--apricot);" in CSS, True)
 check("필수 입력칸 강조 유지", ".field.req.need .inp { border-color: var(--coral); background: #fff4ee; }" in CSS and ".field.req.ok .inp { border-color: var(--mint); background: #f4fbf9; }" in CSS, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v56";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v57";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("15) v44: 정비·판매 실제 삭제 (시트 행 삭제 + 행 번호 보정)")
@@ -752,10 +752,10 @@ check("app 재고조정 상단 수입사·거래처 주문 바로가기", 'class
 check("app 내역·업무에 수입사·거래처 항목", 'href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처"' in APP, True)
 check("app 홈 빠른 실행에 수입사·거래처", '{ id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" }' in APP and 'suppliers: \'<path d="M10 13' in APP, True)
 check("styles 수입사·거래처 스타일", all(c in CSS for c in ['.stock-order-btn', '.sup-head', '.sup-tools', '.sup-row', '.sup-hit', '.sup-actions', '.sup-btn', '.sup-add-grid', '.sup-empty']), True)
-check("config v49", 'version: "56"' in CFGJS, True)
-check("index.html v49 자산", "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
-check("manifest v49", "icon-192.png?v=56" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v56";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("config v49", 'version: "57"' in CFGJS, True)
+check("index.html v49 자산", "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
+check("manifest v49", "icon-192.png?v=57" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v57";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("17) v46: 사이드바·하단 탭에 수입사·거래처 정식 탭 추가")
@@ -768,7 +768,7 @@ check("레일 수입사·거래처 아이콘 있음", 'data-nav="suppliers" href
 check("하단 탭 거래처 아이콘 있음", 'data-nav="suppliers" href="#/suppliers">\n      <svg viewBox="0 0 24 24"' in tabbar, True)
 check("navKey: suppliers 는 suppliers 탭 활성", 'if (tab === "suppliers") return "hub";' not in APP and 'return tab;' in APP[APP.index('function navKey'):APP.index('function navKey') + 500], True)
 check("v46: .tabbar 8열", "grid-template-columns: repeat(8, minmax(0, 1fr));" in CSS and "repeat(7, minmax(0, 1fr))" not in CSS, True)
-check("v46: config·manifest·sw·index 버전 49", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX, True)
+check("v46: config·manifest·sw·index 버전 49", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX, True)
 
 print()
 print("18) v47: 수입사·거래처 89곳 확장 · 분류 6종 · 분류순 가나다 정렬")
@@ -786,7 +786,7 @@ check("app 거래처 분류 목록 6종", 'var SUP_CATS = ["수입·유통", "�
 check("app 분류순 가나다 정렬 함수", 'function supCatRank(cat)' in APP and 'function supCompare(a, b)' in APP and 'return out.sort(supCompare);' in APP and 'localeCompare(nb, "ko")' in APP, True)
 check("app 목록 분류 머리글·개수 표시", 'class=\"sup-group sup-group-all\"' in APP and 'class=\"sup-group-head\"' in APP and 'id=\"supSummary\"' in APP and 'function refreshSuppliersList()' in APP, True)
 check("styles 분류 머리글·개수 스타일", all(c in CSS for c in ['.sup-summary', '.sup-group', '.sup-group-head']), True)
-check("v47 버전 49", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX, True)
+check("v47 버전 49", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX, True)
 
 print()
 print("19) v48: ★ 주수입사 별도 목록 · 셀프 수정(주수입사 토글 · 거래처 수정 · 초기화)")
@@ -796,7 +796,7 @@ check("★ 주수입사 15곳은 계정관리 15곳 그대로", js("YMBIKE_OPS_C
 check("main 값은 true 만", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main!==undefined && s.main!==true}).length"), 0)
 check("주수입사는 4개 분류에 걸쳐 있음(수입·유통 4 · 제조·완성차 3 · 부품·도매 6 · 기타 2)", js("(function(){var c={};YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).forEach(function(s){c[s.cat]=(c[s.cat]||0)+1});return [c['수입·유통'],c['제조·완성차'],c['부품·도매'],c['기타']].join(',')})()"), "4,3,6,2")
 check("주수입사 15곳 모두 http(s) 공개 주소", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).every(function(s){return /^https?:\/\//.test(s.url)})"), True)
-check("config v49 버전", 'version: "56"' in CFGJS, True)
+check("config v49 버전", 'version: "57"' in CFGJS, True)
 check("app ★ 주수입사 상수", 'var SUP_MAIN_KEY = "__main";' in APP and 'var SUP_MAIN_LABEL = "★ 주수입사";' in APP, True)
 check("app UI.sup.edit 상태", 'sup: { q: "", cat: "", add: false, edit: null }' in APP, True)
 check("app 기본 거래처 main 값 읽기 + 이 기기 수정(edits) 적용", 'main: !!s.main, builtin: true' in APP and 'var e = (SUP.edits && SUP.edits[s.id]) || null;' in APP and 's.edited = true;' in APP, True)
@@ -823,7 +823,7 @@ check("app 수정 폼 전용 목록 재그리기(paintSuppliers)", 'function pai
 check("styles v48: ★ 주수입사 민트/틸 헤더·★ 토글·수정 폼", all(c in CSS for c in ['.sup-group-main .sup-group-head', 'background: var(--mint);', '.sup-btn.star', '.sup-btn.star.on', '.sup-row-edit', '.sup-edit-form', '.sup-check', '.sup-cat.sup-edited', '.sup-cat.sup-mine']), True)
 check("styles 민트/틸 강조 헤더 색(주수입사 행 민트소프트)", '.sup-group-main .sup-row { background: var(--mint-soft); }' in CSS, True)
 check("styles 그라데이션 없음 유지", "gradient" not in CSS, True)
-check("v48 검증 뒤 버전 49", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX, True)
+check("v48 검증 뒤 버전 49", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX, True)
 
 print()
 print("20) v49: 부품 단가 목록 순서 변경(↑/↓) · partOrder 저장 · 쓰는 부품 칩 순서")
@@ -870,7 +870,7 @@ check("app: 모달 안내에 순서·칩 안내 문구", '↑ ↓ 로 순서를 
 check("styles v49: ↑/↓ 버튼 파스텔 틸 스타일", all(c in CSS for c in ['.pp-ord {', '.pp-move {', '.pp-move:active:not(:disabled)', '.pp-move:disabled {', 'background: var(--brand-soft);', 'background: var(--mint);']), True)
 check("styles v49: 모바일 폭에서 줄 안 깨짐", '.pp-row { display: flex; align-items: center; gap: 5px;' in CSS and '.pp-row .pp-price { flex: 0 0 30%; min-width: 0; text-align: right; }' in CSS and '@media (max-width: 380px) {\n  .pp-row { gap: 4px; }\n  .pp-row .pp-price { flex-basis: 28%; }\n  .pp-move { width: 24px; }\n  .pp-ord { flex-basis: 24px; }\n}' in CSS, True)
 check("styles 그라데이션 없음 유지(v49)", "gradient" not in CSS, True)
-check("v49 버전 49", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v49 버전 49", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("21) v49: 수입사·거래처 분류 드롭다운 · 가나다순 정렬")
@@ -940,7 +940,7 @@ check("styles: 넓은 화면 좌우 여백 없이 꽉 채움", '.view { padding:
 check("styles: 홈 빠른 실행 한 줄 타일", '.hm-q { flex-direction: row; align-items: center; justify-content: flex-start;' in CSS and '.hm-qgrid { gap: 5px; }' in CSS, True)
 check("styles: 거래처 행 한 줄", '.sup-main { flex-direction: row; align-items: center; gap: 6px; overflow: hidden; }' in CSS and '.sup-row { padding: 5px 8px; gap: 5px; align-items: center; }' in CSS, True)
 check("styles: 그라데이션 없음 유지(v50)", "gradient" not in CSS, True)
-check("v50 버전 50", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v50 버전 50", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 # --- 상세 모달 가시성
 check("app: 상세 모달 3칸 금액 요약(결제예정·선금·잔액 / 결제총액·입금액·잔금)", APP.count('class="kv-amt"') == 2 and APP.count('class="kv-amt-i main"') == 2 and '<span>결제예정</span>' in APP and '<span>선금</span>' in APP and '<span>잔액</span>' in APP and '<span>결제총액</span>' in APP and '<span>입금액</span>' in APP and '<span>잔금</span>' in APP, True)
 check("app: 상세 모달 행 구분선용 kv-detail", APP.count('class="kv kv-detail"') == 2 and '.kv-detail dt, .kv-detail dd { padding: 7px 0; border-top: 1px solid var(--line-2); }' in CSS, True)
@@ -952,7 +952,7 @@ check("app: 상단 필터 바 1줄(검색·분류·제조사·재고상태·위�
 check("app: 재고표 열(모델명/제조사 · 색상/사이즈 · 총재고 · 소비자가)", 'function stockTableRowHtml(r)' in APP and 'class="stock-thead sorts"' in APP and '모델명 / 제조사</button>' in APP and '<span>색상 / 사이즈</span>' in APP and '>총재고</button>' in APP and '>소비자가</button>' in APP and 'class="stc-model"' in APP and 'class="stc-var"' in APP and 'class="stc-qty' in APP and 'class="stc-price' in APP, True)
 check("app: 행 클릭 → 선택 후 상세 패널", 'function selectStock(key)' in APP and 'if (window.innerWidth >= 1024 && UI.tab === "stock") { selectStock(key); return; }' in APP and 'function paintStockDetail()' in APP and 'function stockDetailHtml()' in APP, True)
 check("app: 상세 패널 층별 5칸 + 사양 + 최근 입출고 이력", 'class="sd-locs"' in APP and 'class="sd-loc l' in APP and 'class="sd-loc total"' in APP and '<b>상품 상세사양</b>' in APP and '["프레임", r.프레임]' in APP and '["변속", r.변속]' in APP and '["브레이크", r.브레이크]' in APP and '["무게", r.무게]' in APP and '["권장 키", r.권장키]' in APP and '["비고", r.비고]' in APP and '<b>최근 입출고 이력</b>' in APP and 'function stockDetailLogRow(l)' in APP and 'function stockLogsForRow(r)' in APP, True)
-check("app: 필터 상태 처리(재고 있는 상품/품절) · 두 목록 다 그림", 'if (UI.stock.status === "in") list = list.filter' in APP and 'else if (UI.stock.status === "out") list = list.filter' in APP and 'stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "stock", page: 1 }' in APP and 'el("stockListM")' in APP and 'shown.map(stockTableRowHtml)' in APP, True)
+check("app: 필터 상태 처리(재고 있는 상품/품절) · 두 목록 다 그림", 'if (UI.stock.status === "in") list = list.filter' in APP and 'else if (UI.stock.status === "out") list = list.filter' in APP and 'stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "kind", page: 1 }' in APP and 'el("stockListM")' in APP and 'shown.map(stockTableRowHtml)' in APP, True)
 check("app: 재고 조정 뒤 목록·상세 다시 그림", 'saveData();\n    refreshStockList();\n    refreshStockSummary();\n    refreshStockLogList();' in APP and 'paintStockDetail();' in APP and 'ensureStockLog();' in APP, True)
 check("styles: 재고 2분할 표·상세 패널", all(c in CSS for c in ['.stock-filterbar {', '.stock-split { display: block; }', '.stock-table-pane { display: none; }', '@media (min-width: 1024px)', '.stock-split { display: grid; grid-template-columns: minmax(0, 1fr) 368px;', '.stock-tr {', '.stock-tr.on { background: var(--brand-soft);', '.stc-model {', '.stc-qty {', '.stock-detail {', '.sd-locs {', '.sd-specs {', '.sd-log-row {', '.stock-mobile-pane { display: none; }']), True)
 
@@ -976,7 +976,7 @@ check("styles v52: 홈 최근 내역 행 간격", '.hm-recent { padding: 14px 16
 # --- 왼쪽 동의서 위젯
 check("styles v52: 동의서 위젯 위쪽 여백·행 간격", '.rail-consent { margin-top: 16px; padding: 12px 11px 10px; gap: 8px; max-height: 420px; border-radius: 14px; }' in CSS and '.rc-row { padding: 7px 8px; border-radius: 8px; }' in CSS, True)
 # --- 버전
-check("v52 버전 52", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX, True)
+check("v52 버전 52", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX, True)
 
 print()
 print("24) v52: 재고 상세 '최근 입출고 이력' — 선택한 상품만 엄격 필터 + 중복 제거")
@@ -1008,7 +1008,7 @@ check("gs v23: stock_log 정의에 색상·사이즈", 'stock_log:' in GS and '{
 check("gs v23: 예전 9열 머리글에 색상·사이즈 머리글 추가", 'sh.getRange(1, 10).setValue("색상")' in GS and 'sh.getRange(1, 11).setValue("사이즈")' in GS, True)
 check("gs v23: appendStockLog 색상·사이즈 기록", 'String(l.색상 || ""), String(l.사이즈 || "")' in GS, True)
 check("gs v23: appendStockLog 중복 건 스킵", 'function stockLogRowKey(v)' in GS and 'if (seen[rowKey]) { accepted++; continue; }' in GS and 'var tailN = Math.min(lastRow - 1, 50);' in GS, True)
-check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops16";' in GS, True)
+check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops17";' in GS, True)
 
 print()
 print("25) v53: 재고 반영 어긋남 — 시트 행 지정·충돌 방지·조정(delta) 재기준화·시트 직접 수정 즉시 반영")
@@ -1114,7 +1114,7 @@ check("styles v54: 접수 폼 머리·접기 버튼", all(c in CSS for c in ['.r
 check("styles v54: 하단 패널 바·접힘", all(c in CSS for c in ['.rp-sheetbar', '.rp-sheet-toggle', '.rp-sheet.open .rp-sheet-toggle', '.rp-auto.on', '.rp-sheet:not(.open) .rp-sheetbody', '.rp-sheetcount']), True)
 check("styles v54: 좁은 화면 두 줄 바", '@media (max-width: 560px)' in CSS and '.rp-auto { flex: 1 1 100%; justify-content: center;' in CSS, True)
 # --- 버전
-check("v55 버전 55", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX, True)
+check("v55 버전 55", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print("27) v55: 정비접수 '쓰는 부품' — 같은 부품 여러 번 선택·입력·합산·개별 삭제")
@@ -1137,7 +1137,7 @@ check("v55: 저장 값(tagValue)도 부품은 입력칸의 같은 부품을 한 
 check("v55: 합산 미리보기(livePartTags)도 같은 부품을 한 번 더 센다", '쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55)' in APP and '        if (v) l.push(v);' in APP, True)
 check("v55: 저장 문자열은 쉼표로 이은 태그 그대로(정비부품)", "정비부품: tagValue(\"f_part\")," in APP, True)
 # --- 버전
-check("v55 버전 55", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX, True)
+check("v55 버전 55", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print()
@@ -1165,8 +1165,149 @@ check("v56: 누적 합산·초기화·재계산 규칙", 'if (amount === 0) targ
 # --- styles
 check("styles v56: 입금액 빠른 버튼 줄·라벨·민트 강조", all(c in CSS for c in ['.quick.quick-paid {', '.quick.quick-paid .quick-label {', '.quick.quick-paid button {', 'background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.35);', '.quick.quick-paid button:active { background: var(--mint); color: var(--ink); }']), True)
 # --- 버전
-check("v56 버전 56", 'version: "56"' in CFGJS and "icon-192.png?v=56" in MAN and 'var VERSION = "ymbike-ops-v56";' in SW and "app.js?v=56" in IDX and "styles.css?v=56" in IDX and "config.js?v=56" in IDX, True)
+check("v56 버전 56", 'version: "57"' in CFGJS and "icon-192.png?v=57" in MAN and 'var VERSION = "ymbike-ops-v57";' in SW and "app.js?v=57" in IDX and "styles.css?v=57" in IDX and "config.js?v=57" in IDX, True)
 check("v56: 옛 자산 주소 남지 않음", "?v=55" not in IDX and "?v=55" not in MAN and "?v=55" not in SW, True)
+
+print()
+print("29) v57: 재고조정 — 상품 추가(stock_add) · 상품 정보 수정(stock_edit) · 종류·이름순 정렬")
+# --- core: 재고 정렬 (종류·이름순 기본 / 이름순 / 재고순 / 가격순)
+ctx.eval("var SS57=" + json.dumps([
+    {"__key":"br1","카테고리":"로드","제조사":"삼천리","모델명":"아팔란치아","색상":"블랙","사이즈":"440","권장소비자가격":"₩635,000","1층":1},
+    {"__key":"br2","카테고리":"MTB","제조사":"스마트","모델명":"스펙트럼","색상":"블랙","사이즈":26,"권장소비자가격":"₩325,000","1층":3},
+    {"__key":"br3","카테고리":"MTB","제조사":"스마트","모델명":"스펙트럼","색상":"화이트","사이즈":26,"권장소비자가격":"₩325,000","1층":1},
+    {"__key":"br4","카테고리":"","제조사":"툴레","모델명":"벨로컴팩트","색상":"","사이즈":"","권장소비자가격":"₩790,000","1층":0},
+    {"__key":"br5","카테고리":"로드","제조사":"리들리","모델명":"오리온","색상":"화이트","사이즈":"","권장소비자가격":"₩3,300,000","1층":1}
+], ensure_ascii=False) + ";")
+ctx.eval("var SD57=" + json.dumps({"br4":{"1층":5}}, ensure_ascii=False) + ";")
+def ss57(mode, extra=""):
+    return js("K.stockSort(SS57, '%s'%s).map(function(r){return r.__key}).join(',')" % (mode, extra))
+check("v57 core: 종류·이름순 — 상품분류 가나다 → 제조사 → 모델명 → 색상 → 사이즈 (분류 빈 상품은 맨 뒤)", ss57("kind"), "br2,br3,br5,br1,br4")
+check("v57 core: 이름순 — 모델명 우선 가나다 → 색상 → 사이즈", ss57("name"), "br4,br2,br3,br1,br5")
+check("v57 core: 재고순 — 총재고 많은 순, 같으면 종류·이름순", ss57("stock"), "br2,br3,br5,br1,br4")
+check("v57 core: 가격순 — 소비자가 높은 순", ss57("price"), "br5,br4,br1,br2,br3")
+check("v57 core: 재고순에 조정(delta) 반영", ss57("stock", ", SD57"), "br4,br2,br3,br5,br1")
+check("v57 core: 모르는 정렬값이면 종류·이름순", ss57("", ""), "br2,br3,br5,br1,br4")
+check("v57 core: 사이즈 숫자 비교는 숫자 크기로 (9 < 10)", js("K.stockVarCmp('9','10') < 0"), True)
+check("v57 core: 사이즈 글자는 가나다로 ('M' < 'S')", js("K.stockVarCmp('M','S') < 0"), True)
+check("v57 core: 같은 모델·제조사·분류면 사이즈 작은 것부터", js("(function(){var L=[{__key:'b',카테고리:'MTB',제조사:'A',모델명:'X',색상:'블랙',사이즈:'19'},{__key:'a',카테고리:'MTB',제조사:'A',모델명:'X',색상:'블랙',사이즈:'10'}]; return K.stockSort(L,'kind').map(function(r){return r.__key}).join(',')})()"), "a,b")
+check("v57 core: STOCK_SORTS 목록", js("K.STOCK_SORTS.join(',')"), "kind,name,stock,price")
+# --- app: 정렬 UI — 필터 바 드롭다운 + 표 머리글 단추
+check("v57 app: 정렬 선택지 4가지(종류·이름순 기본/이름순/재고순/가격순)", 'var STOCK_SORT_LABELS = [["kind", "종류·이름순"], ["name", "이름순"], ["stock", "재고순"], ["price", "가격순"]];' in APP and 'function stockSortOptions()' in APP, True)
+check("v57 app: 필터 바에 정렬 드롭다운 id=stockSortSel", 'id="stockSortSel" aria-label="정렬"' in APP and "+ stockSortOptions() +" in APP, True)
+check("v57 app: 기본 정렬은 종류·이름순(kind)", 'stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "kind", page: 1 }' in APP, True)
+check("v57 app: 목록은 K.stockSort 로 정렬", "list = K.stockSort(list, UI.stock.sort, S.stock);" in APP, True)
+check("v57 app: 표 머리글 첫 단추는 종류·이름순(data-v=kind)", 'data-act="sort" data-scope="stock" data-v="kind">모델명 / 제조사</button>' in APP, True)
+check("v57 app: 정렬 바꾸면 드롭다운·머리글 표시 동기화", 'function syncStockSortUi()' in APP and 'if (scope === "stock") { syncStockSortUi(); refreshStockList(); }' in APP and 'sortSel.addEventListener("change"' in APP, True)
+check("v57 app: 상품분류 목록은 실제 재고에서 뽑는다", "function stockCats()" in APP and 'var cats = stockCats();' in APP, True)
+# --- app: + 상품 추가 · 상품 수정 버튼·모달
+check("v57 app: 상단 우측 '+ 상품 추가' 버튼", 'class="btn sm lime stock-add-btn" data-act="stockAdd">+ 상품 추가</button>' in APP and 'class="stock-head-actions"' in APP, True)
+check("v57 app: 오른쪽 상세 패널에 '상품 수정' 버튼", 'class="btn sm lime sd-edit" data-act="stockEdit" data-key="' + "' + h(r.__key) + '" + '">상품 수정</button>' in APP and 'class="sd-toolrow"' in APP, True)
+check("v57 app: 모바일 재고 모달에도 '상품 수정' 버튼", '<button class="btn lime" type="button" data-act="stockEdit" data-key="' + "' + h(r.__key) + '" + '">상품 수정</button>' in APP, True)
+check("v57 app: 클릭 처리 — stockAdd · stockEdit", 'if (act === "stockAdd") { openStockAdd(); return; }' in APP and 'if (act === "stockEdit") { openStockEdit(btn.getAttribute("data-key") || ""); return; }' in APP, True)
+for fid in ["sf_model", "sf_cat", "sf_brand", "sf_my", "sf_color", "sf_size", "sf_price", "sf_frame", "sf_shift", "sf_brake", "sf_weight", "sf_key", "sf_note"]:
+    check(f"v57 app: 상품 모달 입력칸 {fid}", ('id: "%s"' % fid) in APP, True)
+check("v57 app: 상품 추가 모달 — 층별 초기 재고 4칸(1층·복층·2층조립·4층박스)", 'id="sf_qty\' + i + \'" inputmode="numeric"' in APP and "LOCS.map(function (l, i) {" in APP, True)
+check("v57 app: 상품 모달 — 모델명 필수 표시", 'field({ id: "sf_model", label: "모델명", req: true, wide: true' in APP, True)
+check("v57 app: 모달 폼 · 저장 함수", 'id="formStockEdit"' in APP and "function stockFormHtml(mode, r)" in APP and "function bindStockForm(mode, key)" in APP and "function stockFormValues()" in APP, True)
+check("v57 app: 저장 버튼 — 상품 추가 저장 / 수정 저장", '(isAdd ? "상품 추가 저장" : "수정 저장")' in APP and 'id="sfSave"' in APP, True)
+check("v57 app: stock_add 전송 — 시트 행 번호로 새 상품 목록에 추가·선택", 'action: "stock_add"' in APP and "function saveStockAdd()" in APP and "keyed([row], \"b\")" in APP and "UI.stock.reveal = row.__key;" in APP and "selectStock(row.__key);" in APP, True)
+check("v57 app: stock_add 전송 본문(모델명 필수·담당자·토큰)", 'if (!rec.모델명) { toast("모델명을 적어 주세요", true);' in APP and 'staff: SET.staff || DEF.staff || "고상일"' in APP, True)
+check("v57 app: 같은 모델·색상·사이즈가 이미 있으면 확인 후 추가", "if (dup && !confirm(" in APP, True)
+check("v57 app: 상품 추가 뒤 목록·상세·요약 다시 그림", "closeSheet();\n      if (UI.tab === \"stock\") render(); else { refreshStockSummary(); refreshStockList(); }\n      selectStock(row.__key);" in APP, True)
+check("v57 app: stock_edit 전송 — 행 번호·기존 상품 대조(expect)·바뀐 칸만(data)", 'action: "stock_edit"' in APP and "function saveStockEdit(key)" in APP and "var expect = { 모델명: String(r.모델명 || \"\"), 색상: String(r.색상 || \"\"), 사이즈: String(r.사이즈 || \"\") };" in APP, True)
+check("v57 app: 바뀐 내용 없으면 전송하지 않음", 'if (!Object.keys(data).length) { closeSheet(); toast("바뀐 내용이 없습니다"); return; }' in APP, True)
+check("v57 app: row_mismatch 면 최신 재고 다시 받기", 'if (code === "row_mismatch") { ensureInventoryFresh(true);' in APP, True)
+check("v57 app: 시트에 저장된 상품(행 번호 있음)만 수정", 'if (K.rowOf(r) === null) { toast("시트에 저장된 상품만 수정할 수 있습니다", true); return; }' in APP, True)
+check("v57 app: 시트 POST 도우미 postSheet", "function postSheet(conn, body, timeoutMs)" in APP and "method: \"POST\"" in APP, True)
+check("v57 app: 재고 수정 모달은 수량 대신 현재 재고 안내(수량은 − / + 로)", "수량은 − / + 로 조정합니다" in APP and "function stockFormHtml(mode, r)" in APP, True)
+check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, page: UI.stock.page, total: invAll().length }; }," in APP and "inventory: function () { return BASE.inventory; }," in APP, True)
+# --- styles
+check("styles v57: 상단 실행 묶음·상품 수정 줄·상품 모달 칸", all(c in CSS for c in ['.stock-head-actions {', '.stock-add-btn {', '.sd-toolrow {', '.sf-form {', '.sf-grid {', '.sf-qtygrid {', '.sf-qf {', '.sf-qtynow {']), True)
+# --- Apps Script v25: 상품 추가 · 정보 수정
+check("gs v25: CACHE_VER ymops17", 'var CACHE_VER = "ymops17";' in GS, True)
+check("gs v25: doPost 가 stock_add · stock_edit 를 받는다", 'if (action === "stock_add") {' in GS and 'if (action === "stock_edit") {' in GS, True)
+check("gs v25: addStock · editStock · stockCellValue · stockAddLogs", "function addStock(body)" in GS and "function editStock(body)" in GS and "function stockCellValue(k, v)" in GS and "function stockAddLogs(rec, staff)" in GS, True)
+check("gs v25: 고칠 수 있는 정보 열 목록(수량 열은 제외)", 'var STOCK_EDIT_KEYS = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"];' in GS and 'var STOCK_QTY_KEYS = ["1층", "복층", "2층조립", "4층박스"];' in GS, True)
+check("gs v25: stock_add 뒤 초기 입고 기록 + 캐시 비움", 'addRes.logged = appendStockLog(stockAddLogs(addRes.record, body.staff));' in GS and 'flushCache(); /* 다음 boot·inventory 읽기에 새 상품이 바로 보이게 */' in GS, True)
+check("gs v25: stock_edit 뒤 캐시 비움", 'if (editRes && editRes.ok && editRes.updated > 0) flushCache();' in GS, True)
+check("gs v25: addStock — 모델명 필수 · nextRow 아래 저장 · 서식 복사 · 기존 값/수식 보존", 'if (!model) return { ok: false, error: "missing_model", message: "모델명을 적어 주세요" };' in GS and 'var target = nextRow(sheet, ix, def);' in GS and 'copyFormatToRange(sheet, 1, lastCol, target, target);' in GS and 'for (var c = 0; c < lastCol; c++) if (forms[c]) vals[c] = forms[c];' in GS, True)
+check("gs v25: editStock — row_mismatch · 빈 행 · 수식 칸 보호", 'ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 수정하지 않았습니다 (" + ek + ")"' in GS and 'ok: false, error: "row_not_found", message: "빈 행은 수정할 수 없습니다"' in GS and 'if (forms[at]) continue; /* 수식 칸은 건드리지 않는다 */' in GS, True)
+check("gs v25: stock_add·stock_edit 머리 주석", "· v25: 상품 추가(action:\"stock_add\") · 상품 정보 수정(action:\"stock_edit\")." in GS, True)
+
+# --- 모의 시트로 addStock · editStock 실제 실행
+ctx.eval(r"""
+var IX57 = {"카테고리":0,"제조사":1,"연식":2,"모델명":5,"색상":6,"사이즈":8,"1층":9,"복층":10,"2층조립":11,"4층박스":12,"권장소비자가격":13,"비고":14,"프레임":15,"변속":16,"브레이크":17,"무게":18,"권장키":19,"관련링크":20};
+function _empty57(){ return ["","","",false,false,"","","","","","","","","","","","","","","","",""]; }
+function _row57(cat,br,my,model,color,size,l1,l2,l3,l4,price,note,fr,sh,bk,wt,key,link){ return [cat,br,my,false,false,model,color,"",size,l1,l2,l3,l4,price,note,fr,sh,bk,wt,key,link]; }
+var M57 = { rows:[], disp:[], forms:[], writes:[], formats:[] };
+function _reset57(){
+  M57.rows = [ _empty57(), _row57("MTB","스마트","25MY","스펙트럼","블랙","26",1,0,"","",325000,"", "프레임A","변속A","브레이크A","10kg","165~175",""), _row57("로드","삼천리","24y","아팔란치아","카키","380",1,"","","",550000,"", "프레임B","변속B","브레이크B","10.5kg","150~160",""), _empty57() ];
+  M57.disp = M57.rows.map(function(r){ return r.map(function(v){ return v === false ? "FALSE" : String(v); }); });
+  M57.forms = [ _empty57(), _empty57(), _empty57(), _empty57() ];
+  M57.forms[1][20] = "=ROW()";   /* 2행 관련링크(20열) 칸에 사장님 수식이 있다고 가정 */
+  M57.forms[3][21] = "=ROW()";   /* 4행(새 상품 줄)에도 수식이 하나 있다고 가정 */
+  M57.writes = []; M57.formats = [];
+}
+_reset57();
+var SHEET57 = {
+  getLastColumn: function(){ return 22; },
+  getLastRow: function(){ return 1110; },
+  getRange: function(r,c,nr,nc){
+    return {
+      getValues: function(){ var o=[]; for(var i=0;i<nr;i++) o.push(M57.rows[r-1+i].slice(c-1,c-1+nc)); return o; },
+      getDisplayValues: function(){ var o=[]; for(var i=0;i<nr;i++) o.push(M57.disp[r-1+i].slice(c-1,c-1+nc)); return o; },
+      getFormulas: function(){ var o=[]; for(var i=0;i<nr;i++) o.push(M57.forms[r-1+i].slice(c-1,c-1+nc)); return o; },
+      setValues: function(v){ M57.writes.push({r:r,c:c,v:v}); for(var i=0;i<v.length;i++) for(var j=0;j<v[i].length;j++){ M57.rows[r-1+i][c-1+j]=v[i][j]; M57.disp[r-1+i][c-1+j]=String(v[i][j]); } return this; },
+      copyFormatToRange: function(sh,c1,c2,r1,r2){ M57.formats.push([c1,c2,r1,r2]); }
+    };
+  }
+};
+var TAB57=tabOf, MAP57=mapOf, LAST57=findTableLastRow;
+tabOf=function(d){return SHEET57;}; mapOf=function(s,d){return IX57;}; findTableLastRow=function(){return 3;};
+""")
+def gs57(fn, body):
+    return json.loads(ctx.eval("JSON.stringify(%s(%s))" % (fn, json.dumps(body, ensure_ascii=False))))
+
+# ① 상품 추가 — 미리 깔린 빈 줄(4행)에 체크박스·수식 그대로, 바꿀 칸만 씀
+rec57 = {"카테고리":"로드","제조사":"테스트","연식":"25MY","모델명":"테스트 바이크","색상":"블랙","사이즈":"26","권장소비자가격":"1,250,000","프레임":"카본","변속":"105","브레이크":"디스크","무게":"8.5kg","권장키":"170~180","비고":"테스트 상품","1층":2,"복층":0,"2층조립":1,"4층박스":0}
+r = gs57("addStock", {"record": rec57})
+check("gs v25 실행: 상품 추가는 표 아래 4행에 저장", (r.get("ok"), r.get("row")), (True, 4))
+check("gs v25 실행: 쓴 값 — 분류·제조사·연식·모델명·색상·사이즈·소비자가", [js("M57.rows[3][%d]" % i) for i in (0,1,2,5,6,8,13)], ["로드","테스트","25MY","테스트 바이크","블랙","26",1250000])
+check("gs v25 실행: 층별 초기 재고(1층 2·복층 0·2층조립 1·4층박스 0)", [js("M57.rows[3][%d]" % i) for i in (9,10,11,12)], [2,0,1,0])
+check("gs v25 실행: 상세사양(프레임·변속·브레이크·무게·권장키·비고)", [js("M57.rows[3][%d]" % i) for i in (15,16,17,18,19,14)], ["카본","105","디스크","8.5kg","170~180","테스트 상품"])
+check("gs v25 실행: 체크박스 칸(위치확인·가격표)은 그대로 false", [js("M57.rows[3][3]"), js("M57.rows[3][4]")], [False, False])
+check("gs v25 실행: 그 줄의 수식은 수식 그대로 보존", js("M57.rows[3][21]"), "=ROW()")
+check("gs v25 실행: 바로 위 기록 줄 서식 복사(copyFormatToRange 1..22 → 4행)", js("JSON.stringify(M57.formats)"), "[[1,22,4,4]]")
+check("gs v25 실행: 응답 record 에 쓴 값", (r.get("record") or {}).get("모델명"), "테스트 바이크")
+r = gs57("addStock", {"record": {"모델명":"  ", "카테고리":"MTB"}})
+check("gs v25 실행: 모델명이 비면 missing_model · 아무것도 안 씀", (r.get("ok"), r.get("error"), js("M57.writes.length")), (False, "missing_model", 1))
+# ② 상품 정보 수정 — 2행
+r = gs57("editStock", {"row": 2, "expect": {"모델명":"스펙트럼", "색상":"블랙", "사이즈":"26"}, "data": {"모델명":"스펙트럼 2", "권장소비자가격":"₩350,000", "비고":"고침", "1층": 5}})
+check("gs v25 실행: 상품 정보 수정 3칸(모델명·소비자가·비고), 수량(1층)은 무시", (r.get("ok"), r.get("row"), r.get("updated")), (True, 2, 3))
+check("gs v25 실행: 수정한 값이 그 행에 들어감", [js("M57.rows[1][%d]" % i) for i in (5,13,14)], ["스펙트럼 2", 350000, "고침"])
+check("gs v25 실행: 수량 열(1층)은 그대로 1 — stock_edit 로는 못 바꾼다", js("M57.rows[1][9]"), 1)
+check("gs v25 실행: 다른 열·다른 행은 그대로", [js("M57.rows[1][0]"), js("M57.rows[1][1]"), js("M57.rows[1][6]"), js("M57.rows[2][5]")], ["MTB","스마트","블랙","아팔란치아"])
+check("gs v25 실행: 수정할 때도 수식 칸은 수식 그대로", js("M57.rows[1][20]"), "=ROW()")
+nwrites = js("M57.writes.length")
+r = gs57("editStock", {"row": 2, "expect": {"모델명":"다른모델", "색상":"블랙", "사이즈":"26"}, "data": {"비고":"덮어쓰기"}})
+check("gs v25 실행: expect 가 다르면 row_mismatch · 쓰지 않음", (r.get("ok"), r.get("error"), js("M57.writes.length") == nwrites), (False, "row_mismatch", True))
+check("gs v25 실행: row_mismatch 응답에 시트 현재 상품(current)", (r.get("current") or {}).get("모델명"), "스펙트럼 2")
+r = gs57("editStock", {"row": 2, "data": {"비고":"expect 없음"}})
+check("gs v25 실행: expect 가 비어 있으면 row_mismatch", (r.get("ok"), r.get("error")), (False, "row_mismatch"))
+r = gs57("editStock", {"row": 2, "expect": {"모델명":"스펙트럼 2", "색상":"블랙", "사이즈":"26"}, "data": {"모델명":"   "}})
+check("gs v25 실행: 모델명을 비우게 고치면 missing_model", (r.get("ok"), r.get("error"), js("M57.writes.length") == nwrites), (False, "missing_model", True))
+r = gs57("editStock", {"row": 2, "expect": {"모델명":"스펙트럼 2", "색상":"블랙", "사이즈":"26"}, "data": {"관련링크":"https://x.test"}})
+check("gs v25 실행: 수식이 있는 칸만 바꾸려 하면 아무것도 안 씀(updated 0)", (r.get("ok"), r.get("updated"), js("M57.writes.length") == nwrites), (True, 0, True))
+r = gs57("editStock", {"row": 99, "expect": {"모델명":"x"}, "data": {"비고":"x"}})
+check("gs v25 실행: 표 밖 행은 row_not_found", (r.get("ok"), r.get("error")), (False, "row_not_found"))
+r = gs57("editStock", {"row": 2, "expect": {"모델명":"스펙트럼 2", "색상":"블랙", "사이즈":26}, "data": {"연식":"26MY", "프레임":"카본"}})
+check("gs v25 실행: 사이즈 숫자(26)도 같으면 통과 · 연식·프레임 고침", (r.get("ok"), r.get("updated"), js("M57.rows[1][2]"), js("M57.rows[1][15]")), (True, 2, "26MY", "카본"))
+# ③ 초기 입고 이력 줄
+ctx.eval("var Utilities = { formatDate: function(){ return '2026-12-19 15:00:00'; } };")
+logs57 = json.loads(ctx.eval("JSON.stringify(stockAddLogs(%s, '고상일'))" % json.dumps(rec57, ensure_ascii=False)))
+check("gs v25: 초기 입고 이력은 수량 있는 층만(1층·2층조립 2줄)", [(x["위치"], x["변경전"], x["변경후"], x["차이"], x["비고"]) for x in logs57], [("1층", 0, 2, "+2", "상품 추가"), ("2층조립", 0, 1, "+1", "상품 추가")])
+check("gs v25: 초기 입고 이력에 모델·색상·사이즈·수입사·담당자", [logs57[0]["모델명"], logs57[0]["색상"], logs57[0]["사이즈"], logs57[0]["수입사"], logs57[0]["담당자"]], ["테스트 바이크", "블랙", "26", "테스트", "고상일"])
+ctx.eval("tabOf=TAB57; mapOf=MAP57; findTableLastRow=LAST57;")
 
 print()
 if fails:

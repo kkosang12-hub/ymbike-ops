@@ -344,6 +344,160 @@ function __click(act, attrs) {
     check("v56: 입금액 초기화 → 입금액 비움", js('document.getElementById("s_paid").value'), "")
     check("v56: 입금액 초기화 → 잔금 2,010,000원", js('document.getElementById("saleRest").textContent'), "2,010,000원")
 
+    # ⑨ v57: 재고조정 — 종류·이름순 기본 정렬 · 상품 추가 · 상품 정보 수정
+    try:
+        js('window.__opsApp.go("stock")')
+    except Exception as e:
+        print("  ✗ v57 재고조정 화면 render 실패:", e)
+        return 1
+    html_stock = js('document.getElementById("view").innerHTML')
+    check("v57: 재고조정 화면이 그려진다", 'id="stockList"' in html_stock and 'id="stockCategoryNone"' not in html_stock, True)
+    check("v57: 상단 '+ 상품 추가' 버튼", 'data-act="stockAdd"' in html_stock and '+ 상품 추가</button>' in html_stock and 'class="stock-head-actions"' in html_stock, True)
+    check("v57: 필터 바 정렬 드롭다운 4가지(종류·이름순/이름순/재고순/가격순)", 'id="stockSortSel"' in html_stock and '종류·이름순' in html_stock and '>이름순</option>' in html_stock and '>재고순</option>' in html_stock and '>가격순</option>' in html_stock, True)
+    check("v57: 기본 정렬은 종류·이름순(kind)", js('window.__opsApp.stock().sort'), "kind")
+    check("v57: 표 머리글 첫 단추가 종류·이름순(data-v=kind)", 'data-act="sort" data-scope="stock" data-v="kind">모델명 / 제조사</button>' in html_stock, True)
+
+    # 화면에 그려진 첫 줄이 K.stockSort(kind) 의 첫 상품과 같은지
+    ctx.eval(r"""
+var K = window.OpsCore;
+function __stockFirst() {
+  var html = document.getElementById("stockList").innerHTML;
+  var m = /class="stc-model"><b>([^<]*)<\/b>/.exec(html);
+  return m ? m[1] : "";
+}
+function __esc57(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function __stockExpect(mode) {
+  var inv = window.__opsApp.inventory(), st = window.__opsApp.state().stock;
+  var list = inv.filter(function (r) { return K.stockOf(r, st[r.__key]).총재고 > 0; });
+  return __esc57(K.stockSort(list, mode, st)[0].모델명);
+}
+function __stockFirstPrice() {
+  var html = document.getElementById("stockList").innerHTML;
+  var m = /class="stc-price num">([^<]*)</.exec(html);
+  return m ? m[1] : "";
+}
+function __stockMaxPrice() {
+  var inv = window.__opsApp.inventory(), st = window.__opsApp.state().stock;
+  var list = inv.filter(function (r) { return K.stockOf(r, st[r.__key]).총재고 > 0; });
+  return K.won(K.num(K.stockSort(list, "price", st)[0].권장소비자가격));
+}
+function __fillEditForm(key) {
+  /* 브라우저라면 모달 HTML 의 value="…" 가 입력칸에 채워진다 — 가짜 DOM 에서는 값을 직접 넣어 흉내 낸다 */
+  var r = window.__opsApp.inventory().filter(function (x) { return x.__key === key; })[0] || {};
+  var map = { sf_model: "모델명", sf_cat: "카테고리", sf_brand: "제조사", sf_my: "연식", sf_color: "색상", sf_size: "사이즈", sf_frame: "프레임", sf_shift: "변속", sf_brake: "브레이크", sf_weight: "무게", sf_key: "권장키", sf_note: "비고" };
+  Object.keys(map).forEach(function (id) { var v = r[map[id]]; document.getElementById(id).value = (v == null ? "" : String(v)); });
+  var pr = window.OpsCore.num(r.권장소비자가격);
+  document.getElementById("sf_price").value = pr ? window.OpsCore.comma(pr) : "";
+}
+function __resetStockForm() {
+  var f = document.getElementById("formStockEdit");
+  if (f.__on) { f.__on.submit = []; f.__on.input = []; }
+  ["sf_model","sf_cat","sf_brand","sf_my","sf_color","sf_size","sf_price","sf_frame","sf_shift","sf_brake","sf_weight","sf_key","sf_note","sf_qty0","sf_qty1","sf_qty2","sf_qty3"].forEach(function (id) { document.getElementById(id).value = ""; });
+}
+function __syncThen(v, err) {
+  return {
+    then: function (f) { if (err) return __syncThen(v, err); try { var r = f(v); return (r && r.then) ? r : __syncThen(r, null); } catch (e) { return __syncThen(null, e); } },
+    catch: function (f) { if (err) { try { return __syncThen(f(err), null); } catch (e) { return __syncThen(null, e); } } return __syncThen(v, null); }
+  };
+}
+var __posts57 = [];
+globalThis.fetch = function (url, opts) {
+  if (!opts || opts.method !== "POST") {
+    return __syncThen({ text: function () { return __syncThen(JSON.stringify({ ok: true, data: { cols: [], rows: [] } })); } }, null);
+  }
+  var body = JSON.parse(opts.body);
+  __posts57.push(body);
+  var resp;
+  if (body.action === "stock_add") resp = { ok: true, row: 553, sheet: "재고관리표 ver2", record: body.record, logged: 1 };
+  else if (body.action === "stock_edit") resp = { ok: true, row: body.row, updated: Object.keys(body.data).length, record: body.data };
+  else resp = { ok: true };
+  var txt = JSON.stringify(resp);
+  return __syncThen({ text: function () { return __syncThen(txt); } }, null);
+};
+""")
+    check("v57: 첫 줄이 종류·이름순 정렬의 첫 상품", js('__stockFirst()'), js('__stockExpect("kind")'))
+    # 정렬을 가격순으로 바꾸면 순서가 바뀐다 (드롭다운 change)
+    ctx.eval('var __ssel57 = document.getElementById("stockSortSel"); __ssel57.value = "price"; (__ssel57.__on.change || []).forEach(function (fn) { fn({ target: __ssel57 }); });')
+    check("v57: 정렬을 가격순으로 바꾸면 상태도 price", js('window.__opsApp.stock().sort'), "price")
+    check("v57: 가격순 첫 줄 = 가장 비싼 상품", js('__stockFirst()'), js('__stockExpect("price")'))
+    check("v57: 가격순 첫 줄 소비자가 표시 = 최고가", js('__stockFirstPrice()'), js('__stockMaxPrice()'))
+    # 표 머리글의 종류·이름순 단추를 누르면 기본 정렬로 돌아간다
+    ctx.eval('__click("sort", { "data-scope": "stock", "data-v": "kind" })')
+    check("v57: 머리글 단추로 종류·이름순 되돌림", js('window.__opsApp.stock().sort'), "kind")
+    check("v57: 되돌리면 첫 줄도 종류·이름순 첫 상품", js('__stockFirst()'), js('__stockExpect("kind")'))
+
+    # 시트 연결(가짜 주소·토큰) — 상품 추가·수정 전송을 흉내 낸다
+    ctx.eval('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click("saveUrl");')
+    check("v57: 시트 주소·토큰 저장(가짜)", js('window.__opsApp.settings().sheetUrl'), "https://example.test/exec")
+    js('window.__opsApp.go("stock")')
+
+    # + 상품 추가 모달
+    ctx.eval('__resetStockForm(); __click("stockAdd")')
+    modal_add = js('document.getElementById("sheetContent").innerHTML')
+    check("v57: 상품 추가 모달이 열린다", 'id="formStockEdit"' in modal_add and 'data-mode="add"' in modal_add and '상품 추가 저장' in modal_add, True)
+    check("v57: 상품 추가 모달 입력칸 — 모델명·분류·제조사·연식·색상·사이즈·소비자가", all(('id="%s"' % i) in modal_add for i in ["sf_model", "sf_cat", "sf_brand", "sf_my", "sf_color", "sf_size", "sf_price"]), True)
+    check("v57: 상품 추가 모달 — 층별 초기 재고 4칸", all(('id="sf_qty%d"' % i) in modal_add for i in range(4)) and '1층' in modal_add and '복층' in modal_add and '2층조립' in modal_add and '4층박스' in modal_add, True)
+    check("v57: 상품 추가 모달 — 상세사양 6칸(프레임·변속·브레이크·무게·권장 키·비고)", all(('id="%s"' % i) in modal_add for i in ["sf_frame", "sf_shift", "sf_brake", "sf_weight", "sf_key", "sf_note"]), True)
+    check("v57: 모델명은 필수 표시(requiredneed)", 'class="field wide req need"' in modal_add, True)
+    # 모델명 없이 저장하면 전송하지 않고 안내
+    ctx.eval('(document.getElementById("formStockEdit").__on.submit || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });')
+    check("v57: 모델명 없이 저장 → 전송 안 함", js('__posts57.length'), 0)
+    check("v57: 모델명 없이 저장 → '모델명을 적어 주세요' 안내", js('document.getElementById("toast").textContent'), "모델명을 적어 주세요")
+    # 값 채우고 저장
+    ctx.eval(r"""
+document.getElementById("sf_model").value = "테스트모델 XT";
+document.getElementById("sf_cat").value = "MTB";
+document.getElementById("sf_brand").value = "테스트브랜드";
+document.getElementById("sf_my").value = "25MY";
+document.getElementById("sf_color").value = "블랙";
+document.getElementById("sf_size").value = "26";
+document.getElementById("sf_price").value = "1,250,000";
+document.getElementById("sf_qty0").value = "2";
+document.getElementById("sf_qty2").value = "1";
+document.getElementById("sf_frame").value = "알루미늄";
+document.getElementById("sf_note").value = "테스트 메모";
+(document.getElementById("formStockEdit").__on.submit || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });
+""")
+    check("v57: 상품 추가가 시트로 stock_add 전송 (1건)", js('__posts57.length'), 1)
+    body_add = js('JSON.stringify(__posts57[0])')
+    check("v57: stock_add 본문 — action·모델명·분류·제조사·연식·색상·사이즈", '"action":"stock_add"' in body_add and '"모델명":"테스트모델 XT"' in body_add and '"카테고리":"MTB"' in body_add and '"제조사":"테스트브랜드"' in body_add and '"연식":"25MY"' in body_add and '"색상":"블랙"' in body_add and '"사이즈":"26"' in body_add, True)
+    check("v57: stock_add 본문 — 소비자가 숫자(1250000)·층별 초기 재고", '"권장소비자가격":1250000' in body_add and '"1층":2' in body_add and '"2층조립":1' in body_add and '"4층박스":0' in body_add and '"복층":0' in body_add, True)
+    check("v57: stock_add 본문 — 상세사양·담당자·토큰", '"프레임":"알루미늄"' in body_add and '"비고":"테스트 메모"' in body_add and '"staff":"고상일"' in body_add and '"token":"abcdefghijklmnop1234"' in body_add, True)
+    check("v57: 저장 뒤 새 상품이 목록에 추가되고 선택됨", js('window.__opsApp.stock().sel'), "br553")
+    check("v57: 새 상품의 시트 행 번호(_row) 553", js('(function(){var r=window.__opsApp.inventory().filter(function(x){return x.__key==="br553"})[0]; return r ? String(r._row) : ""})()'), "553")
+    check("v57: 새 상품 줄이 화면 목록에 보인다", '테스트모델 XT' in js('document.getElementById("stockList").innerHTML'), True)
+    check("v57: 새 상품이 상세 패널에 선택되어 보인다", '테스트모델 XT' in js('document.getElementById("stockDetail").innerHTML') and '상품 수정' in js('document.getElementById("stockDetail").innerHTML'), True)
+    check("v57: 새 상품도 필터가 풀려 목록에 보임(전체·검색 없음)", (js('window.__opsApp.stock().status'), js('window.__opsApp.stock().page') >= 1), ("all", True))
+    check("v57: 추가 완료 안내", '상품 추가 · 테스트모델 XT' in js('document.getElementById("toast").textContent'), True)
+    check("v57: 모달 닫힘", js('document.getElementById("sheet").hidden'), True)
+
+    # 상세 패널의 '상품 수정' → 정보 수정 모달(값이 채워짐)
+    ctx.eval('__resetStockForm(); __click("stockEdit", { key: "br553" })')
+    modal_edit = js('document.getElementById("sheetContent").innerHTML')
+    check("v57: 상품 정보 수정 모달이 열린다", 'id="formStockEdit"' in modal_edit and 'data-mode="edit"' in modal_edit and '상품 정보 수정' in modal_edit and '수정 저장' in modal_edit, True)
+    check("v57: 수정 모달에 기존 값이 채워진다(모델명·색상·사이즈·소비자가)", 'value="테스트모델 XT"' in modal_edit and 'value="블랙"' in modal_edit and 'value="26"' in modal_edit and 'value="1,250,000"' in modal_edit, True)
+    check("v57: 수정 모달에는 수량 입력칸이 없다(수량은 −/+ 로)", 'id="sf_qty0"' not in modal_edit and '수량은 − / + 로 조정합니다' in modal_edit and '현재 재고' in modal_edit, True)
+    # 브라우저처럼 기존 값이 입력칸에 채워진 상태로 만들고 모델명·소비자가 고쳐 저장
+    ctx.eval('__fillEditForm("br553")')
+    ctx.eval(r"""
+document.getElementById("sf_model").value = "테스트모델 XT2";
+document.getElementById("sf_price").value = "1,300,000";
+(document.getElementById("formStockEdit").__on.submit || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });
+""")
+    check("v57: 상품 수정이 stock_edit 전송 (2건째)", js('__posts57.length'), 2)
+    body_edit = js('JSON.stringify(__posts57[1])')
+    check("v57: stock_edit 본문 — action·row 553·바뀐 칸만(data)", '"action":"stock_edit"' in body_edit and '"row":553' in body_edit and '"data":{"모델명":"테스트모델 XT2","권장소비자가격":1300000}' in body_edit, True)
+    check("v57: stock_edit 본문 — 기존 상품 대조값(expect 모델명·색상·사이즈)", '"expect":{"모델명":"테스트모델 XT","색상":"블랙","사이즈":"26"}' in body_edit, True)
+    check("v57: 수정 결과가 목록·상세에 반영", '테스트모델 XT2' in js('document.getElementById("stockDetail").innerHTML') and js('(function(){var r=window.__opsApp.inventory().filter(function(x){return x.__key==="br553"})[0]; return String(r.모델명)+"|"+window.OpsCore.num(r.권장소비자가격)})()'), "테스트모델 XT2|1300000")
+    check("v57: 수정 완료 안내", '상품 정보 수정 · 테스트모델 XT2' in js('document.getElementById("toast").textContent'), True)
+    # 바뀐 값이 없으면 전송하지 않는다
+    ctx.eval('__resetStockForm(); __click("stockEdit", { key: "br553" })')
+    ctx.eval('__fillEditForm("br553")')
+    ctx.eval('(document.getElementById("formStockEdit").__on.submit || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });')
+    check("v57: 바뀐 값이 없으면 stock_edit 를 보내지 않는다", js('__posts57.length'), 2)
+    check("v57: 바뀐 값 없음 안내", js('document.getElementById("toast").textContent'), "바뀐 내용이 없습니다")
+    check("v57: v57 구간에서 화면 오류 없음", js('JSON.stringify(window.__opsErrors)'), "[]")
+
     print()
     if not ok:
         print("스모크 테스트 실패")

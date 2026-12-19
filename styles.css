@@ -2571,3 +2571,25 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @media (min-width: 1000px) and (max-height: 840px) {
   .quick.quick-paid { margin-top: 4px; }
 }
+
+/* ==========================================================================
+   v57 · 재고조정 — 상품 추가 · 상품 정보 수정 · 종류·이름순 정렬
+   ========================================================================== */
+.stock-head-actions { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.stock-add-btn { flex: none; white-space: nowrap; height: 34px; border-radius: 10px; font-weight: 800; }
+.sd-toolrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 6px; }
+.sd-toolrow .btn.sm { height: 28px; padding: 0 10px; font-size: 0.71875rem; border-radius: 9px; }
+.sd-rowno { font-size: 0.59375rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.sf-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.sf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+.sf-grid .field.wide { grid-column: 1 / -1; }
+.sf-sec { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 0.75rem; font-weight: 800; color: var(--ink-2); }
+.sf-qtygrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sf-qf { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sf-qf span { font-size: 0.65625rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+.sf-qf .inp { text-align: center; padding: 0 4px; }
+.sf-qtynow { margin: 0; font-size: 0.6875rem; color: var(--muted); font-weight: 600; }
+@media (max-width: 420px) {
+  .sf-grid { gap: 6px 8px; }
+  .stock-head-actions { gap: 4px; }
+}

@@ -307,6 +307,57 @@
     return "conflict";
   }
 
+  /* v57: 재고조정 표 정렬 — 기본 '종류·이름순'(상품분류 → 제조사 → 모델명 → 색상 → 사이즈),
+     그 밖에 '이름순'(모델명 우선) · '재고순'(총재고 많은 순) · '가격순'(소비자가 높은 순).
+     색상·사이즈는 글자로, 숫자로만 된 값(380·440·26…)은 숫자 크기로 비교한다. */
+  var STOCK_SORTS = ["kind", "name", "stock", "price"];
+  function stockTxt(v) { return String(v == null ? "" : v).trim(); }
+  function stockVarNum(v) { return /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : null; }
+  function stockVarCmp(a, b) {
+    var sa = stockTxt(a), sb = stockTxt(b);
+    if (sa === sb) return 0;
+    var na = stockVarNum(sa), nb = stockVarNum(sb);
+    if (na !== null && nb !== null) return na - nb;
+    return cmpText(sa, sb);
+  }
+  /* 종류(상품분류) → 제조사 → 모델명 → 색상 → 사이즈 — 분류가 빈 상품은 맨 뒤로 */
+  function stockKindCmp(a, b) {
+    var ca = stockTxt(a.카테고리), cb = stockTxt(b.카테고리);
+    if (ca !== cb) {
+      if (!ca) return 1;
+      if (!cb) return -1;
+      return cmpText(ca, cb);
+    }
+    var c = cmpText(stockTxt(a.제조사), stockTxt(b.제조사)); if (c) return c;
+    c = cmpText(stockTxt(a.모델명), stockTxt(b.모델명)); if (c) return c;
+    c = cmpText(stockTxt(a.색상), stockTxt(b.색상)); if (c) return c;
+    c = stockVarCmp(a.사이즈, b.사이즈); if (c) return c;
+    var ra = rowOf(a), rb = rowOf(b);
+    if (ra !== null && rb !== null && ra !== rb) return ra - rb;
+    return cmpText(stockTxt(a.__key), stockTxt(b.__key));
+  }
+  function stockSort(list, mode, deltas) {
+    var arr = (list || []).slice();
+    var d = deltas || {};
+    function total(o) { return stockOf(o, d[String(o.__key != null ? o.__key : "")]).총재고; }
+    if (mode === "name") {
+      arr.sort(function (a, b) {
+        var c = cmpText(stockTxt(a.모델명), stockTxt(b.모델명)); if (c) return c;
+        c = cmpText(stockTxt(a.색상), stockTxt(b.색상)); if (c) return c;
+        c = stockVarCmp(a.사이즈, b.사이즈); if (c) return c;
+        c = cmpText(stockTxt(a.제조사), stockTxt(b.제조사)); if (c) return c;
+        return stockKindCmp(a, b);
+      });
+    } else if (mode === "stock") {
+      arr.sort(function (a, b) { return total(b) - total(a) || stockKindCmp(a, b); });
+    } else if (mode === "price") {
+      arr.sort(function (a, b) { return num(b.권장소비자가격) - num(a.권장소비자가격) || stockKindCmp(a, b); });
+    } else {
+      arr.sort(stockKindCmp);
+    }
+    return arr;
+  }
+
   /* ---------------------------------------------------------- 집계 */
   function sumField(list, f) {
     var s = 0;
@@ -1189,6 +1240,7 @@
     search: search, sortList: sortList, cmpText: cmpText,
     stockOf: stockOf, stockSummary: stockSummary,
     stockAfterPush: stockAfterPush, stockDeltaState: stockDeltaState,
+    STOCK_SORTS: STOCK_SORTS, stockSort: stockSort, stockKindCmp: stockKindCmp, stockVarCmp: stockVarCmp,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,

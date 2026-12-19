@@ -74,6 +74,19 @@
  *          - locations 에 들어 있는 층만 쓴다(빈 칸을 0으로 채우지 않는다).
  *          - appendStockLog 는 이번 요청의 logs 가 이미 시트에 있는 건까지 '반영됨(logged)' 으로 센다
  *            (재전송 때 일부만 새로 적혀도 앱의 '시트 대기' 표시가 풀리도록).
+ *    · v25: 상품 추가(action:"stock_add") · 상품 정보 수정(action:"stock_edit").
+ *          - stock_add: 모델명(필수)·제조사·상품분류·연식(MY)·색상·사이즈·소비자가·층별 초기 재고
+ *            (1층/복층/2층조립/4층박스)·상세사양(프레임·변속·브레이크·무게·권장키·비고)을 받아
+ *            '재고관리표 ver2' 표의 실제 마지막 기록 줄 바로 아래에 새 상품 줄을 만든다.
+ *            그 줄에 원래 있던 값(체크박스 위치확인·가격표 등)과 수식은 그대로 두고,
+ *            바꿔야 할 칸만 덮어쓴다(서식은 바로 위 기록 줄을 복사). 새 시트 행 번호(row)와 쓴 값(record)을 돌려준다.
+ *            초기 재고가 있는 층은 '재고이력'에도 '상품 추가' 로 한 줄씩 남긴다(logged).
+ *          - stock_edit: row(시트 행 번호)의 상품이 앱이 보고 있던 상품(expect: 모델명·색상·사이즈)과
+ *            다르면 row_mismatch 로 거부한다. 수량 열과 수식 칸은 건드리지 않고,
+ *            지정된 정보 열(상품분류·제조사·연식·모델명·색상·사이즈·소비자가·상세사양·비고)만 바꿔 쓴다
+ *            (수량은 action:"stock" 의 일). 값은 그대로/숫자로 정리해 쓰고 바뀐 칸 수(updated)를 돌려준다.
+ *          - 둘 다 성공하면 조각 캐시를 비워 다음 boot·inventory 읽기가 바로 새 내용을 받는다.
+ *          CACHE_VER ymops16 → ymops17.
  * ============================================================
  */
 
@@ -91,7 +104,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops16";
+var CACHE_VER = "ymops17";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -466,6 +479,21 @@ function doPost(e) {
       /* v24: 쓰지 못했으면 이유(error)와 시트 현재 값(current)을 함께 돌려준다 */
       if (!n) return out({ ok: true, updated: 0, logged: 0, error: (setRes && setRes.error) || "row_not_found", message: (setRes && setRes.message) || "", current: (setRes && setRes.current) || null, row: (setRes && setRes.row) || 0 });
       return out({ ok: true, updated: n, logged: logged, row: (setRes && setRes.row) || 0, current: (setRes && setRes.current) || null });
+    }
+    if (action === "stock_add") {
+      /* v25: 새 상품 줄 추가 — 표의 실제 마지막 기록 줄 바로 아래에 만든다 */
+      var addRes = addStock(body);
+      if (addRes && addRes.ok) {
+        try { addRes.logged = appendStockLog(stockAddLogs(addRes.record, body.staff)); } catch (logErr) { addRes.logged = 0; }
+        flushCache(); /* 다음 boot·inventory 읽기에 새 상품이 바로 보이게 */
+      }
+      return out(addRes);
+    }
+    if (action === "stock_edit") {
+      /* v25: 기존 상품 정보 수정 — row 의 상품(expect)이 그대로일 때만 지정된 정보 열만 고친다 */
+      var editRes = editStock(body);
+      if (editRes && editRes.ok && editRes.updated > 0) flushCache();
+      return out(editRes);
     }
     if (action === "update") {
       var res = updateRow(body);
@@ -1292,6 +1320,161 @@ function setStock(body) {
     after[al] = locs[al] !== undefined ? (Number(locs[al]) || 0) : cur[al];
   }
   return { updated: 1, row: hit + 2, current: after };
+}
+
+/* ---------------------------------------------------------- v25: 상품 추가 · 정보 수정
+   재고관리표 ver2 의 열 구성(헤더)이 바뀌어도 mapOf 가 찾은 열 번호(ix)로만 쓰기 때문에 그대로 동작한다. */
+/* 상품 정보로 고칠 수 있는 열 — 수량(1층·복층·2층조립·4층박스)은 action:"stock" 으로만 만진다 */
+var STOCK_EDIT_KEYS = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"];
+var STOCK_QTY_KEYS = ["1층", "복층", "2층조립", "4층박스"];
+
+/* 상품 정보 칸에 쓸 값 — 소비자가는 숫자(원)로, 연식은 숫자로만 된 값이면 숫자로, 나머지는 앞뒤 공백을 뗀 글자 */
+function stockCellValue(k, v) {
+  var s = String(v == null ? "" : v).trim();
+  if (k === "권장소비자가격") {
+    var d = s.replace(/[^\d]/g, "");
+    return d ? Number(d) : "";
+  }
+  if (k === "연식") {
+    if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+    return s;
+  }
+  return s;
+}
+
+/* 새 상품 줄에 쓴 초기 재고를 '재고이력' 에 남길 줄들 — 수량이 있는 층만 */
+function stockAddLogs(rec, staff) {
+  var out = [];
+  if (!rec) return out;
+  var when = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+  for (var i = 0; i < STOCK_QTY_KEYS.length; i++) {
+    var loc = STOCK_QTY_KEYS[i];
+    var q = Math.max(0, Number(rec[loc]) || 0);
+    if (q <= 0) continue;
+    out.push({
+      일시: when, 모델명: rec["모델명"] || "", 색상: rec["색상"] || "", 사이즈: rec["사이즈"] || "",
+      수입사: rec["제조사"] || "", 위치: loc, 변경전: 0, 변경후: q, 차이: "+" + q,
+      담당자: String(staff || ""), 비고: "상품 추가"
+    });
+  }
+  return out;
+}
+
+/* v25: action:"stock_add" — 새 상품을 '재고관리표 ver2' 표의 실제 마지막 기록 줄 바로 아래에 한 줄 추가한다.
+   body = { record:{ 카테고리, 제조사, 연식, 모델명, 색상, 사이즈, 1층, 복층, 2층조립, 4층박스,
+                     권장소비자가격, 프레임, 변속, 브레이크, 무게, 권장키, 비고, 관련링크 } }
+   그 줄에 원래 들어 있던 값(체크박스 위치확인·가격표의 FALSE 등)과 수식은 그대로 두고,
+   이번에 정하는 칸만 덮어쓴다 — 미리 깔린 서식·체크박스·드롭다운이 망가지지 않게.
+   돌려주는 값: { ok:true, row: 새 시트 행 번호, sheet, record: 쓴 값들 } */
+function addStock(body) {
+  var def = TYPES.inventory;
+  var sheet = tabOf(def);
+  if (!sheet) return { ok: false, message: "재고 탭이 없습니다: " + def.tab };
+  var ix = mapOf(sheet, def);
+  if (ix["모델명"] === undefined) return { ok: false, message: "모델 열이 없습니다: " + def.tab };
+
+  var src = body.record || {};
+  var model = String(src["모델명"] == null ? "" : src["모델명"]).trim();
+  if (!model) return { ok: false, error: "missing_model", message: "모델명을 적어 주세요" };
+
+  var target = nextRow(sheet, ix, def);
+  target = Math.max(target || 0, 2);
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+
+  var range = sheet.getRange(target, 1, 1, lastCol);
+  var vals = range.getValues()[0];
+  var forms = range.getFormulas()[0];
+  /* 바로 위 기록 줄의 서식(금액 ₩ 표시 등)을 복사 */
+  if (target > 2) {
+    try { sheet.getRange(target - 1, 1, 1, lastCol).copyFormatToRange(sheet, 1, lastCol, target, target); } catch (ignoreFmt) { }
+  }
+
+  var written = {};
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    if (k === "총재고") continue; /* 시트에 없는 합계 열 */
+    var at = ix[k];
+    if (at === undefined) continue;
+    if (forms[at]) continue; /* 사장님 수식은 그대로 */
+    var has = Object.prototype.hasOwnProperty.call(src, k);
+    if (!has && STOCK_QTY_KEYS.indexOf(k) < 0) continue; /* 안 보낸 정보 칸은 건드리지 않는다 */
+    var v = has ? src[k] : 0;
+    if (STOCK_QTY_KEYS.indexOf(k) >= 0) v = Math.max(0, Number(String(v == null ? "" : v).replace(/[^\d]/g, "")) || 0);
+    else v = stockCellValue(k, v);
+    if (k === "모델명") v = model;
+    vals[at] = v;
+    written[k] = v;
+  }
+  for (var c = 0; c < lastCol; c++) if (forms[c]) vals[c] = forms[c];
+  range.setValues([vals]);
+  return { ok: true, row: target, sheet: def.tab, record: written };
+}
+
+/* v25: action:"stock_edit" — 기존 상품의 정보 열만 고친다 (수량·수식·체크박스·다른 열은 그대로).
+   body = { row, expect:{ 모델명, 색상, 사이즈 }, data:{ 바꿀 정보 열만 } }
+   돌려주는 값: { ok:true, row, updated, record } | { ok:false, error:"row_mismatch"|"row_not_found"|"missing_model", current:{...} } */
+function editStock(body) {
+  var def = TYPES.inventory;
+  var sheet = tabOf(def);
+  if (!sheet) return { ok: false, message: "재고 탭이 없습니다: " + def.tab };
+  var ix = mapOf(sheet, def);
+  if (ix["모델명"] === undefined) return { ok: false, message: "모델 열이 없습니다: " + def.tab };
+
+  var row = Math.floor(Number(body.row));
+  if (!row || row < 2) return { ok: false, error: "row_not_found", message: "행 번호가 올바르지 않습니다" };
+  var lastRow = findTableLastRow(sheet, ix, def);
+  if (row > lastRow) return { ok: false, error: "row_not_found", message: "시트에 없는 행입니다: " + row };
+
+  var lastCol = Math.max(sheet.getLastColumn(), 1);
+  var range = sheet.getRange(row, 1, 1, lastCol);
+  var vals = range.getValues()[0];
+  var disp = range.getDisplayValues()[0];
+  var forms = range.getFormulas()[0];
+
+  function cur(k) { var at = ix[k]; return at === undefined ? "" : String(disp[at] == null ? "" : disp[at]).trim(); }
+  if (!cur("모델명")) return { ok: false, error: "row_not_found", message: "빈 행은 수정할 수 없습니다" };
+
+  /* 안전 확인 — 앱이 보고 있던 상품(모델명·색상·사이즈)이 그대로인지 */
+  var expect = body.expect || {};
+  var checked = 0;
+  for (var ek in expect) {
+    if (!Object.prototype.hasOwnProperty.call(expect, ek)) continue;
+    var eat = ix[ek];
+    if (eat === undefined) continue;
+    checked++;
+    var c0 = String(disp[eat] == null ? "" : disp[eat]).trim();
+    var w0 = String(expect[ek] == null ? "" : expect[ek]).trim();
+    if (c0 !== w0 && !sameNum(c0, w0)) {
+      return {
+        ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 수정하지 않았습니다 (" + ek + ")",
+        current: { 모델명: cur("모델명"), 색상: cur("색상"), 사이즈: cur("사이즈") }
+      };
+    }
+  }
+  if (!checked) return { ok: false, error: "row_mismatch", message: "확인할 값(expect)이 없어 수정하지 않았습니다" };
+
+  var data = body.data || {};
+  var updated = 0, written = {};
+  for (var i = 0; i < STOCK_EDIT_KEYS.length; i++) {
+    var k = STOCK_EDIT_KEYS[i];
+    if (!Object.prototype.hasOwnProperty.call(data, k)) continue;
+    var at = ix[k];
+    if (at === undefined) continue;
+    if (forms[at]) continue; /* 수식 칸은 건드리지 않는다 */
+    var v = stockCellValue(k, data[k]);
+    if (k === "모델명") {
+      v = String(v).trim();
+      if (!v) return { ok: false, error: "missing_model", message: "모델명을 적어 주세요" };
+    }
+    vals[at] = v;
+    written[k] = v;
+    updated++;
+  }
+  if (!updated) return { ok: true, row: row, updated: 0, record: {} };
+  /* 값으로 읽어 온 수식 칸은 원래 수식으로 되돌린다 */
+  for (var c = 0; c < lastCol; c++) if (forms[c]) vals[c] = forms[c];
+  range.setValues([vals]);
+  return { ok: true, row: row, updated: updated, record: written };
 }
 
 /* v19: 재고 변경 이력 — '재고이력' 탭이 없으면 머리글과 함께 만들고, action:"stock" 의 logs 를 한 줄씩 덧붙인다. */

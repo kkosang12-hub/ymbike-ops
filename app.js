@@ -72,7 +72,7 @@
     /* v54: sheet = 하단 '정비 내역' 패널 펼침, form = 위 '정비 접수' 폼 펼침, panelPage = 패널 더 보기 */
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true, panelPage: 1 },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
-    stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "stock", page: 1 },
+    stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "kind", page: 1 },
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -2769,6 +2769,7 @@
     } else {
       var attrs = 'class="inp' + (cfg.money ? " money" : "") + '" id="' + id + '" type="' + (cfg.type || "text") + '"';
       if (cfg.inputmode) attrs += ' inputmode="' + cfg.inputmode + '"';
+      if (cfg.list) attrs += ' list="' + h(cfg.list) + '"';
       if (cfg.value) attrs += ' value="' + h(cfg.value) + '"';
       attrs += ' placeholder="' + h(cfg.ph || "") + '" autocomplete="off" data-key="' + (cfg.key || "") + '"';
       body = '<div class="inp-wrap"><input ' + attrs + " />" + (cfg.unit ? '<span class="unit">' + h(cfg.unit) + "</span>" : "") + "</div>";
@@ -3952,9 +3953,29 @@
   }
 
   /* ---------------------------------------------------------- 9. 화면: 재고 */
+  /* v57: 정렬 선택 — 기본 '종류·이름순'(상품분류 → 제조사 → 모델명 → 색상 → 사이즈) */
+  var STOCK_SORT_LABELS = [["kind", "종류·이름순"], ["name", "이름순"], ["stock", "재고순"], ["price", "가격순"]];
+  function stockSortOptions() {
+    var cur = UI.stock.sort || "kind";
+    return STOCK_SORT_LABELS.map(function (o) {
+      return '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+    }).join("");
+  }
+  /* 상품분류 목록 — 지금 재고에 실제로 있는 분류를 가나다순으로 (필터 드롭다운·추가/수정 입력칸에 씀) */
+  function stockCats() {
+    var list = K.uniq(invAll().map(function (r) { return String(r.카테고리 || "").trim(); })).filter(Boolean).sort(K.cmpText);
+    return list.length ? list : (SUG.categories || []);
+  }
+  function syncStockSortUi() {
+    var sel = el("stockSortSel");
+    if (sel) sel.value = UI.stock.sort || "kind";
+    $$('.sort-btn[data-scope="stock"]').forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-v") === (UI.stock.sort || "kind"));
+    });
+  }
   function viewStock() {
     var st = K.stockSummary(invAll(), S.stock);
-    var cats = SUG.categories || [];
+    var cats = stockCats();
     var brands = K.uniq(invAll().map(function (r) { return r.제조사; })).filter(Boolean).sort(K.cmpText);
     var locColors = { "1층": "#55cbcd", "복층": "#a2e1db", "2층조립": "#ffdbcc", "4층박스": "#fcb9aa" };
     var tiles = LOCS.map(function (l) {
@@ -3969,7 +3990,10 @@
     function sortOn(v) { return UI.stock.sort === v ? " on" : ""; }
 
     return '<div class="view-head thin stock-head">' +
-        '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button></div>" +
+        '<div class="stock-head-actions">' +
+          '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button>" +
+          '<button type="button" class="btn sm lime stock-add-btn" data-act="stockAdd">+ 상품 추가</button>' +
+        "</div></div>" +
       '<a class="stock-order-btn" href="#/suppliers" data-nav="suppliers">' +
         '<span class="sob-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.suppliers + '</svg></span>' +
         '<span class="sob-txt"><strong>수입사·거래처 주문</strong><small>거래처 사이트 ' + K.comma(supplierList().length) + '곳</small></span>' +
@@ -3991,12 +4015,13 @@
         '<select class="select-mini" id="stockBrand" aria-label="제조사">' + options(brands, UI.stock.brand, "전체 제조사") + "</select>" +
         '<select class="select-mini" id="stockStatus" aria-label="재고 상태">' + statusOpts + "</select>" +
         '<select class="select-mini" id="stockLoc" aria-label="위치">' + options(LOCS, UI.stock.loc, "전체 위치") + "</select>" +
+        '<select class="select-mini" id="stockSortSel" aria-label="정렬">' + stockSortOptions() + "</select>" +
         '<span class="stock-count">조회 결과 <b id="stockCount"></b></span>' +
       "</div>" +
       '<div class="stock-split">' +
         '<section class="card stock-table-pane">' +
           '<div class="stock-thead sorts" id="stockSort">' +
-            '<button type="button" class="sort-btn' + sortOn("name") + '" data-act="sort" data-scope="stock" data-v="name">모델명 / 제조사</button>' +
+            '<button type="button" class="sort-btn' + sortOn("kind") + '" data-act="sort" data-scope="stock" data-v="kind">모델명 / 제조사</button>' +
             '<span>색상 / 사이즈</span>' +
             '<button type="button" class="sort-btn' + sortOn("stock") + '" data-act="sort" data-scope="stock" data-v="stock">총재고</button>' +
             '<button type="button" class="sort-btn' + sortOn("price") + '" data-act="sort" data-scope="stock" data-v="price">소비자가</button>' +
@@ -4102,6 +4127,10 @@
         (r.색상 ? '<span class="badge grey">' + h(r.색상) + "</span>" : "") +
         (r.사이즈 ? '<span class="badge grey">' + h(r.사이즈) + "</span>" : "") +
       "</div>" +
+      '<div class="sd-toolrow">' +
+        '<button type="button" class="btn sm lime sd-edit" data-act="stockEdit" data-key="' + h(r.__key) + '">상품 수정</button>' +
+        (K.rowOf(r) !== null ? '<span class="sd-rowno num">시트 ' + K.rowOf(r) + "행</span>" : "") +
+      "</div>" +
       '<div class="sd-locs">' + locs +
         '<div class="sd-loc total"><span>총재고</span><b class="num">' + s.총재고 + "</b></div>" +
       "</div>" +
@@ -4133,14 +4162,16 @@
     if (UI.stock.loc) list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key])[UI.stock.loc] > 0; });
     if (UI.stock.status === "in") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 > 0; });
     else if (UI.stock.status === "out") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 === 0; });
-    if (UI.stock.sort === "stock") {
-      list.sort(function (a, b) {
-        return K.stockOf(b, S.stock[b.__key]).총재고 - K.stockOf(a, S.stock[a.__key]).총재고 || K.cmpText(a.모델명, b.모델명);
-      });
-    } else if (UI.stock.sort === "price") {
-      list = K.sortList(list, "price", { money: "권장소비자가격", name: "모델명" });
-    } else {
-      list = K.sortList(list, "name", { name: "모델명" });
+    list = K.stockSort(list, UI.stock.sort, S.stock);
+    /* v57: 방금 추가한 상품이 목록 뒤쪽(다음 페이지)에 있어도 바로 보이게 페이지를 맞춘다 */
+    if (UI.stock.reveal) {
+      for (var rv = 0; rv < list.length; rv++) {
+        if (list[rv].__key === UI.stock.reveal) {
+          UI.stock.page = Math.max(UI.stock.page, Math.floor(rv / 40) + 1);
+          UI.stock.reveal = null;
+          break;
+        }
+      }
     }
     var limit = UI.stock.page * 40, shown = list.slice(0, limit);
     var moreHtml = list.length > shown.length
@@ -4174,8 +4205,16 @@
         refreshStockList();
       });
     });
+    var sortSel = el("stockSortSel");
+    if (sortSel) sortSel.addEventListener("change", function (e) {
+      UI.stock.sort = (e.target && e.target.value) || "kind";
+      UI.stock.page = 1;
+      syncStockSortUi();
+      refreshStockList();
+    });
     refreshStockList();
     refreshStockSummary();
+    syncStockSortUi();
     var slq = el("stockLogQ"), slLoc = el("stockLogLoc"), slTimer;
     if (slq) slq.addEventListener("input", function () {
       clearTimeout(slTimer);
@@ -4644,9 +4683,199 @@
         (r.권장키 ? "<dt>권장키</dt><dd>" + h(r.권장키) + "</dd>" : "") +
         (r.비고 ? "<dt>비고</dt><dd>" + h(r.비고) + "</dd>" : "") +
       "</dl>" +
-      '<div class="sheet-actions"><a class="btn lime" href="#/sale" data-nav="sale" data-model="' + h(r.모델명 || "") + '">이 모델로 판매 등록</a>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="stockEdit" data-key="' + h(r.__key) + '">상품 수정</button>' +
+        '<a class="btn" href="#/sale" data-nav="sale" data-model="' + h(r.모델명 || "") + '">이 모델로 판매 등록</a>' +
         '<button class="btn ghost" type="button" data-close="1">닫기</button></div>'
     );
+  }
+
+  /* ---------------------------------------------------------- 9-3. 상품 추가 · 정보 수정 (v57)
+     재고관리표 ver2 시트에 새 상품 줄을 붙이거나(stock_add) 기존 상품 정보만 고친다(stock_edit).
+     수량은 기존 − / + 조정(action:"stock")을 그대로 쓰고, 여기서는 상품 정보만 다룬다. */
+  function postSheet(conn, body, timeoutMs) {
+    var ctl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = null;
+    var opts = { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) };
+    if (ctl) {
+      opts.signal = ctl.signal;
+      timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, timeoutMs || 15000);
+    }
+    var clear = function () { if (timer) { clearTimeout(timer); timer = null; } };
+    return fetch(withToken(conn.url, conn.token), opts)
+      .then(function (res) { return res.text(); })
+      .then(function (txt) {
+        clear();
+        var j;
+        try { j = JSON.parse(txt); } catch (e) { throw new Error("시트 응답을 읽지 못했습니다"); }
+        return j || { ok: false, error: "bad_response", message: "시트 응답 오류" };
+      })
+      .catch(function (err) {
+        clear();
+        if (err && (err.name === "AbortError" || /aborted/i.test(String(err.message || "")))) throw new Error("응답 시간 초과");
+        throw err;
+      });
+  }
+  function stockFormHtml(mode, r) {
+    r = r || {};
+    var isAdd = mode === "add";
+    var cats = stockCats();
+    var brands = K.uniq(invAll().map(function (x) { return String(x.제조사 || "").trim(); })).filter(Boolean).sort(K.cmpText);
+    function dl(id, list) {
+      return '<datalist id="' + id + '">' + list.map(function (v) { return '<option value="' + h(v) + '"></option>'; }).join("") + "</datalist>";
+    }
+    var priceTxt = K.num(r.권장소비자가격) ? K.comma(K.num(r.권장소비자가격)) : "";
+    var qtyHtml;
+    if (isAdd) {
+      qtyHtml = '<div class="sf-sec">층별 초기 재고</div>' +
+        '<div class="sf-qtygrid">' +
+        LOCS.map(function (l, i) {
+          return '<label class="sf-qf"><span>' + h(l) + '</span><input class="inp num" id="sf_qty' + i + '" inputmode="numeric" autocomplete="off" placeholder="0" /></label>';
+        }).join("") + "</div>";
+    } else {
+      var s = K.stockOf(r, S.stock[r.__key]);
+      qtyHtml = '<p class="sf-qtynow">현재 재고 · ' + LOCS.map(function (l) { return h(l) + " " + s[l]; }).join(" · ") + " — 수량은 − / + 로 조정합니다</p>";
+    }
+    return '<h2 class="sheet-title">' + (isAdd ? "상품 추가" : "상품 정보 수정") + "</h2>" +
+      '<p class="sheet-sub">' + (isAdd ? "재고관리표 ver2 시트 맨 아래에 새 상품 줄이 추가됩니다." : "재고 수량은 그대로 두고, 상품 정보만 시트에 반영합니다.") + "</p>" +
+      '<form id="formStockEdit" class="sf-form" data-mode="' + mode + '" data-key="' + h(r.__key || "") + '" autocomplete="off">' +
+        '<div class="sf-grid">' +
+          field({ id: "sf_model", label: "모델명", req: true, wide: true, value: r.모델명 || "", ph: "예: 스펙트럼 26" }) +
+          field({ id: "sf_cat", label: "상품분류", value: r.카테고리 || "", ph: "MTB · 로드 · 아동용 …", list: "sfCatList" }) +
+          field({ id: "sf_brand", label: "제조사", value: r.제조사 || "", ph: "예: 삼천리", list: "sfBrandList" }) +
+          field({ id: "sf_my", label: "연식 (MY)", value: r.연식 || "", ph: "예: 25MY · 24y" }) +
+          field({ id: "sf_color", label: "색상", value: r.색상 || "", ph: "예: 블랙" }) +
+          field({ id: "sf_size", label: "사이즈", value: r.사이즈 || "", ph: "예: 26 · 380 · M" }) +
+          field({ id: "sf_price", label: "소비자가", money: true, inputmode: "numeric", value: priceTxt, ph: "0", unit: "원" }) +
+        "</div>" +
+        qtyHtml +
+        '<div class="sf-sec">상세사양</div>' +
+        '<div class="sf-grid">' +
+          field({ id: "sf_frame", label: "프레임", value: r.프레임 || "" }) +
+          field({ id: "sf_shift", label: "변속", value: r.변속 || "" }) +
+          field({ id: "sf_brake", label: "브레이크", value: r.브레이크 || "" }) +
+          field({ id: "sf_weight", label: "무게", value: r.무게 || "" }) +
+          field({ id: "sf_key", label: "권장 키", value: r.권장키 || "" }) +
+          field({ id: "sf_note", label: "비고", value: r.비고 || "", wide: true }) +
+        "</div>" +
+        dl("sfCatList", cats) + dl("sfBrandList", brands) +
+        '<div class="sheet-actions">' +
+          '<button class="btn lime" type="submit" id="sfSave">' + (isAdd ? "상품 추가 저장" : "수정 저장") + "</button>" +
+          '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+        "</div>" +
+      "</form>";
+  }
+  function bindStockForm(mode, key) {
+    var form = el("formStockEdit");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      if (mode === "add") saveStockAdd();
+      else saveStockEdit(key);
+    });
+    form.addEventListener("input", function () { paintRequired(form); });
+    paintRequired(form);
+    var m = el("sf_model");
+    if (m && m.focus) m.focus();
+  }
+  function openStockAdd() {
+    setPageTitle("상품 추가");
+    openSheet(stockFormHtml("add", {}), function () { bindStockForm("add", ""); });
+  }
+  function openStockEdit(key) {
+    var r = BASE.inventory.filter(function (x) { return x.__key === key; })[0];
+    if (!r) return;
+    if (K.rowOf(r) === null) { toast("시트에 저장된 상품만 수정할 수 있습니다", true); return; }
+    setPageTitle("상품 정보 수정");
+    openSheet(stockFormHtml("edit", r), function () { bindStockForm("edit", key); });
+  }
+  function sfVal(id) { var n = el(id); return n ? String(n.value || "").trim() : ""; }
+  function stockFormValues() {
+    return {
+      카테고리: sfVal("sf_cat"), 제조사: sfVal("sf_brand"), 연식: sfVal("sf_my"), 모델명: sfVal("sf_model"),
+      색상: sfVal("sf_color"), 사이즈: sfVal("sf_size"), 권장소비자가격: K.num(sfVal("sf_price")),
+      프레임: sfVal("sf_frame"), 변속: sfVal("sf_shift"), 브레이크: sfVal("sf_brake"), 무게: sfVal("sf_weight"),
+      권장키: sfVal("sf_key"), 비고: sfVal("sf_note")
+    };
+  }
+  function sfQty(id) { var n = el(id); return n ? Math.max(0, K.num(n.value)) : 0; }
+  function sfBusy(btn, on, label) { if (btn) { btn.disabled = !!on; btn.textContent = on ? "저장 중…" : label; } }
+  function saveStockAdd() {
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) { toast("시트에 연결해야 상품을 추가할 수 있습니다 · ⚙ 설정", true); return; }
+    var rec = stockFormValues();
+    if (!rec.모델명) { toast("모델명을 적어 주세요", true); var m = el("sf_model"); if (m && m.focus) m.focus(); return; }
+    LOCS.forEach(function (l, i) { rec[l] = sfQty("sf_qty" + i); });
+    var dup = null;
+    BASE.inventory.forEach(function (r) {
+      if (!dup && String(r.모델명 || "").trim() === rec.모델명 && String(r.색상 || "").trim() === rec.색상 && String(r.사이즈 || "").trim() === rec.사이즈) dup = r;
+    });
+    if (dup && !confirm("같은 모델·색상·사이즈가 이미 있습니다 (시트 " + (K.rowOf(dup) === null ? "–" : K.rowOf(dup) + "행") + "). 그래도 새 상품으로 추가할까요?")) return;
+    var btn = el("sfSave");
+    sfBusy(btn, true, "상품 추가 저장");
+    postSheet(conn, { action: "stock_add", record: rec, staff: SET.staff || DEF.staff || "고상일", token: conn.token || "" }, 15000).then(function (j) {
+      if (!j || j.ok === false || !j.row) throw new Error((j && (j.message || j.error)) || "저장하지 못했습니다");
+      sfBusy(btn, false, "상품 추가 저장");
+      var row = { _row: Number(j.row) };
+      Object.keys(rec).forEach(function (k) { row[k] = rec[k]; });
+      if (j.record) Object.keys(j.record).forEach(function (k) { row[k] = j.record[k]; });
+      keyed([row], "b"); /* __key = "br" + 시트 행 번호 */
+      BASE.inventory = BASE.inventory.filter(function (r) { return r.__key !== row.__key; });
+      BASE.inventory.push(row);
+      /* 지금 필터로는 새 상품이 가려질 수 있으니 목록을 열어 주고, 정렬 위치 페이지로 맞춘다 */
+      UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = "";
+      if (UI.stock.status !== "all") UI.stock.status = "all";
+      UI.stock.page = 1; UI.stock.sel = row.__key; UI.stock.reveal = row.__key;
+      invSyncedAt = Date.now();
+      saveSheetCache();
+      closeSheet();
+      if (UI.tab === "stock") render(); else { refreshStockSummary(); refreshStockList(); }
+      selectStock(row.__key);
+      toast("상품 추가 · " + rec.모델명 + " → 시트 " + j.row + "행에 저장");
+      pullStockLog(conn, true); /* 초기 입고 기록이 생겼으면 바로 반영 */
+    }).catch(function (err) {
+      sfBusy(btn, false, "상품 추가 저장");
+      toast("상품 추가 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+    });
+  }
+  function saveStockEdit(key) {
+    var conn = sheetConn();
+    var r = BASE.inventory.filter(function (x) { return x.__key === key; })[0];
+    if (!r) { toast("수정할 상품을 찾지 못했습니다", true); return; }
+    if (K.rowOf(r) === null) { toast("시트에 저장된 상품만 수정할 수 있습니다", true); return; }
+    if (!conn.url || !conn.token) { toast("시트에 연결해야 상품 정보를 수정할 수 있습니다 · ⚙ 설정", true); return; }
+    var next = stockFormValues();
+    if (!next.모델명) { toast("모델명을 적어 주세요", true); var m = el("sf_model"); if (m && m.focus) m.focus(); return; }
+    var data = {};
+    Object.keys(next).forEach(function (k) {
+      var a = k === "권장소비자가격" ? K.num(r[k]) : String(r[k] == null ? "" : r[k]).trim();
+      var b = k === "권장소비자가격" ? K.num(next[k]) : String(next[k] == null ? "" : next[k]).trim();
+      if (a !== b) data[k] = next[k];
+    });
+    if (!Object.keys(data).length) { closeSheet(); toast("바뀐 내용이 없습니다"); return; }
+    var expect = { 모델명: String(r.모델명 || ""), 색상: String(r.색상 || ""), 사이즈: String(r.사이즈 || "") };
+    var btn = el("sfSave");
+    sfBusy(btn, true, "수정 저장");
+    postSheet(conn, { action: "stock_edit", row: K.rowOf(r), expect: expect, data: data, token: conn.token || "" }, 15000).then(function (j) {
+      if (!j || j.ok === false) {
+        var code = j && j.error;
+        var msg = (j && (j.message || j.error)) || "수정하지 못했습니다";
+        if (code === "row_mismatch") { ensureInventoryFresh(true); msg = "시트 내용이 바뀌어 수정하지 않았습니다 · 최신 재고를 다시 불러옵니다"; }
+        throw new Error(msg);
+      }
+      sfBusy(btn, false, "수정 저장");
+      Object.keys(data).forEach(function (k) { r[k] = k === "권장소비자가격" ? K.num(data[k]) : data[k]; });
+      saveSheetCache();
+      closeSheet();
+      refreshStockSummary();
+      UI.stock.reveal = key;
+      if (UI.tab === "stock") render(); else refreshStockList();
+      selectStock(key);
+      toast("상품 정보 수정 · " + (r.모델명 || ""));
+    }).catch(function (err) {
+      sfBusy(btn, false, "수정 저장");
+      toast("상품 수정 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+    });
   }
 
   function openTaskDetail(key) {
@@ -6021,6 +6250,8 @@
       applyStock(key, btn.getAttribute("data-loc"), +btn.getAttribute("data-d"));
       return;
     }
+    if (act === "stockAdd") { openStockAdd(); return; }
+    if (act === "stockEdit") { openStockEdit(btn.getAttribute("data-key") || ""); return; }
     if (act === "toggleStockLog") {
       STOCKLOG.open = !STOCKLOG.open;
       render();
@@ -6039,7 +6270,7 @@
       if (box) $$(".sort-btn", box).forEach(function (b) { b.classList.toggle("on", b === btn); });
       if (scope === "repair") { refreshRepairList(); refreshRepairPanel(); }
       if (scope === "sale") refreshSaleList();
-      if (scope === "stock") refreshStockList();
+      if (scope === "stock") { syncStockSortUi(); refreshStockList(); }
       if (scope === "consent") refreshConsentList();
       return;
     }
@@ -6282,6 +6513,9 @@
     counts: function () {
       return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, consent: (BASE.consent || []).length, stock: K.stockSummary(invAll(), S.stock).total };
     },
+    /* v57: 재고 화면 상태·목록 (화면 조립 스모크 테스트용) */
+    stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, page: UI.stock.page, total: invAll().length }; },
+    inventory: function () { return BASE.inventory; },
     consent: function () { return { full: consentFull, busy: consentBusy, rows: (BASE.consent || []).slice(0, 3) }; },
     repairTags: function () {
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
