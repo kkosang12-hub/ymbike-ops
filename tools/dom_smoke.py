@@ -1357,6 +1357,25 @@ function __click62(act, attrs) {
         print("  ✗ v62 스모크 실패:", e)
         return 1
 
+    # ⑯ v63: 금액 박스 위 중복 제목(mb-title) 제거 — 정비 금액 · 판매 금액 박스
+    print("v63: 금액 박스 위 중복 제목 제거(정비접수·판매등록)")
+    try:
+        js('window.__opsApp.go("repair")')
+        html_r = js('document.getElementById("view").innerHTML')
+        check("v63: 정비접수 금액 박스에 중복 제목(mb-title) 없음", 'class="mb-title"' in html_r, False)
+        check("v63: 정비접수 첫 칸 라벨 '정비 금액' 한 번", html_r.count('<label for="f_price">정비 금액</label>'), 1)
+        check("v63: 정비접수 금액 칸·할인·선금 그대로", all('id="%s"' % i in html_r for i in ("f_price", "f_disc", "f_deposit")), True)
+        check("v63: 정비접수 합계 줄 그대로", 'id="calcTotal"' in html_r and 'id="calcPaid"' in html_r and 'id="calcRest"' in html_r, True)
+        js('window.__opsApp.go("sale")')
+        html_s = js('document.getElementById("view").innerHTML')
+        check("v63: 판매등록 금액 박스에 중복 제목(mb-title) 없음", 'class="mb-title"' in html_s, False)
+        check("v63: 판매등록 판매가·할인·입금액 칸 그대로", all('id="%s"' % i in html_s for i in ("s_price", "s_disc", "s_paid")), True)
+        check("v63: 판매등록 합계 줄 그대로", 'id="saleTotal"' in html_s and 'id="salePaid"' in html_s and 'id="saleRest"' in html_s, True)
+        check("v63: 판매 금액 이라는 제목 글 자체가 폼에서 사라짐", ">판매 금액<" in html_s, False)
+    except Exception as e:
+        print("  ✗ v63 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

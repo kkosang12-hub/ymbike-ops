@@ -3228,7 +3228,6 @@
         "</div>" +
 
         '<div class="money-block">' +
-          '<div class="mb-title">정비 금액</div>' +
           '<div class="money-grid">' +
             field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
             field({ id: "f_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
@@ -3800,7 +3799,6 @@
         '<p class="hint" id="saleStockHint"></p>' +
 
         '<div class="money-block">' +
-          '<div class="mb-title">판매 금액</div>' +
           '<div class="money-grid">' +
             field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
             field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
