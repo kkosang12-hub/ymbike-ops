@@ -650,7 +650,7 @@ __click("tagAdd", { "data-target": "f_item", "data-val": "튜브교환" });
         flush2()
         check2("v58: 정비 접수 저장이 시트로 전송된다", js2('__posts58.length') >= 1, True)
         preq = js2('JSON.stringify(__posts58.find(function (b) { return b.action === "add" && b.type === "repair"; }) || {})')
-        check2("v58: 정비 접수 전송 본문에 결제수단 '카드'", '"결제수단":"카드"' in preq and '"고객명":"카드고객"' in preq, True)
+        check2("v58/v60: 정비 접수 전송 본문 비고='카드' (결제수단 통합)", '"비고":"카드"' in preq and '"고객명":"카드고객"' in preq, True)
 
         # 판매 저장 → POST 본문에 결제수단 '카드'
         js2('window.__opsApp.go("sale")')
@@ -667,11 +667,11 @@ document.getElementById("s_qty").value = "1";
         ctx2.eval('var __ss58 = document.getElementById("formSale").__on.submit || []; __ss58[__ss58.length - 1]({ preventDefault: function () { } });')
         flush2()
         pseq = js2('JSON.stringify(__posts58.find(function (b) { return b.action === "add" && b.type === "sale"; }) || {})')
-        check2("v58: 판매 저장 전송 본문에 결제수단 '카드'", '"결제수단":"카드"' in pseq and '"고객명":"카드고객"' in pseq, True)
+        check2("v58/v60: 판매 저장 전송 본문 비고='카드' (결제수단 통합)", '"비고":"카드"' in pseq and '"고객명":"카드고객"' in pseq, True)
 
-        # 시트에서 다시 읽어 온 boot 응답의 결제수단이 상세 화면에 보인다 (저장된 기록 _row 10)
-        cols58 = ["완료일시", "작업진행사항", "수입사", "모델명", "접수내용", "접수일", "완료예정일", "정비부품", "견적", "고객명", "전화번호", "결제예정총액", "선금", "잔액", "비고", "결제수단", "타임스탬프", "_row"]
-        vals58 = {"수입사": "알톤", "모델명": "Z-X TWO", "접수내용": "타이어교환", "접수일": "2026-12-01", "고객명": "이수혁", "전화번호": "01089926432", "결제예정총액": "25000", "선금": "0", "잔액": "25000", "결제수단": "카드", "_row": 10}
+        # 시트에서 다시 읽어 온 boot 응답의 비고(결제수단 통합)가 상세 화면에 보인다 (저장된 기록 _row 10) — v60: 결제수단 열 없음
+        cols58 = ["완료일시", "작업진행사항", "수입사", "모델명", "접수내용", "접수일", "완료예정일", "정비부품", "견적", "고객명", "전화번호", "결제예정총액", "선금", "잔액", "비고", "타임스탬프", "_row"]
+        vals58 = {"수입사": "알톤", "모델명": "Z-X TWO", "접수내용": "타이어교환", "접수일": "2026-12-01", "고객명": "이수혁", "전화번호": "01089926432", "결제예정총액": "25000", "선금": "0", "잔액": "25000", "비고": "카드 · 헬멧 증정", "_row": 10}
         boot = {"ok": True, "boot": True, "repair": {"cols": cols58, "rows": [[vals58.get(c, "") for c in cols58]]}, "sales": {"cols": [], "rows": []}, "tasks": {"cols": [], "rows": []}, "consent": {"cols": [], "rows": []}}
         ctx2.eval('__boot58 = %s;' % json.dumps(boot, ensure_ascii=False))
         js2('window.__opsApp.autoSync()')
@@ -679,7 +679,7 @@ document.getElementById("s_qty").value = "1";
         js2('window.__opsApp.go("repair-list")')
         ctx2.eval('__click("openRepair", { key: "br10" })')
         det2 = js2('document.getElementById("sheetContent").innerHTML')
-        check2("v58: 시트에서 다시 읽은 결제수단 '카드'가 상세 화면에 표시된다", "결제·비고" in det2 and "카드" in det2, True)
+        check2("v58/v60: 시트에서 다시 읽은 비고('카드 · 헬멧 증정')가 상세 화면에 한 번만 표시된다", ("결제·비고" in det2) and ("카드 · 헬멧 증정" in det2) and ("카드 · 카드" not in det2), True)
     except Exception as e:
         print("  ✗ v58 스모크 실패:", e)
         return 1
@@ -768,7 +768,7 @@ __click("tagAdd", { "data-target": "f_part", "data-val": "타이어 25000" });
         add59j = json.loads(add59) if add59 and add59 != "{}" else {}
         rec59 = add59j.get("record", {})
         check3("v59: 새 접수 전송 본문에 견적='타이어 25000'", rec59.get("견적"), "타이어 25000")
-        check3("v59: 새 접수 전송 본문에 정비부품도 같은 값", rec59.get("정비부품"), "타이어 25000")
+        check3("v60: 새 접수 전송 본문 정비부품(H열)은 빈값", rec59.get("정비부품"), "")
         check3("v59: 새 접수 견적 금액(결제예정총액)은 그대로 25000", rec59.get("결제예정총액"), 25000)
 
         # 수정 ① 견적 칸에만 있던 옛 기록(br11) → 수정 폼의 쓰는 부품 칩으로 복원, 저장하면 견적·정비부품에 기록
@@ -783,7 +783,7 @@ __click("tagAdd", { "data-target": "f_part", "data-val": "타이어 25000" });
         d59 = upd59j.get("data", {})
         check3("v59: 옛 기록 수정 전송 row=11", upd59j.get("row"), 11)
         check3("v59: 수정 전송 data.견적='일체형핸들바로 교체 160000'", d59.get("견적"), "일체형핸들바로 교체 160000")
-        check3("v59: 수정 전송 data.정비부품도 같은 값", d59.get("정비부품"), "일체형핸들바로 교체 160000")
+        check3("v60: 수정 전송 data.정비부품(H열)도 빈값", d59.get("정비부품"), "")
 
         # 수정 ② 정비부품 칸에만 있던 v58 기록(br10) → 복원 후 부품 하나 추가, 저장하면 견적에 함께 기록
         js3('window.__opsApp.go("repair-list")')
@@ -796,16 +796,208 @@ __click("tagAdd", { "data-target": "f_part", "data-val": "타이어 25000" });
         upd59b = js3('JSON.stringify(__posts59.filter(function (b) { return b.action === "update"; }).pop() || {})')
         upd59bj = json.loads(upd59b) if upd59b and upd59b != "{}" else {}
         d59b = upd59bj.get("data", {})
-        check3("v59: v58 기록 수정 전송 data.견적에 쓰는 부품 전체", d59b.get("견적"), "뒷튜브15000, 앞튜브15000, 브레이크 케이블")
-        check3("v59: v58 기록 수정 전송 data.정비부품도 같은 값", d59b.get("정비부품"), "뒷튜브15000, 앞튜브15000, 브레이크 케이블")
+        check3("v60: v58 기록 수정 전송 data.견적에 단가 포함 전체", d59b.get("견적"), "뒷튜브15000, 앞튜브15000, 브레이크 케이블 8000")
+        check3("v60: v58 기록 수정 전송 data.정비부품(H열)은 빈값", d59b.get("정비부품"), "")
 
         # 상세 화면: 견적과 정비부품이 같으면 처리결과 줄을 중복으로 그리지 않는다
         js3('window.__opsApp.go("repair-list")')
         ctx3.eval('__click("openRepair", { key: "br10" })')
         det59 = js3('document.getElementById("sheetContent").innerHTML')
-        check3("v59: 상세에 부품 줄은 있고 처리결과 줄은 중복되지 않는다", ("<dt>부품</dt>" in det59) and ("<dt>처리결과</dt>" not in det59), True)
+        check3("v60: 상세에 처리결과 줄 하나만 (부품 줄 없음)", ("<dt>부품</dt>" not in det59) and ("<dt>처리결과</dt>" in det59) and ("처리결과</dt>" in det59 and det59.count("<dt>처리결과</dt>") == 1), True)
     except Exception as e:
         print("  ✗ v59 스모크 실패:", e)
+        return 1
+
+    # ⑬ v60: 결제수단+메모 → 비고 통합 · 부품 단가 포함 시트 기록 · 처리결과 라벨
+    print("v60: 결제수단 비고 통합 · 부품 단가 · 처리결과")
+    ctx4 = quickjs.Context()
+    ctx4.eval(PRELUDE)
+    seed60 = {
+        "at": 1, "fullAt": 1, "inventory": [], "tasks": [], "consent": [], "consentFull": True,
+        "repair": [
+            # br10: 옛 정비부품(H열)에만 값이 있던 기록
+            {"완료일시": "", "작업진행사항": "7.출고/인수완료", "수입사": "스마트", "모델명": "블랙캣", "접수내용": "뒷튜브 펑크", "접수일": "2026-12-18", "완료예정일": "2026-12-18", "정비부품": "뒷튜브15000, 앞튜브15000", "견적": "", "고객명": "박부품", "전화번호": "01011112222", "결제예정총액": 30000, "선금": 30000, "잔액": 0, "비고": "", "_row": 10, "__i": 0},
+            # br11: v60 은행 기록 — 비고에 결제수단+메모, 견적에 단가 포함
+            {"완료일시": "", "작업진행사항": "7.출고/인수완료", "수입사": "스마트", "모델명": "리얼텍", "접수내용": "브레이크 정비", "접수일": "2026-12-19", "완료예정일": "2026-12-19", "정비부품": "", "견적": "브레이크 케이블 8000", "고객명": "김비고", "전화번호": "01022223333", "결제예정총액": 8000, "선금": 8000, "잔액": 0, "비고": "카드 · 헬멧 증정", "_row": 11, "__i": 1},
+            # br12: 결제수단만 있는 비고
+            {"완료일시": "", "작업진행사항": "7.출고/인수완료", "수입사": "삼천리", "모델명": "칼라스", "접수내용": "튜브교환", "접수일": "2026-12-19", "완료예정일": "2026-12-19", "정비부품": "", "견적": "", "고객명": "이계좌", "전화번호": "01033334444", "결제예정총액": 15000, "선금": 15000, "잔액": 0, "비고": "계좌이체", "_row": 12, "__i": 2}
+        ],
+        "sales": [
+            # sr20: 옛 기록 — 진행메모와 비고가 다르다 (비고=카드사 이름)
+            {"완료일시": "", "구분": "7.출고/인수완료", "수입사": "스마트", "내용": "판매", "계약일": "2026-12-19", "예정일": "2026-12-19", "모델명": "테트라", "진행메모": "번호키 증정", "고객명": "최메모", "전화번호": "01044445555", "결제총액": 500000, "입금액": 500000, "잔금": 0, "비고": "KB국민카드", "_row": 20, "__i": 0},
+            # sr21: v60 기록 — 비고에 결제수단+메모, 진행메모에 메모
+            {"완료일시": "", "구분": "7.출고/인수완료", "수입사": "스마트", "내용": "판매", "계약일": "2026-12-19", "예정일": "2026-12-19", "모델명": "클라라", "진행메모": "헬멧 증정", "고객명": "정신한", "전화번호": "01055556666", "결제총액": 400000, "입금액": 400000, "잔금": 0, "비고": "신한카드 · 헬멧 증정", "_row": 21, "__i": 1}
+        ],
+    }
+    ctx4.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed60, ensure_ascii=False)))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx4.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx4.eval('location.hash = "#/repair";')
+    ctx4.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx4.eval(r"""
+function __click(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"] }; if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __syncThen4(v, err) {
+  return {
+    then: function (f) { if (err) return __syncThen4(v, err); try { var r = f(v); return (r && r.then) ? r : __syncThen4(r, null); } catch (e) { return __syncThen4(null, e); } },
+    catch: function (f) { if (err) { try { return __syncThen4(f(err), null); } catch (e) { return __syncThen4(null, e); } } return __syncThen4(v, null); }
+  };
+}
+var __posts60 = [];
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var body = JSON.parse(opts.body); __posts60.push(body);
+    var resp = { ok: true, row: 9001, sheet: "정비진행관리" };
+    return __syncThen4({ text: function () { return __syncThen4(JSON.stringify(resp)); }, json: function () { return __syncThen4(resp); } }, null);
+  }
+  var __ok60 = JSON.stringify({ ok: true });
+  return __syncThen4({ text: function () { return __syncThen4(__ok60); } }, null);
+};
+""")
+
+    def js4(expr):
+        return ctx4.eval(expr)
+
+    def flush4():
+        while ctx4.execute_pending_job():
+            pass
+
+    def check4(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    def last_post(pred):
+        raw = js4('JSON.stringify(__posts60.filter(function (b) { return %s; }).pop() || {})' % pred)
+        return json.loads(raw) if raw and raw != "{}" else {}
+
+    try:
+        ctx4.eval('document.getElementById("formRepair").reset = function () { };')
+        ctx4.eval('document.getElementById("formSale").reset = function () { };')
+        ctx4.eval('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click("saveUrl");')
+
+        # 1) 새 정비 접수 — 라벨 처리결과, 프리셋 칩(브레이크 케이블) → 단가 붙어 전송, 결제수단+메모 비고 통합
+        js4('window.__opsApp.go("repair")')
+        html4 = js4('document.getElementById("view").innerHTML')
+        check4("v60: 정비접수 폼 라벨이 처리결과", ('<label for="f_part">처리결과' in html4) and ('쓰는 부품</label>' not in html4), True)
+        ctx4.eval(r"""
+document.getElementById("f_date").value = "2026-12-19";
+document.getElementById("f_price").value = "";
+document.getElementById("f_cust").value = "비고고객";
+document.getElementById("f_phone").value = "010-1234-5678";
+document.getElementById("f_brand").value = "스마트";
+document.getElementById("f_model").value = "테트라";
+document.getElementById("f_pay").value = "카드";
+document.getElementById("f_memo").value = "헬멧 증정";
+__click("tagAdd", { "data-target": "f_item", "data-val": "변속세팅" });
+__click("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이블" });
+""")
+        check4("v60: 프리셋 칩 누르면 정비 금액 8,000 합산", js4('document.getElementById("f_price").value'), "8,000")
+        ctx4.eval('var __sr60 = document.getElementById("formRepair").__on.submit || []; __sr60[__sr60.length - 1]({ preventDefault: function () { } });')
+        flush4()
+        add60 = last_post('b.action === "add" && b.type === "repair"')
+        rec60 = add60.get("record", {})
+        check4("v60: 새 정비 접수 견적='브레이크 케이블 8000' (단가 포함)", rec60.get("견적"), "브레이크 케이블 8000")
+        check4("v60: 새 정비 접수 정비부품(H열)은 빈값", rec60.get("정비부품"), "")
+        check4("v60: 새 정비 접수 비고='카드 · 헬멧 증정'", rec60.get("비고"), "카드 · 헬멧 증정")
+        check4("v60: 정비 저장이 시트로 전송된다", len(add60) > 0, True)
+
+        # 2) 수정 폼 복원 — 비고 '카드 · 헬멧 증정' → 결제수단 '카드', 메모 '헬멧 증정'
+        js4('window.__opsApp.go("repair-list")')
+        ctx4.eval('__click("editRecord", { kind: "repair", key: "br11" })')
+        check4("v60: 수정 폼 결제수단 복원 '카드'", js4('document.getElementById("f_pay").value'), "카드")
+        check4("v60: 수정 폼 메모 복원 '헬멧 증정'", js4('document.getElementById("f_memo").value'), "헬멧 증정")
+        check4("v60: 수정 폼 처리결과 칩 '브레이크 케이블 8000' (중복 합산 없음)", js4('window.__opsApp.repairTags().part.join("|")'), "브레이크 케이블 8000")
+        check4("v60: 수정 폼 부품 합계 8,000 (두 번 더하지 않음)", js4('window.__opsApp.repairTags().partsSum'), 8000)
+        check4("v60: 수정 폼 정비 금액 8,000 유지", js4('document.getElementById("f_price").value'), "8,000")
+        ctx4.eval('var __sr60b = document.getElementById("formRepair").__on.submit || []; __sr60b[__sr60b.length - 1]({ preventDefault: function () { } });')
+        flush4()
+        upd60 = last_post('b.action === "update" && b.type === "repair"')
+        d60 = upd60.get("data", {})
+        check4("v60: 수정 저장 비고 중복 없이 '카드 · 헬멧 증정'", d60.get("비고"), "카드 · 헬멧 증정")
+        check4("v60: 수정 저장 견적 '브레이크 케이블 8000' 그대로", d60.get("견적"), "브레이크 케이블 8000")
+        check4("v60: 수정 저장 정비부품(H열)은 빈값", d60.get("정비부품"), "")
+        check4("v60: 수정 저장 row=11", upd60.get("row"), 11)
+
+        # 3) 옛 H열(정비부품)만 있던 기록(br10) → 견적 우선 fallback으로 복원, 저장은 견적만
+        js4('window.__opsApp.go("repair-list")')
+        ctx4.eval('__click("editRecord", { kind: "repair", key: "br10" })')
+        check4("v60: H열만 있던 기록을 처리결과 칩으로 복원", js4('window.__opsApp.repairTags().part.join("|")'), "뒷튜브15000|앞튜브15000")
+        ctx4.eval('__click("tagAdd", { "data-target": "f_part", "data-val": "튜브" })')
+        check4("v60: 칩 추가 시 정비 금액 합산(30,000 + 15,000)", js4('document.getElementById("f_price").value'), "45,000")
+        ctx4.eval('var __sr60c = document.getElementById("formRepair").__on.submit || []; __sr60c[__sr60c.length - 1]({ preventDefault: function () { } });')
+        flush4()
+        d60c = last_post('b.action === "update" && b.type === "repair"').get("data", {})
+        check4("v60: 저장 견적에 튜브 단가도 붙는다", d60c.get("견적"), "뒷튜브15000, 앞튜브15000, 튜브 15000")
+        check4("v60: 저장 정비부품(H열)은 빈값", d60c.get("정비부품"), "")
+
+        # 4) 상세 화면 — 처리결과(견적||정비부품) 한 줄, 결제수단 통합 비고 한 줄
+        js4('window.__opsApp.go("repair-list")')
+        ctx4.eval('__click("openRepair", { key: "br12" })')
+        det4 = js4('document.getElementById("sheetContent").innerHTML')
+        check4("v60: 상세 결제·비고에 '계좌이체' 표시", ("결제·비고" in det4) and ("계좌이체" in det4), True)
+
+        # 5) 판매 — 새 등록: 진행메모=메모, 비고=결제수단 · 메모
+        js4('window.__opsApp.go("sale")')
+        ctx4.eval(r"""
+document.getElementById("s_date").value = "2026-12-19";
+document.getElementById("s_cust").value = "판매고객";
+document.getElementById("s_phone").value = "010-1234-5678";
+document.getElementById("s_brand").value = "스마트";
+document.getElementById("s_model").value = "테트라";
+document.getElementById("s_price").value = "500000";
+document.getElementById("s_pay").value = "신한카드";
+document.getElementById("s_memo").value = "번호키 증정";
+document.getElementById("s_qty").value = "1";
+""")
+        ctx4.eval('var __ss60 = document.getElementById("formSale").__on.submit || []; __ss60[__ss60.length - 1]({ preventDefault: function () { } });')
+        flush4()
+        sale60 = last_post('b.action === "add" && b.type === "sale"').get("record", {})
+        check4("v60: 판매 저장 비고='신한카드 · 번호키 증정'", sale60.get("비고"), "신한카드 · 번호키 증정")
+        check4("v60: 판매 저장 진행메모='번호키 증정'", sale60.get("진행메모"), "번호키 증정")
+
+        # 6) 판매 수정 — 옛 기록: 진행메모와 비고가 다른 경우(비고=KB국민카드)
+        js4('window.__opsApp.go("sale-list")')
+        ctx4.eval('__click("editRecord", { kind: "sale", key: "br20" })')
+        check4("v60: 판매 수정 폼 비고의 'KB국민카드'를 결제수단으로 복원", js4('document.getElementById("s_pay").value'), "KB국민카드")
+        check4("v60: 판매 수정 폼 메모는 진행메모 '번호키 증정'", js4('document.getElementById("s_memo").value'), "번호키 증정")
+        ctx4.eval('document.getElementById("s_pay").value = "카드";')
+        ctx4.eval('var __ss60b = document.getElementById("formSale").__on.submit || []; __ss60b[__ss60b.length - 1]({ preventDefault: function () { } });')
+        flush4()
+        s60upd = last_post('b.action === "update" && b.type === "sale"')
+        sd60 = s60upd.get("data", {})
+        check4("v60: 진행메모·비고가 달라도 새 결제수단이 비고에 반영", sd60.get("비고"), "카드 · 번호키 증정")
+        check4("v60: 판매 수정 진행메모 유지", sd60.get("진행메모"), "번호키 증정")
+        check4("v60: 판매 수정 row=20", s60upd.get("row"), 20)
+
+        # 7) 판매 수정 — v60 기록(비고 '신한카드 · 헬멧 증정'): 결제수단 복원, 저장해도 중복 없음
+        js4('window.__opsApp.go("sale-list")')
+        ctx4.eval('__click("editRecord", { kind: "sale", key: "br21" })')
+        check4("v60: 판매 수정 폼 결제수단 복원 '신한카드'", js4('document.getElementById("s_pay").value'), "신한카드")
+        check4("v60: 판매 수정 폼 메모 '헬멧 증정'", js4('document.getElementById("s_memo").value'), "헬멧 증정")
+        ctx4.eval('var __ss60c = document.getElementById("formSale").__on.submit || []; __ss60c[__ss60c.length - 1]({ preventDefault: function () { } });')
+        flush4()
+        sd60b = last_post('b.action === "update" && b.type === "sale"').get("data", {})
+        check4("v60: 판매 수정 저장 비고 중복 없이 '신한카드 · 헬멧 증정'", sd60b.get("비고"), "신한카드 · 헬멧 증정")
+
+        # 8) 단가 수정 뒤 저장된 가격 칩이 새 단가로 — repricePartTags 는 core 테스트에서 직접 검증,
+        #    앱은 savePartPrices·resetPartPrices 에서 옛 단가표와 새 단가표로 호출한다
+        app_src = open(os.path.join(ROOT, "app.js"), encoding="utf-8").read()
+        check4("v60: 앱 단가 저장·초기화 때 repricePartTags 호출", app_src.count("repricePartTags(oldPrices, SET.partPrices);") == 2 and "K.repricePartTags(l, oldPrices, newPrices)" in app_src, True)
+    except Exception as e:
+        print("  ✗ v60 스모크 실패:", e)
         return 1
 
     print()

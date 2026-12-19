@@ -405,9 +405,6 @@
   var COLS = D.cols || {};
   /* 정비 접수 저장 시 시트가 자동으로 찍는 '타임스탬프' 열 — 예전 data.js 의 cols 에 없어도 읽는다 */
   if (COLS.repair && COLS.repair.indexOf("타임스탬프") < 0) COLS.repair.push("타임스탬프");
-  /* v58: 결제수단 — 시트에 결제수단 열이 생겨(정비 P열·판매 O열) 앱으로 다시 읽어 온다 */
-  if (COLS.repair && COLS.repair.indexOf("결제수단") < 0) COLS.repair.push("결제수단");
-  if (COLS.sales && COLS.sales.indexOf("결제수단") < 0) COLS.sales.push("결제수단");
   var BASE = {
     repair: keyed(toObjs(COLS.repair || [], D.repair), "b"),
     sales: keyed(toObjs(COLS.sales || [], D.sales), "b"),
@@ -2648,10 +2645,8 @@
       var saleNote = String(rec.비고 || "").trim();
       if (saleNote && saleNote !== content) result = saleNote;
     } else {
-      var parts = String(rec.정비부품 || "").trim();
-      var quote = String(rec.견적 || "").trim();
-      if (parts) result = "부품 " + parts;
-      else if (quote && quote !== content) result = "처리 " + quote;
+      var quote = String(rec.견적 || rec.정비부품 || "").trim();
+      if (quote && quote !== content) result = "처리 " + quote;
     }
     var dateTxt = x.date ? (K.shortDate(x.date) + " " + K.weekday(x.date)) : "–";
     var badges = '<span class="badge ' + (isSale ? "s5" : "s1") + '">' + (isSale ? "판매" : "정비") + "</span>" +
@@ -2836,6 +2831,29 @@
       return '<button type="button" class="chip tap" data-act="chip" data-target="' + target + '" data-val="' + h(v) + '">' + h(v) + "</button>";
     }).join("") + "</div>";
   }
+  /* ---------------------------------------------------------- v60: 결제수단 + 메모(비고) 한 칸 · 부품 단가 문자열
+     시트의 결제수단 전용 열을 없애고 '비고' 한 칸에 "카드 · 헬멧 증정" 처럼 합쳐 적는다. */
+  function payOptions() {
+    var list = ["현금", "카드", "계좌이체"];
+    (SUG.pay || []).forEach(function (v) { var t = String(v == null ? "" : v).trim(); if (t && list.indexOf(t) < 0) list.push(t); });
+    var d = String(DEF.pay || "").trim();
+    if (d && list.indexOf(d) < 0) list.push(d);
+    return list;
+  }
+  function payMemoText(pay, memo) { return K.payMemoJoin(pay, memo, payOptions()); }
+  function payMemoSplit(text) { return K.splitPayMemo(text, payOptions()); }
+  /* 상세에 보여 줄 결제·비고 글 — 비고에 결제수단이 합쳐져 있으면 그대로,
+     아직 결제수단 값만 따로 가진 옛 기기 기록이면 합쳐 보여 준다. */
+  function recPayMemoText(r) {
+    var note = String(r && r.비고 != null ? r.비고 : "").trim();
+    if (payMemoSplit(note).pay) return note;
+    var pay = String(r && r.결제수단 != null ? r.결제수단 : "").trim();
+    return pay ? payMemoText(pay, note) : note;
+  }
+  /* v60: 시트('정비 부품'·'견적 / 처리결과')에 적을 '쓰는 부품' 문자열 — 이름만 있는 태그에 지금 단가를 붙인다 */
+  function partSheetValue() {
+    return K.partsSheetText(K.tagsFrom(tagValue("f_part")), SET.partPrices);
+  }
   function brandField(id, label, ph, req) {
     return '<div class="field' + (req ? " req need" : "") + '"><label for="' + id + '">' + h(label) +
       (req ? reqMarks() : "") + "</label>" +
@@ -2994,7 +3012,7 @@
           brandField("f_brand", "수입사 · 브랜드", "삼천리", true) +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5", req: true }) +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true }) +
-          tagField({ id: "f_part", label: "쓰는 부품", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
+          tagField({ id: "f_part", label: "처리결과", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
 
@@ -3359,7 +3377,7 @@
         brand.value = cur.수입사 || "";
         model.value = cur.모델명 || "";
         TAGS.f_item = K.tagsFrom(cur.접수내용);
-        TAGS.f_part = K.tagsFrom(cur.정비부품 || cur.견적); /* v59: 견적/처리결과에만 있는 기록도 쓰는 부품으로 복원 */
+        TAGS.f_part = K.tagsFrom(cur.견적 || cur.정비부품); /* v59/v60: 견적/처리결과 우선, 옛 정비 부품 칸에만 있던 기록도 fallback */
         paintTags("f_item"); paintTags("f_part");
         var disc0 = K.num(cur.할인);
         var total0 = repairAmount(cur);
@@ -3368,8 +3386,10 @@
         setMoney("f_deposit", K.num(cur.선금));
         PARTS_SUM = partsTotalNow(); /* 수정 시작 시 현재 합계를 기준점으로 */
         setSelectValue(el("f_status"), repStatus(cur));
-        setSelectValue(el("f_pay"), cur.결제수단 || DEF.pay || "현금");
-        el("f_memo").value = cur.비고 || cur.메모 || "";
+        var noteRaw = String(cur.비고 || cur.메모 || "").trim();
+        var pm = payMemoSplit(noteRaw);
+        setSelectValue(el("f_pay"), pm.pay || cur.결제수단 || DEF.pay || "현금");
+        el("f_memo").value = pm.pay ? pm.memo : noteRaw;
         recalc(form);
         setPageTitle("정비 수정");
         var rs = $('button[type="submit"]', form); if (rs) rs.textContent = "수정 저장";
@@ -3429,6 +3449,8 @@
     var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
     if (EDIT && EDIT.kind === "repair") { saveRepairEdit(form, f, content, t); return; }
     var now = Date.now();
+    var partText = partSheetValue(); /* v60: 이름만 있는 부품에도 단가를 붙여 "브레이크 케이블 8000" 으로 */
+    var pay = el("f_pay").value;
     var rec = {
       id: uid("r"),
       _ts: now,
@@ -3439,16 +3461,16 @@
       수입사: f.brand.value.trim(),
       모델명: f.model.value.trim(),
       접수내용: content,
-      정비부품: tagValue("f_part"),
-      견적: tagValue("f_part"), /* v59: 쓰는 부품 내용을 시트 '견적 / 처리결과' 열에도 기록 */
+      정비부품: "", /* v60: 시트 '정비 부품' 열에는 쓰지 않는다 — 처리결과는 '견적 / 처리결과' 한 칸에만 */
+      견적: partText, /* v59/v60: 처리결과 내용(단가 포함)을 시트 '견적 / 처리결과' 열에 기록 */
       정비금액: t.total,
       할인: t.discount,
       결제예정총액: t.total,
       선금: t.paid,
       잔액: t.rest,
       상태: el("f_status").value,
-      결제수단: el("f_pay").value,
-      비고: el("f_memo").value.trim(),
+      결제수단: pay,
+      비고: payMemoText(pay, el("f_memo").value.trim()), /* v60: 결제수단 + 메모를 비고 한 칸에 */
       작업진행사항: K.statusToSheet("repair", el("f_status").value),
       synced: false
     };
@@ -3470,6 +3492,8 @@
     var rec = findRecord("repair", EDIT.key);
     if (!rec) { EDIT = null; toast("수정할 기록을 찾지 못했습니다", true); go("repair-list"); return; }
     var status = el("f_status").value;
+    var pay = el("f_pay").value;
+    var partText = partSheetValue(); /* v60: 이름만 있는 부품에도 단가를 붙여 시트에 보낸다 */
     var fields = {
       접수일: el("f_date").value || rec.접수일 || K.today(),
       완료예정일: el("f_due").value || rec.완료예정일 || K.today(),
@@ -3478,24 +3502,24 @@
       수입사: f.brand.value.trim(),
       모델명: f.model.value.trim(),
       접수내용: content,
-      정비부품: tagValue("f_part"),
-      견적: tagValue("f_part"), /* v59: 쓰는 부품 내용을 시트 '견적 / 처리결과' 열에도 기록 */
+      정비부품: "", /* v60: 시트 '정비 부품' 열에는 쓰지 않는다 (옛 값은 비운다) */
+      견적: partText, /* v59/v60: 처리결과 내용(단가 포함)을 시트 '견적 / 처리결과' 열에 기록 */
       정비금액: t.total,
       할인: t.discount,
       결제예정총액: t.total,
       선금: t.paid,
       잔액: t.rest,
       상태: status,
-      결제수단: el("f_pay").value,
-      비고: el("f_memo").value.trim(),
+      결제수단: pay,
+      비고: payMemoText(pay, el("f_memo").value.trim()), /* v60: 결제수단 + 메모를 비고 한 칸에 */
       작업진행사항: K.statusToSheet("repair", status)
     };
-    /* 시트에 보낼 열 — 시트에 없는 할인·결제수단 등은 서버가 무시한다 */
+    /* 시트에 보낼 열 — 시트에 없는 할인 등은 서버가 무시한다. 결제수단은 비고에 합쳐 보낸다 (v60) */
     var sheetData = {
       작업진행사항: K.statusToSheet("repair", status), 수입사: fields.수입사, 모델명: fields.모델명, 접수내용: fields.접수내용,
       접수일: fields.접수일, 완료예정일: fields.완료예정일, 정비부품: fields.정비부품, 견적: fields.견적,
       고객명: fields.고객명, 전화번호: fields.전화번호, 결제예정총액: fields.결제예정총액,
-      선금: fields.선금, 비고: fields.비고, 할인: fields.할인, 결제수단: fields.결제수단,
+      선금: fields.선금, 비고: fields.비고, 할인: fields.할인,
       상태: status, 정비금액: fields.정비금액
     };
     var local = isLocalRecord("repair", rec);
@@ -3780,8 +3804,11 @@
         setMoney("s_disc", dsc);
         setMoney("s_paid", K.num(cur.입금액));
         setSelectValue(el("s_status"), saleStatus(cur));
-        setSelectValue(el("s_pay"), cur.결제수단 || DEF.pay || "현금");
-        el("s_memo").value = cur.진행메모 || cur.비고 || "";
+        var sNoteRaw = String(cur.비고 || "").trim();
+        var sPm = payMemoSplit(sNoteRaw);
+        setSelectValue(el("s_pay"), sPm.pay || cur.결제수단 || DEF.pay || "현금");
+        var sMemoRaw = String(cur.진행메모 || "").trim();
+        el("s_memo").value = sPm.pay ? (sMemoRaw || sPm.memo || "") : (sMemoRaw || sNoteRaw || "");
         var dchk = el("s_deduct");
         if (dchk) {
           dchk.checked = false;
@@ -3866,6 +3893,8 @@
     var qty = Math.max(1, K.num(el("s_qty").value) || 1);
     if (EDIT && EDIT.kind === "sale") { saveSaleEdit(form, f, model, t, qty); return; }
     var now = Date.now();
+    var saleMemo = el("s_memo").value.trim();
+    var salePay = el("s_pay").value;
     var rec = {
       id: uid("s"),
       _ts: now,
@@ -3877,7 +3906,7 @@
       모델명: model + (f.size.value.trim() ? " " + f.size.value.trim() : ""),
       사이즈: f.size.value.trim(),
       수량: qty,
-      진행메모: el("s_memo").value.trim(),
+      진행메모: saleMemo,
       고객명: f.cust.value.trim(),
       전화번호: f.phone.value.trim(),
       판매가: K.num(el("s_price").value),
@@ -3886,8 +3915,8 @@
       입금액: t.paid,
       잔금: t.rest,
       상태: el("s_status").value,
-      결제수단: el("s_pay").value,
-      비고: el("s_memo").value.trim(),
+      결제수단: salePay,
+      비고: payMemoText(salePay, saleMemo), /* v60: 결제수단 + 메모를 비고 한 칸에 */
       synced: false
     };
     rec.__key = rec.id;
@@ -3941,11 +3970,20 @@
     var memo = el("s_memo").value.trim();
     var status = el("s_status").value;
     var fullModel = model + (size ? " " + size : "");
+    var pay = el("s_pay").value;
     var orig = EDIT.orig || rec;
     var origMemo = String(orig.진행메모 || "").trim();
     var origNote = String(orig.비고 || "").trim();
-    /* 시트의 진행메모(증정·메모)와 비고(결제수단 등)가 서로 다른 값이면 비고는 건드리지 않는다 */
-    var syncNote = !origNote || origNote === origMemo;
+    /* v60: 시트의 진행메모와 비고가 서로 달랐던 옛 기록(비고에 따로 적어 둔 메모·결제 정보)은
+       그 내용을 lost 하지 않게 덧붙이되, 비고에는 새로 고른 결제수단 + 메모를 항상 합쳐 쓴다.
+       비고에 결제수단이 이미 합쳐져 있던(v60) 기록의 메모 부분은 메모 칸 값을 그대로 쓴다. */
+    var origSplit = payMemoSplit(origNote);
+    var origRest = origSplit.pay ? origSplit.memo : origNote;
+    var sameMemo = !origRest || origNote === origMemo || origRest === memo ||
+      (memo && memo.indexOf(origRest) >= 0) || (origMemo && origMemo.indexOf(origRest) >= 0);
+    var extra = sameMemo ? "" : origRest;
+    var noteBody = extra ? (memo ? memo + " · " + extra : extra) : memo;
+    var note = payMemoText(pay, noteBody);
     var fields = {
       계약일: el("s_date").value || rec.계약일 || K.today(),
       예정일: el("s_due").value || rec.예정일 || K.today(),
@@ -3963,8 +4001,8 @@
       입금액: t.paid,
       잔금: t.rest,
       상태: status,
-      결제수단: el("s_pay").value,
-      비고: syncNote ? memo : (rec.비고 || "")
+      결제수단: pay,
+      비고: note
     };
     var sheetData = {
       구분: K.statusToSheet("sale", status), 수입사: fields.수입사, 모델명: fields.모델명,
@@ -3972,9 +4010,8 @@
       고객명: fields.고객명, 전화번호: fields.전화번호,
       결제총액: fields.결제총액, 입금액: fields.입금액,
       사이즈: fields.사이즈, 수량: fields.수량, 판매가: fields.판매가, 할인: fields.할인,
-      결제수단: fields.결제수단, 상태: status
+      비고: fields.비고, 상태: status
     };
-    if (syncNote) sheetData.비고 = memo;
     var local = isLocalRecord("sale", rec);
     var expect = EDIT.orig ? K.expectFields("sale", EDIT.orig) : K.expectFields("sale", rec);
     updateRecord(rec, fields);
@@ -4653,9 +4690,11 @@
         "<dt>상태</dt><dd>" + badge(st) + "</dd>" +
         (r.타임스탬프 ? "<dt>타임스탬프</dt><dd>" + h(r.타임스탬프) + "</dd>" : "") +
         "<dt>접수내용</dt><dd>" + h(r.접수내용 || "–") + "</dd>" +
-        (r.정비부품 ? "<dt>부품</dt><dd>" + h(r.정비부품) + "</dd>" : "") +
-        (r.견적 && r.견적 !== r.접수내용 && r.견적 !== r.정비부품 ? "<dt>처리결과</dt><dd>" + h(r.견적) + "</dd>" : "") +
-        (r.결제수단 || r.비고 ? "<dt>결제·비고</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
+        (function () {
+          var res = String(r.견적 || r.정비부품 || "").trim();
+          return res && res !== r.접수내용 ? "<dt>처리결과</dt><dd>" + h(res) + "</dd>" : "";
+        })() +
+        (recPayMemoText(r) ? "<dt>결제·비고</dt><dd>" + h(recPayMemoText(r)) + "</dd>" : "") +
         "<dt>연락처</dt><dd>" + h(r.전화번호 || "–") + "</dd>" +
       "</dl>" +
       '<p class="kicker detail-kicker">상태 바꾸기</p><div class="chip-row detail-chips">' + statusChips + "</div>" +
@@ -4692,7 +4731,7 @@
         "<dt>모델</dt><dd>" + h([r.수입사, r.모델명].filter(Boolean).join(" ")) + "</dd>" +
         (r.사이즈 ? "<dt>사이즈</dt><dd>" + h(r.사이즈) + "</dd>" : "") +
         (r.판매가 ? "<dt>판매가·할인</dt><dd>" + K.won(r.판매가) + (r.할인 ? " − " + K.won(r.할인) : "") + "</dd>" : "") +
-        (r.결제수단 || r.비고 ? "<dt>결제·메모</dt><dd>" + h([r.결제수단, r.비고].filter(Boolean).join(" · ")) + "</dd>" : "") +
+        (recPayMemoText(r) ? "<dt>결제·메모</dt><dd>" + h(recPayMemoText(r)) + "</dd>" : "") +
         "<dt>연락처</dt><dd>" + h(r.전화번호 || "–") + "</dd>" +
       "</dl>" +
       '<p class="kicker detail-kicker">상태 바꾸기</p><div class="chip-row detail-chips">' + statusChips + "</div>" +
@@ -5091,7 +5130,7 @@
     rows += partPriceRowHtml("", ""); /* 새 부품 단가를 바로 적을 수 있는 빈 줄 */
     openSheet(
       '<h2 class="sheet-title">부품 단가 수정</h2>' +
-      '<p class="sheet-sub">단가 0이면 수기 그대로 · ↑ ↓ 로 순서를 바꾸면 정비접수 <b>쓰는 부품</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
+      '<p class="sheet-sub">단가 0이면 수기 그대로 · ↑ ↓ 로 순서를 바꾸면 정비접수 <b>처리결과</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
       '<div class="pp-scroll" id="ppList">' + rows + "</div>" +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="savePartPrices">단가 저장</button>' +
@@ -5100,6 +5139,13 @@
       "</div>",
       function () { refreshPartPriceMoves(); }
     );
+  }
+  /* v60: 단가가 바뀌면 예전 기본 단가와 같은 금액으로 적혀 있던 부품 칩("브레이크 케이블 8000")도
+     새 단가로 바꾼다. 사용자가 직접 적은 다른 금액("타이어 25000")은 그대로 둔다. */
+  function repricePartTags(oldPrices, newPrices) {
+    var l = tagList("f_part");
+    var next = K.repricePartTags(l, oldPrices, newPrices);
+    for (var i = 0; i < l.length; i++) l[i] = next[i];
   }
   /* 단가·순서를 바꾼 뒤 정비접수 화면의 칩과 금액 합계를 맞춘다 */
   function applyPartSettingsToRepair() {
@@ -5124,21 +5170,25 @@
       if (order.indexOf(name) < 0) order.push(name); /* 화면에 보이는 순서 그대로 */
       next[name] = pEl ? K.num(pEl.value) : 0;
     });
+    var oldPrices = SET.partPrices || {};
     SET.partOrder = order;
     SET.partPrices = K.orderPartPrices(next, order);
     saveSettings();
     closeSheet();
+    repricePartTags(oldPrices, SET.partPrices);
     applyPartSettingsToRepair();
     toast("부품 단가·순서를 저장했습니다");
   }
   /* 기본 단가·기본 순서(config.js)로 되돌린다 */
   function resetPartPrices() {
     var defPP = CFG.partPrices || {};
+    var oldPrices = SET.partPrices || {};
     var order = K.partOrderNames(defPP, []);
     SET.partOrder = order;
     SET.partPrices = K.orderPartPrices(defPP, order);
     saveSettings();
     openPartPrices();
+    repricePartTags(oldPrices, SET.partPrices);
     applyPartSettingsToRepair();
     toast("부품 단가·순서를 기본값으로 되돌렸습니다");
   }

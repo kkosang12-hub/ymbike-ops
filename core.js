@@ -422,6 +422,50 @@
   function tagsJoin(list) {
     return uniq((list || []).map(function (s) { return String(s == null ? "" : s).trim(); }).filter(Boolean)).join(", ");
   }
+  /* ---------------------------------------------------------- v60: 결제수단 + 메모(비고) 한 칸 규칙
+     시트에는 결제수단 전용 열 없이 '비고' 한 칸에 "카드 · 헬멧 증정" 처럼 합쳐 적는다.
+     수정 화면에서는 그 앞의 결제수단을 다시 꺼내 드롭다운에 넣고 나머지를 메모 칸으로 나눈다. */
+  var PAY_BASE = ["현금", "카드", "계좌이체"];
+  /* 결제수단 후보를 긴 이름부터 정렬한다 — '현금+카드'·'KB국민카드'가 '현금'·'카드'보다 먼저 맞도록 */
+  function payTerms(pays) {
+    var src = (pays && pays.length) ? pays : PAY_BASE;
+    var out = [];
+    for (var i = 0; i < src.length; i++) {
+      var p = String(src[i] == null ? "" : src[i]).trim();
+      if (p && out.indexOf(p) < 0) out.push(p);
+    }
+    out.sort(function (a, b) { return b.length - a.length; });
+    return out;
+  }
+  /* "카드 · 헬멧 증정" / "카드" → { pay:"카드", memo:"헬멧 증정" }. 앞에 결제수단이 없으면 pay:"" */
+  function splitPayMemo(text, pays) {
+    var raw = String(text == null ? "" : text).trim();
+    if (!raw) return { pay: "", memo: "" };
+    var list = payTerms(pays);
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (raw === p) return { pay: p, memo: "" };
+      if (raw.indexOf(p) !== 0) continue;
+      var rest = raw.slice(p.length);
+      /* 구분자( · , / | : ; - ) 또는 공백 뒤에 메모가 이어지면 결제수단으로 본다.
+         "현금1,700,000", "현금결제"처럼 바로 글자가 붙으면 결제수단이 아니라 메모로 둔다. */
+      var m = /^\s*[·ㆍ•|/:;,\-–—]\s*/.exec(rest) || /^\s+/.exec(rest);
+      if (m) return { pay: p, memo: rest.slice(m[0].length).trim() };
+    }
+    return { pay: "", memo: raw };
+  }
+  /* 결제수단 + 메모 → "카드 · 헬멧 증정". 메모가 비면 "카드"만.
+     메모 앞에 이미 결제수단이 붙어 있으면 같은 결제수단을 두 번 붙이지 않고 선택한 결제수단으로 맞춘다. */
+  function payMemoJoin(pay, memo, pays) {
+    pay = String(pay == null ? "" : pay).trim();
+    memo = String(memo == null ? "" : memo).trim();
+    if (!pay) return memo;
+    if (!memo) return pay;
+    var sp = splitPayMemo(memo, pays);
+    if (sp.pay) return sp.memo ? pay + " · " + sp.memo : pay;
+    if (memo.indexOf(pay) === 0) return memo; /* "현금1,700,000 …" 처럼 이미 그 결제수단 글로 시작 */
+    return pay + " · " + memo;
+  }
   /* 시트 1-based 행 번호 (_row) */
   function rowOf(r) {
     if (!r) return null;
@@ -489,26 +533,64 @@
      - 붙여 쓴 금액은 이름이 숫자·점·x 가 아닌 글자(한글·영문 등)로 끝나야 한다 (튜브26→0, 700x28c→0)
      - 소수(27.5)·치수(700x28c)·작은 수(26)는 치수·개수이므로 금액이 아니다
      금액을 못 찾으면 partPrices 의 설정 단가를 쓴다. */
-  function parsePartTagPrice(tag, partPrices) {
+  /* 태그 끝에 직접 적은 금액만 꺼낸다 (단가표는 보지 않는다). 없으면 null.
+     "타이어 25000" → { name:"타이어", amount:25000 }, "브레이크 케이블" → null */
+  function partInlineMatch(tag) {
     var raw = String(tag == null ? "" : tag).trim();
-    if (!raw) return 0;
+    if (!raw) return null;
     var amount = "(?:(\\d+(?:\\.\\d+)?)\\s*만\\s*원?|(\\d{1,3}(?:,\\d{3})+|\\d+)\\s*원|(\\d{1,3}(?:,\\d{3})+|\\d+))$";
     var spaced = new RegExp("^(.+?)[\\s·:]+" + amount);
     var unspaced = new RegExp("^(.+?[^\\d.\\s·:xX])" + amount);
     var m = spaced.exec(raw) || unspaced.exec(raw);
-    if (m) {
-      var v = 0;
-      if (m[2] !== undefined) {
-        v = Math.round(parseFloat(m[2]) * 10000);
-      } else if (m[3] !== undefined) {
-        v = num(m[3]);
-      } else if (m[4] !== undefined) {
-        v = num(m[4]);
-        if (v < 500) v = 0;
-      }
-      if (v > 0) return v;
+    if (!m) return null;
+    var v = 0;
+    if (m[2] !== undefined) {
+      v = Math.round(parseFloat(m[2]) * 10000);
+    } else if (m[3] !== undefined) {
+      v = num(m[3]);
+    } else if (m[4] !== undefined) {
+      v = num(m[4]);
+      if (v < 500) v = 0;
     }
+    if (!(v > 0)) return null;
+    return { name: String(m[1] || "").trim(), amount: v };
+  }
+  function partInlineAmount(tag) {
+    var m = partInlineMatch(tag);
+    return m ? m.amount : 0;
+  }
+  function parsePartTagPrice(tag, partPrices) {
+    var raw = String(tag == null ? "" : tag).trim();
+    if (!raw) return 0;
+    var inline = partInlineAmount(raw);
+    if (inline > 0) return inline;
     return partPrice(partPrices, raw);
+  }
+  /* v60: 시트('정비 부품'·'견적 / 처리결과')에 적을 부품 문자열.
+     이미 금액이 적힌 태그("타이어 25000")는 그대로 두고, 이름만 있는 태그("브레이크 케이블")에는
+     지금 단가표의 금액을 붙여 "브레이크 케이블 8000" 으로 만든다. 단가가 0이면 이름만. */
+  function partTagSheetText(tag, prices) {
+    var raw = String(tag == null ? "" : tag).trim();
+    if (!raw) return "";
+    if (partInlineAmount(raw) > 0) return raw;
+    var pr = partPrice(prices, raw);
+    return pr > 0 ? raw + " " + Math.round(pr) : raw;
+  }
+  function partsSheetText(tags, prices) {
+    return (tags || []).map(function (t) { return partTagSheetText(t, prices); }).filter(Boolean).join(", ");
+  }
+  /* v60: 단가가 바뀌면 예전 기본 단가와 같은 금액으로 적혀 있던 태그("브레이크 케이블 8000")도 새 단가로 바꾼다.
+     사용자가 직접 적은 다른 금액("타이어 25000")은 그대로 둔다. */
+  function repricePartTags(tags, oldPrices, newPrices) {
+    return (tags || []).map(function (t) {
+      var raw = String(t == null ? "" : t).trim();
+      var m = partInlineMatch(raw);
+      if (!m) return t;
+      var oldP = num(oldPrices && oldPrices[m.name]);
+      if (!oldP || oldP !== m.amount) return t;
+      var np = num(newPrices && newPrices[m.name]);
+      return np > 0 ? m.name + " " + np : m.name;
+    });
   }
   function partsTotal(prices, tags) {
     var s = 0;
@@ -1256,6 +1338,8 @@
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
+    partInlineMatch: partInlineMatch, partInlineAmount: partInlineAmount, partTagSheetText: partTagSheetText, partsSheetText: partsSheetText, repricePartTags: repricePartTags,
+    splitPayMemo: splitPayMemo, payMemoJoin: payMemoJoin, payTerms: payTerms,
     partOrderNames: partOrderNames, orderPartPrices: orderPartPrices, moveItem: moveItem,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
     updatePayload: updatePayload, deletePayload: deletePayload, afterDeleteRows: afterDeleteRows,

@@ -368,11 +368,11 @@ check("gs boot 정비 50행", "var BOOT_REPAIR = 50;" in GS, True)
 check("gs boot 판매 30행", "var BOOT_SALES = 30;" in GS, True)
 check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
-check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops18";' in GS, True)
+check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops19";' in GS, True)
 check("gs 연결 시트 새 ID(1hCmwv6Q…)", 'var BOOK_ID = "1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w";' in GS and "1EwW4cT69" not in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v59";' in SW, True)
-check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=59" in IDX and "core.js?v=59" in IDX and "styles.css?v=59" in IDX, True)
+check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v60";' in SW, True)
+check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=60" in IDX and "core.js?v=60" in IDX and "styles.css?v=60" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -649,7 +649,7 @@ check("같은 날 오래된순: _row 작은 쪽 먼저", js("K.sortList(U1,'old'
 ctx.eval("var U2=[{날짜:'2026-12-16',고객명:'A',_row:9},{날짜:'2026-12-16',고객명:'B',_row:10,타임스탬프:'2026-12-16 09:00:00'},{날짜:'2026-12-16',고객명:'C',_row:11,타임스탬프:'2026-12-16 18:00:00'}];")
 check("같은 날 타임스탬프가 _row 보다 우선", js("K.sortList(U2,'new',{date:'날짜'}).map(function(x){return x.고객명}).join('')"), "CBA")
 check("시트에 방금 저장한 기록(_row 없음)이 맨 앞", js("K.newestCompare('2026-12-16',{_row:null},'2026-12-16',{_row:1012}) < 0"), True)
-check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops18";' in GS, True)
+check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops19";' in GS, True)
 check("gs 정비·판매 bottomAdd", GS.count("bottomAdd: true") == 2 and "topAdd" not in GS, True)
 check("gs doPost add 맨 아래(nextRow)", "var target = nextRow(sheet, ix, def);" in GS and "sheet.insertRowAfter(1);" not in GS and "target = 2;" not in GS, True)
 check("gs 이전 기록 줄 서식 복사", "sheet.getRange(target - 1, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, target, target)" in GS, True)
@@ -658,7 +658,7 @@ check("gs boot 정비 50·판매 30 꼬리", "sliceTail(fast.repair, BOOT_REPAIR
 check("gs getFastCompact 정비·판매 tail", 'readTailCompact("repair", RECENT_REPAIR)' in GS and 'readTailCompact("sales", RECENT_SALES)' in GS, True)
 check("gs readTopCompact·sliceHead 제거", "readTopCompact" not in GS and "sliceHead" not in GS, True)
 check("gs stock_log 는 boot/fast/all 밖", "stock_log" not in GS[GS.index("function getBootCompact"):GS.index("function getRecentCompact")] and "stock_log" not in GS[GS.index("function getFastCompact"):GS.index("function getBootCompact")] and "stock_log" not in GS[GS.index("function getAllCompact"):GS.index("function getFastCompact")], True)
-check("app v49 캐시", 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "core.js?v=59" in IDX, True)
+check("app v49 캐시", 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "core.js?v=60" in IDX, True)
 # 중간에 빈 줄이 있어도 실제 마지막 기록 줄 바로 아래에 붙인다
 ctx.eval("function mkSheet(rows){return {getLastRow:function(){return rows.length;},getRange:function(r,c,nr,nc){return {getDisplayValues:function(){var out=[];for(var i=0;i<nr;i++){var row=rows[r-1+i]||[];var seg=[];for(var j=0;j<nc;j++)seg.push(row[c-1+j]==null?'':row[c-1+j]);out.push(seg);}return out;}};}};}")
 ctx.eval("var GR=[['h','h','h','모델명','접수내용'],['','','','A','a'],['','','','',''],['','','','B','b'],['','','','',''],['','','','','']];")
@@ -668,8 +668,8 @@ print()
 print("13) v42: 대기 동기화 건 확인·비우기 · 전송 실패 안내")
 CFGJS = open(os.path.join(ROOT, "config.js"), encoding="utf-8").read()
 MAN = open(os.path.join(ROOT, "manifest.json"), encoding="utf-8").read()
-check("config CFG.version 49", 'version: "59"' in CFGJS, True)
-check("manifest 자산 v49", "icon-192.png?v=59" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("config CFG.version 49", 'version: "60"' in CFGJS, True)
+check("manifest 자산 v49", "icon-192.png?v=60" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
 check("대기 목록 함수 있음", "function pendingItems()" in APP and "function pendingInnerHtml()" in APP and "function paintPendingList()" in APP, True)
 check("대기 비우기 함수 있음", "function clearPending()" in APP and 'data-act="clearPending"' in APP and "대기 기록 비우기" in APP, True)
 check("대기 종류 5가지 표시", all(('kind: "' + k + '"') in APP for k in ["정비", "판매", "업무", "수정", "재고조정"]), True)
@@ -689,7 +689,7 @@ check("홈 KPI 강조 단색 민트", ".hm-kpi.hl { background: var(--mint);" in
 check("버튼 단색 틸", ".btn.lime { background: var(--brand);" in CSS, True)
 check("동의서 카드 민트소프트·고객검색 살구", "background: var(--mint-soft);" in CSS and "background: var(--apricot);" in CSS, True)
 check("필수 입력칸 강조 유지", ".field.req.need .inp { border-color: var(--coral); background: #fff4ee; }" in CSS and ".field.req.ok .inp { border-color: var(--mint); background: #f4fbf9; }" in CSS, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v59";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v60";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("15) v44: 정비·판매 실제 삭제 (시트 행 삭제 + 행 번호 보정)")
@@ -752,10 +752,10 @@ check("app 재고조정 상단 수입사·거래처 주문 바로가기", 'class
 check("app 내역·업무에 수입사·거래처 항목", 'href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처"' in APP, True)
 check("app 홈 빠른 실행에 수입사·거래처", '{ id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" }' in APP and 'suppliers: \'<path d="M10 13' in APP, True)
 check("styles 수입사·거래처 스타일", all(c in CSS for c in ['.stock-order-btn', '.sup-head', '.sup-tools', '.sup-row', '.sup-hit', '.sup-actions', '.sup-btn', '.sup-add-grid', '.sup-empty']), True)
-check("config v49", 'version: "59"' in CFGJS, True)
-check("index.html v49 자산", "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
-check("manifest v49", "icon-192.png?v=59" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v59";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("config v49", 'version: "60"' in CFGJS, True)
+check("index.html v49 자산", "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
+check("manifest v49", "icon-192.png?v=60" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v60";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("17) v46: 사이드바·하단 탭에 수입사·거래처 정식 탭 추가")
@@ -768,7 +768,7 @@ check("레일 수입사·거래처 아이콘 있음", 'data-nav="suppliers" href
 check("하단 탭 거래처 아이콘 있음", 'data-nav="suppliers" href="#/suppliers">\n      <svg viewBox="0 0 24 24"' in tabbar, True)
 check("navKey: suppliers 는 suppliers 탭 활성", 'if (tab === "suppliers") return "hub";' not in APP and 'return tab;' in APP[APP.index('function navKey'):APP.index('function navKey') + 500], True)
 check("v46: .tabbar 8열", "grid-template-columns: repeat(8, minmax(0, 1fr));" in CSS and "repeat(7, minmax(0, 1fr))" not in CSS, True)
-check("v46: config·manifest·sw·index 버전 49", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX, True)
+check("v46: config·manifest·sw·index 버전 49", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX, True)
 
 print()
 print("18) v47: 수입사·거래처 89곳 확장 · 분류 6종 · 분류순 가나다 정렬")
@@ -786,7 +786,7 @@ check("app 거래처 분류 목록 6종", 'var SUP_CATS = ["수입·유통", "�
 check("app 분류순 가나다 정렬 함수", 'function supCatRank(cat)' in APP and 'function supCompare(a, b)' in APP and 'return out.sort(supCompare);' in APP and 'localeCompare(nb, "ko")' in APP, True)
 check("app 목록 분류 머리글·개수 표시", 'class=\"sup-group sup-group-all\"' in APP and 'class=\"sup-group-head\"' in APP and 'id=\"supSummary\"' in APP and 'function refreshSuppliersList()' in APP, True)
 check("styles 분류 머리글·개수 스타일", all(c in CSS for c in ['.sup-summary', '.sup-group', '.sup-group-head']), True)
-check("v47 버전 49", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v47 버전 49", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 
 print()
 print("19) v48: ★ 주수입사 별도 목록 · 셀프 수정(주수입사 토글 · 거래처 수정 · 초기화)")
@@ -796,7 +796,7 @@ check("★ 주수입사 15곳은 계정관리 15곳 그대로", js("YMBIKE_OPS_C
 check("main 값은 true 만", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main!==undefined && s.main!==true}).length"), 0)
 check("주수입사는 4개 분류에 걸쳐 있음(수입·유통 4 · 제조·완성차 3 · 부품·도매 6 · 기타 2)", js("(function(){var c={};YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).forEach(function(s){c[s.cat]=(c[s.cat]||0)+1});return [c['수입·유통'],c['제조·완성차'],c['부품·도매'],c['기타']].join(',')})()"), "4,3,6,2")
 check("주수입사 15곳 모두 http(s) 공개 주소", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).every(function(s){return /^https?:\/\//.test(s.url)})"), True)
-check("config v49 버전", 'version: "59"' in CFGJS, True)
+check("config v49 버전", 'version: "60"' in CFGJS, True)
 check("app ★ 주수입사 상수", 'var SUP_MAIN_KEY = "__main";' in APP and 'var SUP_MAIN_LABEL = "★ 주수입사";' in APP, True)
 check("app UI.sup.edit 상태", 'sup: { q: "", cat: "", add: false, edit: null }' in APP, True)
 check("app 기본 거래처 main 값 읽기 + 이 기기 수정(edits) 적용", 'main: !!s.main, builtin: true' in APP and 'var e = (SUP.edits && SUP.edits[s.id]) || null;' in APP and 's.edited = true;' in APP, True)
@@ -823,7 +823,7 @@ check("app 수정 폼 전용 목록 재그리기(paintSuppliers)", 'function pai
 check("styles v48: ★ 주수입사 민트/틸 헤더·★ 토글·수정 폼", all(c in CSS for c in ['.sup-group-main .sup-group-head', 'background: var(--mint);', '.sup-btn.star', '.sup-btn.star.on', '.sup-row-edit', '.sup-edit-form', '.sup-check', '.sup-cat.sup-edited', '.sup-cat.sup-mine']), True)
 check("styles 민트/틸 강조 헤더 색(주수입사 행 민트소프트)", '.sup-group-main .sup-row { background: var(--mint-soft); }' in CSS, True)
 check("styles 그라데이션 없음 유지", "gradient" not in CSS, True)
-check("v48 검증 뒤 버전 49", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v48 검증 뒤 버전 49", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 
 print()
 print("20) v49: 부품 단가 목록 순서 변경(↑/↓) · partOrder 저장 · 쓰는 부품 칩 순서")
@@ -866,11 +866,11 @@ check("app: loadSettings 기본 partOrder·우선 정렬", 'partPrices: {}, part
 check("app: 쓰는 부품 칩 목록이 partOrder 를 따른다", 'function partPresetList()' in APP and 'return K.partOrderNames(prices, SET.partOrder).map(function (name) {' in APP, True)
 check("app: 기본값으로 되돌리기(단가·순서 초기화)", 'function resetPartPrices()' in APP and 'data-act="ppReset">기본값으로 되돌리기</button>' in APP and 'var defPP = CFG.partPrices || {};' in APP and 'var order = K.partOrderNames(defPP, []);' in APP and 'SET.partPrices = K.orderPartPrices(defPP, order);' in APP, True)
 check("app: 저장·초기화 뒤 정비접수 합계·칩 갱신", 'function applyPartSettingsToRepair()' in APP and 'applyPartSettingsToRepair();' in APP, True)
-check("app: 모달 안내에 순서·칩 안내 문구", '↑ ↓ 로 순서를 바꾸면 정비접수 <b>쓰는 부품</b> 칩도 그 순서를 따릅니다' in APP, True)
+check("app: 모달 안내에 순서·칩 안내 문구", '↑ ↓ 로 순서를 바꾸면 정비접수 <b>처리결과</b> 칩도 그 순서를 따릅니다' in APP, True)
 check("styles v49: ↑/↓ 버튼 파스텔 틸 스타일", all(c in CSS for c in ['.pp-ord {', '.pp-move {', '.pp-move:active:not(:disabled)', '.pp-move:disabled {', 'background: var(--brand-soft);', 'background: var(--mint);']), True)
 check("styles v49: 모바일 폭에서 줄 안 깨짐", '.pp-row { display: flex; align-items: center; gap: 5px;' in CSS and '.pp-row .pp-price { flex: 0 0 30%; min-width: 0; text-align: right; }' in CSS and '@media (max-width: 380px) {\n  .pp-row { gap: 4px; }\n  .pp-row .pp-price { flex-basis: 28%; }\n  .pp-move { width: 24px; }\n  .pp-ord { flex-basis: 24px; }\n}' in CSS, True)
 check("styles 그라데이션 없음 유지(v49)", "gradient" not in CSS, True)
-check("v49 버전 49", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v49 버전 49", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("21) v49: 수입사·거래처 분류 드롭다운 · 가나다순 정렬")
@@ -940,7 +940,7 @@ check("styles: 넓은 화면 좌우 여백 없이 꽉 채움", '.view { padding:
 check("styles: 홈 빠른 실행 한 줄 타일", '.hm-q { flex-direction: row; align-items: center; justify-content: flex-start;' in CSS and '.hm-qgrid { gap: 5px; }' in CSS, True)
 check("styles: 거래처 행 한 줄", '.sup-main { flex-direction: row; align-items: center; gap: 6px; overflow: hidden; }' in CSS and '.sup-row { padding: 5px 8px; gap: 5px; align-items: center; }' in CSS, True)
 check("styles: 그라데이션 없음 유지(v50)", "gradient" not in CSS, True)
-check("v50 버전 50", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v50 버전 50", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 # --- 상세 모달 가시성
 check("app: 상세 모달 3칸 금액 요약(결제예정·선금·잔액 / 결제총액·입금액·잔금)", APP.count('class="kv-amt"') == 2 and APP.count('class="kv-amt-i main"') == 2 and '<span>결제예정</span>' in APP and '<span>선금</span>' in APP and '<span>잔액</span>' in APP and '<span>결제총액</span>' in APP and '<span>입금액</span>' in APP and '<span>잔금</span>' in APP, True)
 check("app: 상세 모달 행 구분선용 kv-detail", APP.count('class="kv kv-detail"') == 2 and '.kv-detail dt, .kv-detail dd { padding: 7px 0; border-top: 1px solid var(--line-2); }' in CSS, True)
@@ -976,7 +976,7 @@ check("styles v52: 홈 최근 내역 행 간격", '.hm-recent { padding: 14px 16
 # --- 왼쪽 동의서 위젯
 check("styles v52: 동의서 위젯 위쪽 여백·행 간격", '.rail-consent { margin-top: 16px; padding: 12px 11px 10px; gap: 8px; max-height: 420px; border-radius: 14px; }' in CSS and '.rc-row { padding: 7px 8px; border-radius: 8px; }' in CSS, True)
 # --- 버전
-check("v52 버전 52", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v52 버전 52", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 
 print()
 print("24) v52: 재고 상세 '최근 입출고 이력' — 선택한 상품만 엄격 필터 + 중복 제거")
@@ -1008,7 +1008,7 @@ check("gs v23: stock_log 정의에 색상·사이즈", 'stock_log:' in GS and '{
 check("gs v23: 예전 9열 머리글에 색상·사이즈 머리글 추가", 'sh.getRange(1, 10).setValue("색상")' in GS and 'sh.getRange(1, 11).setValue("사이즈")' in GS, True)
 check("gs v23: appendStockLog 색상·사이즈 기록", 'String(l.색상 || ""), String(l.사이즈 || "")' in GS, True)
 check("gs v23: appendStockLog 중복 건 스킵", 'function stockLogRowKey(v)' in GS and 'if (seen[rowKey]) { accepted++; continue; }' in GS and 'var tailN = Math.min(lastRow - 1, 50);' in GS, True)
-check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops18";' in GS, True)
+check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops19";' in GS, True)
 
 print()
 print("25) v53: 재고 반영 어긋남 — 시트 행 지정·충돌 방지·조정(delta) 재기준화·시트 직접 수정 즉시 반영")
@@ -1114,7 +1114,7 @@ check("styles v54: 접수 폼 머리·접기 버튼", all(c in CSS for c in ['.r
 check("styles v54: 하단 패널 바·접힘", all(c in CSS for c in ['.rp-sheetbar', '.rp-sheet-toggle', '.rp-sheet.open .rp-sheet-toggle', '.rp-auto.on', '.rp-sheet:not(.open) .rp-sheetbody', '.rp-sheetcount']), True)
 check("styles v54: 좁은 화면 두 줄 바", '@media (max-width: 560px)' in CSS and '.rp-auto { flex: 1 1 100%; justify-content: center;' in CSS, True)
 # --- 버전
-check("v55 버전 55", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v55 버전 55", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print("27) v55: 정비접수 '쓰는 부품' — 같은 부품 여러 번 선택·입력·합산·개별 삭제")
@@ -1135,9 +1135,9 @@ check("v55: delTag 는 누른 칩의 자리로 하나만 지운다", 'function d
 check("v55: × 버튼이 자리(idx)를 delTag 로 넘긴다", 'delTag(tDel, btn.getAttribute("data-val"), btn.getAttribute("data-idx"));' in APP, True)
 check("v55: 저장 값(tagValue)도 부품은 입력칸의 같은 부품을 한 번 더 담는다", 'if (typed && (tagAllowsDup(id) || l.indexOf(typed) < 0)) l.push(typed);' in APP, True)
 check("v55: 합산 미리보기(livePartTags)도 같은 부품을 한 번 더 센다", '쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55)' in APP and '        if (v) l.push(v);' in APP, True)
-check("v55: 저장 문자열은 쉼표로 이은 태그 그대로(정비부품)", "정비부품: tagValue(\"f_part\")," in APP, True)
+check("v55/v60: 저장 문자열은 쉼표로 이은 태그를 단가와 함께(partSheetValue)", 'K.partsSheetText(K.tagsFrom(tagValue("f_part")), SET.partPrices)' in APP and 'partText' in APP, True)
 # --- 버전
-check("v55 버전 55", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v55 버전 55", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print()
@@ -1165,7 +1165,7 @@ check("v56: 누적 합산·초기화·재계산 규칙", 'if (amount === 0) targ
 # --- styles
 check("styles v56: 입금액 빠른 버튼 줄·라벨·민트 강조", all(c in CSS for c in ['.quick.quick-paid {', '.quick.quick-paid .quick-label {', '.quick.quick-paid button {', 'background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.35);', '.quick.quick-paid button:active { background: var(--mint); color: var(--ink); }']), True)
 # --- 버전
-check("v56 버전 56", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v56 버전 56", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 check("v56: 옛 자산 주소 남지 않음", "?v=55" not in IDX and "?v=55" not in MAN and "?v=55" not in SW, True)
 
 print()
@@ -1224,7 +1224,7 @@ check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function (
 # --- styles
 check("styles v57: 상단 실행 묶음·상품 수정 줄·상품 모달 칸", all(c in CSS for c in ['.stock-head-actions {', '.stock-add-btn {', '.sd-toolrow {', '.sf-form {', '.sf-grid {', '.sf-qtygrid {', '.sf-qf {', '.sf-qtynow {']), True)
 # --- Apps Script v25: 상품 추가 · 정보 수정
-check("gs v25: CACHE_VER ymops17", 'var CACHE_VER = "ymops18";' in GS, True)
+check("gs v25: CACHE_VER ymops17", 'var CACHE_VER = "ymops19";' in GS, True)
 check("gs v25: doPost 가 stock_add · stock_edit 를 받는다", 'if (action === "stock_add") {' in GS and 'if (action === "stock_edit") {' in GS, True)
 check("gs v25: addStock · editStock · stockCellValue · stockAddLogs", "function addStock(body)" in GS and "function editStock(body)" in GS and "function stockCellValue(k, v)" in GS and "function stockAddLogs(rec, staff)" in GS, True)
 check("gs v25: 고칠 수 있는 정보 열 목록(수량 열은 제외)", 'var STOCK_EDIT_KEYS = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"];' in GS and 'var STOCK_QTY_KEYS = ["1층", "복층", "2층조립", "4층박스"];' in GS, True)
@@ -1350,12 +1350,13 @@ check("app v57: 새로 받은 재고로 모델 수 표시도 갱신", (("id=" + 
 # v58 · 시트 v27: 결제수단 시트 반영 · 동의서/이전 방문 채우기 전화번호
 # ============================================================
 print("v58 · 시트 v27 검사")
-check("gs v27: 정비 결제수단 열 매핑", '{ k: "결제수단", h: ["결제수단", "결제방법", "결제"] },\n      { k: "타임스탬프"' in GS, True)
-check("gs v27: 판매 결제수단 열 매핑", '      { k: "비고", h: ["비고"] },\n      { k: "결제수단", h: ["결제수단", "결제방법", "결제"] }\n    ],\n    date: ["계약일", "예정일"],' in GS, True)
-check("gs v27: 결제수단 매핑은 정비·판매 두 곳", GS.count('{ k: "결제수단", h: ["결제수단", "결제방법", "결제"] }') == 2, True)
-check("gs v27: 머리 주석", "· v27: 결제수단(현금·카드·계좌이체) 열을 읽고 쓴다." in GS, True)
-check("gs v27: CACHE_VER ymops18", 'var CACHE_VER = "ymops18";' in GS, True)
-# --- 모의 시트 머리글로 mapOf 실행: 두 탭 모두 결제수단을 찾는다
+# --- v28: 결제수단 전용 열 매핑은 되돌렸다 (시트 P열·O열 원상복구, 결제수단은 비고 한 칸에 합쳐 적는다)
+check("gs v28: 정비 결제수단 열 매핑 없음", '{ k: "결제수단"' not in GS, True)
+check("gs v28: 결제수단 매핑 항목 0곳", GS.count('{ k: "결제수단"') == 0, True)
+check("gs v28: 머리 주석", "· v28: 결제수단 전용 열 매핑을 되돌린다 (2026-12-19)." in GS, True)
+check("gs v27: 머리 주석(이력)", "· v27: 결제수단(현금·카드·계좌이체) 열을 읽고 쓴다." in GS, True)
+check("gs v28: CACHE_VER ymops19", 'var CACHE_VER = "ymops19";' in GS, True)
+# --- 모의 시트 머리글로 mapOf 실행: 원상복구한 머리글(P·O열 빈) — 결제수단 열은 없고 기존 열만 잡는다
 ctx.eval(r"""
 var __scMap = scriptCache;
 scriptCache = function () { return null; };
@@ -1365,21 +1366,18 @@ function __mkSheet(id, heads) {
   return { getSheetId: function () { return id; }, getLastColumn: function () { return heads.length; },
     getRange: function (r, c, nr, nc) { return { getValues: function () { return [heads.slice(0, nc)]; } }; } };
 }
-var __hp = __mkHead(32, { 0: "완료 일시", 9: "성명", 10: "전화번호", 14: "비 고", 15: "결제수단", 30: "실제 완료 일시", 31: "V3 레코드 ID" });
-var __hs = __mkHead(26, { 0: "완료 일시", 8: "성명", 9: "전화번호", 13: "비고", 14: "결제수단", 24: "실제 완료 일시", 25: "V3 레코드 ID" });
+var __hp = __mkHead(32, { 0: "완료 일시", 9: "성명", 10: "전화번호", 14: "비 고", 30: "실제 완료 일시", 31: "V3 레코드 ID" });
+var __hs = __mkHead(26, { 0: "완료 일시", 8: "성명", 9: "전화번호", 13: "비고", 24: "실제 완료 일시", 25: "V3 레코드 ID" });
 var __ixr = mapOf(__mkSheet(11, __hp), TYPES.repair);
 var __ixs = mapOf(__mkSheet(22, __hs), TYPES.sales);
 scriptCache = __scMap;
 """)
-check("gs v27 실행: 정비 시트 머리글에서 결제수단=P열(15)", js("String(__ixr['결제수단'])"), "15")
-check("gs v27 실행: 판매 시트 머리글에서 결제수단=O열(14)", js("String(__ixs['결제수단'])"), "14")
-check("gs v27 실행: 기존 열 매핑은 그대로(성명·전화번호·비고)", js("[__ixr['고객명'],__ixr['전화번호'],__ixr['비고'],__ixs['고객명'],__ixs['전화번호'],__ixs['비고']].join(',')"), "9,10,14,8,9,13")
-check("gs v27 실행: 결제수단 응답 col 순서에 포함", js("TYPES.repair.cols.map(function(c){return c.k}).indexOf('결제수단') === TYPES.repair.cols.length - 2"), True)
-# --- app: 결제수단을 시트에서 다시 읽어 오도록 cols 보완 · 전송은 이미 하고 있었다
-check("app v58: COLS.repair·sales 에 결제수단 보완", 'if (COLS.repair && COLS.repair.indexOf("결제수단") < 0) COLS.repair.push("결제수단");' in APP and 'if (COLS.sales && COLS.sales.indexOf("결제수단") < 0) COLS.sales.push("결제수단");' in APP, True)
-check("app v58: 정비 저장·수정에 결제수단 전송(기존)", APP.count('결제수단: el("f_pay").value') == 2 and '결제수단: fields.결제수단,' in APP, True)
-check("app v58: 판매 저장·수정에 결제수단 전송(기존)", APP.count('결제수단: el("s_pay").value') == 2 and '결제수단: fields.결제수단, 상태: status' in APP, True)
-check("app v58: 상세 화면 결제수단 표시(기존)", 'r.결제수단' in APP and '[r.결제수단, r.비고]' in APP, True)
+check("gs v28 실행: 정비 시트(결제수단 헤더 없음) — 결제수단 매핑 안 됨", js("String(__ixr['결제수단'] === undefined)"), "true")
+check("gs v28 실행: 판매 시트(결제수단 헤더 없음) — 결제수단 매핑 안 됨", js("String(__ixs['결제수단'] === undefined)"), "true")
+check("gs v28 실행: 기존 열 매핑은 그대로(성명·전화번호·비고)", js("[__ixr['고객명'],__ixr['전화번호'],__ixr['비고'],__ixs['고객명'],__ixs['전화번호'],__ixs['비고']].join(',')"), "9,10,14,8,9,13")
+check("gs v28 실행: 응답 col 에 결제수단 없음", js("TYPES.repair.cols.map(function(c){return c.k}).indexOf('결제수단') < 0 && TYPES.sales.cols.map(function(c){return c.k}).indexOf('결제수단') < 0"), True)
+# --- app: 결제수단 전용 열을 읽지 않는다 (v58 보완 되돌림)
+check("app v60: COLS 에 결제수단 보완 없음", 'COLS.repair.indexOf("결제수단")' not in APP and 'COLS.sales.indexOf("결제수단")' not in APP, True)
 # --- 전화번호 키 이름이 달라도 꺼낸다 (동의서 원본은 '연락처')
 check("core v58: recTel — 전화번호·연락처·phone 등", 'function recTel(rec)' in CORE and 'TEL_KEYS = ["전화번호", "연락처", "phone"' in CORE, True)
 check("core v58 실행: recTel 전화번호 우선", js("K.recTel({전화번호:'010-1111-2222', 연락처:'010-3333-4444'})"), "010-1111-2222")
@@ -1394,7 +1392,7 @@ check("app v58: 이 자전거 채우기 버튼에 전화번호·고객명 싣는
 check("app v58: 이 자전거 채우기가 전화번호·고객명도 채운다", 'function fillBikeFromVisit(kind, brand, model, size, phone, name)' in APP and 'if (tel && telInp) telInp.value = K.phone(tel);' in APP and 'if (who && custInp) custInp.value = who;' in APP, True)
 check("app v58: visitBike 클릭이 data-phone·data-name 전달", 'btn.getAttribute("data-phone") || "", btn.getAttribute("data-name") || "")' in APP, True)
 check("app v58: 고객 불러오기도 tel 없으면 phone 사용", 'if (g.tel || g.phone) p.value = K.phone(g.tel || g.phone);' in APP and 'PREFILL.phone = g.tel || g.phone || "";' in APP, True)
-check("v58 버전: config·manifest·sw·index", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "core.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v58 버전: config·manifest·sw·index", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "core.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 
 # ============================================================
 # v59 · 정비접수 '쓰는 부품' → 시트 '견적 / 처리결과' 열 반영
@@ -1405,14 +1403,16 @@ check("gs v59: 정비 견적 열이 '견적 / 처리결과' 후보와 매핑", '
 check("gs v59: 정비 정비부품 열도 그대로 매핑", '{ k: "정비부품", h: ["정비부품"] },' in GS, True)
 check("gs v59: 쓰기(add)는 def.cols 전체를 record 에서 읽는다", 'var k = def.cols[i].k;\n      var at = ix[k];\n      if (at === undefined) continue;\n      var v = rec[k];' in GS, True)
 check("gs v59: 수정(update)도 def.cols 에 있는 열이면 data 를 쓴다", 'var k = def.cols[i].k;\n    if (!data.hasOwnProperty(k)) continue;' in GS, True)
-# --- app: 새 접수(saveRepair) — 정비부품과 함께 견적에 쓰는 부품 값을 담는다
-check("app v59: saveRepair 본문에 견적: tagValue(\"f_part\")", '접수내용: content,\n      정비부품: tagValue("f_part"),\n      견적: tagValue("f_part"),' in APP, True)
-check("app v59: 새 접수·수정 저장 두 곳 모두 견적에 쓰는 부품", APP.count('견적: tagValue("f_part"),') == 2, True)
-check("app v59: 수정 전송(sheetData)에 견적: fields.견적 포함", '정비부품: fields.정비부품, 견적: fields.견적,' in APP, True)
-# --- app: 수정 화면 복원 — 정비부품 → 없으면 견적
-check("app v59: 수정 폼의 쓰는 부품 칩을 정비부품 || 견적 에서 복원", 'TAGS.f_part = K.tagsFrom(cur.정비부품 || cur.견적);' in APP, True)
-# --- app: 상세 화면에서 견적이 정비부품과 같으면 처리결과 줄을 중복 표시하지 않는다
-check("app v59: 상세 처리결과 줄은 견적이 정비부품과 다를 때만", 'r.견적 && r.견적 !== r.접수내용 && r.견적 !== r.정비부품 ?' in APP, True)
+# --- app: 새 접수(saveRepair) — 처리결과(단가 포함)는 견적 한 칸에만, 정비부품(H열)은 빈값
+check("app v60: saveRepair 본문 정비부품 빈값 · 견적 partText", '접수내용: content,\n      정비부품: "", /* v60:' in APP and '견적: partText, /* v59/v60:' in APP, True)
+check("app v60: 새 접수·수정 저장 두 곳 모두 견적: partText", APP.count('견적: partText,') == 2, True)
+check("app v60: 새 접수·수정 저장 두 곳 모두 정비부품은 빈값", APP.count('정비부품: "", /* v60:') == 2, True)
+check("app v60: 수정 전송(sheetData)에 견적: fields.견적 포함", '정비부품: fields.정비부품, 견적: fields.견적,' in APP, True)
+# --- app: 수정 화면 복원 — 견적 우선, 옛 정비부품 칸 fallback
+check("app v60: 수정 폼 처리결과 칩을 견적 || 정비부품 에서 복원", 'TAGS.f_part = K.tagsFrom(cur.견적 || cur.정비부품);' in APP, True)
+# --- app: 상세 화면 처리결과 한 줄 (견적 || 정비부품)
+check("app v60: 상세 처리결과 줄은 견적 || 정비부품 한 줄", 'var res = String(r.견적 || r.정비부품 || "").trim();' in APP and '"<dt>처리결과</dt><dd>"' in APP and '<dt>부품</dt>' not in APP, True)
+check("app v60: 정비접수 폼 라벨은 처리결과", 'tagField({ id: "f_part", label: "처리결과"' in APP, True)
 # --- core: 금액 계산은 그대로 (결제예정총액이 있으면 견적 글의 금액은 보지 않는다)
 check("core v59 실행: 결제예정총액 0이면 견적 글 금액을 보지 않는다", js("K.repairAmountOf({결제예정총액:'0', 견적:'브레이크 패드20000, 허브 점검 20000'})"), 0)
 check("core v59 실행: 결제예정총액이 있으면 견적 글 금액 대신 결제예정총액", js("K.repairAmountOf({결제예정총액:'40,000', 견적:'브레이크 패드20000, 허브 점검 20000'})"), 40000)
@@ -1421,8 +1421,56 @@ check("core v59 실행: 옛 견적 글을 쓰는 부품 칩 1개로 복원", js(
 check("core v59 실행: 숫자 콤마는 칩 구분자로 나누지 않는다", js("K.tagsFrom('타이어 25,000, 튜브 15,000').join('|')"), "타이어 25,000|튜브 15,000")
 check("core v59 실행: 견적 글 금액과 쓰는 부품 합산이 같은 금액", js("K.partsTotal({}, K.tagsFrom('타이어 25,000, 튜브 15,000'))"), 40000)
 # --- version
-check("v59 버전: config·manifest·sw·index", 'version: "59"' in CFGJS and "icon-192.png?v=59" in MAN and 'var VERSION = "ymbike-ops-v59";' in SW and "app.js?v=59" in IDX and "core.js?v=59" in IDX and "styles.css?v=59" in IDX and "config.js?v=59" in IDX, True)
+check("v59 버전: config·manifest·sw·index", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "core.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
 check("v59: 옛 자산 주소(?v=58) 남지 않음", "?v=58" not in IDX and "?v=58" not in MAN and "?v=58" not in SW, True)
+
+# ============================================================
+# v60 · 결제수단+메모 → 비고 한 칸 · 부품 단가 포함 시트 기록 · 처리결과 라벨
+# ============================================================
+print("v60 · 결제수단 비고 통합 · 부품 단가 포함 검사")
+# --- core: 결제수단 + 메모 합치기 / 나누기
+check("core v60: 메모 비면 결제수단만", js("K.payMemoJoin('카드','' )"), "카드")
+check("core v60: 결제수단 · 메모 합치기", js("K.payMemoJoin('카드','헬멧 증정')"), "카드 · 헬멧 증정")
+check("core v60: 이미 결제수단이 앞에 있으면 중복 방지", js("K.payMemoJoin('카드','카드 · 헬멧 증정')"), "카드 · 헬멧 증정")
+check("core v60: 결제수단만 있는 메모 중복 방지", js("K.payMemoJoin('계좌이체','계좌이체')"), "계좌이체")
+check("core v60: 앞의 결제수단이 다르면 새 결제수단으로", js("K.payMemoJoin('현금','카드 · 헬멧 증정')"), "현금 · 헬멧 증정")
+check("core v60: 비고 나누기 — 카드 · 헬멧 증정", js("JSON.stringify(K.splitPayMemo('카드 · 헬멧 증정'))"), '{"pay":"카드","memo":"헬멧 증정"}')
+check("core v60: 비고 나누기 — 결제수단만", js("JSON.stringify(K.splitPayMemo('계좌이체'))"), '{"pay":"계좌이체","memo":""}')
+check("core v60: 비고 나누기 — 결제수단 없으면 메모 그대로", js("JSON.stringify(K.splitPayMemo('번호키 증정'))"), '{"pay":"","memo":"번호키 증정"}')
+check("core v60: 비고 나누기 — 긴 이름 우선(현금+카드)", js("JSON.stringify(K.splitPayMemo('현금+카드 · 헬멧', ['현금','카드','계좌이체','현금+카드']))"), '{"pay":"현금+카드","memo":"헬멧"}')
+check("core v60: 결제수단 목록(SUG.pay)의 카드사 이름도 나눈다", js("JSON.stringify(K.splitPayMemo('신한카드 · 번호키 증정', YMBIKE_DATA.suggest.pay))"), '{"pay":"신한카드","memo":"번호키 증정"}')
+check("core v60: '현금결제'·'현금1,700,000'은 결제수단으로 자르지 않는다", js("K.splitPayMemo('현금결제').pay === '' && K.splitPayMemo('현금1,700,000 계좌이체300,000').pay === ''"), True)
+check("core v60: 목록에 없는 결제수단도 메모 앞 구분자면 나눈다", js("JSON.stringify(K.splitPayMemo('하나카드 · 안장 교체', ['현금','하나카드']))"), '{"pay":"하나카드","memo":"안장 교체"}')
+# --- core: 부품 단가 포함 시트 문자열
+ctx.eval("var PP60={'튜브':15000,'타이어':20000,'브레이크 케이블':8000};")
+check("core v60: 이름만 있는 부품에 단가 붙이기", js("K.partTagSheetText('브레이크 케이블', PP60)"), "브레이크 케이블 8000")
+check("core v60: 이미 금액이 적힌 태그는 그대로", js("K.partTagSheetText('타이어 25000', PP60)"), "타이어 25000")
+check("core v60: 콤마 금액도 그대로", js("K.partTagSheetText('타이어 25,000', PP60)"), "타이어 25,000")
+check("core v60: 만원 표기도 그대로", js("K.partTagSheetText('페달 2.5만', PP60)"), "페달 2.5만")
+check("core v60: 단가 0/없는 부품은 이름만", js("K.partTagSheetText('기타 부품', PP60)"), "기타 부품")
+check("core v60: 여러 부품 문자열", js("K.partsSheetText(['뒷튜브15000','브레이크 케이블','타이어 25000'], PP60)"), "뒷튜브15000, 브레이크 케이블 8000, 타이어 25000")
+check("core v60: 빈 태그 목록", js("K.partsSheetText([], PP60)"), "")
+check("core v60: '브레이크 케이블 8000' 금액 중복 없이 8000", js("K.parsePartTagPrice('브레이크 케이블 8000', PP60)"), 8000)
+check("core v60: 합산도 중복 없이", js("K.partsTotal(PP60, ['브레이크 케이블 8000','튜브'])"), 23000)
+check("core v60: 단가 수정 후 이름만 태그는 새 단가", js("K.partsTotal({'브레이크 케이블':10000}, ['브레이크 케이블'])"), 10000)
+check("core v60: 단가 바꾸면 예전 기본가 태그도 새 단가로", js("K.repricePartTags(['브레이크 케이블 8000','타이어 25000','튜브'], {'브레이크 케이블':8000,'타이어':20000,'튜브':15000}, {'브레이크 케이블':10000,'타이어':20000,'튜브':15000}).join('|')"), "브레이크 케이블 10000|타이어 25000|튜브")
+check("core v60: 단가 0으로 바꾸면 이름만 남긴다", js("K.repricePartTags(['브레이크 케이블 8000'], {'브레이크 케이블':8000}, {'브레이크 케이블':0}).join('|')"), "브레이크 케이블")
+check("core v60: partInlineMatch 이름·금액", js("JSON.stringify(K.partInlineMatch('브레이크 케이블 8000'))"), '{"name":"브레이크 케이블","amount":8000}')
+check("core v60: partInlineMatch 금액 없는 태그는 null", js("String(K.partInlineMatch('브레이크 케이블'))"), "null")
+check("core v60: tagsFrom 은 가격 붙은 시트 글도 태그로 복원", js("K.tagsFrom('뒷튜브15000, 브레이크 케이블 8000').join('|')"), "뒷튜브15000|브레이크 케이블 8000")
+# --- app 정적 검사
+check("app v60: payOptions·payMemoText·payMemoSplit·recPayMemoText", 'function payOptions()' in APP and 'function payMemoText(pay, memo)' in APP and 'function payMemoSplit(text)' in APP and 'function recPayMemoText(r)' in APP, True)
+check("app v60: partSheetValue — 단가 포함 시트 문자열", 'function partSheetValue()' in APP and 'K.partsSheetText(K.tagsFrom(tagValue("f_part")), SET.partPrices)' in APP, True)
+check("app v60: 정비 저장 비고는 결제수단+메모", APP.count('비고: payMemoText(pay, el("f_memo").value.trim())') == 2, True)
+check("app v60: 판매 저장 비고는 결제수단+메모", '비고: payMemoText(salePay, saleMemo)' in APP and 'var note = payMemoText(pay, noteBody);' in APP, True)
+check("app v60: 정비 수정 폼 비고 분리 복원", 'var pm = payMemoSplit(noteRaw);' in APP and 'setSelectValue(el("f_pay"), pm.pay || cur.결제수단 || DEF.pay || "현금");' in APP and 'el("f_memo").value = pm.pay ? pm.memo : noteRaw;' in APP, True)
+check("app v60: 판매 수정 폼 비고 분리 복원", 'var sPm = payMemoSplit(sNoteRaw);' in APP and 'setSelectValue(el("s_pay"), sPm.pay || cur.결제수단 || DEF.pay || "현금");' in APP, True)
+check("app v60: 판매 수정 비고는 항상 새 결제수단 반영(보존 로직 제거)", 'var syncNote' not in APP and 'var origSplit = payMemoSplit(origNote);' in APP and '비고: fields.비고, 상태: status' in APP, True)
+check("app v60: 상세 화면 결제·비고는 recPayMemoText", APP.count('recPayMemoText(r)') >= 2 and '[r.결제수단, r.비고]' not in APP, True)
+check("app v60: 단가 수정 시 칩 금액도 새 단가로(repricePartTags)", 'function repricePartTags(oldPrices, newPrices)' in APP and APP.count('repricePartTags(oldPrices, SET.partPrices);') == 2, True)
+# --- version
+check("v60 버전: config·manifest·sw·index", 'version: "60"' in CFGJS and "icon-192.png?v=60" in MAN and 'var VERSION = "ymbike-ops-v60";' in SW and "app.js?v=60" in IDX and "core.js?v=60" in IDX and "styles.css?v=60" in IDX and "config.js?v=60" in IDX, True)
+check("v60: 옛 자산 주소(?v=59) 남지 않음", "?v=59" not in IDX and "?v=59" not in MAN and "?v=59" not in SW, True)
 
 print()
 if fails:
