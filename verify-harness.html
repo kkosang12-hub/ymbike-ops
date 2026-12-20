@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"/><title>YMBike OPS v68 검증 하네스 (임시)</title>
+<meta name="robots" content="noindex"/>
+<style>
+html,body{margin:0;padding:0;background:#ffffff;}
+#wrap{display:flex;justify-content:flex-start;}
+iframe{border:0;background:#f4f6f8;display:block;}
+</style></head><body>
+<div id="wrap"></div>
+<script>
+(function () {
+  var p = new URLSearchParams(location.search);
+  var mode = p.get("mode") || "mobile";
+  var hash = p.get("hash") || "#/home";
+  var w = mode === "desktop" ? 1280 : 390;
+  var hh = mode === "desktop" ? 800 : 844;
+  var expand = p.get("expand") === "1";
+  var tab = p.get("tab") || "";
+  try {
+    var raw = localStorage.getItem("ymbike.ops.settings.v1");
+    if (raw) {
+      var st = JSON.parse(raw);
+      if (st && st.lock) { st.lock = false; localStorage.setItem("ymbike.ops.settings.v1", JSON.stringify(st)); }
+    }
+  } catch (e) {}
+  var f = document.createElement("iframe");
+  f.id = "appFrame"; f.width = w; f.height = hh;
+  f.src = "./index.html?v=68&h=" + Date.now() + hash;
+  f.onload = function () {
+    if (!expand && !tab) return;
+    setTimeout(function () {
+      try {
+        var d = f.contentDocument;
+        if (expand) {
+          var b = d.querySelector('[data-act="homeCollapse"]');
+          if (b) b.click();
+        }
+        if (tab) {
+          var t = d.querySelector('[data-act="homeTab"][data-v="' + tab + '"]');
+          if (t) t.click();
+        }
+      } catch (e) {}
+    }, 250);
+  };
+  document.getElementById("wrap").appendChild(f);
+})();
+</script></body></html>
