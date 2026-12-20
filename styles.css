@@ -2686,3 +2686,57 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .sf-grid { gap: 6px 8px; }
   .stock-head-actions { gap: 4px; }
 }
+
+/* ==========================================================================
+   v68 · 모바일 홈 — 미출고·최근 내역 기본 접힘 + 긴 제목·부제목 말줄임(겹침 수정)
+   ========================================================================== */
+/* 헤더 전체(제목 + 건수 배지 + 펼치기/접기)가 넓은 클릭 영역을 가진 토글 버튼 */
+.hm-recent .hm-recent-head { gap: 8px; margin: 0 0 4px; }
+.hm-recent-toggle {
+  flex: 1 1 auto; min-width: 0; min-height: 40px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 4px; margin: -4px 0;
+  border: 0; border-radius: 10px; background: transparent;
+  text-align: left; color: var(--brand-text);
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.hm-recent-toggle:active { background: var(--brand-soft); }
+.hm-recent-title {
+  min-width: 0; flex: 0 1 auto;
+  font-family: var(--font-head); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.2px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hm-cnt-badge {
+  flex: none; display: inline-flex; align-items: center; gap: 3px;
+  height: 22px; padding: 0 8px; border-radius: 999px;
+  background: var(--brand-soft); color: var(--brand-text);
+  font-size: 0.65625rem; font-weight: 800; white-space: nowrap;
+}
+.hm-cnt-badge b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 800; }
+.hm-collapse-txt { flex: none; margin-left: auto; font-size: 0.71875rem; font-weight: 700; color: var(--brand-text); white-space: nowrap; }
+.hm-recent-head .more { flex: none; }
+
+/* 목록 줄 — 왼쪽 텍스트 블록은 말줄임, 오른쪽 금액·상태 블록은 절대 줄이지 않는다 */
+.hm-list { min-width: 0; }
+.hm-item { min-width: 0; max-width: 100%; overflow: hidden; }
+.hm-item-main { min-width: 0; flex: 1 1 0%; overflow: hidden; }
+.hm-item-main b, .hm-item-main small {
+  display: block; min-width: 0; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hm-item-right { flex: 0 0 auto; flex-shrink: 0; max-width: 46%; min-width: 0; }
+.hm-item-right b, .hm-item-right small {
+  display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hm-item-right b { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .hm-recent-toggle { gap: 6px; }
+  .hm-recent-title { font-size: 0.84375rem; }
+  .hm-collapse-txt { font-size: 0.65625rem; }
+  .hm-recent-head .more { font-size: 0.6875rem; }
+  /* 좁은 화면: 제목·부제목이 위아래로 쌓여도 왼쪽 칸 폭을 넘지 않게 */
+  .hm-item-main { flex-direction: column; align-items: stretch; gap: 0; overflow: hidden; }
+  .hm-item-right { flex-direction: column; align-items: flex-end; gap: 0; max-width: 42%; }
+  .hm-item-main b, .hm-item-main small { width: 100%; }
+}

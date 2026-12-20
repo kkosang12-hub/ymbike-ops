@@ -1963,6 +1963,104 @@ function __click67(act, attrs) {
         print("  ✗ v67 스모크 실패:", e)
         return 1
 
+    # ⑳ v68: 모바일 홈 미출고·최근 내역 기본 접힘 + 펼치기 토글 + 스크롤 맨 위 + 데스크톱 기본 펼침
+    print("v68: 모바일 홈 미출고·최근 내역 기본 접힘 · 펼치기 토글 · 스크롤 맨 위 · 데스크톱 기본 펼침")
+
+    def make_home68(width, hash_, settings=None):
+        c = quickjs.Context()
+        c.eval(PRELUDE)
+        c.eval("globalThis.innerWidth = %d;" % width)
+        c.eval('location.hash = "%s";' % hash_)
+        c.eval("globalThis.__scrolls = []; globalThis.scrollTo = function (x, y) { __scrolls.push([x, y]); };")
+        if settings is not None:
+            c.eval('localStorage.setItem("ymbike.ops.settings.v1", %s);' % json.dumps(json.dumps(settings, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c.eval(r"""
+function __click68(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"] };
+      if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        return c
+
+    def check68(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        # --- 모바일(390px) 홈: 기본 접힘 ---
+        m68 = make_home68(390, "#/home")
+        mh68 = m68.eval('document.getElementById("view").innerHTML')
+        check68("v68 모바일: 처음 열면 미출고·최근 내역이 접혀 있다", ('aria-expanded="false"' in mh68 and "펼치기 ▾" in mh68 and 'class="hm-collapse hm-recent-toggle"' in mh68), True)
+        check68("v68 모바일: 접힌 상태에는 목록·탭이 없다", ('hm-recent-body' not in mh68 and 'class="hm-seg"' not in mh68 and 'class="hm-list"' not in mh68 and 'hm-recent is-collapsed' in mh68), True)
+        check68("v68 모바일: 헤더 한 줄에 제목·건수 배지·펼치기", ('<span class="hm-recent-title">미출고 · 최근 내역</span>' in mh68 and 'class="hm-cnt-badge"' in mh68 and '전체 →' in mh68 and 'class="hm-head"' in mh68), True)
+        check68("v68 모바일: 기본 상태(접힘·자동값)", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": False, "tab": "pending", "mobile": True})
+        check68("v68 모바일: 앱 시작 때 scrollTo(0, 0)", json.loads(m68.eval("JSON.stringify(__scrolls[0] || null)")), [0, 0])
+        check68("v68 모바일: 상단(오늘 요약·빠른 실행)이 홈에 그대로 있다", ('hm-summary' in mh68 and 'hm-quick' in mh68), True)
+        # 펼치기 → 목록·탭이 나오고 직접 조작으로 저장된다
+        m68.eval('__click68("homeCollapse")')
+        mh68b = m68.eval('document.getElementById("view").innerHTML')
+        check68("v68 모바일: 펼치면 aria-expanded=true · 접기 표시", ('aria-expanded="true"' in mh68b and "접기 ▴" in mh68b and 'id="hmRecentBody"' in mh68b), True)
+        check68("v68 모바일: 펼치면 미출고/최근 내역 탭과 목록이 보인다", ('class="hm-seg"' in mh68b and 'data-act="homeTab" data-v="recent"' in mh68b and 'class="hm-item"' in mh68b and mh68b.count('class="hm-item"') <= 5), True)
+        check68("v68 모바일: 펼친 상태 저장(collapsed=false · collapsedManual=true)", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": False, "collapsedManual": True, "tab": "pending", "mobile": True})
+        check68("v68 모바일: 기기 저장에도 collapsedManual", json.loads(m68.eval("JSON.stringify(window.__opsApp.settings().home)")).get("collapsedManual"), True)
+        # 다른 탭을 다녀와도 직접 펼친 상태가 유지된다 + 홈 진입 때 scrollTo(0, 0)
+        nsc68 = m68.eval("__scrolls.length")
+        m68.eval('window.__opsApp.go("repair"); window.__opsApp.go("home");')
+        mh68c = m68.eval('document.getElementById("view").innerHTML')
+        check68("v68 모바일: 다시 홈에 와도 펼친 상태 유지", ('aria-expanded="true"' in mh68c and 'class="hm-item"' in mh68c), True)
+        check68("v68 모바일: 홈으로 돌아오면 scrollTo(0, 0)", (m68.eval("__scrolls.length") > nsc68, json.loads(m68.eval("JSON.stringify(__scrolls[__scrolls.length - 1])"))), (True, [0, 0]))
+        # 최근 내역 탭으로 전환해도 펼침 유지
+        m68.eval('__click68("homeTab", { "data-v": "recent" })')
+        check68("v68 모바일: 최근 내역 탭 전환 — 펼침 유지·탭 저장", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": False, "collapsedManual": True, "tab": "recent", "mobile": True})
+        # 다시 접기 → 직접 접은 상태 저장
+        m68.eval('__click68("homeCollapse")')
+        check68("v68 모바일: 다시 누르면 접힘 · 직접 조작 기록", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": True, "tab": "recent", "mobile": True})
+        # 기본으로 되돌리기 → 모바일은 다시 접힘 기본
+        m68.eval('__click68("homeReset")')
+        check68("v68 모바일: 기본으로 되돌리면 다시 접힘", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": False, "tab": "pending", "mobile": True})
+        # hashchange 로 #/home 진입할 때도 scrollTo(0, 0)
+        nsc68b = m68.eval("__scrolls.length")
+        m68.eval('window.__opsApp.go("repair"); location.hash = "#/home"; (__winOn.hashchange || []).forEach(function (fn) { fn({}); });')
+        check68("v68 모바일: hashchange #/home — 홈 렌더 + scrollTo(0, 0)", (m68.eval('document.getElementById("view").innerHTML').count('hm-recent-toggle') >= 1, m68.eval("__scrolls.length") > nsc68b, json.loads(m68.eval("JSON.stringify(__scrolls[__scrolls.length - 1])"))), (True, True, [0, 0]))
+        # v67 저장값(collapsed=false)만 있는 기기도 모바일에서는 접힘으로 시작
+        m68old = make_home68(390, "#/home", {"home": {"tab": "pending", "collapsed": False}})
+        check68("v68 모바일: 예전 저장값(collapsed=false)이어도 기본 접힘", json.loads(m68old.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": False, "tab": "pending", "mobile": True})
+        # 직접 조작한 저장값은 존중
+        m68man = make_home68(390, "#/home", {"home": {"tab": "pending", "collapsed": False, "collapsedManual": True}})
+        check68("v68 모바일: 직접 펼쳐 저장한 기기는 펼침 유지", json.loads(m68man.eval("JSON.stringify(window.__opsApp.homeState())"))["collapsed"], False)
+        # --- 데스크톱(1440px) 홈: 기본 펼침 유지 ---
+        d68 = make_home68(1440, "#/home")
+        dh68 = d68.eval('document.getElementById("view").innerHTML')
+        check68("v68 데스크톱: 처음 열면 기존처럼 펼쳐져 있다", ('aria-expanded="true"' in dh68 and "접기 ▴" in dh68 and 'id="hmRecentBody"' in dh68 and 'class="hm-item"' in dh68), True)
+        check68("v68 데스크톱: 기본 상태(펼침·자동값)", json.loads(d68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": False, "collapsedManual": False, "tab": "pending", "mobile": False})
+        d68.eval('__click68("homeCollapse")')
+        check68("v68 데스크톱: 접기 누르면 접힘 · 직접 조작", json.loads(d68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": True, "tab": "pending", "mobile": False})
+        d68.eval('window.__opsApp.go("repair"); window.__opsApp.go("home");')
+        check68("v68 데스크톱: 접어 둔 상태 유지", 'aria-expanded="false"' in d68.eval('document.getElementById("view").innerHTML'), True)
+        d68.eval('__click68("homeReset")')
+        check68("v68 데스크톱: 기본으로 되돌리면 다시 펼침", json.loads(d68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": False, "collapsedManual": False, "tab": "pending", "mobile": False})
+        # 예전 데스크톱 저장값(collapsed=true)은 수동 접힘으로 존중
+        d68old = make_home68(1440, "#/home", {"home": {"tab": "pending", "collapsed": True}})
+        check68("v68 데스크톱: 예전에 접어 둔 저장값 유지", json.loads(d68old.eval("JSON.stringify(window.__opsApp.homeState())"))["collapsed"], True)
+    except Exception as e:
+        print("  ✗ v68 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

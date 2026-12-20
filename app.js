@@ -1301,13 +1301,20 @@
     return {
       sections: HOME_SECTIONS.map(function (s) { return { id: s.id, on: true }; }),
       quick: HOME_SHORTCUTS.map(function (q) { return { id: q.id, on: true }; }),
-      cols: 4, tab: "pending", collapsed: false
+      cols: 4, tab: "pending", collapsed: false, collapsedManual: false
     };
+  }
+  /* v68: 모바일 여부 — 왼쪽 사이드바가 숨고 하단 탭바가 뜨는 폭(CSS 브레이크포인트 1000px 미만).
+     모바일에서는 홈의 '미출고 · 최근 내역'을 접은 채로 시작한다. */
+  function homeMobileLayout() {
+    var w = 0;
+    try { w = Number(window.innerWidth || 0); } catch (e) { }
+    return w > 0 && w < 1000;
   }
   /* 저장된 홈 배치를 기본값과 합친다 — 새로 생긴 항목은 뒤에 붙이고, 모르는 항목은 뺀다 */
   function homeCfg() {
     var def = homeDefault(), v = SET.home;
-    if (!v || typeof v !== "object") return def;
+    if (!v || typeof v !== "object") { def.collapsed = homeMobileLayout(); return def; }
     var out = homeDefault();
     function merge(list, all) {
       var known = {}, res = [];
@@ -1325,7 +1332,13 @@
     var c = Number(v.cols);
     out.cols = (c === 2 || c === 3 || c === 4) ? c : 4;
     out.tab = v.tab === "recent" ? "recent" : "pending";
-    out.collapsed = !!v.collapsed;
+    /* v68: 사용자가 직접 펼치거나 접은 값(collapsedManual)이 있으면 그 값을 따르고,
+       없으면 모바일은 접힘(true) · 데스크톱은 펼침(false)이 기본이다.
+       v67 이전에 저장된 collapsed 는 데스크톱에서만 수동 값으로 존중한다. */
+    out.collapsedManual = v.collapsedManual === true && typeof v.collapsed === "boolean";
+    if (out.collapsedManual) out.collapsed = v.collapsed;
+    else if (homeMobileLayout()) out.collapsed = true;
+    else out.collapsed = typeof v.collapsed === "boolean" ? v.collapsed : false;
     return out;
   }
   function saveHomeCfg(next) { SET.home = next; saveSettings(); }
@@ -1438,18 +1451,23 @@
       rows = all.slice(0, 5).map(function (x) { return homeRecentRow(x, true); }).join("");
       if (!all.length) rows = '<div class="hm-empty-line">아직 기록이 없습니다</div>';
     }
-    return '<section class="hm-sec hm-recent">' +
-        '<div class="hm-sec-head"><h2>미출고 · 최근 내역</h2>' +
-          '<div class="hm-sec-tools">' +
-            '<a class="more" href="#/hub" data-nav="hub">전체 →</a>' +
-            '<button type="button" class="hm-collapse" data-act="homeCollapse" aria-expanded="' + (collapsed ? "false" : "true") + '">' + (collapsed ? "펼치기 ▾" : "접기 ▴") + "</button>" +
-          "</div></div>" +
+    /* v68: 헤더 전체(제목 + 건수 배지 + 펼치기/접기)가 넓은 클릭 영역을 가진 토글 버튼. */
+    return '<section class="hm-sec hm-recent' + (collapsed ? " is-collapsed" : "") + '">' +
+        '<div class="hm-sec-head hm-recent-head">' +
+          '<button type="button" class="hm-collapse hm-recent-toggle" data-act="homeCollapse" aria-expanded="' + (collapsed ? "false" : "true") + '" aria-controls="hmRecentBody">' +
+            '<span class="hm-recent-title">미출고 · 최근 내역</span>' +
+            '<span class="hm-cnt-badge">미출고 <b class="num">' + K.comma(pendSale.length + pendRep.length) + "</b></span>" +
+            '<span class="hm-collapse-txt">' + (collapsed ? "펼치기 ▾" : "접기 ▴") + "</span>" +
+          "</button>" +
+          '<a class="more" href="#/hub" data-nav="hub">전체 →</a>' +
+        "</div>" +
         (collapsed ? "" :
+          '<div class="hm-recent-body" id="hmRecentBody">' +
           '<div class="hm-seg">' +
             '<button type="button" class="' + (tab === "pending" ? "on" : "") + '" data-act="homeTab" data-v="pending">미출고 <b>' + K.comma(pendSale.length + pendRep.length) + "</b></button>" +
             '<button type="button" class="' + (tab === "recent" ? "on" : "") + '" data-act="homeTab" data-v="recent">최근 내역</button>' +
           "</div>" +
-          '<div class="hm-list">' + rows + "</div>") +
+          '<div class="hm-list">' + rows + "</div></div>") +
       "</section>";
   }
 
@@ -6612,12 +6630,12 @@
       return;
     }
     if (act === "homeTab") {
-      var hc3 = homeCfg(); hc3.tab = btn.getAttribute("data-v") === "recent" ? "recent" : "pending"; hc3.collapsed = false;
+      var hc3 = homeCfg(); hc3.tab = btn.getAttribute("data-v") === "recent" ? "recent" : "pending"; hc3.collapsed = false; hc3.collapsedManual = true;
       saveHomeCfg(hc3); render();
       return;
     }
     if (act === "homeCollapse") {
-      var hc4 = homeCfg(); hc4.collapsed = !hc4.collapsed;
+      var hc4 = homeCfg(); hc4.collapsed = !hc4.collapsed; hc4.collapsedManual = true; /* v68: 직접 펼치고 접은 상태는 이 기기에 기억 */
       saveHomeCfg(hc4); render();
       return;
     }
@@ -7063,6 +7081,7 @@
   window.addEventListener("hashchange", function () {
     var t = parseHash();
     if (t !== UI.tab) { UI.tab = t; if (t !== "home") UI.homeEdit = false; render(); }
+    window.scrollTo(0, 0); /* v68: 홈(#/home) 등으로 돌아올 때 이전 스크롤이 남지 않게 맨 위로 */
   });
 
   /* 앱으로 다시 돌아오면(탭 전환·홈 화면에서 복귀) 시트에 고친 내용을 조용히 받아 온다 (25초 쿨다운) */
@@ -7084,6 +7103,7 @@
   applyFontScale();
   applyNavOrder(); /* v62: 저장해 둔 사이드바 순서를 레일·하단 탭에 반영 */
   render();
+  window.scrollTo(0, 0); /* v68: 앱을 열 때 이전에 보던 스크롤 위치가 남지 않게 맨 위부터 */
   if (SET.lock && SET.pin) showLock();
   /* 연결돼 있으면 앱을 열 때 시트 최신 내용을 조용히 받아 온다 · 남은 대기 기록도 함께 올린다 (잠금 상태면 풀린 뒤에) */
   if (!(SET.lock && SET.pin)) { autoSyncFromSheet(true); ensureConsent(); }
@@ -7096,6 +7116,10 @@
       navigator.serviceWorker.register("./sw.js").catch(function () { });
     });
   }
+  /* v68: 모바일 브라우저가 새로고침 뒤 예전 스크롤을 되살릴 때도 홈은 맨 위부터 보이게 */
+  window.addEventListener("load", function () {
+    if (UI.tab === "home" && !UI.homeEdit) window.scrollTo(0, 0);
+  });
 
   /* 테스트용 노출 (화면에는 영향 없음) */
   window.__opsApp = {
@@ -7118,6 +7142,8 @@
     consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
     /* v67: 통합조회 상태 (스모크 테스트용) */
     custState: function () { return { q: UI.cust.q, filter: UI.cust.filter, sort: UI.cust.sort, open: CUST_OPEN_KEY }; },
+    /* v68: 홈 미출고·최근 내역 접힘 상태 (스모크 테스트용) */
+    homeState: function () { var c = homeCfg(); return { collapsed: !!c.collapsed, collapsedManual: !!c.collapsedManual, tab: c.tab, mobile: homeMobileLayout() }; },
     /* v62: 사이드바 메뉴 순서 (스모크 테스트용) */
     navOrder: function () { return NAV_ORDER.slice(); },
     navKey: function (tab) { return navKey(tab); },
