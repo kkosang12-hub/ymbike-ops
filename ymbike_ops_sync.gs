@@ -17,7 +17,7 @@
  *    판매  sales      ← '자전거판매 현황표'  (내   용, 모델명 (사이즈,규격), 진행 메모, 성명 …)
  *    재고  inventory  ← '재고관리표 ver2'    (모델, MY, 1층재고·복층재고·2층조립·4층박스 …)
  *    업무  tasks      ← '업무리포트'         (진행 업무, 시작(예정일), 마감(예정일), 비고(근무자 코맨트) …)
- *    동의  consent    ← '정비동의서'         (타임스탬프, 고객확인란 · 성명, 연락처, 연령대, 비고 … · 읽기 전용)
+ *    동의  consent    ← '정비동의서'         (타임스탬프, 고객확인란 · 성명, 연락처, 연령대, 비고 … · 읽기 전용, v30 부터 delete 만 허용)
  *    출퇴근 attendance → v17 부터 시트 연동 해제. 앱 기기(localStorage)에만 저장하고
  *                         '출퇴근 관리'·'출퇴근기록' 탭은 읽지도 쓰지도 않는다(탭은 그대로 둠).
  *    · 시트 헤더는 띄어쓰기·줄바꿈을 무시하고 찾는다. 열 순서가 바뀌어도, 중간에 열이 끼어도 된다.
@@ -35,6 +35,7 @@
  *          POST .../exec?token=...   {action:"update", type:"repair"|"sale"|"task", row:<시트 행>,
  *                                     data:{...바꿀 열만...}, expect:{고객명:"...",모델명:"..."}, token:"..."}
  *          POST .../exec?token=...   {action:"delete", type:"repair"|"sale", row:<시트 행>, expect:{고객명:"...",모델명:"..."}, token:"..."}
+ *          POST .../exec?token=...   {action:"delete", type:"consent", row:<시트 행>, expect:{고객명:"<성명>", 전화번호:"<연락처>"}, token:"..."}
  *          POST .../exec?token=...   {action:"stock", model:"...", color:"...", size:"...",
  *                                     locations:{"1층":3,"복층":0,"2층조립":1,"4층박스":0}, token:"..."}
  *          (v17: POST action:"attendance" 는 시트를 쓰지 않고 {ok:false, error:"local_only"} 를 돌려준다)
@@ -110,6 +111,11 @@
  *          → CacheService 를 전혀 거치지 않고(mapOf 포함) '정비동의서' 맨 아래 최근 limit행만 읽어 바로 돌려준다.
  *            응답에 meta { fresh, limit, returned, lastRow, lastStamp } 를 붙인다.
  *            (기존 action=tab&tab=consent 는 그대로 — fresh 없으면 조각 캐시, fresh=1 이면 전체 새로 읽기)
+ *    · v30: 정비동의서(consent) 실제 삭제 허용 (2026-12-20).
+ *          TYPES.consent 는 readOnly: true 그대로라 add·update 는 계속 read_only 로 막지만,
+ *          deletable: true 를 두어 action:"delete" type:"consent" 만 deleteRow 가 허용한다.
+ *          expect 대조는 고객명=성명 · 전화번호=연락처 로 하며, expect 가 비었거나 시트 값과 다르면
+ *          row_mismatch 로 거부한다. 일치할 때만 sheet.deleteRow(row) 후 doPost 가 flushCache().
  * ============================================================
  */
 
@@ -310,7 +316,9 @@ var TYPES = {
     keyCols: ["타임스탬프", "고객명"],
     resid: null,
     text: true,
-    readOnly: true
+    readOnly: true,
+    /* v30: 읽기 전용 탭이지만 action:"delete" 삭제만은 허용한다 (expect: 고객명=성명, 전화번호=연락처) */
+    deletable: true
   },
 
   /* 재고 변경 이력 (v19) — 재고 조정(action:"stock") 때 appendStockLog 가 한 줄씩 덧붙인다.
@@ -545,7 +553,8 @@ function doPost(e) {
       return out(res);
     }
     if (action === "delete") {
-      /* v22: 정비·판매 기록 줄을 시트에서 실제로 지운다 (아래 deleteRow) */
+      /* v22: 정비·판매 기록 줄을 시트에서 실제로 지운다 (아래 deleteRow)
+         v30: 정비동의서(consent)도 deletable 이라 삭제할 수 있다 */
       var del = deleteRow(body);
       if (del && del.ok) flushCache(); /* 지운 뒤 행 번호가 하나씩 당겨진다 → 캐시를 비운다 */
       return out(del);
@@ -711,7 +720,8 @@ function deleteRow(body) {
   var type = TYPE_ALIAS[body.type] || body.type;
   var def = TYPES[type];
   if (!def) return { ok: false, message: "알 수 없는 type: " + body.type };
-  if (def.readOnly) return { ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab };
+  /* v30: consent 는 readOnly 이지만 deletable 이면 삭제만 허용한다 (add·update 는 계속 read_only 로 막힘) */
+  if (def.readOnly && !def.deletable) return { ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab };
   var sheet = tabOf(def);
   if (!sheet) return { ok: false, message: "시트가 없습니다: " + def.tab };
 

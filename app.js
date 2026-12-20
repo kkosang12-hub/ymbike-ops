@@ -731,6 +731,101 @@
     });
   }
 
+  /* ---------------------------------------------------------- 1-4. 정비동의서 실제 삭제 (v65)
+     시트 '정비동의서'의 한 행을 서버 확인(고객명=성명 · 전화번호=연락처) 뒤 지운다.
+       · _row 가 없으면(시트 행 번호를 모르면) 지우지 않고 새로고침 후 다시 시도하라고 안내한다.
+       · row_mismatch·row_not_found 면 지우지 않고 새로고침 후 다시 시도하라고 안내한다(로컬도 건드리지 않는다).
+       · 성공하면 BASE.consent 에서 빼고 아래 행들의 _row·__key(cr{행})를 하나씩 당긴 뒤 건수·화면을 바로 갱신한다. */
+  var CONSENT_DELETING = {};
+  function removeConsentRecord(row) {
+    var fixed = K.afterDeleteRows(BASE.consent || [], Number(row), "c");
+    BASE.consent = prepConsent(fixed.list);
+    /* 새 동의서 감지 기준(키 집합)도 같은 규칙으로 당긴다 — 지운 행 번호에 새 동의서가 들어와도 놓치지 않게 */
+    if (consentWatch && consentWatch.baseline) {
+      var b = {}, keys = Object.keys(consentWatch.baseline);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i], m = /^cr(\d+)$/.exec(k);
+        if (!m) { b[k] = consentWatch.baseline[k]; continue; }
+        var n = Number(m[1]);
+        if (n === Number(row)) continue;
+        if (n > Number(row)) n -= 1;
+        b["cr" + n] = consentWatch.baseline[k];
+      }
+      consentWatch.baseline = b;
+    }
+    saveSheetCache();
+  }
+  function refreshAfterConsentDelete() {
+    paintConsentWidgets();
+    var hubN = document.querySelector("[data-consent-hub]");
+    if (hubN) hubN.textContent = consentCountText();
+    if (UI.tab === "consent") refreshConsentList();
+  }
+  function deleteConsent(key) {
+    var r = (BASE.consent || []).filter(function (x) { return x.__key === key; })[0];
+    if (!r) { toast("삭제할 동의서를 찾지 못했습니다", true); return; }
+    if (CONSENT_DELETING[key]) return;
+    var row = K.rowOf(r);
+    if (row === null) {
+      toast("시트 행 번호가 없어 지울 수 없습니다 · 새로고침 후 다시 시도해 주세요", true);
+      return;
+    }
+    var name = String(r.고객명 || "").trim() || "이름 없음";
+    var ph = String(r.전화번호 || "").trim();
+    var what = name + (ph ? " · " + ph : "");
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) {
+      toast("시트 기록은 설정의 시트 주소·토큰이 있어야 지울 수 있습니다", true);
+      return;
+    }
+    if (navigator.onLine === false) {
+      toast("오프라인입니다 · 연결된 뒤에 지울 수 있습니다", true);
+      return;
+    }
+    if (!confirm(what + "\n\n구글 시트에서 이 줄을 완전히 지웁니다. 되돌릴 수 없습니다.\n삭제할까요?")) return;
+
+    CONSENT_DELETING[key] = true;
+    var body = K.deletePayload("consent", row, K.expectFields("consent", r), conn.token || "");
+    var postUrl = withToken(conn.url, conn.token);
+    toast("시트에서 지우는 중…");
+    pushChain = pushChain.then(function () {
+      return fetch(postUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body)
+      }).then(function (res) { return res.json(); }).then(function (j) {
+        delete CONSENT_DELETING[key];
+        if (!j || j.ok === false) {
+          var code = j && j.error;
+          if (code === "row_mismatch" || code === "row_not_found") {
+            /* 시트가 그새 바뀌었다 → 지우지 않고 새로고침 안내 (로컬도 건드리지 않는다) */
+            toast("시트 내용이 바뀌어 지우지 않았습니다 · 새로고침 후 다시 시도해 주세요", true);
+          } else {
+            toast("삭제 실패 · " + ((j && (j.message || j.error)) || "시트 응답 오류"), true);
+          }
+          return;
+        }
+        removeConsentRecord(row);
+        SET.lastSync = new Date().toTimeString().slice(0, 5);
+        saveSettings();
+        closeSheet();
+        refreshAfterConsentDelete();
+        updateSync();
+        toast("삭제했습니다 · 시트에서도 지웠습니다");
+        /* 지운 행 아래가 하나씩 올라왔다 → 동의서 전체를 다시 받아 행 번호를 확정한다 */
+        return pullConsentTab(conn, true).then(function () {
+          if (consentWatch.baseline) consentWatch.baseline = K.consentKeySet(BASE.consent);
+          saveSheetCache();
+          paintConsentWidgets();
+          if (UI.tab === "consent") refreshConsentList();
+        }).catch(function () { /* 다음 동기화 때 맞춰진다 */ });
+      }).catch(function (err) {
+        delete CONSENT_DELETING[key];
+        toast("삭제 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+      });
+    });
+  }
+
   function applyLocalPatches() {
     if (!S.patches) return;
     var types = { repair: BASE.repair, sale: BASE.sales, task: BASE.tasks };
@@ -2774,6 +2869,7 @@
       '<div class="sheet-actions">' +
         (tel ? '<a class="btn" href="tel:' + h(tel) + '">전화</a><a class="btn" href="sms:' + h(tel) + '">문자</a>' : "") +
         (ph ? '<button class="btn ghost" type="button" data-act="copy" data-v="' + h(ph) + '">번호 복사</button>' : "") +
+        '<button class="btn danger" type="button" data-act="delConsent" data-key="' + h(key) + '">삭제</button>' +
         '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
       "</div>"
     );
@@ -6645,6 +6741,11 @@
     if (act === "delRecord") {
       /* v44: 로컬·시트 기록 모두 실제 삭제 — 시트 기록은 서버 확인 뒤 시트 행까지 지운다 */
       deleteRecord(btn.getAttribute("data-kind"), key);
+      return;
+    }
+    if (act === "delConsent") {
+      /* v65: 정비동의서 시트 행 실제 삭제 — 서버가 고객명·전화번호를 대조한 뒤 지운다 */
+      deleteConsent(key);
       return;
     }
     if (act === "taskToggle") {

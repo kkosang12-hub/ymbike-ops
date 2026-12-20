@@ -1502,6 +1502,223 @@ function __near(a, b) { return Math.abs(a - b) < 1e-6; }
         print("  ✗ v64 스모크 실패:", e)
         return 1
 
+    # ⑱ v65: 정비동의서 실제 삭제 — 상세 삭제 버튼 · 확인창 · 시트 행 삭제 · 건수·목록 즉시 갱신 · 가드
+    print("v65: 정비동의서 실제 삭제(상세 삭제 버튼·확인·행 보정·row_mismatch 가드)")
+    ctx8 = quickjs.Context()
+    ctx8.eval(PRELUDE)
+
+    def crow65(row, name, phone, stamp):
+        d = {c: "" for c in CCOLS}
+        d.update({"타임스탬프": stamp, "동의": "동의합니다", "고객명": name, "전화번호": phone, "레코드ID": "rid-%d" % row, "_row": row})
+        return d
+
+    live65 = [
+        crow65(30, "기존동의가", "01011110001", "2026. 12. 19 오후 4:00:00"),
+        crow65(31, "기존동의나", "01011110002", "2026. 12. 19 오후 4:10:00"),
+        crow65(32, "기존동의다", "01011110003", "2026. 12. 19 오후 4:20:00"),
+    ]
+    seed65 = {
+        "at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "tasks": [], "repair": [], "sales": [],
+        "consent": live65,
+    }
+    ctx8.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed65, ensure_ascii=False)))
+    ctx8.eval('localStorage.setItem("ymbike.ops.settings.v1", %s);' % json.dumps(json.dumps({"sheetUrl": "https://example.test/exec", "sheetToken": "abcdefghijklmnop1234"})))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx8.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx8.eval('var CCOLS65 = %s;' % json.dumps(CCOLS, ensure_ascii=False))
+    ctx8.eval('var __live65 = %s;' % json.dumps(live65, ensure_ascii=False))
+    ctx8.eval(r"""
+function __rows65(list) { return (list || []).map(function (r) { return CCOLS65.map(function (c) { return r[c] == null ? "" : r[c]; }); }); }
+var __posts65 = [], __urls65 = [], __fail65 = "", __speech65 = [];
+function __resp65(obj) { var s = JSON.stringify(obj); return { text: function () { return __then65(s); }, json: function () { return __then65(obj); } }; }
+function __then65(v, err) {
+  return {
+    then: function (f) { if (err) return __then65(v, err); try { var r = f(v); return (r && r.then) ? r : __then65(r, null); } catch (e) { return __then65(null, e); } },
+    catch: function (f) { if (err) { try { return __then65(f(err), null); } catch (e) { return __then65(null, e); } } return __then65(v, null); }
+  };
+}
+globalThis.AudioContext = function () { this.state = "running"; this.currentTime = 0; this.destination = {}; this.resume = function () { }; };
+AudioContext.prototype.createBuffer = function () { return {}; };
+AudioContext.prototype.createBufferSource = function () { return { buffer: null, connect: function () { }, start: function () { } }; };
+AudioContext.prototype.createOscillator = function () { return { type: "", frequency: { value: 0 }, connect: function () { }, start: function () { }, stop: function () { } }; };
+AudioContext.prototype.createGain = function () { return { gain: { setValueAtTime: function () { }, exponentialRampToValueAtTime: function () { } }, connect: function () { } }; };
+globalThis.SpeechSynthesisUtterance = function (t) { this.text = t; this.lang = ""; };
+globalThis.speechSynthesis = { speak: function (u) { __speech65.push({ text: u.text, lang: u.lang }); }, cancel: function () { }, getVoices: function () { return [{ lang: "ko-KR" }]; } };
+globalThis.setTimeout = function (fn, ms) { if (ms === 650 && typeof fn === "function") fn(); return 0; };
+globalThis.setInterval = function () { return 0; };
+globalThis.clearInterval = function () { };
+globalThis.fetch = function (url, opts) {
+  var u = String(url); __urls65.push(u);
+  if (opts && opts.method === "POST") {
+    var b = {};
+    try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts65.push(b);
+    if (b.action === "delete" && b.type === "consent") {
+      if (__fail65) return __then65(__resp65({ ok: false, error: __fail65, message: "시트 내용이 바뀌어 삭제하지 않았습니다" }), null);
+      var hit = -1;
+      for (var i = 0; i < __live65.length; i++) if (Number(__live65[i]._row) === Number(b.row)) { hit = i; break; }
+      var ex = b.expect || {};
+      if (hit < 0 || String(__live65[hit].고객명 || "").trim() !== String(ex.고객명 || "").trim() || String(__live65[hit].전화번호 || "").trim() !== String(ex.전화번호 || "").trim()) {
+        return __then65(__resp65({ ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 삭제하지 않았습니다" }), null);
+      }
+      var delRow = Number(b.row);
+      __live65.splice(hit, 1);
+      for (var j = 0; j < __live65.length; j++) if (Number(__live65[j]._row) > delRow) __live65[j]._row = Number(__live65[j]._row) - 1;
+      return __then65(__resp65({ ok: true, deleted: delRow, sheet: "정비동의서" }), null);
+    }
+    return __then65(__resp65({ ok: true, row: 999 }), null);
+  }
+  if (u.indexOf("action=boot") >= 0) {
+    var boot = { ok: true, boot: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: CCOLS65, rows: __rows65(__live65) } };
+    return __then65(__resp65(boot), null);
+  }
+  if (u.indexOf("action=all") >= 0) {
+    var all = { ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: CCOLS65, rows: __rows65(__live65) } };
+    return __then65(__resp65(all), null);
+  }
+  if (u.indexOf("action=tab") >= 0 && u.indexOf("tab=consent") >= 0) {
+    var tail = __live65.slice(-20);
+    var resp = { ok: true, compact: true, tab: "consent", data: { cols: CCOLS65, rows: __rows65(tail) }, meta: { fresh: true, limit: 20, returned: tail.length, lastRow: tail.length ? tail[tail.length - 1]._row : 0 } };
+    return __then65(__resp65(resp), null);
+  }
+  return __then65(__resp65({ ok: true }), null);
+};
+function __click65(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind };
+      if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+    ctx8.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+
+    def js8(expr):
+        return ctx8.eval(expr)
+
+    def flush8():
+        while ctx8.execute_pending_job():
+            pass
+
+    def check8(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        flush8()
+        js8('window.__opsApp.go("consent")')
+        flush8()
+        check8("v65: 초기 동의서 3건", js8("window.__opsApp.counts().consent"), 3)
+        html65 = js8('document.getElementById("consentList").innerHTML')
+        check8("v65: 목록에 동의서 3건 표시", all(n in html65 for n in ("기존동의가", "기존동의나", "기존동의다")), True)
+        # 상세 창에 삭제 버튼
+        js8('__click65("openConsent", { key: "cr32" })')
+        sheet65 = js8('document.getElementById("sheetContent").innerHTML')
+        check8("v65: 동의서 상세 창에 삭제 버튼", 'class="btn danger" type="button" data-act="delConsent" data-key="cr32">삭제</button>' in sheet65, True)
+        check8("v65: 상세 창이 열린다", js8('document.getElementById("sheet").hidden'), False)
+        # 확인창 취소 → 아무 일 없음
+        ctx8.eval('globalThis.confirm = function () { return false; };')
+        js8('__click65("delConsent", { key: "cr32" })')
+        flush8()
+        check8("v65: 확인 취소 시 POST 없음", js8("__posts65.length"), 0)
+        check8("v65: 확인 취소 시 건수 그대로", js8("window.__opsApp.counts().consent"), 3)
+        ctx8.eval('globalThis.confirm = function () { return true; };')
+        # 삭제 실패(row_mismatch) → 로컬 유지 + 새로고침 안내
+        ctx8.eval('__fail65 = "row_mismatch";')
+        js8('__click65("delConsent", { key: "cr32" })')
+        flush8()
+        p1 = json.loads(js8("JSON.stringify(__posts65[__posts65.length - 1])"))
+        check8("v65: 삭제 POST 본문 action/type/row", (p1.get("action"), p1.get("type"), p1.get("row")), ("delete", "consent", 32))
+        check8("v65: 삭제 POST expect 고객명·전화번호", p1.get("expect"), {"고객명": "기존동의다", "전화번호": "01011110003"})
+        check8("v65: 삭제 POST token", p1.get("token"), "abcdefghijklmnop1234")
+        check8("v65: row_mismatch면 안내 토스트", js8('document.getElementById("toast").textContent'), "시트 내용이 바뀌어 지우지 않았습니다 · 새로고침 후 다시 시도해 주세요")
+        check8("v65: row_mismatch면 로컬 유지(건수 3)", js8("window.__opsApp.counts().consent"), 3)
+        check8("v65: row_mismatch면 상세 창 그대로", js8('document.getElementById("sheet").hidden'), False)
+        check8("v65: row_mismatch면 시트 행도 그대로", js8("__live65.length"), 3)
+        # 정상 삭제 (마지막 행 32)
+        ctx8.eval('__fail65 = "";')
+        npost = js8("__posts65.length")
+        js8('__click65("delConsent", { key: "cr32" })')
+        flush8()
+        check8("v65: 삭제 POST 한 번 더 보냄", js8("__posts65.length"), npost + 1)
+        check8("v65: 서버 시트에서 행 삭제됨", js8("__live65.length"), 2)
+        check8("v65: 로컬 건수 즉시 2건", js8("window.__opsApp.counts().consent"), 2)
+        check8("v65: 완료 토스트", js8('document.getElementById("toast").textContent'), "삭제했습니다 · 시트에서도 지웠습니다")
+        check8("v65: 상세 창 닫힘", js8('document.getElementById("sheet").hidden'), True)
+        rows65 = json.loads(js8("JSON.stringify(window.__opsApp.consent().rows.map(function(r){return [r.__key, r._row, r.고객명, r.전화번호];}))"))
+        check8("v65: 남은 동의서 행·키 유지", rows65, [["cr30", 30, "기존동의가", "01011110001"], ["cr31", 31, "기존동의나", "01011110002"]])
+        html65b = js8('document.getElementById("consentList").innerHTML')
+        check8("v65: 목록에서 지운 동의서 사라짐", ("기존동의다" not in html65b) and ("기존동의나" in html65b), True)
+        check8("v65: 목록 건수 표시 2건", js8('document.getElementById("consentCount").textContent'), "2건")
+        check8("v65: 로컬 시트 캐시도 2건 저장", js8("window.__opsApp.sheetCache().consent"), 2)
+        check8("v65: 삭제 뒤 동의서 전체 fresh 재수신", js8('__urls65.filter(function(u){return u.indexOf("action=tab") >= 0 && u.indexOf("tab=consent") >= 0 && u.indexOf("fresh=1") >= 0;}).length') >= 1, True)
+        # 지운 행 번호(32)에 새 동의서가 들어오면 알림 — 감지 기준(baseline)도 최신인지
+        js8('__speech65.length = 0; __live65.push({ 타임스탬프: "2026. 12. 20 오후 1:00:00", 동의: "동의합니다", 고객명: "새동의서", 전화번호: "01055556666", 레코드ID: "rid-32", _row: 32 });')
+        js8("window.__opsApp.consentWatchTick()")
+        flush8()
+        check8("v65: 지운 행 번호에 새 동의서 → 감지·반영", js8("window.__opsApp.counts().consent"), 3)
+        speech_now = json.loads(js8("JSON.stringify(__speech65)"))
+        check8("v65: 새 동의서 알림 음성 문구", speech_now[-1]["text"] if speech_now else "", "새 정비 동의서가 접수됐습니다, 새동의서 님")
+        # 가운데 행(31 기존동의나) 삭제 → 아래 행(새동의서 32→31)이 당겨짐
+        js8('__click65("openConsent", { key: "cr31" })')
+        js8('__click65("delConsent", { key: "cr31" })')
+        flush8()
+        rows65b = json.loads(js8("JSON.stringify(window.__opsApp.consent().rows.map(function(r){return [r.__key, r._row, r.고객명];}))"))
+        check8("v65: 가운데 행 삭제 뒤 아래 행 _row·키 하나 당김", rows65b, [["cr30", 30, "기존동의가"], ["cr31", 31, "새동의서"]])
+        check8("v65: 가운데 행 삭제 뒤 건수 2건", js8("window.__opsApp.counts().consent"), 2)
+        check8("v65: 가운데 행 삭제 뒤 서버 시트도 2행", js8("__live65.length"), 2)
+        # _row 없는 동의서는 지우지 않고 새로고침 안내 (별도 컨텍스트 · 시트 연결 없음)
+        ctx9 = quickjs.Context()
+        ctx9.eval(PRELUDE)
+        seed9 = {
+            "at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "tasks": [], "repair": [], "sales": [],
+            "consent": [{"타임스탬프": "2026. 12. 20 오전 10:00:00", "동의": "동의합니다", "고객명": "행번없음", "전화번호": "01022223333", "__i": 0}],
+        }
+        ctx9.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed9, ensure_ascii=False)))
+        ctx9.eval('var __posts9 = 0; globalThis.fetch = function () { __posts9++; return { then: function () { return this; }, catch: function () { return this; } }; };')
+        for f in ["config.js", "data.js", "core.js"]:
+            ctx9.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        ctx9.eval(r"""
+function __click9(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (k === "data-key") return attrs.key != null ? String(attrs.key) : null; return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        ctx9.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        while ctx9.execute_pending_job():
+            pass
+        ctx9.eval('window.__opsApp.go("consent")')
+        while ctx9.execute_pending_job():
+            pass
+        who9 = ctx9.eval("JSON.stringify(window.__opsApp.consent().rows.map(function(r){return [r.__key, r._row, r.고객명];}))")
+        check8("v65: _row 없는 동의서 준비", json.loads(who9), [["c0", None, "행번없음"]])
+        ctx9.eval('__click9("openConsent", { key: "c0" })')
+        ctx9.eval('__click9("delConsent", { key: "c0" })')
+        while ctx9.execute_pending_job():
+            pass
+        check8("v65: _row 없으면 안내 토스트", ctx9.eval('document.getElementById("toast").textContent'), "시트 행 번호가 없어 지울 수 없습니다 · 새로고침 후 다시 시도해 주세요")
+        check8("v65: _row 없으면 로컬 건수 그대로", ctx9.eval("window.__opsApp.counts().consent"), 1)
+        check8("v65: _row 없으면 요청도 보내지 않음", ctx9.eval("__posts9"), 0)
+    except Exception as e:
+        print("  ✗ v65 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

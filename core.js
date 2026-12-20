@@ -652,9 +652,10 @@
   function statusField(type, status) {
     return { key: type === "repair" ? "작업진행사항" : "구분", value: statusToSheet(type, status) };
   }
-  /* 안전 확인용 — 앱이 보고 있던 원래 값 (시트가 그새 바뀌면 수정을 거부한다) */
+  /* 안전 확인용 — 앱이 보고 있던 원래 값 (시트가 그새 바뀌면 수정·삭제를 거부한다)
+     v65: 정비동의서(consent)는 고객명(성명)·전화번호(연락처)로 대조한다 */
   function expectFields(type, rec) {
-    var keys = type === "task" ? ["진행업무"] : ["고객명", "모델명"];
+    var keys = type === "task" ? ["진행업무"] : type === "consent" ? ["고객명", "전화번호"] : ["고객명", "모델명"];
     var o = {};
     for (var i = 0; i < keys.length; i++) {
       o[keys[i]] = rec && rec[keys[i]] != null ? String(rec[keys[i]]) : "";
