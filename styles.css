@@ -189,7 +189,7 @@ svg path[fill] { fill: currentColor; stroke: none; }
 }
 .ca-btn.on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 .ca-btn:active { transform: scale(0.96); }
-.consent-vol { display: flex; align-items: center; gap: 7px; flex: 1 1 160px; min-width: 0; }
+.consent-vol { display: flex; align-items: center; gap: 7px; flex: 1 1 160px; min-width: 0; max-width: 340px; }
 .consent-vol .vol-range { flex: 1 1 auto; min-width: 60px; width: 100%; }
 .consent-vol .vol-out { font-size: 0.71875rem; }
 .set-vol-row .vol-range { flex: 1 1 auto; min-width: 0; }
