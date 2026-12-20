@@ -16,6 +16,7 @@ iframe{border:0;background:#f4f6f8;display:block;}
   var hh = mode === "desktop" ? 800 : 844;
   var expand = p.get("expand") === "1";
   var tab = p.get("tab") || "";
+  var scroll = p.get("scroll") || "";
   try {
     var raw = localStorage.getItem("ymbike.ops.settings.v1");
     if (raw) {
@@ -27,7 +28,7 @@ iframe{border:0;background:#f4f6f8;display:block;}
   f.id = "appFrame"; f.width = w; f.height = hh;
   f.src = "./index.html?v=68&h=" + Date.now() + hash;
   f.onload = function () {
-    if (!expand && !tab) return;
+    if (!expand && !tab && !scroll) return;
     setTimeout(function () {
       try {
         var d = f.contentDocument;
@@ -38,6 +39,11 @@ iframe{border:0;background:#f4f6f8;display:block;}
         if (tab) {
           var t = d.querySelector('[data-act="homeTab"][data-v="' + tab + '"]');
           if (t) t.click();
+        }
+        if (scroll) {
+          var w = f.contentWindow;
+          var target = d.querySelector(scroll === "recent" ? ".hm-recent" : scroll);
+          if (target) w.scrollTo(0, target.getBoundingClientRect().top + w.scrollY - 8);
         }
       } catch (e) {}
     }, 250);
