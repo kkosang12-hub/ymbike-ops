@@ -1381,9 +1381,14 @@ function __click62(act, attrs) {
     try:
         # v61 ctx5 에서 이어서 — gain 램프 피크와 음성 volume 을 기록하도록 mock 보강
         ctx5.eval(r"""
-var __peaks64 = [], __speechVol64 = [];
+var __peaks64 = [], __speechVol64 = [], __oscType64 = [];
+AudioContext.prototype.createOscillator = function () {
+  var o = { type: "", frequency: { value: 0 }, connect: function () { }, stop: function () { } };
+  o.start = function () { __osc61.push(o.frequency.value); __oscType64.push(o.type); };
+  return o;
+};
 AudioContext.prototype.createGain = function () {
-  return { gain: { setValueAtTime: function () { }, exponentialRampToValueAtTime: function (v, t) { if (v > 0.001) __peaks64.push(v); } }, connect: function () { } };
+  return { gain: { setValueAtTime: function () { }, exponentialRampToValueAtTime: function (v, t) { if (v > 0.001) __peaks64.push(v); if (t > 0.5 && v <= 0.001) __peaks64.decay = t; } }, connect: function () { } };
 };
 speechSynthesis.speak = function (u) { __speechVol64.push(u.volume); __speech61.push({ text: u.text, lang: u.lang, voice: !!u.voice }); };
 var __volInp64 = { value: "100", attrs: {}, setAttribute: function (k, v) { this.attrs[k] = String(v); }, classList: { contains: function (c) { return c === "vol-range"; } } };
@@ -1408,11 +1413,12 @@ function __near(a, b) { return Math.abs(a - b) < 1e-6; }
         check5("v64: 알림 바에 소리 크기 슬라이더(0~100, step 5)", 'type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="100"' in html_c64, True)
         check5("v64: 알림 바에 현재 % 표시", 'data-vol-out>🔊 100%</span>' in html_c64, True)
         check5("v64: 화면 그린 뒤 슬라이더·표시 동기화", js5('__volInp64.value') == "100" and js5('__volOut64.textContent') == "🔊 100%" and js5('__volInp64.attrs["aria-valuetext"]') == "🔊 100%", True)
-        # 100% 테스트 — 딩동 피크 0.32, 음성 volume 1
-        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
+        # 100% 테스트 — 딩동 피크 0.9, triangle 파형, 음성 volume 1
+        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0; __oscType64.length = 0;")
         js5('__click5("consentAlertTest")')
         peaks100 = json.loads(js5('JSON.stringify(__peaks64)'))
-        check5("v64: 100% 딩동 피크 0.32 두 음", len(peaks100) == 2 and all(abs(p - 0.32) < 1e-9 for p in peaks100), True)
+        check5("v64: 100% 딩동 피크 0.9 두 음(최대에 가깝게)", len(peaks100) == 2 and all(abs(p - 0.9) < 1e-9 for p in peaks100), True)
+        check5("v64: 딩동 파형 triangle", json.loads(js5('JSON.stringify(__oscType64)')), ["triangle", "triangle"])
         check5("v64: 100% 음성 utterance.volume 1", json.loads(js5('JSON.stringify(__speechVol64)')), [1])
         # 슬라이더 50% — 입력 즉시 저장·표시, 딩동·음성에 반영
         ctx5.eval('__inp64("50")')
@@ -1423,14 +1429,14 @@ function __near(a, b) { return Math.abs(a - b) < 1e-6; }
         ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
         js5('__click5("consentAlertTest")')
         peaks50 = json.loads(js5('JSON.stringify(__peaks64)'))
-        check5("v64: 50% 딩동 피크 0.16", len(peaks50) == 2 and all(abs(p - 0.16) < 1e-9 for p in peaks50), True)
+        check5("v64: 50% 딩동 피크 0.45", len(peaks50) == 2 and all(abs(p - 0.45) < 1e-9 for p in peaks50), True)
         check5("v64: 50% 음성 volume 0.5", json.loads(js5('JSON.stringify(__speechVol64)')), [0.5])
         # change 80% — 저장 후 토스트 안내
         ctx5.eval('__chg64("80")')
         check5("v64: 80% 저장", js5('localStorage.getItem("ymbike.ops.consentVol.v1")'), "80")
         check5("v64: 80% 표시 🔊 80%", js5('__volOut64.textContent'), "🔊 80%")
         check5("v64: 80% 안내 토스트", js5('document.getElementById("toast").textContent'), "🔊 정비동의서 알림 소리 크기 80%")
-        # 80% 로 새 동의서 도착 — 딩동 피크 0.256, 음성 volume 0.8
+        # 80% 로 새 동의서 도착 — 딩동 피크 0.72, 음성 volume 0.8
         cnt_before_64 = js5("window.__opsApp.counts().consent")
         js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:11:00", 동의:"동의합니다", 고객명:"볼륨고객", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-18", _row:18});')
         ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
@@ -1438,7 +1444,7 @@ function __near(a, b) { return Math.abs(a - b) < 1e-6; }
         flush5()
         check5("v64: 새 동의서 반영(건수 +1)", js5("window.__opsApp.counts().consent"), cnt_before_64 + 1)
         peaks80 = json.loads(js5('JSON.stringify(__peaks64)'))
-        check5("v64: 80% 새 동의서 딩동 피크 0.256", len(peaks80) == 2 and all(abs(p - 0.256) < 1e-9 for p in peaks80), True)
+        check5("v64: 80% 새 동의서 딩동 피크 0.72", len(peaks80) == 2 and all(abs(p - 0.72) < 1e-9 for p in peaks80), True)
         check5("v64: 80% 새 동의서 음성 volume 0.8", json.loads(js5('JSON.stringify(__speechVol64)')), [0.8])
         # 0% — 무음 처리 (딩동·음성 모두 없음), 토스트는 그대로
         ctx5.eval('__inp64("0")')
@@ -1460,7 +1466,7 @@ function __near(a, b) { return Math.abs(a - b) < 1e-6; }
         ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
         js5('__click5("consentAlertTest")')
         peaks5 = json.loads(js5('JSON.stringify(__peaks64)'))
-        check5("v64: 5% 딩동 피크 0.016", len(peaks5) == 2 and all(abs(p - 0.016) < 1e-9 for p in peaks5), True)
+        check5("v64: 5% 딩동 피크 0.045", len(peaks5) == 2 and all(abs(p - 0.045) < 1e-9 for p in peaks5), True)
         check5("v64: 5% 음성 volume 0.05", json.loads(js5('JSON.stringify(__speechVol64)')), [0.05])
         check5("v64: 5% 표시 🔉 5%", js5('__volOut64.textContent'), "🔉 5%")
         # change 0% 안내 문구

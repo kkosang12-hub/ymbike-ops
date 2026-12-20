@@ -1515,7 +1515,7 @@ check("app v61: 화면이 보일 때만 확인(visibilityState)", 'if (document.
 check("app v61: 실패는 조용히 다음 주기에 재시도", ".catch(function () {\n      consentWatch.busy = false;\n      consentWatch.fails++;\n    });" in APP, True)
 check("app v61: 초기 로드 baseline (boot·동의서 불러오기 후)", "function consentWatchSeed()" in APP and "markConsentBootDone();" in APP and "markConsentConsentDone();" in APP and "consentWatch.baseline = K.consentKeySet(BASE.consent);" in APP, True)
 check("app v61: 새 동의서 반영 시 패널·칩·목록 최신화 + 토스트", "paintConsentWidgets();" in APP and "if (UI.tab === \"consent\") refreshConsentList();" in APP and 'toast("🔔 " + text);' in APP, True)
-check("app v61: 딩동 차임 — Web Audio 2음", "function playConsentChime()" in APP and "var notes = [[1318.51, 0], [1046.5, 0.24]];" in APP and "o.type = \"sine\";" in APP, True)
+check("app v61: 딩동 차임 — Web Audio 2음", "function playConsentChime()" in APP and "var notes = [[1318.51, 0], [1046.5, 0.24]];" in APP and "o.type = \"triangle\";" in APP, True)
 check("app v61: 한국어 음성 ko-KR speechSynthesis", "function speakConsentAlert(text)" in APP and 'u.lang = "ko-KR";' in APP and "syn.speak(u);" in APP, True)
 check("app v61: 차임 뒤 음성 안내", "playConsentChime();\n    setTimeout(function () { speakConsentAlert(text); }, 650);" in APP, True)
 check("app v61: 알림 ON/OFF localStorage 저장·기본 ON", 'var CONSENT_ALERT_KEY = "ymbike.ops.consentAlert.v1";' in APP and 'localStorage.setItem(CONSENT_ALERT_KEY, consentAlertOn ? "1" : "0");' in APP and "K.consentAlertPrefOn(localStorage.getItem(CONSENT_ALERT_KEY))" in APP, True)
@@ -1608,7 +1608,7 @@ check("core v64: consentVolLabel — 저장값 없음 → 🔊 100%", js("K.cons
 # --- app 정적 검사
 check("app v64: 저장 키 ymbike.ops.consentVol.v1 · 기본 100 · 불러오기", 'var CONSENT_VOL_KEY = "ymbike.ops.consentVol.v1";' in APP and 'var consentVol = 100;' in APP and 'consentVol = K.consentVolParse(localStorage.getItem(CONSENT_VOL_KEY));' in APP, True)
 check("app v64: 소리 크기 저장(localStorage)", 'localStorage.setItem(CONSENT_VOL_KEY, String(consentVol));' in APP and 'function setConsentVol(raw)' in APP, True)
-check("app v64: 딩동 게인에 볼륨 배율(0%면 무음)", 'var gain = K.consentVolGain(consentVol);' in APP and APP.count('if (gain <= 0) return;') >= 2 and 'var peak = Math.max(0.0001, 0.32 * gain);' in APP and 'g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);' in APP, True)
+check("app v64: 딩동 게인에 볼륨 배율(0%면 무음) · 기본 최대 0.9 · triangle", 'var gain = K.consentVolGain(consentVol);' in APP and APP.count('if (gain <= 0) return;') >= 2 and 'var peak = Math.max(0.0001, 0.9 * gain);' in APP and 'g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);' in APP and 'g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);' in APP and 'o.start(t0); o.stop(t0 + 0.7);' in APP and 'o.type = "triangle";' in APP and 'o.type = "sine";' not in APP, True)
 check("app v64: 음성 utterance.volume 에 0.0~1.0 적용", 'u.volume = gain;' in APP and 'u.volume = 1;' not in APP and 'var u = new SpeechSynthesisUtterance(text);' in APP, True)
 check("app v64: 슬라이더 input 이벤트 — 입력 즉시 저장", 'if (!t || !t.classList || !t.classList.contains("vol-range")) return;\n    setConsentVol(t.value);' in APP, True)
 check("app v64: 슬라이더 change 이벤트 — 저장 후 % 안내", 'var pct = setConsentVol(t.value);' in APP and 'toast(pct <= 0 ? "🔇 정비동의서 알림 소리 크기 0% · 무음" : "🔊 정비동의서 알림 소리 크기 " + pct + "%");' in APP, True)

@@ -2503,7 +2503,8 @@
       ALERT_AUDIO.unlocked = true;
     } catch (e) { }
   }
-  /* 딩동 두 음 차임 (E6 → C6) — v64: 소리 크기 설정을 게인에 곱한다 (0%면 무음) */
+  /* 딩동 두 음 차임 (E6 → C6) — v64: 소리 크기 설정을 게인에 곱한다 (0%면 무음)
+     매장 소음 속에서도 잘 들리도록 기본 게인을 0.9(최대)로 키우고 파형은 triangle 로 배음이 풍부하게 한다 */
   function playConsentChime() {
     var c = alertAudioCtx();
     if (!c) return;
@@ -2512,18 +2513,18 @@
     try { if (c.state === "suspended" && c.resume) c.resume(); } catch (e) { }
     try {
       var now = c.currentTime || 0;
-      var peak = Math.max(0.0001, 0.32 * gain);
+      var peak = Math.max(0.0001, 0.9 * gain);
       var notes = [[1318.51, 0], [1046.5, 0.24]];
       notes.forEach(function (nn) {
         try {
           var o = c.createOscillator(), g = c.createGain();
-          o.type = "sine"; o.frequency.value = nn[0];
+          o.type = "triangle"; o.frequency.value = nn[0];
           var t0 = now + nn[1];
           g.gain.setValueAtTime(0.0001, t0);
           g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);
           o.connect(g); g.connect(c.destination);
-          o.start(t0); o.stop(t0 + 0.55);
+          o.start(t0); o.stop(t0 + 0.7);
         } catch (e) { }
       });
     } catch (e) { }
