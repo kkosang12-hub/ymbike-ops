@@ -1350,20 +1350,14 @@
     }
     return out;
   }
-  /* 음성 안내 문구 — "새 정비 동의서가 접수됐습니다, {고객명} 님"
-     고객명이 없으면 "새 정비 동의서가 접수됐습니다", 여러 건이면 대표 고객명 + "외 N건" */
+  /* v66: 음성 안내 문구 — 새 동의서가 한 건 이상이면 고정 문구 하나로 끝낸다
+     (고객명·건수 등 뒤 문장 없음) */
+  var CONSENT_ALERT_SPEECH = "새 정비동의서가 접수되었습니다";
   function consentAlertSpeech(list) {
     var arr = [], src = list || [];
     for (var i = 0; i < src.length; i++) { if (src[i] && (consentKeyOf(src[i]) || String(src[i].고객명 || "").trim())) arr.push(src[i]); }
     if (!arr.length) return "";
-    var sorted = arr.slice().sort(function (a, b) { return (rowOf(b) || 0) - (rowOf(a) || 0) || ((b && b._ts) || 0) - ((a && a._ts) || 0); });
-    var rep = "";
-    for (var j = 0; j < sorted.length; j++) { var nm = String(sorted[j].고객명 || "").trim(); if (nm) { rep = nm; break; } }
-    var n = arr.length;
-    var base = "새 정비 동의서가 접수됐습니다";
-    if (!rep) return n > 1 ? base + ", " + n + "건" : base;
-    if (n === 1) return base + ", " + rep + " 님";
-    return base + ", " + rep + " 님 외 " + (n - 1) + "건";
+    return CONSENT_ALERT_SPEECH;
   }
   /* 알림 ON/OFF 저장값 해석 — 저장값이 없거나 '0'/'off'/'false' 가 아니면 기본 ON */
   function consentAlertPrefOn(raw) {
@@ -1381,12 +1375,26 @@
     if (n > 100) n = 100;
     return Math.round(n);
   }
-  /* 0.0~1.0 게인 배율 — 딩동 GainNode 와 음성 utterance.volume 에 함께 쓴다 */
-  function consentVolGain(pct) { return consentVolParse(pct) / 100; }
-  /* 표시 문구 — 0% 는 🔇, 50% 이하는 🔉, 그 위는 🔊 */
+  /* v66: 알림 소리 크기 커브 — 0% 무음 · 1~20% 선형 상승 · 20%에서 일반 최대
+     20~100% 구간은 음성(TTS)은 1.0 유지(브라우저 상한), 딩동 차임만 1.0 → 5.0 배율로 부스트 */
+  var CONSENT_VOL_FULL = 20;    /* 일반 최대 지점 (%) */
+  var CONSENT_CHIME_MAX = 5;    /* 100%에서 딩동 차임 게인 배율 */
+  /* 음성(TTS) utterance.volume — 0.0~1.0, 20%부터 1.0 최대 */
+  function consentTtsVol(pct) {
+    var v = consentVolParse(pct);
+    return Math.min(1, v / CONSENT_VOL_FULL);
+  }
+  /* 딩동 차임 게인 — 0% 0, 20% 1.0, 100% 5.0 (20% 위로는 선형 부스트) */
+  function consentChimeGain(pct) {
+    var v = consentVolParse(pct);
+    return Math.min(CONSENT_CHIME_MAX, v / CONSENT_VOL_FULL);
+  }
+  /* 표시 문구 — 0% 🔇, 1~19% 🔉, 20% 🔊(일반 최대), 20% 초과는 🔊 + 부스트 표시 */
   function consentVolLabel(pct) {
     var v = consentVolParse(pct);
-    return (v <= 0 ? "🔇" : v <= 50 ? "🔉" : "🔊") + " " + v + "%";
+    if (v <= 0) return "🔇 0%";
+    if (v < CONSENT_VOL_FULL) return "🔉 " + v + "%";
+    return "🔊 " + v + "%" + (v > CONSENT_VOL_FULL ? " 부스트" : "");
   }
 
   /* v62: 사이드바 메뉴 순서 — 저장값 해석 · 기본 목록과 합치기 · 위/아래 이동 */
@@ -1463,7 +1471,8 @@
     /* v61 새 동의서 알림 */
     consentKeyOf: consentKeyOf, consentKeySet: consentKeySet, newConsents: newConsents,
     consentAlertSpeech: consentAlertSpeech, consentAlertPrefOn: consentAlertPrefOn,
-    consentVolParse: consentVolParse, consentVolGain: consentVolGain, consentVolLabel: consentVolLabel,
+    consentVolParse: consentVolParse, consentTtsVol: consentTtsVol, consentChimeGain: consentChimeGain, consentVolLabel: consentVolLabel,
+    CONSENT_VOL_FULL: CONSENT_VOL_FULL, CONSENT_CHIME_MAX: CONSENT_CHIME_MAX,
     /* v62 사이드바 메뉴 순서 */
     navOrderParse: navOrderParse, navOrderMerge: navOrderMerge, navOrderMove: navOrderMove
   };

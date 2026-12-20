@@ -2530,14 +2530,15 @@
   var CONSENT_ALERT_KEY = "ymbike.ops.consentAlert.v1";
   var consentAlertOn = true;
   try { consentAlertOn = K.consentAlertPrefOn(localStorage.getItem(CONSENT_ALERT_KEY)); } catch (e) { }
-  /* v64: 알림 소리 크기 (0~100%, 기본 100%) — 딩동 GainNode 와 음성 utterance.volume 에 함께 적용 */
+  /* v64: 알림 소리 크기 (0~100%, 기본 100%) — v66: 20%에서 일반 최대, 그 위는 딩동 부스트
+     0%면 무음, 1~20% 선형 상승(음성 1.0·차임 1.0), 20~100%는 음성 1.0 유지 + 차임 1.0→5.0 */
   var CONSENT_VOL_KEY = "ymbike.ops.consentVol.v1";
   var consentVol = 100;
   try { consentVol = K.consentVolParse(localStorage.getItem(CONSENT_VOL_KEY)); } catch (e) { }
   var CONSENT_POLL_MS = 10000;
   var CONSENT_POLL_LIMIT = 20;
   var consentWatch = { timer: null, busy: false, ready: false, bootDone: false, consentDone: false, baseline: null, polls: 0, fails: 0, lastOkAt: 0 };
-  var ALERT_AUDIO = { ctx: null, unlocked: false };
+  var ALERT_AUDIO = { ctx: null, unlocked: false, out: null, limited: false };
 
   function paintConsentVolUi() {
     var label = K.consentVolLabel(consentVol);
@@ -2564,7 +2565,7 @@
     var t = e.target;
     if (!t || !t.classList || !t.classList.contains("vol-range")) return;
     var pct = setConsentVol(t.value);
-    toast(pct <= 0 ? "🔇 정비동의서 알림 소리 크기 0% · 무음" : "🔊 정비동의서 알림 소리 크기 " + pct + "%");
+    toast(pct <= 0 ? "🔇 정비동의서 알림 소리 크기 0% · 무음" : "🔊 정비동의서 알림 소리 크기 " + pct + "%" + (pct > 20 ? " · 딩동 부스트" : ""));
   });
   function paintConsentAlertUi() {
     var label = consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF";
@@ -2598,42 +2599,69 @@
       ALERT_AUDIO.unlocked = true;
     } catch (e) { }
   }
-  /* 딩동 두 음 차임 (E6 → C6) — v64: 소리 크기 설정을 게인에 곱한다 (0%면 무음)
-     매장 소음 속에서도 잘 들리도록 기본 게인을 0.9(최대)로 키우고 파형은 triangle 로 배음이 풍부하게 한다 */
+  /* v66: 딩동 출력단 — DynamicsCompressorNode 리미터를 한 번 만들어 재사용한다.
+     5.0 배율에서도 디지털 클리핑/찢어짐 없이 체감 음량을 최대한 끌어올린다. */
+  function alertOutput(c) {
+    if (ALERT_AUDIO.out) return ALERT_AUDIO.out;
+    try {
+      if (typeof c.createDynamicsCompressor === "function") {
+        var comp = c.createDynamicsCompressor();
+        comp.threshold.value = -6;
+        comp.knee.value = 0;
+        comp.ratio.value = 12;
+        comp.attack.value = 0.002;
+        comp.release.value = 0.15;
+        comp.connect(c.destination);
+        ALERT_AUDIO.out = comp;
+        ALERT_AUDIO.limited = true;
+        return comp;
+      }
+    } catch (e) { }
+    ALERT_AUDIO.out = c.destination;
+    ALERT_AUDIO.limited = false;
+    return c.destination;
+  }
+  /* 딩동 두 음 차임 (E6 → C6) — v66: 20%에서 일반 최대(1.0), 100%까지 5.0 배율 부스트
+     파형은 선명한 triangle 유지 + 2옥타브 보조 배음(0.18) 소량으로 매장 소음 관통력 향상.
+     출력단 리미터(threshold -6dB, ratio 12:1)를 통과시켜 5배에서도 찌그러짐 없이 크게 낸다 */
   function playConsentChime() {
     var c = alertAudioCtx();
     if (!c) return;
-    var gain = K.consentVolGain(consentVol);
+    var gain = K.consentChimeGain(consentVol); /* 0% 0, 20% 1.0, 100% 5.0 */
     if (gain <= 0) return;
     try { if (c.state === "suspended" && c.resume) c.resume(); } catch (e) { }
     try {
       var now = c.currentTime || 0;
+      var outNode = alertOutput(c);
       var peak = Math.max(0.0001, 0.9 * gain);
+      if (!ALERT_AUDIO.limited) peak = Math.min(0.98, peak); /* 리미터가 없을 때만 출력 한도 보호 */
       var notes = [[1318.51, 0], [1046.5, 0.24]];
       notes.forEach(function (nn) {
         try {
-          var o = c.createOscillator(), g = c.createGain();
-          o.type = "triangle"; o.frequency.value = nn[0];
-          var t0 = now + nn[1];
-          g.gain.setValueAtTime(0.0001, t0);
-          g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);
-          o.connect(g); g.connect(c.destination);
-          o.start(t0); o.stop(t0 + 0.7);
+          [[nn[0], 1], [nn[0] * 2, 0.18]].forEach(function (tone) {
+            var o = c.createOscillator(), g = c.createGain();
+            o.type = "triangle"; o.frequency.value = tone[0];
+            var t0 = now + nn[1];
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * tone[1]), t0 + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);
+            o.connect(g); g.connect(outNode);
+            o.start(t0); o.stop(t0 + 0.7);
+          });
         } catch (e) { }
       });
     } catch (e) { }
   }
   function speakConsentAlert(text) {
     if (!text) return;
-    var gain = K.consentVolGain(consentVol);
-    if (gain <= 0) return; /* v64: 0%면 무음 */
+    var vol = K.consentTtsVol(consentVol); /* v66: 0~1.0, 20%부터 1.0 최대 */
+    if (vol <= 0) return; /* v64: 0%면 무음 */
     try {
       var syn = window.speechSynthesis;
       if (!syn || typeof SpeechSynthesisUtterance === "undefined") return;
       try { syn.cancel(); } catch (e) { }
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = "ko-KR"; u.rate = 0.96; u.pitch = 1; u.volume = gain;
+      u.lang = "ko-KR"; u.rate = 0.96; u.pitch = 1; u.volume = vol;
       try {
         var vs = syn.getVoices ? syn.getVoices() : [];
         for (var i = 0; i < vs.length; i++) { if (/^ko/i.test(vs[i].lang || "")) { u.voice = vs[i]; break; } }
@@ -2658,10 +2686,10 @@
     else toast("정비동의서 새 접수 알림 OFF · 소리 없이 목록만 최신화합니다");
   }
   function testConsentAlert() {
-    if (K.consentVolGain(consentVol) <= 0) { toast("🔇 알림 소리 크기 0% · 소리가 꺼져 있습니다. 볼륨을 올려 보세요"); return; }
+    if (K.consentChimeGain(consentVol) <= 0) { toast("🔇 알림 소리 크기 0% · 소리가 꺼져 있습니다. 볼륨을 올려 보세요"); return; }
     unlockAlertAudio();
     playConsentChime();
-    var sample = K.consentAlertSpeech([{ __key: "test", 고객명: "홍길동" }]);
+    var sample = K.consentAlertSpeech([{ __key: "test" }]);
     setTimeout(function () { speakConsentAlert(sample); }, 650);
     toast("🔔 알림 테스트 · 딩동 소리와 음성 안내 · " + consentVol + "%");
   }
@@ -2729,7 +2757,7 @@
           '<button type="button" class="ca-btn' + (consentAlertOn ? " on" : "") + '" data-act="consentAlertToggle" aria-pressed="' + (consentAlertOn ? "true" : "false") + '" title="새 정비동의서가 접수되면 딩동 소리와 음성으로 알려 줍니다">' + (consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF") + '</button>' +
           '<button type="button" class="ca-btn" data-act="consentAlertTest" title="딩동 소리와 음성 안내를 미리 들어 봅니다">테스트</button>' +
         '</div>' +
-        '<label class="consent-vol" title="정비동의서 알림 소리 크기">' +
+        '<label class="consent-vol" title="정비동의서 알림 소리 크기 · 20%에서 일반 최대, 그 위는 딩동 부스트(최대 5배)">' +
           '<input type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="' + consentVol + '" aria-label="정비동의서 알림 소리 크기" />' +
           '<span class="vol-out" data-vol-out>' + h(K.consentVolLabel(consentVol)) + '</span>' +
         '</label>' +
@@ -5422,7 +5450,7 @@
         '<div class="set-row"><input class="inp" id="setStaff" value="' + h(SET.staff || "") + '" /><button class="btn sm" type="button" data-act="saveStaff">저장</button></div>' +
       "</div>" +
 
-      '<div class="set-block"><h3>정비동의서 알림</h3><p>새 정비동의서가 접수되면 딩동 소리와 한국어 음성으로 알려 줍니다 · 이 기기에만 저장</p>' +
+      '<div class="set-block"><h3>정비동의서 알림</h3><p>새 정비동의서가 접수되면 딩동 소리와 한국어 음성으로 알려 줍니다 · 20%에서 일반 최대, 그 위는 딩동 부스트 · 이 기기에만 저장</p>' +
         '<div class="set-row set-vol-row"><input type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="' + consentVol + '" aria-label="정비동의서 알림 소리 크기" /><span class="vol-out" data-vol-out>' + h(K.consentVolLabel(consentVol)) + '</span></div>' +
         '<div class="sheet-actions"><button class="ca-btn' + (consentAlertOn ? " on" : "") + '" type="button" data-act="consentAlertToggle" aria-pressed="' + (consentAlertOn ? "true" : "false") + '">' + (consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF") + '</button>' +
         '<button class="ca-btn" type="button" data-act="consentAlertTest">테스트</button></div>' +
@@ -7034,7 +7062,7 @@
     /* v61: 새 동의서 알림 상태·수동 확인 (스모크 테스트용) */
     consentWatch: function () {
       var keys = consentWatch.baseline ? Object.keys(consentWatch.baseline) : [];
-      return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked, vol: consentVol, volLabel: K.consentVolLabel(consentVol) };
+      return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked, vol: consentVol, volLabel: K.consentVolLabel(consentVol), ttsVol: K.consentTtsVol(consentVol), chimeGain: K.consentChimeGain(consentVol), limited: !!ALERT_AUDIO.limited };
     },
     consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
     /* v62: 사이드바 메뉴 순서 (스모크 테스트용) */
