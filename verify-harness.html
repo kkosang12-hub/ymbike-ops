@@ -13,9 +13,13 @@ var target = p.get("url") || "./index.html?v=64";
 var hash = p.get("hash") || "#/consent";
 var w = mode === "desktop" ? 1280 : (mode === "tablet" ? 768 : 390);
 var hh = mode === "desktop" ? 800 : 844;
-var f = document.createElement("iframe");
-f.id = "appFrame";
-f.width = w; f.height = hh;
-f.src = target + hash;
-document.getElementById("wrap").appendChild(f);
+fetch(target).then(function (r) { return r.text(); }).then(function (html) {
+  html = html.replace(/styles\.css\?v=64/g, "styles.css?v=64&cb=" + Date.now());
+  html = html.replace("</body>", "<script>location.hash=" + JSON.stringify(hash) + "<\/script></body>");
+  var f = document.createElement("iframe");
+  f.id = "appFrame";
+  f.width = w; f.height = hh;
+  f.srcdoc = html;
+  document.getElementById("wrap").appendChild(f);
+});
 </script></body></html>
