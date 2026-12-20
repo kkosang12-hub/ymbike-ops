@@ -1376,6 +1376,126 @@ function __click62(act, attrs) {
         print("  ✗ v63 스모크 실패:", e)
         return 1
 
+    # ⑰ v64: 정비동의서 알림 소리 크기 조절 — 딩동 게인·음성 volume 0.0~1.0·저장·0% 무음
+    print("v64: 정비동의서 알림 소리 크기 조절(딩동·음성·저장·0% 무음)")
+    try:
+        # v61 ctx5 에서 이어서 — gain 램프 피크와 음성 volume 을 기록하도록 mock 보강
+        ctx5.eval(r"""
+var __peaks64 = [], __speechVol64 = [];
+AudioContext.prototype.createGain = function () {
+  return { gain: { setValueAtTime: function () { }, exponentialRampToValueAtTime: function (v, t) { if (v > 0.001) __peaks64.push(v); } }, connect: function () { } };
+};
+speechSynthesis.speak = function (u) { __speechVol64.push(u.volume); __speech61.push({ text: u.text, lang: u.lang, voice: !!u.voice }); };
+var __volInp64 = { value: "100", attrs: {}, setAttribute: function (k, v) { this.attrs[k] = String(v); }, classList: { contains: function (c) { return c === "vol-range"; } } };
+var __volOut64 = { textContent: "🔊 100%" };
+document.querySelectorAll = function (sel) {
+  if (sel === "[data-vol-range]") return [__volInp64];
+  if (sel === "[data-vol-out]") return [__volOut64];
+  return [];
+};
+function __inp64(v) { __volInp64.value = String(v); __docOn.input.forEach(function (fn) { fn({ target: __volInp64 }); }); }
+function __chg64(v) { __volInp64.value = String(v); __docOn.change.forEach(function (fn) { fn({ target: __volInp64 }); }); }
+function __near(a, b) { return Math.abs(a - b) < 1e-6; }
+""")
+        cwv0 = json.loads(js5('JSON.stringify(window.__opsApp.consentWatch())'))
+        check5("v64: 기본 소리 크기 100%", cwv0.get("vol"), 100)
+        check5("v64: 기본 표시 🔊 100%", cwv0.get("volLabel"), "🔊 100%")
+        check5("v64: 저장값 없을 때 localStorage 에는 쓰지 않음", js5('localStorage.getItem("ymbike.ops.consentVol.v1")'), None)
+        js5('window.__opsApp.go("consent")')
+        html_c64 = js5('document.getElementById("view").innerHTML')
+        check5("v64: 동의서 화면 상단 알림 바 있음", 'class="consent-alert"' in html_c64, True)
+        check5("v64: 알림 바에 ON/OFF·테스트 버튼", 'data-act="consentAlertToggle"' in html_c64 and 'data-act="consentAlertTest"' in html_c64 and "🔊 알림 ON" in html_c64, True)
+        check5("v64: 알림 바에 소리 크기 슬라이더(0~100, step 5)", 'type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="100"' in html_c64, True)
+        check5("v64: 알림 바에 현재 % 표시", 'data-vol-out>🔊 100%</span>' in html_c64, True)
+        check5("v64: 화면 그린 뒤 슬라이더·표시 동기화", js5('__volInp64.value') == "100" and js5('__volOut64.textContent') == "🔊 100%" and js5('__volInp64.attrs["aria-valuetext"]') == "🔊 100%", True)
+        # 100% 테스트 — 딩동 피크 0.32, 음성 volume 1
+        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
+        js5('__click5("consentAlertTest")')
+        peaks100 = json.loads(js5('JSON.stringify(__peaks64)'))
+        check5("v64: 100% 딩동 피크 0.32 두 음", len(peaks100) == 2 and all(abs(p - 0.32) < 1e-9 for p in peaks100), True)
+        check5("v64: 100% 음성 utterance.volume 1", json.loads(js5('JSON.stringify(__speechVol64)')), [1])
+        # 슬라이더 50% — 입력 즉시 저장·표시, 딩동·음성에 반영
+        ctx5.eval('__inp64("50")')
+        check5("v64: 50% 즉시 localStorage 저장", js5('localStorage.getItem("ymbike.ops.consentVol.v1")'), "50")
+        check5("v64: 상태 50%", json.loads(js5('JSON.stringify(window.__opsApp.consentWatch())')).get("vol"), 50)
+        check5("v64: 50% 표시 🔉 50%", js5('__volOut64.textContent'), "🔉 50%")
+        check5("v64: 슬라이더 aria-valuetext 도 🔉 50%", js5('__volInp64.attrs["aria-valuetext"]'), "🔉 50%")
+        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
+        js5('__click5("consentAlertTest")')
+        peaks50 = json.loads(js5('JSON.stringify(__peaks64)'))
+        check5("v64: 50% 딩동 피크 0.16", len(peaks50) == 2 and all(abs(p - 0.16) < 1e-9 for p in peaks50), True)
+        check5("v64: 50% 음성 volume 0.5", json.loads(js5('JSON.stringify(__speechVol64)')), [0.5])
+        # change 80% — 저장 후 토스트 안내
+        ctx5.eval('__chg64("80")')
+        check5("v64: 80% 저장", js5('localStorage.getItem("ymbike.ops.consentVol.v1")'), "80")
+        check5("v64: 80% 표시 🔊 80%", js5('__volOut64.textContent'), "🔊 80%")
+        check5("v64: 80% 안내 토스트", js5('document.getElementById("toast").textContent'), "🔊 정비동의서 알림 소리 크기 80%")
+        # 80% 로 새 동의서 도착 — 딩동 피크 0.256, 음성 volume 0.8
+        cnt_before_64 = js5("window.__opsApp.counts().consent")
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:11:00", 동의:"동의합니다", 고객명:"볼륨고객", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-18", _row:18});')
+        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v64: 새 동의서 반영(건수 +1)", js5("window.__opsApp.counts().consent"), cnt_before_64 + 1)
+        peaks80 = json.loads(js5('JSON.stringify(__peaks64)'))
+        check5("v64: 80% 새 동의서 딩동 피크 0.256", len(peaks80) == 2 and all(abs(p - 0.256) < 1e-9 for p in peaks80), True)
+        check5("v64: 80% 새 동의서 음성 volume 0.8", json.loads(js5('JSON.stringify(__speechVol64)')), [0.8])
+        # 0% — 무음 처리 (딩동·음성 모두 없음), 토스트는 그대로
+        ctx5.eval('__inp64("0")')
+        check5("v64: 0% 저장", js5('localStorage.getItem("ymbike.ops.consentVol.v1")'), "0")
+        check5("v64: 0% 표시 🔇 0%", js5('__volOut64.textContent'), "🔇 0%")
+        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
+        js5('__click5("consentAlertTest")')
+        check5("v64: 0% 테스트 버튼 — 딩동 없음", js5("__peaks64.length"), 0)
+        check5("v64: 0% 테스트 버튼 — 음성 없음", js5("__speechVol64.length"), 0)
+        check5("v64: 0% 테스트 안내 토스트", js5('document.getElementById("toast").textContent'), "🔇 알림 소리 크기 0% · 소리가 꺼져 있습니다. 볼륨을 올려 보세요")
+        js5('__live61.push({타임스탬프:"2026. 12. 19 오후 7:12:00", 동의:"동의합니다", 고객명:"무음고객", 전화번호:"", 연령대:"", 방문일:"", 비고:"", 참고2:"", 참고3:"", 참고4:"", 참고5:"", 참고1:"", 레코드ID:"rid-19", _row:19});')
+        js5("window.__opsApp.consentWatchTick()")
+        flush5()
+        check5("v64: 0% 여도 새 동의서는 목록·토스트에 반영(건수 +1)", js5("window.__opsApp.counts().consent") == cnt_before_64 + 2 and js5('document.getElementById("toast").textContent') == "🔔 새 정비 동의서가 접수됐습니다, 무음고객 님", True)
+        check5("v64: 0% 새 동의서 — 딩동 없음", js5("__peaks64.length"), 0)
+        check5("v64: 0% 새 동의서 — 음성 없음", js5("__speechVol64.length"), 0)
+        # 5% — 작은 소리도 0 이 아니면 게인 배율 적용
+        ctx5.eval('__inp64("5")')
+        ctx5.eval("__peaks64.length = 0; __speechVol64.length = 0;")
+        js5('__click5("consentAlertTest")')
+        peaks5 = json.loads(js5('JSON.stringify(__peaks64)'))
+        check5("v64: 5% 딩동 피크 0.016", len(peaks5) == 2 and all(abs(p - 0.016) < 1e-9 for p in peaks5), True)
+        check5("v64: 5% 음성 volume 0.05", json.loads(js5('JSON.stringify(__speechVol64)')), [0.05])
+        check5("v64: 5% 표시 🔉 5%", js5('__volOut64.textContent'), "🔉 5%")
+        # change 0% 안내 문구
+        ctx5.eval('__chg64("0")')
+        check5("v64: 0% 변경 토스트", js5('document.getElementById("toast").textContent'), "🔇 정비동의서 알림 소리 크기 0% · 무음")
+        # 화면을 다시 그려도 저장된 값으로 슬라이더·표시를 맞춘다
+        ctx5.eval('__inp64("5"); __volInp64.value = "33"; __volOut64.textContent = "🔊 33%";')
+        js5('window.__opsApp.go("consent")')
+        check5("v64: 다시 그리면 슬라이더가 저장값 5로 돌아옴", js5('__volInp64.value'), "5")
+        check5("v64: 다시 그리면 표시도 🔉 5%", js5('__volOut64.textContent'), "🔉 5%")
+        # 설정 시트에도 소리 크기 슬라이더·알림 버튼
+        js5('__click5("openSettings")')
+        html_set64 = js5('document.getElementById("sheetContent").innerHTML')
+        check5("v64: 설정에 정비동의서 알림 항목", "<h3>정비동의서 알림</h3>" in html_set64 and 'class="set-row set-vol-row"' in html_set64, True)
+        check5("v64: 설정 소리 크기 슬라이더 현재값 5·표시 🔉 5%", 'data-vol-range min="0" max="100" step="5" value="5"' in html_set64 and 'data-vol-out>🔉 5%</span>' in html_set64, True)
+        check5("v64: 설정에도 알림 ON/OFF·테스트 버튼", 'data-act="consentAlertToggle"' in html_set64 and 'data-act="consentAlertTest"' in html_set64, True)
+        # 저장된 값으로 새로 시작 — 불러오기
+        ctx7 = quickjs.Context()
+        ctx7.eval(PRELUDE)
+        ctx7.eval('localStorage.setItem("ymbike.ops.consentVol.v1", "35");')
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            ctx7.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        cw7 = json.loads(ctx7.eval('JSON.stringify(window.__opsApp.consentWatch())'))
+        check5("v64: 새로 시작할 때 저장된 35% 불러오기", (cw7.get("vol"), cw7.get("volLabel")), (35, "🔉 35%"))
+        ctx7b = quickjs.Context()
+        ctx7b.eval(PRELUDE)
+        ctx7b.eval('localStorage.setItem("ymbike.ops.consentVol.v1", "고장난값");')
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            ctx7b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        cw7b = json.loads(ctx7b.eval('JSON.stringify(window.__opsApp.consentWatch())'))
+        check5("v64: 잘못된 저장값이면 기본 100%", (cw7b.get("vol"), cw7b.get("volLabel")), (100, "🔊 100%"))
+    except Exception as e:
+        print("  ✗ v64 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

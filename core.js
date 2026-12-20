@@ -1369,6 +1369,24 @@
     var s = String(raw == null ? "" : raw).trim().toLowerCase();
     return !(s === "0" || s === "off" || s === "false");
   }
+  /* v64: 알림 소리 크기 저장값 해석 — 0~100 정수 %, 없거나 잘못된 값이면 기본 100 */
+  function consentVolParse(raw) {
+    if (raw == null) return 100;
+    var s = String(raw).trim();
+    if (!s) return 100;
+    var n = Number(s);
+    if (!isFinite(n)) return 100;
+    if (n < 0) n = 0;
+    if (n > 100) n = 100;
+    return Math.round(n);
+  }
+  /* 0.0~1.0 게인 배율 — 딩동 GainNode 와 음성 utterance.volume 에 함께 쓴다 */
+  function consentVolGain(pct) { return consentVolParse(pct) / 100; }
+  /* 표시 문구 — 0% 는 🔇, 50% 이하는 🔉, 그 위는 🔊 */
+  function consentVolLabel(pct) {
+    var v = consentVolParse(pct);
+    return (v <= 0 ? "🔇" : v <= 50 ? "🔉" : "🔊") + " " + v + "%";
+  }
 
   /* v62: 사이드바 메뉴 순서 — 저장값 해석 · 기본 목록과 합치기 · 위/아래 이동 */
   function navOrderParse(raw) {
@@ -1444,6 +1462,7 @@
     /* v61 새 동의서 알림 */
     consentKeyOf: consentKeyOf, consentKeySet: consentKeySet, newConsents: newConsents,
     consentAlertSpeech: consentAlertSpeech, consentAlertPrefOn: consentAlertPrefOn,
+    consentVolParse: consentVolParse, consentVolGain: consentVolGain, consentVolLabel: consentVolLabel,
     /* v62 사이드바 메뉴 순서 */
     navOrderParse: navOrderParse, navOrderMerge: navOrderMerge, navOrderMove: navOrderMove
   };

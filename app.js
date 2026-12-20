@@ -2435,11 +2435,42 @@
   var CONSENT_ALERT_KEY = "ymbike.ops.consentAlert.v1";
   var consentAlertOn = true;
   try { consentAlertOn = K.consentAlertPrefOn(localStorage.getItem(CONSENT_ALERT_KEY)); } catch (e) { }
+  /* v64: 알림 소리 크기 (0~100%, 기본 100%) — 딩동 GainNode 와 음성 utterance.volume 에 함께 적용 */
+  var CONSENT_VOL_KEY = "ymbike.ops.consentVol.v1";
+  var consentVol = 100;
+  try { consentVol = K.consentVolParse(localStorage.getItem(CONSENT_VOL_KEY)); } catch (e) { }
   var CONSENT_POLL_MS = 10000;
   var CONSENT_POLL_LIMIT = 20;
   var consentWatch = { timer: null, busy: false, ready: false, bootDone: false, consentDone: false, baseline: null, polls: 0, fails: 0, lastOkAt: 0 };
   var ALERT_AUDIO = { ctx: null, unlocked: false };
 
+  function paintConsentVolUi() {
+    var label = K.consentVolLabel(consentVol);
+    $$("[data-vol-range]").forEach(function (inp) {
+      var v = String(consentVol);
+      if (String(inp.value) !== v) inp.value = v;
+      inp.setAttribute("aria-valuetext", label);
+    });
+    $$("[data-vol-out]").forEach(function (out) { out.textContent = label; });
+  }
+  function setConsentVol(raw) {
+    consentVol = K.consentVolParse(raw);
+    try { localStorage.setItem(CONSENT_VOL_KEY, String(consentVol)); } catch (e) { }
+    paintConsentVolUi();
+    return consentVol;
+  }
+  /* 소리 크기 슬라이더 — 화면 어디에 있든(data-vol-range) 입력 즉시 저장하고 % 표시를 맞춘다 */
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains("vol-range")) return;
+    setConsentVol(t.value);
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains("vol-range")) return;
+    var pct = setConsentVol(t.value);
+    toast(pct <= 0 ? "🔇 정비동의서 알림 소리 크기 0% · 무음" : "🔊 정비동의서 알림 소리 크기 " + pct + "%");
+  });
   function paintConsentAlertUi() {
     var label = consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF";
     $$('[data-act="consentAlertToggle"]').forEach(function (b) {
@@ -2449,6 +2480,7 @@
     });
     var tb = el("topAlertToggle");
     if (tb) { tb.textContent = consentAlertOn ? "🔊 ON" : "🔇 OFF"; tb.classList.toggle("on", consentAlertOn); }
+    paintConsentVolUi();
   }
   function alertAudioCtx() {
     try {
@@ -2471,13 +2503,16 @@
       ALERT_AUDIO.unlocked = true;
     } catch (e) { }
   }
-  /* 딩동 두 음 차임 (E6 → C6) */
+  /* 딩동 두 음 차임 (E6 → C6) — v64: 소리 크기 설정을 게인에 곱한다 (0%면 무음) */
   function playConsentChime() {
     var c = alertAudioCtx();
     if (!c) return;
+    var gain = K.consentVolGain(consentVol);
+    if (gain <= 0) return;
     try { if (c.state === "suspended" && c.resume) c.resume(); } catch (e) { }
     try {
       var now = c.currentTime || 0;
+      var peak = Math.max(0.0001, 0.32 * gain);
       var notes = [[1318.51, 0], [1046.5, 0.24]];
       notes.forEach(function (nn) {
         try {
@@ -2485,7 +2520,7 @@
           o.type = "sine"; o.frequency.value = nn[0];
           var t0 = now + nn[1];
           g.gain.setValueAtTime(0.0001, t0);
-          g.gain.exponentialRampToValueAtTime(0.32, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(peak, t0 + 0.02);
           g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
           o.connect(g); g.connect(c.destination);
           o.start(t0); o.stop(t0 + 0.55);
@@ -2495,12 +2530,14 @@
   }
   function speakConsentAlert(text) {
     if (!text) return;
+    var gain = K.consentVolGain(consentVol);
+    if (gain <= 0) return; /* v64: 0%면 무음 */
     try {
       var syn = window.speechSynthesis;
       if (!syn || typeof SpeechSynthesisUtterance === "undefined") return;
       try { syn.cancel(); } catch (e) { }
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = "ko-KR"; u.rate = 0.96; u.pitch = 1; u.volume = 1;
+      u.lang = "ko-KR"; u.rate = 0.96; u.pitch = 1; u.volume = gain;
       try {
         var vs = syn.getVoices ? syn.getVoices() : [];
         for (var i = 0; i < vs.length; i++) { if (/^ko/i.test(vs[i].lang || "")) { u.voice = vs[i]; break; } }
@@ -2525,11 +2562,12 @@
     else toast("정비동의서 새 접수 알림 OFF · 소리 없이 목록만 최신화합니다");
   }
   function testConsentAlert() {
+    if (K.consentVolGain(consentVol) <= 0) { toast("🔇 알림 소리 크기 0% · 소리가 꺼져 있습니다. 볼륨을 올려 보세요"); return; }
     unlockAlertAudio();
     playConsentChime();
     var sample = K.consentAlertSpeech([{ __key: "test", 고객명: "홍길동" }]);
     setTimeout(function () { speakConsentAlert(sample); }, 650);
-    toast("🔔 알림 테스트 · 딩동 소리와 음성 안내");
+    toast("🔔 알림 테스트 · 딩동 소리와 음성 안내 · " + consentVol + "%");
   }
   /* 첫 로드(boot·초기 동의서 불러오기)가 끝난 뒤의 동의서 키 집합을 baseline 으로 잡는다 → 기존 동의서로는 알림이 울리지 않는다 */
   function consentWatchSeed() {
@@ -2588,6 +2626,19 @@
     consentWatch.timer = setInterval(consentWatchTick, CONSENT_POLL_MS);
   }
 
+  /* v64: 정비동의서 화면 상단 알림 바 — ON/OFF · 테스트 · 소리 크기 슬라이더 */
+  function consentAlertBarHtml() {
+    return '<section class="consent-alert" aria-label="정비동의서 새 접수 알림">' +
+        '<div class="ca-btns">' +
+          '<button type="button" class="ca-btn' + (consentAlertOn ? " on" : "") + '" data-act="consentAlertToggle" aria-pressed="' + (consentAlertOn ? "true" : "false") + '" title="새 정비동의서가 접수되면 딩동 소리와 음성으로 알려 줍니다">' + (consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF") + '</button>' +
+          '<button type="button" class="ca-btn" data-act="consentAlertTest" title="딩동 소리와 음성 안내를 미리 들어 봅니다">테스트</button>' +
+        '</div>' +
+        '<label class="consent-vol" title="정비동의서 알림 소리 크기">' +
+          '<input type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="' + consentVol + '" aria-label="정비동의서 알림 소리 크기" />' +
+          '<span class="vol-out" data-vol-out>' + h(K.consentVolLabel(consentVol)) + '</span>' +
+        '</label>' +
+      '</section>';
+  }
   function viewConsent() {
     var kpi = [
       { label: "전체 동의서", id: "csTotal", sub: "QR·매장 접수" },
@@ -2602,6 +2653,7 @@
     return '<div class="view-head thin">' +
         '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
         '<span class="view-meta">' + h(consentCountText()) + "</span></div>" +
+      consentAlertBarHtml() +
       '<div class="kpis four consent-kpis">' + kpi + '</div>' +
       '<section class="card list-card">' +
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>동의 기록 <span class="muted" id="consentCount"></span></h2>' +
@@ -5273,6 +5325,12 @@
         '<div class="set-row"><input class="inp" id="setStaff" value="' + h(SET.staff || "") + '" /><button class="btn sm" type="button" data-act="saveStaff">저장</button></div>' +
       "</div>" +
 
+      '<div class="set-block"><h3>정비동의서 알림</h3><p>새 정비동의서가 접수되면 딩동 소리와 한국어 음성으로 알려 줍니다 · 이 기기에만 저장</p>' +
+        '<div class="set-row set-vol-row"><input type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="' + consentVol + '" aria-label="정비동의서 알림 소리 크기" /><span class="vol-out" data-vol-out>' + h(K.consentVolLabel(consentVol)) + '</span></div>' +
+        '<div class="sheet-actions"><button class="ca-btn' + (consentAlertOn ? " on" : "") + '" type="button" data-act="consentAlertToggle" aria-pressed="' + (consentAlertOn ? "true" : "false") + '">' + (consentAlertOn ? "🔊 알림 ON" : "🔇 알림 OFF") + '</button>' +
+        '<button class="ca-btn" type="button" data-act="consentAlertTest">테스트</button></div>' +
+      "</div>" +
+
       '<div class="set-block"><h3>부품 단가 수정</h3><p>부품을 고르면 정비 금액에 합산 · 0이면 수기 그대로</p>' +
         '<p class="hint">지금 단가 — ' + h(partPresetList().map(function (p) { return p.label; }).join(" · ")) + "</p>" +
         '<div class="sheet-actions"><button class="btn lime block" type="button" data-act="partPrices">⚙️ 부품 단가 수정</button></div>' +
@@ -6303,6 +6361,7 @@
     if (BINDS[tab]) BINDS[tab]();
     updateSync();
     paintRailConsent();
+    paintConsentAlertUi(); /* v64: 동의서 화면 알림 바·소리 크기 표시를 현재 값으로 맞춘다 */
   }
 
   function go(tab) {
@@ -6873,7 +6932,7 @@
     /* v61: 새 동의서 알림 상태·수동 확인 (스모크 테스트용) */
     consentWatch: function () {
       var keys = consentWatch.baseline ? Object.keys(consentWatch.baseline) : [];
-      return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked };
+      return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked, vol: consentVol, volLabel: K.consentVolLabel(consentVol) };
     },
     consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
     /* v62: 사이드바 메뉴 순서 (스모크 테스트용) */

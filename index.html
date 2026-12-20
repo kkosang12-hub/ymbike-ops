@@ -17,10 +17,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
-<link rel="manifest" href="./manifest.json?v=63" />
-<link rel="icon" href="./assets/favicon-32.png?v=63" sizes="32x32" />
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=63" />
-<link rel="stylesheet" href="./styles.css?v=63" />
+<link rel="manifest" href="./manifest.json?v=64" />
+<link rel="icon" href="./assets/favicon-32.png?v=64" sizes="32x32" />
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=64" />
+<link rel="stylesheet" href="./styles.css?v=64" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
   <!-- 데스크톱 좌측 레일 -->
   <aside class="rail">
     <div class="rail-brand">
-      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=63" alt="" /></span>
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=64" alt="" /></span>
       <span class="rail-brand-txt">
         <strong>YMBike OPS</strong>
       </span>
@@ -95,6 +95,10 @@
         <button type="button" class="rc-btn on" data-act="consentAlertToggle" aria-pressed="true" title="새 정비동의서가 접수되면 딩동 소리와 음성으로 알려 줍니다">🔊 알림 ON</button>
         <button type="button" class="rc-btn" data-act="consentAlertTest" title="딩동 소리와 음성 안내를 미리 들어 봅니다">테스트</button>
       </div>
+      <label class="rc-vol" title="정비동의서 알림 소리 크기">
+        <input type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="100" aria-label="정비동의서 알림 소리 크기" />
+        <span class="vol-out" data-vol-out>🔊 100%</span>
+      </label>
       <div class="rc-list" id="railConsentList"></div>
     </section>
 
@@ -103,7 +107,7 @@
         <i class="dot"></i><span id="railSyncTxt">시트 미연결</span>
       </button>
       <button class="rail-order" id="railOrderBtn" type="button" data-act="openNavOrder" title="사이드바 메뉴 순서 바꾸기">⇅ 순서</button>
-      <p class="rail-meta" id="railMeta">v63</p>
+      <p class="rail-meta" id="railMeta">v64</p>
     </div>
   </aside>
 
@@ -111,12 +115,16 @@
   <div class="main">
     <header class="topbar">
       <div class="topbar-title">
-        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=63" alt="" /></span>
+        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=64" alt="" /></span>
         <h1 class="page-title" id="pageTitle">홈</h1>
       </div>
       <div class="top-actions">
         <button class="chip alert-chip on" id="topAlertToggle" type="button" data-act="consentAlertToggle" aria-pressed="true" title="새 정비동의서 접수 알림 ON/OFF">🔊 ON</button>
         <button class="chip alert-chip" id="topAlertTest" type="button" data-act="consentAlertTest" title="딩동 + 음성 알림 테스트">테스트</button>
+        <label class="top-vol" title="정비동의서 알림 소리 크기">
+          <input type="range" class="vol-range" data-vol-range min="0" max="100" step="5" value="100" aria-label="정비동의서 알림 소리 크기" />
+          <span class="vol-out" data-vol-out>🔊 100%</span>
+        </label>
         <button class="chip sync-chip" id="syncChip" type="button" title="구글 시트 동기화">
           <i class="dot"></i><span id="syncChipTxt">시트 미연결</span>
         </button>
@@ -196,7 +204,7 @@
 <!-- PIN 잠금 -->
 <div class="lock" id="lock" hidden>
   <div class="lock-box">
-    <img class="lock-mark" src="./assets/mark.png?v=63" alt="" />
+    <img class="lock-mark" src="./assets/mark.png?v=64" alt="" />
     <p class="lock-title">YMBike OPS</p>
     <p class="lock-sub" id="lockSub">4자리 PIN을 입력하세요</p>
     <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
@@ -213,9 +221,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./config.js?v=63"></script>
-<script src="./data.js?v=63"></script>
-<script src="./core.js?v=63"></script>
-<script src="./app.js?v=63"></script>
+<script src="./config.js?v=64"></script>
+<script src="./data.js?v=64"></script>
+<script src="./core.js?v=64"></script>
+<script src="./app.js?v=64"></script>
 </body>
 </html>

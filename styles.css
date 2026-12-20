@@ -145,6 +145,59 @@ svg path[fill] { fill: currentColor; stroke: none; }
 .rc-alert .rc-btn { flex: 1 1 0; justify-content: center; }
 .rc-alert .rc-btn.on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 
+/* v64: 정비동의서 알림 소리 크기 슬라이더 — 왼쪽 위젯 · 상단 바 · 동의서 화면 · 설정 공통 */
+.vol-range {
+  -webkit-appearance: none; appearance: none;
+  height: 18px; margin: 0; padding: 0; background: transparent; cursor: pointer; accent-color: var(--brand);
+}
+.vol-range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: var(--line-2); }
+.vol-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 14px; height: 14px; margin-top: -5px; border-radius: 50%;
+  background: var(--brand); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+.vol-range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line-2); }
+.vol-range::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--brand); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
+}
+.vol-range:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 999px; }
+.vol-out {
+  flex: none; min-width: 3.7em; text-align: right;
+  font-size: 0.625rem; font-weight: 800; color: var(--brand-text);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.top-vol {
+  display: inline-flex; align-items: center; gap: 4px; flex: none;
+  height: 26px; padding: 0 7px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--panel);
+}
+.top-vol .vol-range { width: 56px; }
+.top-vol .vol-out { color: var(--muted); }
+.rc-vol { display: flex; align-items: center; gap: 6px; flex: none; padding: 0 1px; }
+.rc-vol .vol-range { flex: 1 1 auto; min-width: 0; width: 100%; }
+.consent-alert {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
+  padding: 7px 10px; margin-bottom: 8px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+.ca-btns { display: inline-flex; gap: 4px; flex: none; }
+.ca-btn {
+  height: 28px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2);
+  font-size: 0.71875rem; font-weight: 800; line-height: 1; white-space: nowrap;
+}
+.ca-btn.on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
+.ca-btn:active { transform: scale(0.96); }
+.consent-vol { display: flex; align-items: center; gap: 7px; flex: 1 1 160px; min-width: 0; }
+.consent-vol .vol-range { flex: 1 1 auto; min-width: 60px; width: 100%; }
+.consent-vol .vol-out { font-size: 0.71875rem; }
+.set-vol-row .vol-range { flex: 1 1 auto; min-width: 0; }
+.sheet-actions .ca-btn { flex: 1; min-width: 110px; height: 34px; font-size: 0.8125rem; border-radius: 9px; }
+@media (max-width: 639px) {
+  .top-vol { display: none; }
+}
+
 .view { padding: 16px 14px 24px; max-width: 1280px; margin: 0 auto; }
 
 /* 하단 탭바 (v62: 11탭 — 한 줄 가로 스크롤 · 6개씩 보이고 옆으로 밀면 나머지가 나온다) */
