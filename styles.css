@@ -1031,7 +1031,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 .tl-row.tl-tap:hover { background: var(--bg-2); }
 .tl-body small.tl-go { color: var(--brand-text); font-weight: 700; }
 /* v67: 통합조회 고객 상세의 정비동의서 줄 — 상세 열기 + 바로 삭제 */
-.tl-consent-body { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.tl-body.tl-consent-body { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
 .tl-open { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; background: transparent; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
 .tl-open .tl-go { color: var(--brand-text); font-weight: 700; font-size: 0.6875rem; }
 .tl-del { flex: 0 0 auto; height: 30px; padding: 0 10px; font-size: 0.71875rem; border-radius: 9px; }

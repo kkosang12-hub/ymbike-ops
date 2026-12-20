@@ -1780,7 +1780,7 @@ check("app v67: 동의서 화면 '← 내역·업무' 뒤로가기 제거", 'hre
 check("index v67: 레일에 정비동의서 탭", 'class="rail-item" data-nav="consent" href="#/consent">' in rail and rail.count('<span>정비동의서</span>') == 1, True)
 check("index v67: 하단 탭에도 정비동의서", 'class="tab" data-nav="consent" href="#/consent">' in tabbar and tabbar.count('<span>정비동의서</span>') == 1, True)
 check("index v67: 레일·하단 탭 순서 — 업무리포트 다음 정비동의서 다음 통합조회", rail.index('data-nav="task"') < rail.index('data-nav="consent"') < rail.index('data-nav="customers"') and tabbar.index('data-nav="task"') < tabbar.index('data-nav="consent"') < tabbar.index('data-nav="customers"'), True)
-check("css v67: 통합조회 동의서 줄 스타일", '.tl-consent-body {' in CSS and '.tl-open {' in CSS and '.tl-del {' in CSS, True)
+check("css v67: 통합조회 동의서 줄 스타일", '.tl-body.tl-consent-body {' in CSS and '.tl-open {' in CSS and '.tl-del {' in CSS, True)
 # --- version
 check("v67 버전: config·manifest·sw·index", 'version: "67"' in CFGJS and "icon-192.png?v=67" in MAN and 'var VERSION = "ymbike-ops-v67";' in SW and "app.js?v=67" in IDX and "core.js?v=67" in IDX and "styles.css?v=67" in IDX and "config.js?v=67" in IDX and 'id="railMeta">v67<' in IDX, True)
 check("v67: 옛 자산 주소(?v=66) 남지 않음", "?v=66" not in IDX and "?v=66" not in MAN and "?v=66" not in SW, True)
