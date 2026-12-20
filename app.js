@@ -34,6 +34,7 @@
   var consentBusy = false;   /* 지금 불러오는 중인지 */
   var PICKER_KIND = "";      /* 열려 있는 동의서 선택 시트의 대상 폼(repair/sale) */
   var VISIT = { open: true, timer: null }; /* 이전 방문 이력 패널 — 모바일 접기 상태 */
+  var CUST_OPEN_KEY = ""; /* v67: 통합조회에서 열어 둔 고객 상세의 key (동의서 삭제 뒤 그 상세를 다시 그린다) */
   var STOCKLOG = { open: false, q: "", loc: "", sheet: [], fetchedAt: 0, loading: false }; /* 재고 변경 이력 패널 (v36) */
   /* v26: 시트의 데이터 확인(드롭다운) 목록 — 상품분류·제조사 처럼 목록에서만 고르는 열 */
   var STOCKRULES = { lists: {} };
@@ -65,25 +66,47 @@
     if (n) n.textContent = t;
     try { document.title = t + " · YMBike OPS"; } catch (e) { }
   }
-  /* 레일·모바일 탭에서 켜 둘 탭 — v62: 정비내역·판매내역·업무리포트는 각자 탭이 되었다.
-     매출현황·정비동의서는 지금도 내역·업무(hub)를 통해 들어간다. */
+  /* 레일·모바일 탭에서 켜 둘 탭 — v62: 정비내역·판매내역·업무리포트, v67: 정비동의서도 각자 탭이 되었다.
+     매출현황만 지금도 내역·업무(hub)를 통해 들어간다. */
   function navKey(tab) {
-    if (tab === "consent" || tab === "revenue") return "hub";
+    if (tab === "revenue") return "hub";
     return tab;
   }
 
   /* v62: 사이드바·모바일 메뉴 순서 — 이 기기에만 저장한다 (localStorage)
-     기본 순서: 홈 · 정비접수 · 정비내역 · 판매등록 · 판매내역 · 재고조정 · 수입사·거래처 · 업무리포트 · 통합조회 · 출퇴근 · 내역·업무 */
+     v67: 정비동의서를 업무리포트 다음·통합조회 앞에 추가 (12개)
+     기본 순서: 홈 · 정비접수 · 정비내역 · 판매등록 · 판매내역 · 재고조정 · 수입사·거래처 · 업무리포트 · 정비동의서 · 통합조회 · 출퇴근 · 내역·업무 */
   var NAVORDER_KEY = "ymbike.ops.navOrder.v1";
-  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "customers", "attendance", "hub"];
+  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "hub"];
   var NAV_LABELS = {
     home: "홈", repair: "정비접수", "repair-list": "정비내역", sale: "판매등록", "sale-list": "판매내역",
-    stock: "재고조정", suppliers: "수입사·거래처", task: "업무리포트", customers: "통합조회", attendance: "출퇴근", hub: "내역·업무"
+    stock: "재고조정", suppliers: "수입사·거래처", task: "업무리포트", consent: "정비동의서", customers: "통합조회", attendance: "출퇴근", hub: "내역·업무"
   };
   function loadNavOrder() {
     var raw = null;
     try { raw = localStorage.getItem(NAVORDER_KEY); } catch (e) { }
-    return K.navOrderMerge(K.navOrderParse(raw), NAV_DEFAULTS);
+    var saved = K.navOrderParse(raw);
+    var merged = K.navOrderMerge(saved, NAV_DEFAULTS);
+    /* v67: 정비동의서 탭이 생기기 전에 저장해 둔 순서에는 consent 가 없다.
+       기본 순서에서 바로 뒤 항목(통합조회) 앞에 끼워 넣어 기존 기기에서도 자연스럽게 보이게 한다. */
+    if (saved.length && saved.indexOf("consent") < 0) {
+      var ci = NAV_DEFAULTS.indexOf("consent");
+      merged = merged.filter(function (id) { return id !== "consent"; });
+      var at = -1;
+      for (var i = ci + 1; i < NAV_DEFAULTS.length; i++) {
+        var j = merged.indexOf(NAV_DEFAULTS[i]);
+        if (j >= 0) { at = j; break; }
+      }
+      if (at < 0) {
+        for (var k = ci - 1; k >= 0; k--) {
+          var j2 = merged.indexOf(NAV_DEFAULTS[k]);
+          if (j2 >= 0) { at = j2 + 1; break; }
+        }
+      }
+      if (at < 0) at = merged.length;
+      merged.splice(at, 0, "consent");
+    }
+    return merged;
   }
   var NAV_ORDER = loadNavOrder();
   function saveNavOrder(list) {
@@ -755,11 +778,20 @@
     }
     saveSheetCache();
   }
-  function refreshAfterConsentDelete() {
+  function refreshAfterConsentDelete(returnCustKey) {
     paintConsentWidgets();
     var hubN = document.querySelector("[data-consent-hub]");
     if (hubN) hubN.textContent = consentCountText();
     if (UI.tab === "consent") refreshConsentList();
+    /* v67: 통합조회에서 지웠다면 검색어·필터를 그대로 두고 고객 목록·건수를 바로 갱신한다.
+       고객 상세를 열어 둔 상태였다면 남은 기록이 있을 때 그 상세를 갱신해 다시 보여 준다. */
+    if (UI.tab === "customers") {
+      refreshCustomerList();
+      if (returnCustKey) {
+        var still = custGroups().filter(function (x) { return x.key === returnCustKey; })[0];
+        if (still) openCustomerDetail(returnCustKey);
+      }
+    }
   }
   function deleteConsent(key) {
     var r = (BASE.consent || []).filter(function (x) { return x.__key === key; })[0];
@@ -808,8 +840,9 @@
         removeConsentRecord(row);
         SET.lastSync = new Date().toTimeString().slice(0, 5);
         saveSettings();
+        var returnCust = UI.tab === "customers" ? CUST_OPEN_KEY : "";
         closeSheet();
-        refreshAfterConsentDelete();
+        refreshAfterConsentDelete(returnCust);
         updateSync();
         toast("삭제했습니다 · 시트에서도 지웠습니다");
         /* 지운 행 아래가 하나씩 올라왔다 → 동의서 전체를 다시 받아 행 번호를 확정한다 */
@@ -818,6 +851,10 @@
           saveSheetCache();
           paintConsentWidgets();
           if (UI.tab === "consent") refreshConsentList();
+          if (UI.tab === "customers") {
+            refreshCustomerList();
+            if (!el("sheet").hidden && CUST_OPEN_KEY) openCustomerDetail(CUST_OPEN_KEY);
+          }
         }).catch(function () { /* 다음 동기화 때 맞춰진다 */ });
       }).catch(function (err) {
         delete CONSENT_DELETING[key];
@@ -1479,9 +1516,8 @@
       { href: "#/revenue", nav: "revenue", ic: "stats", title: "매출현황", sub: "캘린더 · 그래프 · 미수금", n: K.man(statKpis().total) + "원" },
       { href: "#/attendance", nav: "attendance", ic: "clock", title: "출퇴근 관리", sub: "출근 · 퇴근 · 월 근무시간", n: attBadgeText() },
       { href: "#/sale-list", nav: "sale-list", ic: "sale", title: "판매 내역", sub: "계약·입금·잔금 전체", n: K.comma(sls) + "건" },
-      { href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처", sub: "주문 사이트 바로 열기 · 주소 복사", n: K.comma(supplierList().length) + "곳" },
-      { href: "#/consent", nav: "consent", ic: "consent", title: "정비동의서", sub: "QR 제출 동의 기록·고객 불러오기", n: consentCountText() }
-    ];
+      { href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처", sub: "주문 사이트 바로 열기 · 주소 복사", n: K.comma(supplierList().length) + "곳" }
+    ]; /* v67: 정비동의서는 사이드바 독립 탭으로 이동(hub 줄 제거) */
     var rowHtml = rows.map(function (r) {
       return '<a class="link-row" href="' + r.href + '" data-nav="' + r.nav + '">' +
         '<span class="lr-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[r.ic] + "</svg></span>" +
@@ -1997,17 +2033,32 @@
   function openCustomerDetail(key) {
     var g = custGroups().filter(function (x) { return x.key === key; })[0];
     if (!g) return;
+    CUST_OPEN_KEY = key;
     var tl = K.customerTimeline(g);
     var rows = tl.map(function (x) {
       var cls = x.kind === "sale" ? "s5" : x.kind === "repair" ? "s1" : "s3";
       var name = x.kind === "sale" ? "판매" : x.kind === "repair" ? "정비" : "동의서";
       var stName = x.kind === "sale" ? saleStatus(x.rec) : x.kind === "repair" ? repStatus(x.rec) : "";
       var rk = x.rec && x.rec.__key;
-      var tap = rk && x.kind !== "consent";
+      var isConsent = x.kind === "consent";
+      var headHtml = '<span class="tl-date">' + h(K.shortDate(x.date) || "–") + '</span>' +
+        '<span class="tl-dot ' + x.kind + '"></span>';
+      /* v67: 통합조회 고객 상세의 정비동의서 줄 — 줄을 누르면 동의서 상세(삭제 버튼 포함)가 열리고,
+         오른쪽 삭제 버튼으로 통합조회에서 바로 지울 수도 있다. */
+      if (isConsent && rk) {
+        return '<div class="tl-row tl-consent-row">' + headHtml +
+          '<span class="tl-body tl-consent-body">' +
+            '<button type="button" class="tl-open" data-act="openConsent" data-key="' + h(rk) + '">' +
+              '<span class="tl-top"><b>' + h(x.title) + '</b><span class="badge ' + cls + '">' + name + '</span></span>' +
+              '<small class="tl-go">눌러서 상세 · 삭제 →</small>' +
+            '</button>' +
+            '<button type="button" class="btn danger sm tl-del" data-act="delConsent" data-key="' + h(rk) + '">삭제</button>' +
+          '</span></div>';
+      }
+      var tap = !!rk;
       var tag = tap ? "button" : "div";
       var attrs = tap ? ' type="button" data-act="' + (x.kind === "sale" ? "openSale" : "openRepair") + '" data-key="' + h(rk) + '"' : "";
-      var inner = '<span class="tl-date">' + h(K.shortDate(x.date) || "–") + '</span>' +
-        '<span class="tl-dot ' + x.kind + '"></span>' +
+      var inner = headHtml +
         '<span class="tl-body"><span class="tl-top"><b>' + h(x.title) + '</b><span class="badge ' + cls + '">' + name + "</span>" +
           (x.canceled ? '<span class="badge grey">취소</span>' : (stName ? '<span class="badge ' + statusClass(stName) + '">' + h(stName) + "</span>" : "")) +
           "</span>" +
@@ -2028,7 +2079,7 @@
       "</div>" +
       '<p class="hint" style="margin:0 0 8px">동의서 ' + g.consentN + "건" + (g.cancelN ? " · 취소 " + g.cancelN + "건" : "") + "</p>" +
       (bikes.length ? '<p class="kicker" style="margin:10px 0 5px">자전거 ' + bikes.length + '대</p><div class="cust-bikes">' + bikes.slice(0, 8).map(function (b) { return '<span class="badge grey">' + h(b) + "</span>"; }).join("") + (bikes.length > 8 ? '<span class="badge grey">+' + (bikes.length - 8) + "</span>" : "") + "</div>" : "") +
-      '<p class="kicker" style="margin:12px 0 7px">이력 ' + tl.length + "건 · 눌러서 상세·수정</p>" +
+      '<p class="kicker" style="margin:12px 0 7px">이력 ' + tl.length + "건 · 눌러서 상세·수정·삭제</p>" +
       '<div class="timeline">' + (rows || '<div class="empty"><b>이력이 없습니다</b></div>') + "</div>" +
       '<div class="sheet-actions cust-actions" style="margin-top:12px">' +
         '<button class="btn lime" type="button" data-act="custNewRepair" data-key="' + h(g.key) + '">새 정비접수</button>' +
@@ -2775,7 +2826,6 @@
         '<span class="k-sub">' + h(k.sub) + '</span></article>';
     }).join("");
     return '<div class="view-head thin">' +
-        '<a class="back-link" href="#/hub" data-nav="hub">← 내역·업무</a>' +
         '<span class="view-meta">' + h(consentCountText()) + "</span></div>" +
       consentAlertBarHtml() +
       '<div class="kpis four consent-kpis">' + kpi + '</div>' +
@@ -5049,6 +5099,7 @@
     el("sheetContent").innerHTML = "";
     document.body.style.overflow = "";
     PICKER_KIND = "";
+    CUST_OPEN_KEY = "";
     setPageTitle(pageTitleFor(UI.tab));
   }
 
@@ -7065,6 +7116,8 @@
       return { ready: consentWatch.ready, bootDone: consentWatch.bootDone, consentDone: consentWatch.consentDone, busy: consentWatch.busy, known: keys.length, polls: consentWatch.polls, fails: consentWatch.fails, on: consentAlertOn, audioUnlocked: ALERT_AUDIO.unlocked, vol: consentVol, volLabel: K.consentVolLabel(consentVol), ttsVol: K.consentTtsVol(consentVol), chimeGain: K.consentChimeGain(consentVol), limited: !!ALERT_AUDIO.limited };
     },
     consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
+    /* v67: 통합조회 상태 (스모크 테스트용) */
+    custState: function () { return { q: UI.cust.q, filter: UI.cust.filter, sort: UI.cust.sort, open: CUST_OPEN_KEY }; },
     /* v62: 사이드바 메뉴 순서 (스모크 테스트용) */
     navOrder: function () { return NAV_ORDER.slice(); },
     navKey: function (tab) { return navKey(tab); },

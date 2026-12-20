@@ -1197,8 +1197,9 @@ function __click5(act, attrs) {
 
     # ⑮ v62: 사이드바 탭 개편(업무리포트·정비내역·판매내역) · 메뉴 순서 조정
     print("v62: 사이드바 탭 개편 · 메뉴 순서 이동·저장·초기화 · 활성 탭 하이라이트")
-    NAV62_DEFAULT = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "customers", "attendance", "hub"]
-    NAV62_OLD = ["home", "repair", "sale", "stock", "suppliers", "customers", "attendance", "hub", "repair-list", "sale-list", "task"]
+    NAV67_DEFAULT = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "hub"]
+    NAV62_DEFAULT = NAV67_DEFAULT
+    NAV62_OLD = ["home", "repair", "sale", "stock", "suppliers", "customers", "attendance", "hub", "repair-list", "sale-list", "task", "consent"]
 
     def make_ctx62(saved_order=None):
         c = quickjs.Context()
@@ -1284,7 +1285,7 @@ function __click62(act, attrs) {
             return ctx6.eval(expr)
 
         # 1) 시작하자마자 저장된 순서(기본 11개)로 레일·하단 탭이 재배치된다
-        check6("v62: 기본 순서 11개", js6("window.__opsApp.navOrder().join(',')"), ",".join(NAV62_DEFAULT))
+        check6("v67: 기본 순서 12개(정비동의서 포함)", js6("window.__opsApp.navOrder().join(',')"), ",".join(NAV62_DEFAULT))
         check6("v62: 레일이 기본 순서로 재배치", js6("__domOrder62(__rail62)"), ",".join(NAV62_DEFAULT))
         check6("v62: 모바일 하단 탭도 같은 순서", js6("__domOrder62(__tabbar62)"), ",".join(NAV62_DEFAULT))
 
@@ -1307,7 +1308,24 @@ function __click62(act, attrs) {
         html = js6('document.getElementById("view").innerHTML')
         check6("v62: 판매내역 화면이 그려진다", 'id="saleQ"' in html, True)
         check6("v62: 판매내역 활성 — sale 이 아니라 sale-list", js6('__rail62.__items["sale-list"].classList.contains("active") && !__rail62.__items["sale"].classList.contains("active")'), True)
-        check6("v62: navKey — 매출현황·동의서는 hub 유지", js6('window.__opsApp.navKey("revenue") + "," + window.__opsApp.navKey("consent")'), "hub,hub")
+        check6("v67: navKey — 매출현황만 hub · 정비동의서는 자기 탭", js6('window.__opsApp.navKey("revenue") + "," + window.__opsApp.navKey("consent")'), "hub,consent")
+        check6("v67: 레일·하단 탭에 정비동의서가 기본 자리에", js6('__domOrder62(__rail62)').index("task") < js6('__domOrder62(__rail62)').index("consent") < js6('__domOrder62(__rail62)').index("customers") and js6('__domOrder62(__tabbar62)').index("consent") >= 0, True)
+        # v67: 정비동의서 독립 탭 — 활성 하이라이트가 consent 에 켜지고 hub 가 꺼진다
+        js6('window.__opsApp.go("consent")')
+        html_c = js6('document.getElementById("view").innerHTML')
+        check6("v67: 정비동의서 화면이 탭으로 열린다", 'id="consentList"' in html_c and 'id="consentQ"' in html_c, True)
+        check6("v67: 정비동의서 활성 — hub 가 아니라 consent", js6('__rail62.__items["consent"].classList.contains("active") && !__rail62.__items["hub"].classList.contains("active")'), True)
+        check6("v67: 하단 탭 활성도 consent", js6('__tabbar62.__items["consent"].classList.contains("active")'), True)
+        check6("v67: 상단 바 제목 정비동의서", js6('document.getElementById("pageTitle").textContent'), "정비동의서")
+        check6("v67: 동의서 화면에 '← 내역·업무' 뒤로가기 없음", "← 내역·업무" not in html_c, True)
+        js6('window.__opsApp.go("hub")')
+        html_h = js6('document.getElementById("view").innerHTML')
+        check6("v67: hub 에서 정비동의서 줄 제거", '#/consent' not in html_h and "QR 제출 동의 기록" not in html_h, True)
+        check6("v67: hub 의 매출현황·판매내역 줄은 그대로", '#/revenue' in html_h and '#/sale-list' in html_h, True)
+        # v67: v62~v66 에 저장된 11개 순서(consent 없음) → consent 를 통합조회 앞에 자동 보정
+        OLD67 = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "customers", "attendance", "hub"]
+        ctx67old = make_ctx62(OLD67)
+        check6("v67: 옛 저장 순서에 정비동의서 자동 보정(통합조회 앞)", ctx67old.eval("window.__opsApp.navOrder().join(',')"), "home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance,hub")
 
         # 4) 내역·업무(hub) — 주기업무 줄은 빠지고 판매 내역 줄은 판매내역 탭으로
         js6('window.__opsApp.go("hub")')
@@ -1320,8 +1338,8 @@ function __click62(act, attrs) {
         sheet = js6('document.getElementById("sheetContent").innerHTML')
         check6("v62: 순서 편집 시트가 열린다", js6('document.getElementById("sheet").hidden'), False)
         check6("v62: 시트 제목 사이드바 순서", "사이드바 순서" in sheet, True)
-        check6("v62: 시트에 11개 행", sheet.count('class="nav-ord-row"'), 11)
-        check6("v62: 시트에 새 탭 이름", "업무리포트" in sheet and "정비내역" in sheet and "판매내역" in sheet, True)
+        check6("v67: 시트에 12개 행(정비동의서 포함)", sheet.count('class="nav-ord-row"'), 12)
+        check6("v67: 시트에 새 탭 이름", "업무리포트" in sheet and "정비내역" in sheet and "판매내역" in sheet and "정비동의서" in sheet, True)
         check6("v62: 첫 줄 ▲ · 마지막 줄 ▼ 는 disabled", sheet.count("disabled") == 2, True)
         js6('__click62("navOrderUp", { id: "task", __sheet: true })')
         want1 = NAV62_DEFAULT[:]
@@ -1345,7 +1363,7 @@ function __click62(act, attrs) {
         check6("v62: 새로고침 후 레일 DOM 도 저장된 순서", ctx6b.eval("__domOrder62(__rail62)"), ",".join(want2))
         # 모르는 항목·빠진 항목이 섞인 저장값도 기본 목록과 합쳐진다
         ctx6c = make_ctx62(["hub", "bogus", "hub", "home"])
-        check6("v62: 저장값에 모르는 항목·중복이 있으면 정리하고 나머지는 뒤에", ctx6c.eval("window.__opsApp.navOrder().join(',')"), "hub,home,repair,repair-list,sale,sale-list,stock,suppliers,task,customers,attendance")
+        check6("v62: 저장값에 모르는 항목·중복이 있으면 정리하고 나머지는 뒤에", ctx6c.eval("window.__opsApp.navOrder().join(',')"), "hub,home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance")
 
         # 7) 기본 순서로 되돌리기
         js6('__click62("navOrderReset", { __sheet: true })')
@@ -1757,6 +1775,192 @@ function __click9(act, attrs) {
         check8("v65: _row 없으면 요청도 보내지 않음", ctx9.eval("__posts9"), 0)
     except Exception as e:
         print("  ✗ v65 스모크 실패:", e)
+        return 1
+
+    # ⑲ v67: 통합조회 정비동의서 삭제 · 사이드바 정비동의서 탭
+    print("v67: 통합조회 정비동의서 삭제(고객 상세 연결·바로 삭제·검색 유지·목록·건수 즉시 갱신)")
+    ctx10 = quickjs.Context()
+    ctx10.eval(PRELUDE)
+
+    def crow67(row, name, phone, stamp):
+        d = {c: "" for c in CCOLS}
+        d.update({"타임스탬프": stamp, "동의": "동의합니다", "고객명": name, "전화번호": phone, "레코드ID": "rid-%d" % row, "_row": row})
+        return d
+
+    live67 = [
+        crow67(30, "조회동의가", "01022220001", "2026. 12. 19 오후 4:00:00"),
+        crow67(31, "조회동의가", "01022220001", "2026. 12. 19 오후 4:10:00"),
+        crow67(32, "조회동의나", "01022220002", "2026. 12. 19 오후 4:20:00"),
+    ]
+    seed67 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "tasks": [], "repair": [], "sales": [], "consent": live67}
+    ctx10.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed67, ensure_ascii=False)))
+    ctx10.eval('localStorage.setItem("ymbike.ops.settings.v1", %s);' % json.dumps(json.dumps({"sheetUrl": "https://example.test/exec", "sheetToken": "abcdefghijklmnop1234"})))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx10.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx10.eval('var CCOLS67 = %s;' % ["타임스탬프", "동의", "고객명", "전화번호", "연령대", "방문일", "비고", "참고2", "참고3", "참고4", "참고5", "참고1", "레코드ID", "_row"])
+    ctx10.eval('var __live67 = %s;' % json.dumps(live67, ensure_ascii=False))
+    ctx10.eval(r"""
+function __rows67(list) { return (list || []).map(function (r) { return CCOLS67.map(function (c) { return r[c] == null ? "" : r[c]; }); }); }
+var __posts67 = [], __urls67 = [], __fail67 = "";
+function __resp67(obj) { var s = JSON.stringify(obj); return { text: function () { return __then67(s); }, json: function () { return __then67(obj); } }; }
+function __then67(v, err) {
+  return {
+    then: function (f) { if (err) return __then67(v, err); try { var r = f(v); return (r && r.then) ? r : __then67(r, null); } catch (e) { return __then67(null, e); } },
+    catch: function (f) { if (err) { try { return __then67(f(err), null); } catch (e) { return __then67(null, e); } } return __then67(v, null); }
+  };
+}
+globalThis.AudioContext = function () { this.state = "running"; this.currentTime = 0; this.destination = {}; this.resume = function () { }; };
+AudioContext.prototype.createBuffer = function () { return {}; };
+AudioContext.prototype.createBufferSource = function () { return { buffer: null, connect: function () { }, start: function () { } }; };
+AudioContext.prototype.createOscillator = function () { return { type: "", frequency: { value: 0 }, connect: function () { }, start: function () { }, stop: function () { } }; };
+AudioContext.prototype.createGain = function () { return { gain: { setValueAtTime: function () { }, exponentialRampToValueAtTime: function () { } }, connect: function () { } }; };
+AudioContext.prototype.createDynamicsCompressor = function () { return { threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connect: function () { } }; };
+globalThis.SpeechSynthesisUtterance = function (t) { this.text = t; this.lang = ""; };
+globalThis.speechSynthesis = { speak: function () { }, cancel: function () { }, getVoices: function () { return [{ lang: "ko-KR" }]; } };
+globalThis.setTimeout = function (fn, ms) { if (ms === 110 && typeof fn === "function") fn(); return 0; };
+globalThis.setInterval = function () { return 0; };
+globalThis.clearInterval = function () { };
+globalThis.fetch = function (url, opts) {
+  var u = String(url); __urls67.push(u);
+  if (opts && opts.method === "POST") {
+    var b = {};
+    try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts67.push(b);
+    if (b.action === "delete" && b.type === "consent") {
+      if (__fail67) return __then67(__resp67({ ok: false, error: __fail67, message: "시트 내용이 바뀌어 삭제하지 않았습니다" }), null);
+      var hit = -1;
+      for (var i = 0; i < __live67.length; i++) if (Number(__live67[i]._row) === Number(b.row)) { hit = i; break; }
+      var ex = b.expect || {};
+      if (hit < 0 || String(__live67[hit].고객명 || "").trim() !== String(ex.고객명 || "").trim() || String(__live67[hit].전화번호 || "").trim() !== String(ex.전화번호 || "").trim()) {
+        return __then67(__resp67({ ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 삭제하지 않았습니다" }), null);
+      }
+      var delRow = Number(b.row);
+      __live67.splice(hit, 1);
+      for (var j = 0; j < __live67.length; j++) if (Number(__live67[j]._row) > delRow) __live67[j]._row = Number(__live67[j]._row) - 1;
+      return __then67(__resp67({ ok: true, deleted: delRow, sheet: "정비동의서" }), null);
+    }
+    return __then67(__resp67({ ok: true, row: 999 }), null);
+  }
+  if (u.indexOf("action=boot") >= 0) {
+    var boot = { ok: true, boot: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: CCOLS67, rows: __rows67(__live67) } };
+    return __then67(__resp67(boot), null);
+  }
+  if (u.indexOf("action=all") >= 0) {
+    var all = { ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: CCOLS67, rows: __rows67(__live67) } };
+    return __then67(__resp67(all), null);
+  }
+  if (u.indexOf("action=tab") >= 0 && u.indexOf("tab=consent") >= 0) {
+    var tail = __live67.slice(-20);
+    var resp = { ok: true, compact: true, tab: "consent", data: { cols: CCOLS67, rows: __rows67(tail) }, meta: { fresh: true, limit: 20, returned: tail.length, lastRow: tail.length ? tail[tail.length - 1]._row : 0 } };
+    return __then67(__resp67(resp), null);
+  }
+  return __then67(__resp67({ ok: true }), null);
+};
+function __click67(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind };
+      if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+    ctx10.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+
+    def js10(expr):
+        return ctx10.eval(expr)
+
+    def flush10():
+        while ctx10.execute_pending_job():
+            pass
+
+    def check10(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        flush10()
+        js10('window.__opsApp.go("customers")')
+        flush10()
+        hint10 = js10('document.getElementById("custHint").textContent')
+        list10 = js10('document.getElementById("custList").innerHTML')
+        check10("v67: 통합조회 전체 2명", (hint10, "조회동의가" in list10 and "조회동의나" in list10), ("전체 2명 · 최근 방문순", True))
+        # 검색어 '가' 입력 — setTimeout(110) 이 즉시 실행되도록 해 둔 가짜 시계
+        js10('var q10 = document.getElementById("custQ"); q10.value = "가"; (q10.__on.input || []).forEach(function (fn) { fn({}); });')
+        flush10()
+        check10("v67: 검색 결과 1명 · 전체 2명 유지", js10('document.getElementById("custHint").textContent'), "검색 결과 1명 · 전체 2명 · 최근 방문순")
+        list10b = js10('document.getElementById("custList").innerHTML')
+        check10("v67: 검색어로 걸러진 목록", ("조회동의가" in list10b) and ("조회동의나" not in list10b), True)
+        check10("v67: 검색 상태 저장", json.loads(js10('JSON.stringify(window.__opsApp.custState())')), {"q": "가", "filter": "all", "sort": "recent", "open": ""})
+        # 고객 상세 — 정비동의서 줄에 상세 열기 + 바로 삭제 버튼
+        js10('__click67("openCust", { key: "조회동의가|22220001" })')
+        sheet10 = js10('document.getElementById("sheetContent").innerHTML')
+        check10("v67: 고객 상세가 열린다", js10('document.getElementById("sheet").hidden'), False)
+        check10("v67: 고객 상세 정비동의서 줄 — 상세 열기 버튼", 'class="tl-open" data-act="openConsent" data-key="cr31"' in sheet10 and '눌러서 상세 · 삭제 →' in sheet10, True)
+        check10("v67: 고객 상세 정비동의서 줄 — 바로 삭제 버튼", 'class="btn danger sm tl-del" data-act="delConsent" data-key="cr31">삭제</button>' in sheet10 and sheet10.count('data-act="delConsent"') == 2, True)
+        check10("v67: 고객 상세 열림 상태 저장", json.loads(js10('JSON.stringify(window.__opsApp.custState())')).get("open"), "조회동의가|22220001")
+        # 줄을 누르면 v65 동의서 상세(삭제 버튼)가 열린다
+        js10('__click67("openConsent", { key: "cr31" })')
+        detail10 = js10('document.getElementById("sheetContent").innerHTML')
+        check10("v67: 정비동의서 상세 창에 삭제 버튼", 'class="btn danger" type="button" data-act="delConsent" data-key="cr31">삭제</button>' in detail10, True)
+        # 확인 취소 → 요청 없음
+        ctx10.eval('globalThis.confirm = function () { return false; };')
+        js10('__click67("delConsent", { key: "cr31" })')
+        flush10()
+        check10("v67: 확인 취소 시 POST 없음", js10("__posts67.length"), 0)
+        check10("v67: 확인 취소 시 건수 그대로", js10("window.__opsApp.counts().consent"), 3)
+        # row_mismatch → 지우지 않음 · 통합조회 유지
+        ctx10.eval('globalThis.confirm = function () { return true; };')
+        ctx10.eval('__fail67 = "row_mismatch";')
+        js10('__click67("delConsent", { key: "cr31" })')
+        flush10()
+        p10 = json.loads(js10("JSON.stringify(__posts67[__posts67.length - 1])"))
+        check10("v67: 삭제 POST 본문 action/type/row", (p10.get("action"), p10.get("type"), p10.get("row")), ("delete", "consent", 31))
+        check10("v67: 삭제 POST expect 고객명·전화번호", p10.get("expect"), {"고객명": "조회동의가", "전화번호": "01022220001"})
+        check10("v67: 삭제 POST token", p10.get("token"), "abcdefghijklmnop1234")
+        check10("v67: row_mismatch 안내 토스트", js10('document.getElementById("toast").textContent'), "시트 내용이 바뀌어 지우지 않았습니다 · 새로고침 후 다시 시도해 주세요")
+        check10("v67: row_mismatch 면 건수·시트 그대로", (js10("window.__opsApp.counts().consent"), js10("__live67.length")), (3, 3))
+        check10("v67: row_mismatch 면 상세 창 유지", js10('document.getElementById("sheet").hidden'), False)
+        # 정상 삭제 — 고객 상세로 돌아와 갱신된 이력 표시
+        ctx10.eval('__fail67 = "";')
+        npost10 = js10("__posts67.length")
+        js10('__click67("delConsent", { key: "cr31" })')
+        flush10()
+        check10("v67: 삭제 POST 한 번 더 보냄", js10("__posts67.length"), npost10 + 1)
+        check10("v67: 시트에서 행 삭제됨", js10("__live67.length"), 2)
+        check10("v67: 로컬 건수 즉시 2건", js10("window.__opsApp.counts().consent"), 2)
+        check10("v67: 완료 토스트", js10('document.getElementById("toast").textContent'), "삭제했습니다 · 시트에서도 지웠습니다")
+        rows10 = json.loads(js10("JSON.stringify(window.__opsApp.consent().rows.map(function(r){return [r.__key, r._row, r.고객명];}))"))
+        check10("v67: 남은 동의서 행·키 보정", rows10, [["cr30", 30, "조회동의가"], ["cr31", 31, "조회동의나"]])
+        detail10b = js10('document.getElementById("sheetContent").innerHTML')
+        check10("v67: 삭제 뒤 고객 상세가 갱신되어 다시 열림", js10('document.getElementById("sheet").hidden'), False)
+        check10("v67: 고객 상세에 남은 동의서 1건만 표시", ('data-key="cr30"' in detail10b) and (detail10b.count('data-act="delConsent"') == 1), True)
+        check10("v67: 검색어·고객 상세 상태 유지", json.loads(js10('JSON.stringify(window.__opsApp.custState())')), {"q": "가", "filter": "all", "sort": "recent", "open": "조회동의가|22220001"})
+        check10("v67: 검색어 입력칸 값 유지", js10('document.getElementById("custQ").value'), "가")
+        check10("v67: 목록·건수 즉시 갱신(검색 결과 1명 · 전체 2명)", js10('document.getElementById("custHint").textContent'), "검색 결과 1명 · 전체 2명 · 최근 방문순")
+        # 고객 상세의 바로 삭제 버튼 — 이 고객의 마지막 동의서 삭제 → 고객 자체가 목록에서 사라짐
+        js10('__click67("delConsent", { key: "cr30" })')
+        flush10()
+        check10("v67: 바로 삭제도 시트에서 행 삭제", (js10("__live67.length"), js10("window.__opsApp.counts().consent")), (1, 1))
+        check10("v67: 마지막 기록이 사라진 고객은 상세 닫힘", js10('document.getElementById("sheet").hidden'), True)
+        check10("v67: 선택 고객 상태도 정리됨", json.loads(js10('JSON.stringify(window.__opsApp.custState())')).get("open"), "")
+        check10("v67: 검색 결과 0명 · 전체 1명 즉시 갱신", js10('document.getElementById("custHint").textContent'), "검색 결과 0명 · 전체 1명 · 최근 방문순")
+        list10c = js10('document.getElementById("custList").innerHTML')
+        check10("v67: 목록에서도 고객 사라짐", ("조회동의가" not in list10c) and ("조건에 맞는 고객이 없습니다" in list10c), True)
+        check10("v67: 검색어·필터 상태 유지", json.loads(js10('JSON.stringify(window.__opsApp.custState())')), {"q": "가", "filter": "all", "sort": "recent", "open": ""})
+        p10b = json.loads(js10("JSON.stringify(__posts67[__posts67.length - 1])"))
+        check10("v67: 바로 삭제도 expect 대조", (p10b.get("row"), p10b.get("expect")), (30, {"고객명": "조회동의가", "전화번호": "01022220001"}))
+        check10("v67: 삭제 뒤 전체 fresh 재수신", js10('__urls67.filter(function(u){return u.indexOf("action=tab") >= 0 && u.indexOf("tab=consent") >= 0 && u.indexOf("fresh=1") >= 0;}).length') >= 1, True)
+    except Exception as e:
+        print("  ✗ v67 스모크 실패:", e)
         return 1
 
     print()
