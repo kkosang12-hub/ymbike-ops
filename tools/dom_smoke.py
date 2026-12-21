@@ -2164,6 +2164,108 @@ function __submit69(formId) {
         print("  ✗ v69 스모크 실패:", e)
         return 1
 
+    # ㉒ v70: 업무리포트 진행완료 최신순 정렬
+    print("v70: 업무리포트 진행완료 최신순 정렬")
+
+    def check70(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        def trow(row, group, title, start, due):
+            return {"구분": group, "범주": "", "진행업무": title, "시작일": start, "마감일": due,
+                    "진행메모": "", "담당자": "고상일", "비고": "", "_row": row, "__i": row}
+
+        tasks70 = [
+            trow(2, "3. 진행완료", "완료 6/15", "2026-06-03", "2026-06-15"),
+            trow(5, "3. 진행완료", "완료 10/13", "2026-10-13", "2026-10-13"),
+            trow(7, "3. 진행완료", "완료 시작일만 12/09", "2026-12-09", ""),
+            trow(8, "3. 진행완료", "완료 12/21 낮은 행", "2026-12-21", "2026-12-21"),
+            trow(10, "3. 진행완료", "완료 12/21 높은 행", "2026-12-21", "2026-12-21"),
+            trow(12, "3. 진행완료", "완료 날짜없음 낮은 행", "", ""),
+            trow(20, "3. 진행완료", "완료 날짜없음 높은 행", "", ""),
+            trow(3, "1. 진행대기", "대기 12/25 마감", "2026-12-10", "2026-12-25"),
+            trow(4, "1. 진행대기", "대기 12/20 마감", "2026-12-01", "2026-12-20"),
+        ]
+        seed70 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "repair": [], "sales": [], "consent": [], "tasks": tasks70}
+        c70 = quickjs.Context()
+        c70.eval(PRELUDE)
+        c70.eval('location.hash = "#/task";')
+        c70.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed70, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c70.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c70.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c70.eval(r"""
+function __click70(act, attrs) {
+  attrs = attrs || {};
+  var alias = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"] };
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (alias[k] != null) return String(alias[k]);
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c70.eval("window.__opsApp.go('task')")
+
+        def groups70():
+            return json.loads(c70.eval(r"""(function () {
+              var html = document.getElementById("taskList").innerHTML;
+              var parts = html.split('<div class="group-head">');
+              var out = [];
+              for (var i = 1; i < parts.length; i++) {
+                var p = parts[i];
+                var g = p.split('<span')[0];
+                var titles = [], m, re = /<div class="tk-title">([^<]*)<\/div>/g;
+                while ((m = re.exec(p))) titles.push(m[1]);
+                out.push({ "group": g, "titles": titles });
+              }
+              return JSON.stringify(out);
+            })()"""))
+
+        gs70 = groups70()
+        check70("v70: 그룹 순서는 진행대기 → 진행완료 그대로", [g["group"] for g in gs70], ["1. 진행대기", "3. 진행완료"])
+        check70("v70: 진행대기 그룹은 기존 마감일 오름차순(기한순) 유지", gs70[0]["titles"], ["대기 12/20 마감", "대기 12/25 마감"])
+        check70("v70: 진행완료 그룹은 최신 날짜부터 위에서 아래로", gs70[1]["titles"], [
+            "완료 12/21 높은 행", "완료 12/21 낮은 행", "완료 시작일만 12/09", "완료 10/13", "완료 6/15",
+            "완료 날짜없음 높은 행", "완료 날짜없음 낮은 행"
+        ])
+        check70("v70: 진행완료 건수 배지 0/7", '3. 진행완료<span class="cnt-badge">0/7</span>' in c70.eval('document.getElementById("taskList").innerHTML'), True)
+        check70("v70: 진행대기 첫 줄이 가장 늦은 마감이 아니다(오름차순 확인)",
+                c70.eval('document.getElementById("taskList").innerHTML').index('대기 12/20 마감') < c70.eval('document.getElementById("taskList").innerHTML').index('대기 12/25 마감'), True)
+        check70("v70: 진행완료 12/21 줄이 6/15 줄보다 위",
+                c70.eval('document.getElementById("taskList").innerHTML').index('완료 12/21 높은 행') < c70.eval('document.getElementById("taskList").innerHTML').index('완료 6/15'), True)
+        check70("v70: 날짜 없는 완료는 6/15 줄보다 아래",
+                c70.eval('document.getElementById("taskList").innerHTML').index('완료 6/15') < c70.eval('document.getElementById("taskList").innerHTML').index('완료 날짜없음 높은 행'), True)
+
+        # 진행완료 필터를 눌러도 최신순 유지
+        c70.eval('__click70("taskGroup", { "data-v": "3. 진행완료" })')
+        gf70 = groups70()
+        check70("v70: 진행완료 필터 — 그룹 하나만", [g["group"] for g in gf70], ["3. 진행완료"])
+        check70("v70: 진행완료 필터에서도 최신순 그대로", gf70[0]["titles"], [
+            "완료 12/21 높은 행", "완료 12/21 낮은 행", "완료 시작일만 12/09", "완료 10/13", "완료 6/15",
+            "완료 날짜없음 높은 행", "완료 날짜없음 낮은 행"
+        ])
+        c70.eval('__click70("taskGroup", { "data-v": "" })')
+        check70("v70: 전체로 되돌리면 두 그룹", len(groups70()), 2)
+    except Exception as e:
+        print("  ✗ v70 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

@@ -5015,7 +5015,10 @@
     }
     box.innerHTML = groups.map(function (g) {
       var items = list.filter(function (t) { return (t.구분 || "기타") === g; });
-      items.sort(function (a, b) { return String(a.마감일 || "9999").localeCompare(String(b.마감일 || "9999")); });
+      /* v70: 진행완료 섹션은 최신순(최신 날짜가 맨 위 → 아래로). 진행대기 등 나머지는 기존 마감일 오름차순 그대로. */
+      var doneGroup = g.indexOf("3.") === 0 || g.indexOf("완료") >= 0;
+      if (doneGroup) items = K.sortDoneTasks(items);
+      else items.sort(function (a, b) { return String(a.마감일 || "9999").localeCompare(String(b.마감일 || "9999")); });
       var open = items.filter(function (t) { return !taskDone(t); }).length;
       return '<div class="group-head">' + h(g) + '<span class="cnt-badge">' + open + "/" + items.length + "</span></div>" +
         items.map(taskRow).join("");

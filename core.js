@@ -238,6 +238,34 @@
     return arr;
   }
 
+  /* ---------------------------------------------------------- 업무리포트 완료 정렬 (v70) */
+  /* 진행완료 업무의 기준 날짜 — 완료일이 있으면 완료일, 없으면 마감일 → 시작일 → 날짜 → 등록일 순 */
+  function taskSortDate(t) {
+    if (!t) return "";
+    var keys = ["완료일", "마감일", "시작일", "날짜", "등록일"];
+    for (var i = 0; i < keys.length; i++) {
+      var d = normDate(t[keys[i]]);
+      if (d) return d;
+    }
+    return "";
+  }
+  /* 진행완료 업무를 최신순(최신 날짜가 맨 위 → 아래로)으로 정렬한 새 배열을 돌려준다.
+     기준 날짜 내림차순 → 날짜가 같거나 비면 타임스탬프 내림차순 → 시트 _row 내림차순(아래 행이 최신)
+     → 그래도 같으면 원래 배열의 뒤쪽(최신 행)이 위로. */
+  function sortDoneTasks(list) {
+    return (list || []).map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) {
+      var da = taskSortDate(a.t), db = taskSortDate(b.t);
+      if (da !== db) return db.localeCompare(da);
+      var sa = stampMs(a.t), sb = stampMs(b.t);
+      if (sa !== sb) return sb - sa;
+      var ra = rowOf(a.t), rb = rowOf(b.t);
+      if (ra !== null && rb !== null && ra !== rb) return rb - ra;
+      if (ra !== null && rb === null) return 1;
+      if (rb !== null && ra === null) return -1;
+      return b.i - a.i;
+    }).map(function (x) { return x.t; });
+  }
+
   /* ---------------------------------------------------------- 재고 */
   function stockOf(row, delta) {
     var o = {}, total = 0;
@@ -1440,6 +1468,7 @@
     digits: digits, num: num, comma: comma, won: won, wonOrDash: wonOrDash, man: man, phone: phone,
     repairTotals: repairTotals, saleTotals: saleTotals,
     search: search, sortList: sortList, cmpText: cmpText,
+    taskSortDate: taskSortDate, sortDoneTasks: sortDoneTasks,
     stockOf: stockOf, stockSummary: stockSummary,
     stockAfterPush: stockAfterPush, stockDeltaState: stockDeltaState,
     STOCK_SORTS: STOCK_SORTS, stockSort: stockSort, stockKindCmp: stockKindCmp, stockVarCmp: stockVarCmp,
