@@ -949,7 +949,7 @@
     }
     saveData();
     updateSync();
-    var title = String(t.진행업무 || "").slice(0, 16);
+    var title = String(t.진행업무 || "").replace(/\s+/g, " ").slice(0, 16);
     var msg = (doneNow ? "업무 완료 · " : "업무 완료 취소 · ") + title;
     if (queued || pendingCount() > 0) autoPushPending(msg);
     else toast(msg);
@@ -3251,7 +3251,8 @@
     if (cfg.type === "select") {
       body = '<select class="inp" id="' + id + '" data-key="' + (cfg.key || "") + '">' + cfg.options + "</select>";
     } else if (cfg.type === "textarea") {
-      body = '<textarea class="inp" id="' + id + '" rows="2" placeholder="' + h(cfg.ph || "") + '" data-key="' + (cfg.key || "") + '">' + h(cfg.value || "") + "</textarea>";
+      /* v69: rows 로 기본 줄 수를 정할 수 있다 (업무리포트 본문 5줄 등) */
+      body = '<textarea class="inp" id="' + id + '" rows="' + (cfg.rows || 2) + '" placeholder="' + h(cfg.ph || "") + '" autocomplete="off" data-key="' + (cfg.key || "") + '">' + h(cfg.value || "") + "</textarea>";
     } else {
       var attrs = 'class="inp' + (cfg.money ? " money" : "") + '" id="' + id + '" type="' + (cfg.type || "text") + '"';
       if (cfg.inputmode) attrs += ' inputmode="' + cfg.inputmode + '"';
@@ -4956,14 +4957,15 @@
     people = people.slice(0, 8);
     return '<form id="formTask" class="card task-add" autocomplete="off">' +
         '<div class="ta-grid">' +
-          field({ id: "t_title", key: "title", label: "업무", ph: "2층 리퍼 재고 매장 구성하기", wide: true }) +
+          /* v69: 업무리포트 본문 — 여러 줄 입력 (Enter 로 줄바꿈, 기본 5줄) */
+          field({ id: "t_title", key: "title", label: "업무", ph: "2층 리퍼 재고 매장 구성하기", wide: true, type: "textarea", rows: 5 }) +
           field({ id: "t_who", key: "who", label: "담당자", value: SET.staff || "고상일" }) +
           field({ id: "t_scope", key: "scope", label: "범주", type: "select", options: options(scopes, DEF.taskScope || "", "선택 없음") }) +
           field({ id: "t_start", key: "start", label: "시작", type: "date", value: K.today() }) +
           field({ id: "t_due", key: "due", label: "마감", type: "date", value: K.today() }) +
           (editing ? field({ id: "t_group", key: "group", label: "구분", type: "select", options: options(groups, "") }) : "") +
-          (editing ? field({ id: "t_memo", key: "memo", label: "진행 메모", ph: "진행 상황 메모", wide: true }) : "") +
-          (editing ? field({ id: "t_note", key: "note", label: "비고", ph: "비고", wide: true }) : "") +
+          (editing ? field({ id: "t_memo", key: "memo", label: "진행 메모", ph: "진행 상황 메모", wide: true, type: "textarea", rows: 3 }) : "") +
+          (editing ? field({ id: "t_note", key: "note", label: "비고", ph: "비고", wide: true, type: "textarea", rows: 2 }) : "") +
         "</div>" +
         '<div class="form-actions"><button class="btn lime" type="submit">' + (editing ? "수정 저장" : "업무 추가") + "</button>" +
           (editing ? '<button class="btn ghost" type="button" data-act="cancelEdit">취소</button>' : "") + "</div>" +
@@ -5066,7 +5068,7 @@
       el("t_due").value = K.today();
       refreshTaskList();
       updateSync();
-      autoPushPending("업무 추가 · " + title.slice(0, 18));
+      autoPushPending("업무 추가 · " + title.replace(/\s+/g, " ").slice(0, 18));
     });
     refreshTaskList();
   }
@@ -5099,7 +5101,7 @@
       saveLocalPatch("task", rec, fields);
     }
     saveData();
-    finishEdit("task", el("formTask"), "업무 수정 · " + title.slice(0, 18), queued);
+    finishEdit("task", el("formTask"), "업무 수정 · " + title.replace(/\s+/g, " ").slice(0, 18), queued);
   }
 
   /* ---------------------------------------------------------- 11. 상세 시트 */
@@ -5428,14 +5430,14 @@
     var done = taskDone(t);
     var local = !!t.id;
     openSheet(
-      '<h2 class="sheet-title">' + h(t.진행업무) + "</h2>" +
+      '<h2 class="sheet-title pre-wrap">' + h(t.진행업무) + "</h2>" +
       '<p class="sheet-sub">' + h(t.구분) + (t.범주 ? " · " + h(t.범주) : "") + "</p>" +
       '<dl class="kv">' +
         "<dt>담당자</dt><dd>" + h(t.담당자 || "–") + "</dd>" +
         "<dt>기간</dt><dd>" + h(K.shortDate(t.시작일) || "–") + " – " + h(K.shortDate(t.마감일) || "–") + " (" + h(K.ddayText(t.마감일)) + ")</dd>" +
         "<dt>상태</dt><dd>" + (done ? "완료" : "진행 중") + "</dd>" +
-        (t.진행메모 ? "<dt>메모</dt><dd>" + h(t.진행메모) + "</dd>" : "") +
-        (t.비고 ? "<dt>비고</dt><dd>" + h(t.비고) + "</dd>" : "") +
+        (t.진행메모 ? "<dt>메모</dt><dd class=\"pre-wrap\">" + h(t.진행메모) + "</dd>" : "") +
+        (t.비고 ? "<dt>비고</dt><dd class=\"pre-wrap\">" + h(t.비고) + "</dd>" : "") +
       "</dl>" +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="editRecord" data-kind="task" data-key="' + h(key) + '">수정</button>' +

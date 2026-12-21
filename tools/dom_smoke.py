@@ -2061,6 +2061,109 @@ function __click68(act, attrs) {
         print("  ✗ v68 스모크 실패:", e)
         return 1
 
+    # ㉑ v69: 업무리포트 여러 줄 작성 + 줄바꿈 보존 표시
+    print("v69: 업무리포트 여러 줄 작성 · 줄바꿈 보존 표시")
+
+    def check69(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        c69 = quickjs.Context()
+        c69.eval(PRELUDE)
+        c69.eval('location.hash = "#/task";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c69.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c69.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c69.eval(r"""
+function __click69(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; var a = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"] };
+      if (a[k] != null) return String(a[k]); return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __submit69(formId) {
+  var f = document.getElementById(formId);
+  if (!f.reset) f.reset = function () { };
+  var l = (f.__on && f.__on.submit) || [];
+  if (l.length) l[l.length - 1]({ preventDefault: function () { } });
+  return l.length;
+}
+""")
+        c69.eval('window.__opsApp.go("task")')
+        h69 = c69.eval('document.getElementById("view").innerHTML')
+        check69("v69: 업무리포트 본문이 textarea(5줄)로 그려진다",
+                ('id="t_title"' in h69 and 'rows="5"' in h69 and '<textarea' in h69
+                 and 'placeholder="2층 리퍼 재고 매장 구성하기"' in h69 and 'data-key="title"' in h69), True)
+        check69("v69: 본문 입력은 한 줄 input 이 아니다",
+                ('id="t_title" type="text"' not in h69 and 'id="t_title"' in h69), True)
+        # 작성: 여러 줄 업무 저장
+        multiline = "1층 재고 정리\n2층 진열 교체\n마감 확인"
+        c69.eval('document.getElementById("t_title").value = %s;' % json.dumps(multiline))
+        c69.eval('document.getElementById("t_who").value = "고상일";')
+        c69.eval('document.getElementById("t_scope").value = "";')
+        c69.eval('document.getElementById("t_start").value = "2026-12-21";')
+        c69.eval('document.getElementById("t_due").value = "2026-12-21";')
+        check69("v69: 작성 폼 submit 핸들러 있음", c69.eval('__submit69("formTask")') >= 1, True)
+        saved = json.loads(c69.eval('JSON.stringify(window.__opsApp.state().tasks[0].진행업무)'))
+        check69("v69: 저장된 진행업무에 줄바꿈이 그대로 남는다", saved, multiline)
+        key69 = c69.eval('String(window.__opsApp.state().tasks[0].__key)')
+        list69 = c69.eval('document.getElementById("taskList").innerHTML')
+        check69("v69: 목록 줄에 여러 줄 원문이 줄바꿈째 들어간다",
+                ('<div class="tk-title">' + multiline + '</div>') in list69, True)
+        # 상세: 제목 pre-wrap
+        c69.eval('__click69("openTask", { key: %s })' % json.dumps(key69))
+        sheet69 = c69.eval('document.getElementById("sheetContent").innerHTML')
+        check69("v69: 상세 제목이 pre-wrap 으로 여러 줄 그대로",
+                ('<h2 class="sheet-title pre-wrap">' + multiline + '</h2>') in sheet69, True)
+        # XSS: 태그는 이스케이프되고 줄바꿈은 유지
+        c69.eval('document.getElementById("t_title").value = "앞줄\\n<b>굵게</b>";')
+        c69.eval('__submit69("formTask")')
+        list69b = c69.eval('document.getElementById("taskList").innerHTML')
+        check69("v69: 목록은 HTML 을 이스케이프하고 줄바꿈은 유지",
+                ('앞줄\n&lt;b&gt;굵게&lt;/b&gt;' in list69b and '<b>굵게</b>' not in list69b), True)
+        # 수정 화면: textarea rows 5 + 메모·비고 textarea, 값 복원
+        c69.eval('__click69("editRecord", { kind: "task", key: %s })' % json.dumps(key69))
+        v69 = c69.eval('document.getElementById("view").innerHTML')
+        check69("v69: 수정 화면 본문도 textarea 5줄",
+                ('id="t_title"' in v69 and 'rows="5"' in v69), True)
+        check69("v69: 수정 화면 진행 메모·비고도 textarea(3줄·2줄)",
+                ('id="t_memo"' in v69 and 'rows="3"' in v69 and 'id="t_note"' in v69 and 'rows="2"' in v69), True)
+        check69("v69: 수정 화면에 기존 여러 줄 본문이 그대로 채워진다",
+                json.loads(c69.eval('JSON.stringify(document.getElementById("t_title").value)')), multiline)
+        edited = "1층 재고 정리 (수정)\n2층 진열 교체\n마감 확인\n새 줄 추가"
+        memo69 = "메모 첫줄\n메모 둘째줄"
+        c69.eval('document.getElementById("t_title").value = %s;' % json.dumps(edited))
+        c69.eval('document.getElementById("t_memo").value = %s;' % json.dumps(memo69))
+        c69.eval('document.getElementById("t_note").value = "비고\\n두줄";')
+        c69.eval('document.getElementById("t_who").value = "고상일";')
+        c69.eval('document.getElementById("t_scope").value = "";')
+        c69.eval('document.getElementById("t_start").value = "2026-12-21";')
+        c69.eval('document.getElementById("t_due").value = "2026-12-21";')
+        c69.eval('__submit69("formTask")')
+        rec69 = json.loads(c69.eval('JSON.stringify(window.__opsApp.state().tasks.filter(function(x){return x.__key === %s})[0])' % json.dumps(key69)))
+        check69("v69: 수정 저장도 줄바꿈을 그대로 보존",
+                (rec69.get("진행업무"), rec69.get("진행메모"), rec69.get("비고")),
+                (edited, memo69, "비고\n두줄"))
+        c69.eval('__click69("openTask", { key: %s })' % json.dumps(key69))
+        sheet69b = c69.eval('document.getElementById("sheetContent").innerHTML')
+        check69("v69: 상세 메모·비고도 pre-wrap 으로 줄바꿈 표시",
+                ('<dt>메모</dt><dd class="pre-wrap">' + memo69 + '</dd>' in sheet69b
+                 and '<dt>비고</dt><dd class="pre-wrap">비고\n두줄</dd>' in sheet69b), True)
+    except Exception as e:
+        print("  ✗ v69 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")
