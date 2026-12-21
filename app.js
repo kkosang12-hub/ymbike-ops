@@ -4508,8 +4508,10 @@
     var brands = K.uniq(invAll().map(function (r) { return r.제조사; })).filter(Boolean).sort(K.cmpText);
     var locColors = { "1층": "#55cbcd", "복층": "#a2e1db", "2층조립": "#ffdbcc", "4층박스": "#fcb9aa" };
     var tiles = LOCS.map(function (l) {
-      return '<div class="loc-tile"><span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + "</span>" +
-        '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></div>";
+      var on = UI.stock.loc === l;
+      return '<button type="button" class="loc-tile' + (on ? " on" : "") + '" data-act="stockLocFilter" data-loc="' + h(l) + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + h(l) + ' 재고만 보기">' +
+        '<span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + (on ? ' <em class="lt-on">만 보는 중</em>' : "") + '</span>' +
+        '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></button>";
     }).join("");
     var status = UI.stock.status || "in";
     var statusOpts =
@@ -4523,11 +4525,6 @@
           '<button type="button" class="btn sm stock-log-btn' + (STOCKLOG.open ? " lime" : " ghost") + '" data-act="toggleStockLog" aria-expanded="' + (STOCKLOG.open ? "true" : "false") + '">📋 변경 이력 <b class="num" id="stockLogCount">' + K.comma(K.mergeStockLogs(S.stockLog || [], STOCKLOG.sheet || []).length) + "</b></button>" +
           '<button type="button" class="btn sm lime stock-add-btn" data-act="stockAdd">+ 상품 추가</button>' +
         "</div></div>" +
-      '<a class="stock-order-btn" href="#/suppliers" data-nav="suppliers">' +
-        '<span class="sob-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.suppliers + '</svg></span>' +
-        '<span class="sob-txt"><strong>수입사·거래처 주문</strong><small>거래처 사이트 ' + K.comma(supplierList().length) + '곳</small></span>' +
-        '<span class="sob-go">↗</span>' +
-      '</a>' +
       '<section class="card stock-summary">' +
         '<div class="ss-top"><b class="num" id="stockTotal">' + K.comma(st.total) + "</b><span>대 · 모델 <span id=\"stockModels\">" + K.comma(st.models) + "</span>종</span>" +
           '<span style="margin-left:auto" class="muted" id="stockChanged"></span></div>' +
@@ -4712,8 +4709,19 @@
     var boxM = el("stockListM");
     if (boxM) boxM.innerHTML = shown.length ? shown.map(function (r, i) { return stockRowHtml(r, i); }).join("") + moreHtml : emptyHtml;
     var cnt = el("stockCount");
-    if (cnt) cnt.textContent = K.comma(list.length) + "종";
+    if (cnt) cnt.textContent = K.comma(list.length) + "종" + (UI.stock.loc ? " · " + UI.stock.loc + "만" : "");
     paintStockDetail();
+  }
+
+  /* v70: 층별 위치 버튼·드롭다운 활성 상태 동기화 */
+  function syncStockLocUi() {
+    var sel = el("stockLoc");
+    if (sel) sel.value = UI.stock.loc || "";
+    $$('.loc-tile[data-loc]').forEach(function (b) {
+      var on = (b.getAttribute("data-loc") || "") === (UI.stock.loc || "");
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
   }
 
   function bindStock() {
@@ -4729,7 +4737,7 @@
         if (id === "stockCat") UI.stock.cat = e.target.value;
         if (id === "stockBrand") UI.stock.brand = e.target.value;
         if (id === "stockStatus") UI.stock.status = e.target.value || "in";
-        if (id === "stockLoc") UI.stock.loc = e.target.value;
+        if (id === "stockLoc") { UI.stock.loc = e.target.value; syncStockLocUi(); }
         UI.stock.page = 1;
         refreshStockList();
       });
@@ -4744,6 +4752,7 @@
     refreshStockList();
     refreshStockSummary();
     syncStockSortUi();
+    syncStockLocUi();
     var slq = el("stockLogQ"), slLoc = el("stockLogLoc"), slTimer;
     if (slq) slq.addEventListener("input", function () {
       clearTimeout(slTimer);
@@ -6924,6 +6933,15 @@
     }
     if (act === "taskGroup") { UI.task.group = btn.getAttribute("data-v"); render(); return; }
     if (act === "taskWho") { UI.task.who = btn.getAttribute("data-v"); render(); return; }
+    /* v70: 재고조정 층별 버튼 — 해당 위치 재고만 보기. 같은 버튼을 다시 누르면 전체로 복귀 */
+    if (act === "stockLocFilter") {
+      var locV = btn.getAttribute("data-loc") || "";
+      UI.stock.loc = (locV && UI.stock.loc === locV) ? "" : locV;
+      UI.stock.page = 1;
+      syncStockLocUi();
+      refreshStockList();
+      return;
+    }
     if (act === "copy") {
       var v = btn.getAttribute("data-v") || "";
       if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { toast("복사했습니다"); });
@@ -7134,7 +7152,7 @@
       return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, consent: (BASE.consent || []).length, stock: K.stockSummary(invAll(), S.stock).total };
     },
     /* v57: 재고 화면 상태·목록 (화면 조립 스모크 테스트용) */
-    stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, page: UI.stock.page, total: invAll().length }; },
+    stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, page: UI.stock.page, total: invAll().length }; },
     inventory: function () { return BASE.inventory; },
     /* v26: 재고 드롭다운 목록 (인자 없으면 보기, 주면 넣기) */
     stockRules: function (rules) { if (rules) setStockRules(rules); return STOCKRULES.lists; },

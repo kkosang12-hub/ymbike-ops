@@ -748,10 +748,10 @@ check("app 기기 저장 키(localStorage)", 'var SUPKEY = "ymbike.ops.suppliers
 check("app 거래처 행: 새 탭 + 주소 복사 버튼", 'class="sup-hit"' in APP and 'target="_blank" rel="noopener"' in APP and 'data-act="copy" data-v="' in APP and '주소 복사' in APP, True)
 check("app 거래처 추가·삭제·초기화", all(x in APP for x in ['data-act="supAddToggle"', 'data-act="supDel"', 'data-act="supReset"', 'id="supName"', 'id="supUrl"', 'id="supMemo"', 'id="supCat"', 'function addSupplier()', 'function removeSupplier(id)']), True)
 check("app 거래처 검색·분류 필터", 'id="supQ"' in APP and 'id="supCatSel"' in APP and 'K.search(list, q, ["name", "memo", "url", "cat"])' in APP, True)
-check("app 재고조정 상단 수입사·거래처 주문 바로가기", 'class="stock-order-btn" href="#/suppliers" data-nav="suppliers"' in APP and '수입사·거래처 주문' in APP and 'sob-go">↗' in APP, True)
+check("app v70: 재고조정 상단 수입사·거래처 주문 배너 제거됨", 'stock-order-btn' not in APP and '수입사·거래처 주문' not in APP and 'sob-go' not in APP, True)
 check("app 내역·업무에 수입사·거래처 항목", 'href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처"' in APP, True)
 check("app 홈 빠른 실행에 수입사·거래처", '{ id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" }' in APP and 'suppliers: \'<path d="M10 13' in APP, True)
-check("styles 수입사·거래처 스타일", all(c in CSS for c in ['.stock-order-btn', '.sup-head', '.sup-tools', '.sup-row', '.sup-hit', '.sup-actions', '.sup-btn', '.sup-add-grid', '.sup-empty']), True)
+check("styles 수입사·거래처 스타일", all(c in CSS for c in ['.sup-head', '.sup-tools', '.sup-row', '.sup-hit', '.sup-actions', '.sup-btn', '.sup-add-grid', '.sup-empty']) and '.stock-order-btn' not in CSS, True)
 check("config v49", 'version: "70"' in CFGJS, True)
 check("index.html v49 자산", "app.js?v=70" in IDX and "styles.css?v=70" in IDX and "config.js?v=70" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
 check("manifest v49", "icon-192.png?v=70" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
@@ -1220,7 +1220,7 @@ check("v57 app: row_mismatch 면 최신 재고 다시 받기", 'if (code === "ro
 check("v57 app: 시트에 저장된 상품(행 번호 있음)만 수정", 'if (K.rowOf(r) === null) { toast("시트에 저장된 상품만 수정할 수 있습니다", true); return; }' in APP, True)
 check("v57 app: 시트 POST 도우미 postSheet", "function postSheet(conn, body, timeoutMs)" in APP and "method: \"POST\"" in APP, True)
 check("v57 app: 재고 수정 모달은 수량 대신 현재 재고 안내(수량은 − / + 로)", "수량은 − / + 로 조정합니다" in APP and "function stockFormHtml(mode, r)" in APP, True)
-check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, page: UI.stock.page, total: invAll().length }; }," in APP and "inventory: function () { return BASE.inventory; }," in APP, True)
+check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, page: UI.stock.page, total: invAll().length }; }," in APP and "inventory: function () { return BASE.inventory; }," in APP, True)
 # --- styles
 check("styles v57: 상단 실행 묶음·상품 수정 줄·상품 모달 칸", all(c in CSS for c in ['.stock-head-actions {', '.stock-add-btn {', '.sd-toolrow {', '.sf-form {', '.sf-grid {', '.sf-qtygrid {', '.sf-qf {', '.sf-qtynow {']), True)
 # --- Apps Script v25: 상품 추가 · 정보 수정
@@ -1935,6 +1935,21 @@ check("gs v70: 업무리포트 TYPES.tasks 매핑·캐시 버전 그대로(수�
 check("v70 버전: config·manifest·sw·index", 'version: "70"' in CFGJS and "icon-192.png?v=70" in MAN and 'var VERSION = "ymbike-ops-v70";' in SW and "app.js?v=70" in IDX and "core.js?v=70" in IDX and "styles.css?v=70" in IDX and "config.js?v=70" in IDX and 'id="railMeta">v70<' in IDX, True)
 check("v70: 옛 자산 주소(?v=69) 남지 않음", "?v=69" not in IDX and "?v=69" not in MAN and "?v=69" not in SW, True)
 check("v70: README 에 v70 항목", "앱 v70" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
+
+check("app v70: 재고조정 층별 위치 버튼 — data-act=stockLocFilter·data-loc",
+      'class="loc-tile' in APP and 'data-act="stockLocFilter" data-loc="' in APP and 'var on = UI.stock.loc === l;' in APP, True)
+check("app v70: 층별 버튼 클릭 처리 — 같은 버튼 다시 누르면 전체로 복귀",
+      'if (act === "stockLocFilter") {' in APP and 'UI.stock.loc = (locV && UI.stock.loc === locV) ? "" : locV;' in APP, True)
+check("app v70: 층별 필터는 해당 위치 수량 > 0 상품만 표시",
+      'if (UI.stock.loc) list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key])[UI.stock.loc] > 0; });' in APP, True)
+check("app v70: 위치 필터 활성 상태 동기화(syncStockLocUi) — 버튼·드롭다운",
+      'function syncStockLocUi()' in APP and 'b.classList.toggle("on", on);' in APP and 'b.setAttribute("aria-pressed", on ? "true" : "false");' in APP and 'if (sel) sel.value = UI.stock.loc || "";' in APP, True)
+check("app v70: 필터 시 건수 표시에 위치 이름 함께",
+      'K.comma(list.length) + "종" + (UI.stock.loc ? " · " + UI.stock.loc + "만" : "")' in APP, True)
+check("styles v70: 위치 타일 버튼·활성 강조(.loc-tile.on)",
+      '.loc-tile.on { background: var(--brand-soft); border-color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-text); }' in CSS
+      and 'width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer;' in CSS, True)
+check("styles v70: 그라데이션 없음 유지", "gradient" not in CSS, True)
 
 print()
 if fails:

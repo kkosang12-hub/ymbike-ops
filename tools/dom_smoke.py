@@ -2262,6 +2262,67 @@ function __click70(act, attrs) {
         ])
         c70.eval('__click70("taskGroup", { "data-v": "" })')
         check70("v70: 전체로 되돌리면 두 그룹", len(groups70()), 2)
+
+        # v70: 재고조정 — 수입사·거래처 주문 배너 제거 + 층별 필터 버튼
+        icols70 = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "1층", "복층", "2층조립", "4층박스", "총재고", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"]
+
+        def irow70(row, model, l1, l2, l3, l4):
+            d = {c: "" for c in icols70}
+            d.update({"카테고리": "MTB", "제조사": "스마트", "연식": "2026", "모델명": model, "색상": "블랙", "사이즈": "M",
+                      "1층": l1, "복층": l2, "2층조립": l3, "4층박스": l4, "총재고": l1 + l2 + l3 + l4,
+                      "권장소비자가격": 500000, "_row": row, "__i": row})
+            return d
+
+        inv70 = [irow70(2, "모델A", 2, 0, 0, 0), irow70(3, "모델B", 0, 1, 0, 0), irow70(4, "모델C", 0, 0, 3, 0), irow70(5, "모델D", 1, 0, 0, 2)]
+        seed70s = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": inv70, "repair": [], "sales": [], "consent": [], "tasks": []}
+        c70s = quickjs.Context()
+        c70s.eval(PRELUDE)
+        c70s.eval('location.hash = "#/stock";')
+        c70s.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed70s, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c70s.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c70s.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c70s.eval(r"""
+function __click70s(act, attrs) {
+  attrs = attrs || {};
+  var alias = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"], "data-loc": attrs["data-loc"] };
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function (k, v) { this.__attrs[k] = String(v); },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (alias[k] != null) return String(alias[k]);
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c70s.eval("window.__opsApp.go('stock')")
+        h70s = c70s.eval('document.getElementById("view").innerHTML')
+        check70("v70: 재고조정 상단 수입사·거래처 주문 배너 없음", ('stock-order-btn' not in h70s and '수입사·거래처 주문' not in h70s), True)
+        check70("v70: 층별 위치 타일 4개가 필터 버튼(data-act=stockLocFilter)",
+                all(('data-act="stockLocFilter" data-loc="%s"' % l) in h70s for l in ["1층", "복층", "2층조립", "4층박스"]), True)
+        check70("v70: 처음 전체 재고 4종", c70s.eval('document.getElementById("stockCount").textContent'), "4종")
+        c70s.eval('__click70s("stockLocFilter", { "data-loc": "1층" })')
+        check70("v70: 1층 버튼 클릭 → UI.stock.loc=1층", json.loads(c70s.eval('JSON.stringify(window.__opsApp.stock())'))["loc"], "1층")
+        check70("v70: 1층 재고 있는 상품만 2종 · 표시에 위치 이름", c70s.eval('document.getElementById("stockCount").textContent'), "2종 · 1층만")
+        l70 = c70s.eval('document.getElementById("stockList").innerHTML')
+        check70("v70: 1층 목록에 모델A·모델D만(모델B·모델C 제외)", ('모델A' in l70 and '모델D' in l70 and '모델B' not in l70 and '모델C' not in l70), True)
+        c70s.eval('__click70s("stockLocFilter", { "data-loc": "2층조립" })')
+        check70("v70: 2층조립 버튼 → 모델C만 1종",
+                (c70s.eval('document.getElementById("stockCount").textContent'), '모델C' in c70s.eval('document.getElementById("stockList").innerHTML')), ("1종 · 2층조립만", True))
+        c70s.eval('__click70s("stockLocFilter", { "data-loc": "2층조립" })')
+        check70("v70: 같은 버튼 다시 클릭 → 전체 4종 복귀",
+                (json.loads(c70s.eval('JSON.stringify(window.__opsApp.stock())'))["loc"], c70s.eval('document.getElementById("stockCount").textContent')), ("", "4종"))
+        c70s.eval('__click70s("stockLocFilter", { "data-loc": "4층박스" })')
+        check70("v70: 4층박스 버튼 → 모델D만", (c70s.eval('document.getElementById("stockCount").textContent'),
+                ('모델D' in c70s.eval('document.getElementById("stockList").innerHTML') and '모델A' not in c70s.eval('document.getElementById("stockList").innerHTML'))), ("1종 · 4층박스만", True))
     except Exception as e:
         print("  ✗ v70 스모크 실패:", e)
         return 1
