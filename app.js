@@ -4510,7 +4510,7 @@
     var tiles = LOCS.map(function (l) {
       var on = UI.stock.loc === l;
       return '<button type="button" class="loc-tile' + (on ? " on" : "") + '" data-act="stockLocFilter" data-loc="' + h(l) + '" aria-pressed="' + (on ? "true" : "false") + '" title="' + h(l) + ' 재고만 보기">' +
-        '<span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + (on ? ' <em class="lt-on">만 보는 중</em>' : "") + '</span>' +
+        '<span class="lt-label"><i style="background:' + locColors[l] + '"></i>' + l + ' <em class="lt-on">만 보는 중</em></span>' +
         '<span class="lt-value num" data-locsum="' + l + '">' + K.comma(st.byLoc[l]) + "<small>대</small></span></button>";
     }).join("");
     var status = UI.stock.status || "in";

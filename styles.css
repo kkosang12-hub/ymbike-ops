@@ -706,7 +706,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 }
 .loc-tile:active { transform: translateY(1px); }
 .loc-tile.on { background: var(--brand-soft); border-color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-text); }
-.loc-tile .lt-on { font-style: normal; font-size: 0.625rem; font-weight: 700; color: var(--brand-text); margin-left: 3px; }
+.loc-tile .lt-on { display: none; font-style: normal; font-size: 0.625rem; font-weight: 700; color: var(--brand-text); margin-left: 3px; }
+.loc-tile.on .lt-on { display: inline; }
 .loc-tile .lt-label { font-size: 0.71875rem; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 5px; }
 .loc-tile .lt-label i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
 .loc-tile .lt-value { font-size: 1.1875rem; font-weight: 800; letter-spacing: -0.5px; margin-top: 2px; }
