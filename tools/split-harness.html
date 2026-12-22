@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>v74 split harness (임시 검증용)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; font-family: sans-serif; }
+  #fr { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; }
+  #panel { position: fixed; left: 470px; top: 6px; z-index: 99; width: 900px; padding: 8px 12px; border-radius: 10px;
+    background: rgba(255,255,255,0.94); border: 1px solid #55CBCD; font-size: 13px; line-height: 1.5; color: #0f172a; }
+  #panel b { font-size: 13px; }
+  #panel div { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="panel"><b>v74 좌우 드래그 중간 상태 검증 (pointermove 마다 즉시 반영 · pointerup 전)</b></div>
+<script>
+(function () {
+  try { localStorage.removeItem("ymbike.ops.splitWidth.v1"); } catch (e) { }
+  var panel = document.getElementById("panel");
+  function log(m) { var d = document.createElement("div"); d.textContent = m; panel.appendChild(d); }
+  var fr = document.createElement("iframe");
+  fr.id = "fr";
+  fr.src = "../index.html?v=74&h=" + Date.now() + "#/repair";
+  document.body.appendChild(fr);
+  var tries = 0;
+  var timer = setInterval(function () {
+    tries++;
+    var w, d;
+    try { w = fr.contentWindow; d = fr.contentDocument; } catch (e) { return; }
+    if (!w || !d || !w.__opsApp || !d.getElementById("entrySplit")) {
+      if (tries > 60) { clearInterval(timer); log("앱 로드 대기 시간 초과"); }
+      return;
+    }
+    clearInterval(timer);
+    try {
+      var lk = d.querySelector('link[rel="stylesheet"][href*="styles.css"]');
+      if (lk && lk.href.indexOf("cb=") < 0) lk.href = lk.href + "&cb=" + Date.now();
+    } catch (e) { }
+    setTimeout(run, 1800);
+    function run() {
+      var sp = d.getElementById("entrySplit"), side = d.getElementById("entrySide"), body = d.getElementById("entryBody");
+      var form = d.querySelector(".entry-formcol .form-card");
+      var wOf = function (el) { return Math.round(el.getBoundingClientRect().width); };
+      log("초기: 폼 " + wOf(form) + "px · 이력 " + wOf(side) + "px · ?v=74");
+      var r = sp.getBoundingClientRect(), cy = Math.round(r.top + 300), cx = Math.round(r.left + r.width / 2);
+      var fire = function (t, x) {
+        sp.dispatchEvent(new w.PointerEvent(t, { pointerId: 21, button: 0, buttons: 1, clientX: x, clientY: cy, bubbles: true, cancelable: true }));
+      };
+      fire("pointerdown", cx);
+      log("pointerdown: is-resizing=" + d.body.classList.contains("is-resizing") + " · dragging=" + sp.classList.contains("dragging") + " · 버튼 누른 채");
+      var xs = [cx - 60, cx - 110, cx - 160];
+      xs.forEach(function (x, i) {
+        fire("pointermove", x);
+        log("pointermove " + (i + 1) + " (" + (x - cx) + "px, 버튼 안 뗀 상태): 폼 " + wOf(form) + "px · 이력 " + wOf(side) + "px · --split-side=" + body.style.getPropertyValue("--split-side") + " · saved=" + (function () { try { return localStorage.getItem("ymbike.ops.splitWidth.v1"); } catch (e) { return "?"; } })());
+      });
+      log("⏸ pointerup 하지 않고 대기 — 이 화면이 드래그 중간 상태");
+      setTimeout(function () {
+        fire("pointerup", xs[xs.length - 1]);
+        var sv = "?"; try { sv = localStorage.getItem("ymbike.ops.splitWidth.v1"); } catch (e) { }
+        log("pointerup 후: 폼 " + wOf(form) + "px · 이력 " + wOf(side) + "px · saved=" + sv + " · is-resizing=" + d.body.classList.contains("is-resizing"));
+      }, 25000);
+    }
+  }, 300);
+})();
+</script>
+</body>
+</html>
