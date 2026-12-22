@@ -1365,8 +1365,18 @@ function __click62(act, attrs) {
         ctx6c = make_ctx62(["hub", "bogus", "hub", "home"])
         check6("v62: 저장값에 모르는 항목·중복이 있으면 정리하고 나머지는 뒤에", ctx6c.eval("window.__opsApp.navOrder().join(',')"), "hub,home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance")
 
-        # 7) 기본 순서로 되돌리기
+        # 7) 기본 순서로 되돌리기 (v75: 확인 모달 — 취소 시 그대로, 확인 시 기본 순서)
         js6('__click62("navOrderReset", { __sheet: true })')
+        st62 = json.loads(js6("JSON.stringify(window.__opsApp.confirmState())"))
+        check6("v75: 사이드바 초기화 확인 모달", (st62.get("open"), st62.get("title"), st62.get("okText")), (True, "사이드바 순서 되돌리기", "되돌리기"))
+        js6("window.__opsApp.confirmAnswer(false)")
+        while ctx6.execute_pending_job():
+            pass
+        check6("v75: 취소하면 사이드바 순서·저장값 그대로", (js6("window.__opsApp.navOrder().join(',')"), js6('JSON.parse(localStorage.getItem("ymbike.ops.navOrder.v1")).join(",")')), (",".join(want2), ",".join(want2)))
+        js6('__click62("navOrderReset", { __sheet: true })')
+        js6("window.__opsApp.confirmAnswer(true)")
+        while ctx6.execute_pending_job():
+            pass
         check6("v62: 초기화 — 기본 순서로", js6("window.__opsApp.navOrder().join(',')"), ",".join(NAV62_DEFAULT))
         check6("v62: 초기화 — 레일 DOM 도 기본 순서", js6("__domOrder62(__rail62)"), ",".join(NAV62_DEFAULT))
         check6("v62: 초기화 — 저장값 지움", js6('String(localStorage.getItem("ymbike.ops.navOrder.v1"))'), "null")
@@ -1683,16 +1693,21 @@ function __click65(act, attrs) {
         sheet65 = js8('document.getElementById("sheetContent").innerHTML')
         check8("v65: 동의서 상세 창에 삭제 버튼", 'class="btn danger" type="button" data-act="delConsent" data-key="cr32">삭제</button>' in sheet65, True)
         check8("v65: 상세 창이 열린다", js8('document.getElementById("sheet").hidden'), False)
-        # 확인창 취소 → 아무 일 없음
-        ctx8.eval('globalThis.confirm = function () { return false; };')
+        # v75: 커스텀 확인 모달 — 내용 확인 · 취소 시 아무 일 없음
         js8('__click65("delConsent", { key: "cr32" })')
+        st65 = json.loads(js8("JSON.stringify(window.__opsApp.confirmState())"))
+        check8("v75: 삭제 확인 모달이 열린다", st65.get("open"), True)
+        check8("v75: 확인 모달 제목·대상·시트 경고", (st65.get("title"), st65.get("warn"), "기존동의다" in st65.get("summary", "")), ("정비동의서 삭제", "구글 시트에서도 바로 삭제되며 되돌릴 수 없습니다.", True))
+        check8("v75: [취소] 기본 · 빨간 삭제 버튼", (st65.get("cancelText"), st65.get("okText"), "danger-solid" in st65.get("okClass", "")), ("취소", "삭제", True))
+        js8("window.__opsApp.confirmAnswer(false)")
         flush8()
+        check8("v75: 확인 취소 → 모달이 닫힌다", json.loads(js8("JSON.stringify(window.__opsApp.confirmState())")).get("open"), False)
         check8("v65: 확인 취소 시 POST 없음", js8("__posts65.length"), 0)
         check8("v65: 확인 취소 시 건수 그대로", js8("window.__opsApp.counts().consent"), 3)
-        ctx8.eval('globalThis.confirm = function () { return true; };')
         # 삭제 실패(row_mismatch) → 로컬 유지 + 새로고침 안내
         ctx8.eval('__fail65 = "row_mismatch";')
         js8('__click65("delConsent", { key: "cr32" })')
+        js8("window.__opsApp.confirmAnswer(true)")
         flush8()
         p1 = json.loads(js8("JSON.stringify(__posts65[__posts65.length - 1])"))
         check8("v65: 삭제 POST 본문 action/type/row", (p1.get("action"), p1.get("type"), p1.get("row")), ("delete", "consent", 32))
@@ -1706,6 +1721,7 @@ function __click65(act, attrs) {
         ctx8.eval('__fail65 = "";')
         npost = js8("__posts65.length")
         js8('__click65("delConsent", { key: "cr32" })')
+        js8("window.__opsApp.confirmAnswer(true)")
         flush8()
         check8("v65: 삭제 POST 한 번 더 보냄", js8("__posts65.length"), npost + 1)
         check8("v65: 서버 시트에서 행 삭제됨", js8("__live65.length"), 2)
@@ -1729,6 +1745,7 @@ function __click65(act, attrs) {
         # 가운데 행(31 기존동의나) 삭제 → 아래 행(새동의서 32→31)이 당겨짐
         js8('__click65("openConsent", { key: "cr31" })')
         js8('__click65("delConsent", { key: "cr31" })')
+        js8("window.__opsApp.confirmAnswer(true)")
         flush8()
         rows65b = json.loads(js8("JSON.stringify(window.__opsApp.consent().rows.map(function(r){return [r.__key, r._row, r.고객명];}))"))
         check8("v65: 가운데 행 삭제 뒤 아래 행 _row·키 하나 당김", rows65b, [["cr30", 30, "기존동의가"], ["cr31", 31, "새동의서"]])
@@ -1911,16 +1928,18 @@ function __click67(act, attrs) {
         js10('__click67("openConsent", { key: "cr31" })')
         detail10 = js10('document.getElementById("sheetContent").innerHTML')
         check10("v67: 정비동의서 상세 창에 삭제 버튼", 'class="btn danger" type="button" data-act="delConsent" data-key="cr31">삭제</button>' in detail10, True)
-        # 확인 취소 → 요청 없음
-        ctx10.eval('globalThis.confirm = function () { return false; };')
+        # v75: 커스텀 확인 모달 — 취소 → 요청·변화 없음
         js10('__click67("delConsent", { key: "cr31" })')
+        st67 = json.loads(js10("JSON.stringify(window.__opsApp.confirmState())"))
+        check10("v75: 고객 상세 삭제에도 확인 모달", (st67.get("open"), st67.get("title"), "조회동의가" in st67.get("summary", ""), "구글 시트에서도 바로 삭제" in st67.get("warn", "")), (True, "정비동의서 삭제", True, True))
+        js10("window.__opsApp.confirmAnswer(false)")
         flush10()
         check10("v67: 확인 취소 시 POST 없음", js10("__posts67.length"), 0)
         check10("v67: 확인 취소 시 건수 그대로", js10("window.__opsApp.counts().consent"), 3)
         # row_mismatch → 지우지 않음 · 통합조회 유지
-        ctx10.eval('globalThis.confirm = function () { return true; };')
         ctx10.eval('__fail67 = "row_mismatch";')
         js10('__click67("delConsent", { key: "cr31" })')
+        js10("window.__opsApp.confirmAnswer(true)")
         flush10()
         p10 = json.loads(js10("JSON.stringify(__posts67[__posts67.length - 1])"))
         check10("v67: 삭제 POST 본문 action/type/row", (p10.get("action"), p10.get("type"), p10.get("row")), ("delete", "consent", 31))
@@ -1933,6 +1952,7 @@ function __click67(act, attrs) {
         ctx10.eval('__fail67 = "";')
         npost10 = js10("__posts67.length")
         js10('__click67("delConsent", { key: "cr31" })')
+        js10("window.__opsApp.confirmAnswer(true)")
         flush10()
         check10("v67: 삭제 POST 한 번 더 보냄", js10("__posts67.length"), npost10 + 1)
         check10("v67: 시트에서 행 삭제됨", js10("__live67.length"), 2)
@@ -1948,6 +1968,8 @@ function __click67(act, attrs) {
         check10("v67: 목록·건수 즉시 갱신(검색 결과 1명 · 전체 2명)", js10('document.getElementById("custHint").textContent'), "검색 결과 1명 · 전체 2명 · 최근 방문순")
         # 고객 상세의 바로 삭제 버튼 — 이 고객의 마지막 동의서 삭제 → 고객 자체가 목록에서 사라짐
         js10('__click67("delConsent", { key: "cr30" })')
+        check10("v75: 바로 삭제도 확인 모달을 거친다", json.loads(js10("JSON.stringify(window.__opsApp.confirmState())")).get("open"), True)
+        js10("window.__opsApp.confirmAnswer(true)")
         flush10()
         check10("v67: 바로 삭제도 시트에서 행 삭제", (js10("__live67.length"), js10("window.__opsApp.counts().consent")), (1, 1))
         check10("v67: 마지막 기록이 사라진 고객은 상세 닫힘", js10('document.getElementById("sheet").hidden'), True)
@@ -2030,8 +2052,17 @@ function __click68(act, attrs) {
         # 다시 접기 → 직접 접은 상태 저장
         m68.eval('__click68("homeCollapse")')
         check68("v68 모바일: 다시 누르면 접힘 · 직접 조작 기록", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": True, "tab": "recent", "mobile": True})
-        # 기본으로 되돌리기 → 모바일은 다시 접힘 기본
+        # 기본으로 되돌리기 (v75: 확인 모달 — 취소 시 유지, 확인 시 모바일은 다시 접힘 기본)
         m68.eval('__click68("homeReset")')
+        check68("v75: 홈 되돌리기 확인 모달", json.loads(m68.eval("JSON.stringify(window.__opsApp.confirmState())")).get("open"), True)
+        m68.eval('window.__opsApp.confirmAnswer(false)')
+        while m68.execute_pending_job():
+            pass
+        check68("v75: 홈 되돌리기 취소 → 설정 그대로", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": True, "tab": "recent", "mobile": True})
+        m68.eval('__click68("homeReset")')
+        m68.eval('window.__opsApp.confirmAnswer(true)')
+        while m68.execute_pending_job():
+            pass
         check68("v68 모바일: 기본으로 되돌리면 다시 접힘", json.loads(m68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": True, "collapsedManual": False, "tab": "pending", "mobile": True})
         # hashchange 로 #/home 진입할 때도 scrollTo(0, 0)
         nsc68b = m68.eval("__scrolls.length")
@@ -2053,6 +2084,9 @@ function __click68(act, attrs) {
         d68.eval('window.__opsApp.go("repair"); window.__opsApp.go("home");')
         check68("v68 데스크톱: 접어 둔 상태 유지", 'aria-expanded="false"' in d68.eval('document.getElementById("view").innerHTML'), True)
         d68.eval('__click68("homeReset")')
+        d68.eval('window.__opsApp.confirmAnswer(true)')
+        while d68.execute_pending_job():
+            pass
         check68("v68 데스크톱: 기본으로 되돌리면 다시 펼침", json.loads(d68.eval("JSON.stringify(window.__opsApp.homeState())")), {"collapsed": False, "collapsedManual": False, "tab": "pending", "mobile": False})
         # 예전 데스크톱 저장값(collapsed=true)은 수동 접힘으로 존중
         d68old = make_home68(1440, "#/home", {"home": {"tab": "pending", "collapsed": True}})
@@ -2403,6 +2437,16 @@ function __click71b(act, attrs) {
         h71b = c71b.eval('document.getElementById("view").innerHTML')
         check("v71: 새로 열어도 저장한 목록·순서 유지", h71b.index('data-target="f_item" data-val="블리딩"') < h71b.index('data-target="f_item" data-val="변속세팅"') < h71b.index('data-target="f_item" data-val="튜브교환"') and 'data-target="f_item" data-val="체인교환"' in h71b, True)
         c71b.eval('__click71b("ipReset")')
+        st71 = json.loads(c71b.eval("JSON.stringify(window.__opsApp.confirmState())"))
+        check("v75: 접수 내용 되돌리기 확인 모달", (st71.get("open"), st71.get("title"), st71.get("okText")), (True, "접수 내용 목록 되돌리기", "되돌리기"))
+        c71b.eval('window.__opsApp.confirmAnswer(false)')
+        while c71b.execute_pending_job():
+            pass
+        check("v75: 취소하면 저장한 itemPresets 그대로", json.loads(c71b.eval('JSON.stringify(window.__opsApp.settings().itemPresets)')), ["블리딩", "변속세팅", "튜브교환", "기본점검", "출고조립", "체인교환"])
+        c71b.eval('__click71b("ipReset")')
+        c71b.eval('window.__opsApp.confirmAnswer(true)')
+        while c71b.execute_pending_job():
+            pass
         check("v71: 기본값으로 되돌리면 itemPresets 삭제", c71b.eval("window.__opsApp.settings().itemPresets == null"), True)
         chips71b = c71b.eval('document.getElementById("f_item_presets").innerHTML')
         check("v71: 기본값 복원 후 칩이 원래 순서로", chips71b.index('data-val="튜브교환"') < chips71b.index('data-val="변속세팅"') < chips71b.index('data-val="출고조립"') and 'data-val="체인교환"' not in chips71b, True)
@@ -2579,7 +2623,15 @@ function __submit72() {
         js72('__setSel72("f_status", "출고대기"); __setSel72("f_pay", "카드")')
         check("v72: 비우기 전 — 세 칸 모두 ok(초록)",
               js72('__ok72("f_part") && __ok72("f_status") && __ok72("f_pay")'), True)
-        c72.eval('(function () { var __st = globalThis.setTimeout; globalThis.setTimeout = function (fn) { fn(); return 0; }; __click72("resetRepair", {}); globalThis.setTimeout = __st; })()')
+        js72('__click72("resetRepair", {})')
+        st72 = json.loads(js72("JSON.stringify(window.__opsApp.confirmState())"))
+        check("v75: 정비 폼 비우기 확인 모달", (st72.get("open"), st72.get("title"), st72.get("okText")), (True, "정비 접수 입력칸 비우기", "비우기"))
+        js72("window.__opsApp.confirmAnswer(false)")
+        flush72()
+        check("v75: 비우기 취소 → 입력값·상태 그대로", js72('__ok72("f_part") && __ok72("f_status") && __ok72("f_pay") && document.getElementById("f_status").value === "출고대기"'), True)
+        js72('__click72("resetRepair", {})')
+        js72("window.__opsApp.confirmAnswer(true)")
+        flush72()
         check("v72: 비우기 직후 — 처리결과·상태·결제수단 모두 need(빨강), select 값 빈값",
               js72('__need72("f_part") && __need72("f_status") && __need72("f_pay") && document.getElementById("f_status").value === "" && document.getElementById("f_pay").value === ""'), True)
 
@@ -2902,6 +2954,320 @@ function __fire(type, ev) { var l = (__sp.__on[type] || []); if (l.length) l[l.l
               (c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")'), c74.eval('window.__opsApp.splitState().resizing')), ("600", False))
     except Exception as e:
         print("  ✗ v74 스모크 실패:", e)
+        return 1
+
+
+    # ㉕ v75: 삭제·비우기·되돌리기 전에 한 번 더 묻는 커스텀 확인 모달
+    print("v75: 삭제 확인 모달 — Esc·바깥·취소 무변화, 확인 시에만 삭제, 시트/로컬/설정 보호")
+
+    ctx75 = quickjs.Context()
+    ctx75.eval(PRELUDE)
+    ctx75.eval('location.hash = "#/home";')
+    live75 = {
+        "repair": [
+            {"_row": 10, "고객명": "정비고객", "전화번호": "010-1111-2222", "모델명": "라빈 27.5", "접수일": "2026-12-22",
+             "접수내용": "튜브교환", "견적": "", "작업진행사항": "4.정비중", "결제예정총액": 15000, "선금": 0, "잔액": 15000},
+            {"_row": 11, "고객명": "정비둘", "전화번호": "010-1111-3333", "모델명": "테트라", "접수일": "2026-12-21",
+             "접수내용": "점검", "견적": "", "작업진행사항": "1.매장보유/발주", "결제예정총액": 5000, "선금": 0, "잔액": 5000},
+        ],
+        "sales": [
+            {"_row": 20, "고객명": "판매고객", "전화번호": "010-3333-4444", "모델명": "아팔란치아 26", "계약일": "2026-12-22",
+             "내용": "판매", "구분": "6.통보/출고대기", "결제총액": 550000, "입금액": 100000, "잔금": 450000},
+            {"_row": 21, "고객명": "판매둘", "전화번호": "010-3333-5555", "모델명": "스펙트럼", "계약일": "2026-12-20",
+             "내용": "판매", "구분": "2.담당자발주", "결제총액": 300000, "입금액": 0, "잔금": 300000},
+        ],
+    }
+    seed75 = {"at": 1, "fullAt": 1, "inventory": [], "tasks": [], "consent": [], "consentFull": True,
+              "repair": live75["repair"], "sales": live75["sales"]}
+    ctx75.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed75, ensure_ascii=False)))
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx75.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx75.eval('var __live75 = %s;' % json.dumps(live75, ensure_ascii=False))
+    ctx75.eval(r"""
+var __posts75 = [], __urls75 = [], __removed75 = [];
+function __then75(v, err) {
+  return {
+    then: function (f) { if (err) return __then75(v, err); try { var r = f(v); return (r && r.then) ? r : __then75(r, null); } catch (e) { return __then75(null, e); } },
+    catch: function (f) { if (err) { try { return __then75(f(err), null); } catch (e) { return __then75(null, e); } } return __then75(v, null); }
+  };
+}
+function __resp75(obj) { var s = JSON.stringify(obj); return { text: function () { return __then75(s); }, json: function () { return __then75(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  var u = String(url); __urls75.push(u);
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts75.push(b);
+    if (b.action === "delete") {
+      var arr = b.type === "sale" ? __live75.sales : __live75.repair;
+      var hit = -1;
+      for (var i = 0; i < arr.length; i++) if (Number(arr[i]._row) === Number(b.row)) { hit = i; break; }
+      if (hit >= 0) {
+        var delRow = Number(b.row);
+        arr.splice(hit, 1);
+        for (var j = 0; j < arr.length; j++) if (Number(arr[j]._row) > delRow) arr[j]._row = Number(arr[j]._row) - 1;
+      }
+      return __then75(__resp75({ ok: true, deleted: b.row }), null);
+    }
+    return __then75(__resp75({ ok: true, row: 999 }), null);
+  }
+  if (u.indexOf("action=all") >= 0) {
+    return __then75(__resp75({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] } }), null);
+  }
+  return __then75(__resp75({ ok: true }), null);
+};
+function __click75(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (k === "data-key" && attrs.key != null) return String(attrs.key);
+      if (k === "data-kind" && attrs.kind != null) return String(attrs.kind);
+      if (k === "data-id" && attrs.id != null) return String(attrs.id);
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+var __pressEsc75 = function () {
+  (__docOn.keydown || []).forEach(function (fn) { fn({ key: "Escape", shiftKey: false, preventDefault: function () { } }); });
+};
+var __setItems75 = function (values) {
+  var box = document.getElementById("ipList");
+  var rows = values.map(function (v) {
+    return { value: v, querySelector: function (sel) { return sel === ".pp-name" ? { value: v } : null; } };
+  });
+  box.querySelectorAll = function (sel) { return sel === ".pp-row" ? rows : []; };
+  return rows;
+};
+var __setParts75 = function (pairs) {
+  var box = document.getElementById("ppList");
+  var rows = pairs.map(function (p) {
+    return {
+      value: p[0],
+      querySelector: function (sel) {
+        if (sel === ".pp-name") return { value: p[0] };
+        if (sel === ".pp-price") return { value: p[1] };
+        return null;
+      }
+    };
+  });
+  box.querySelectorAll = function (sel) { return sel === ".pp-row" ? rows : []; };
+  return rows;
+};
+""")
+    ctx75.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx75.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+    ctx75.eval('document.getElementById("cfCancel").focus = function () { document.activeElement = this; }; document.getElementById("cfOk").focus = function () { document.activeElement = this; };')
+
+    def js75(expr):
+        return ctx75.eval(expr)
+
+    def flush75():
+        while ctx75.execute_pending_job():
+            pass
+
+    def check75(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        # 시트 연결(가짜 주소·토큰)
+        ctx75.eval('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click75("saveUrl");')
+        check75("v75: 시트 연결 준비", (js75("window.__opsApp.settings().sheetUrl"), js75("window.__opsApp.settings().sheetToken")), ("https://example.test/exec", "abcdefghijklmnop1234"))
+
+        # 1) 모달 기본 UI · 기본 포커스 [취소] · Esc/바깥/취소 무변화 · 확인 시에만 되돌림
+        js75('window.__opsApp.settings().home = { tab: "recent", collapsed: true, collapsedManual: true }; window.__opsApp.go("home");')
+        js75('__click75("homeReset")')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 확인 모달 열림·제목·대상 요약", (st.get("open"), st.get("shown"), st.get("title"), "켜고 끈 섹션" in st.get("summary", "")), (True, True, "홈 화면 되돌리기", True))
+        check75("v75: [취소] 기본 포커스", js75('document.activeElement && document.activeElement.id'), "cfCancel")
+        check75("v75: 취소 기본 · 빨간 되돌리기 버튼 · 시트 경고 없음", (st.get("cancelText"), st.get("okText"), "danger-solid" in st.get("okClass", ""), st.get("warn")), ("취소", "되돌리기", True, ""))
+        ctx75.eval('__pressEsc75()')
+        flush75()
+        check75("v75: Esc → 모달 닫힘 · 설정 무변화", (json.loads(js75("JSON.stringify(window.__opsApp.confirmState())")).get("open"), js75("JSON.stringify(window.__opsApp.settings().home) !== undefined")), (False, True))
+        js75('__click75("homeReset")')
+        ctx75.eval('__els["cfBack"].__on.click[0]({ preventDefault: function () { } })')
+        flush75()
+        check75("v75: 바깥(배경) 클릭 → 취소 · 무변화", (json.loads(js75("JSON.stringify(window.__opsApp.confirmState())")).get("open"), js75("JSON.stringify(window.__opsApp.settings().home) !== undefined")), (False, True))
+        js75('__click75("homeReset")')
+        ctx75.eval('__els["cfCancel"].__on.click[0]({ preventDefault: function () { } })')
+        flush75()
+        check75("v75: [취소] 버튼 → 취소 · 무변화", (json.loads(js75("JSON.stringify(window.__opsApp.confirmState())")).get("open"), js75("JSON.stringify(window.__opsApp.settings().home) !== undefined")), (False, True))
+        js75('__click75("homeReset")')
+        ctx75.eval('__els["cfOk"].__on.click[0]({ preventDefault: function () { } })')
+        flush75()
+        check75("v75: [되돌리기] 버튼 → 확인 뒤에만 홈 설정 초기화", (json.loads(js75("JSON.stringify(window.__opsApp.confirmState())")).get("open"), js75("window.__opsApp.settings().home === undefined")), (False, True))
+
+        # 2) 정비 시트 기록 삭제 — 취소 시 무변화, 확인 시 시트 삭제 POST
+        js75('__click75("openRepair", { key: "br10" })')
+        check75("v75: 정비 상세 열림", js75('document.getElementById("sheet").hidden'), False)
+        js75('__click75("delRecord", { kind: "repair", key: "br10" })')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 정비 삭제 확인창 — 제목·고객/모델/날짜·시트 경고", (st.get("title"), "정비고객" in st.get("summary", ""), "라빈 27.5" in st.get("summary", ""), st.get("warn")), ("정비 기록 삭제", True, True, "구글 시트에서도 바로 삭제되며 되돌릴 수 없습니다."))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 정비 삭제 취소 → POST 없음·건수/시트 그대로·상세 유지", (js75("__posts75.length"), js75("window.__opsApp.counts().repairs"), js75("__live75.repair.length"), js75('document.getElementById("sheet").hidden')), (0, 2, 2, False))
+        js75('__click75("delRecord", { kind: "repair", key: "br10" })')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        last_post = json.loads(js75("JSON.stringify(__posts75[__posts75.length - 1])"))
+        check75("v75: 정비 삭제 확인 → 시트 delete POST(repair 10행·대조값)", (last_post.get("action"), last_post.get("type"), last_post.get("row"), last_post.get("expect")), ("delete", "repair", 10, {"고객명": "정비고객", "모델명": "라빈 27.5"}))
+        check75("v75: 정비 삭제 뒤 로컬·시트 건수 각 1건 · 상세 닫힘", (js75("window.__opsApp.counts().repairs"), js75("__live75.repair.length"), js75('document.getElementById("sheet").hidden')), (1, 1, True))
+
+        # 3) 판매 시트 기록 삭제
+        js75('__click75("openSale", { key: "br20" })')
+        js75('__click75("delRecord", { kind: "sale", key: "br20" })')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 판매 삭제 확인창 — 제목·고객·시트 경고", (st.get("title"), "판매고객" in st.get("summary", ""), st.get("warn")), ("판매 기록 삭제", True, "구글 시트에서도 바로 삭제되며 되돌릴 수 없습니다."))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 판매 삭제 취소 → POST 없음·판매 2건 그대로", (js75("__posts75.length"), js75("window.__opsApp.counts().sales"), js75("__live75.sales.length")), (1, 2, 2))
+        js75('__click75("delRecord", { kind: "sale", key: "br20" })')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        last_post = json.loads(js75("JSON.stringify(__posts75[__posts75.length - 1])"))
+        check75("v75: 판매 삭제 확인 → 시트 delete POST(sale 20행)", (last_post.get("action"), last_post.get("type"), last_post.get("row"), js75("window.__opsApp.counts().sales"), js75("__live75.sales.length")), ("delete", "sale", 20, 1, 1))
+
+        # 4) 이 기기에만 저장된(로컬) 기록 삭제
+        js75('var s4 = window.__opsApp.state(); s4.repairs.unshift({ id: "loc1", __key: "loc1", 고객명: "로컬고객", 모델명: "로컬바이크", 접수일: "2026-12-22", 접수내용: "점검", synced: false });')
+        js75('__click75("delRecord", { kind: "repair", key: "loc1" })')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 로컬 기록 삭제 — 시트 경고 없이 기기 저장 안내", (st.get("title"), "로컬고객" in st.get("summary", ""), st.get("warn"), "구글 시트는 바뀌지 않습니다" in st.get("note", "")), ("정비 기록 삭제", True, "", True))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 로컬 삭제 취소 → 그대로", (js75("window.__opsApp.state().repairs.length"), js75("__posts75.length")), (1, 2))
+        js75('__click75("delRecord", { kind: "repair", key: "loc1" })')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 로컬 삭제 확인 → 기기에서만 삭제(POST 없음)", (js75("window.__opsApp.state().repairs.length"), js75("__posts75.length")), (0, 2))
+
+        # 5) 출퇴근 기록 삭제
+        js75('window.__opsApp.state().att["2026-12-22|고상일"] = { events: [["출근", "09:00:00"], ["퇴근", "18:00:00"]], note: "" };')
+        js75('__click75("attDay", { "data-date": "2026-12-22" })')
+        js75('__click75("attDel", { "data-date": "2026-12-22", "data-i": "1" })')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 출퇴근 삭제 확인창 — 날짜·직원·항목", (st.get("title"), "2026" in st.get("summary", "") or "12" in st.get("summary", ""), "고상일" in st.get("summary", ""), "퇴근" in st.get("summary", "")), ("출퇴근 기록 삭제", True, True, True))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 출퇴근 삭제 취소 → 2건 그대로", js75('window.__opsApp.state().att["2026-12-22|고상일"].events.length'), 2)
+        js75('__click75("attDel", { "data-date": "2026-12-22", "data-i": "1" })')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        evs = json.loads(js75('JSON.stringify(window.__opsApp.state().att["2026-12-22|고상일"].events)'))
+        check75("v75: 출퇴근 삭제 확인 → 해당 항목만 삭제", evs, [["출근", "09:00:00"]])
+
+        # 6) 거래처 목록 빼기 · 기본 목록 되돌리기
+        js75('window.__opsApp.go("suppliers");')
+        check75("v75: 거래처 목록에 기본 거래처 표시", "경일스포츠 (케빈)" in js75('document.getElementById("supList").innerHTML'), True)
+        js75('__click75("supDel", { id: "kevin" })')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 거래처 빼기 확인창", (st.get("title"), "경일스포츠" in st.get("summary", ""), st.get("okText")), ("거래처 목록에서 빼기", True, "빼기"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 거래처 빼기 취소 → 목록 그대로", "경일스포츠 (케빈)" in js75('document.getElementById("supList").innerHTML'), True)
+        js75('__click75("supDel", { id: "kevin" })')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 거래처 빼기 확인 → 이 기기 목록에서 사라짐", "경일스포츠 (케빈)" in js75('document.getElementById("supList").innerHTML'), False)
+        js75('__click75("supReset")')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 거래처 기본 목록 되돌리기 확인창", (st.get("title"), st.get("okText")), ("거래처 목록 되돌리기", "되돌리기"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 거래처 되돌리기 취소 → 빠진 거래처 그대로", "경일스포츠 (케빈)" in js75('document.getElementById("supList").innerHTML'), False)
+        js75('__click75("supReset")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 거래처 되돌리기 확인 → 기본 목록 복원", "경일스포츠 (케빈)" in js75('document.getElementById("supList").innerHTML'), True)
+
+        # 7) 대기 기록 비우기 · 기기 기록 비우기
+        js75('var s7 = window.__opsApp.state(); s7.edits = [{ id: "e1", type: "repair", row: 9, data: { 고객명: "대기" }, expect: { 고객명: "원래" }, at: 1 }]; s7.stockPending = {};')
+        js75('__click75("clearPending")')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 대기 기록 비우기 확인창", (st.get("title"), "대기 기록" in st.get("summary", ""), st.get("okText")), ("대기 기록 비우기", True, "비우기"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 대기 비우기 취소 → edits 그대로", js75("window.__opsApp.state().edits.length"), 1)
+        js75('__click75("clearPending")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 대기 비우기 확인 → edits 비움", js75("window.__opsApp.state().edits.length"), 0)
+
+        js75('var s8 = window.__opsApp.state(); s8.repairs.push({ id: "w1", __key: "w1", 고객명: "비우기", synced: false }); s8.stock = { br10: { "1층": 1 } };')
+        js75('__click75("wipe")')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 기기 기록 비우기 확인창", (st.get("title"), "새로 입력 1건" in st.get("summary", ""), st.get("okText")), ("기기에 저장된 기록 비우기", True, "비우기"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 기기 기록 비우기 취소 → 그대로", (js75("window.__opsApp.state().repairs.length"), js75("Object.keys(window.__opsApp.state().stock).length")), (1, 1))
+        js75('__click75("wipe")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 기기 기록 비우기 확인 → 비워짐", (js75("window.__opsApp.state().repairs.length"), js75("Object.keys(window.__opsApp.state().stock).length")), (0, 0))
+
+        # 8) 시트 주소 비우기 · 토큰 지우기
+        js75('document.getElementById("setUrl").value = ""; __click75("saveUrl");')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 시트 주소 비우기 확인창", (st.get("title"), st.get("okText")), ("시트 연동 지우기", "지우기"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 시트 주소 비우기 취소 → 주소·토큰 유지", (js75("window.__opsApp.settings().sheetUrl"), js75("window.__opsApp.settings().sheetToken")), ("https://example.test/exec", "abcdefghijklmnop1234"))
+        js75('__click75("saveUrl")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 시트 주소 비우기 확인 → 주소·토큰 지움", (js75("window.__opsApp.settings().sheetUrl"), js75("window.__opsApp.settings().sheetToken")), ("", ""))
+        js75('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click75("saveUrl");')
+        check75("v75: 시트 연결 다시 저장", js75("window.__opsApp.settings().sheetToken"), "abcdefghijklmnop1234")
+        js75('__click75("clearToken")')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 토큰 지우기 확인창", (st.get("title"), st.get("okText")), ("잠금 토큰 지우기", "지우기"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 토큰 지우기 취소 → 토큰 유지", js75("window.__opsApp.settings().sheetToken"), "abcdefghijklmnop1234")
+        js75('__click75("clearToken")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 토큰 지우기 확인 → 토큰 지움", js75("window.__opsApp.settings().sheetToken"), "")
+
+        # 9) 목록 수정 모달에서 저장된 항목을 빼고 저장할 때도 확인
+        js75('window.__opsApp.go("repair"); __click75("itemPresets");')
+        js75('__setItems75(["튜브교환", "변속세팅", "기본점검", "출고조립"]); __click75("saveItemPresets");')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 접수 내용 항목 삭제 저장 확인창", (st.get("title"), "블리딩" in st.get("summary", ""), st.get("okText")), ("접수 내용 항목 삭제", True, "삭제하고 저장"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 항목 삭제 저장 취소 → 저장값 무변화·모달 닫힘", (js75("window.__opsApp.settings().itemPresets == null"), json.loads(js75("JSON.stringify(window.__opsApp.confirmState())")).get("open")), (True, False))
+        js75('__click75("saveItemPresets")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 항목 삭제 저장 확인 → 빠진 항목으로 저장", (js75('JSON.stringify(window.__opsApp.settings().itemPresets)'), '블리딩' in js75('document.getElementById("f_item_presets").innerHTML')), ('["튜브교환","변속세팅","기본점검","출고조립"]', False))
+
+        js75('__click75("partPrices"); __setParts75([["타이어", "20,000"], ["튜브", "15,000"]]); __click75("savePartPrices");')
+        st = json.loads(js75("JSON.stringify(window.__opsApp.confirmState())"))
+        check75("v75: 부품 단가 항목 삭제 저장 확인창", (st.get("title"), st.get("okText")), ("부품 단가 항목 삭제", "삭제하고 저장"))
+        js75("window.__opsApp.confirmAnswer(false)")
+        flush75()
+        check75("v75: 단가 항목 삭제 저장 취소 → 기본 단가 항목 유지", (js75("window.__opsApp.settings().partPrices['브레이크 패드'] != null"), js75('document.getElementById("ppList")') is not None), (True, True))
+        js75('__click75("savePartPrices")')
+        js75("window.__opsApp.confirmAnswer(true)")
+        flush75()
+        check75("v75: 단가 항목 삭제 저장 확인 → 남긴 두 부품만 저장", js75("Object.keys(window.__opsApp.settings().partPrices).join(',')"), "타이어,튜브")
+
+        check75("v75: 구간 오류 없음", js75("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        print("  ✗ v75 스모크 실패:", e)
         return 1
 
     print()

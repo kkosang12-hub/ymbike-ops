@@ -2802,3 +2802,38 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   #formRepair .form-grid > .field:nth-child(6) { grid-column: span 2; }
   .entry-layout { max-width: 1800px; margin-left: auto; margin-right: auto; }
 }
+
+/* ==========================================================================
+   v75 · 삭제·비우기·되돌리기 확인 모달 (앱 스타일 통일)
+   ========================================================================== */
+.cf { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; }
+.cf[hidden] { display: none; }
+.cf-back { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(3px); }
+.cf-box {
+  position: relative; width: min(100%, 372px); max-height: 86vh; overflow: auto;
+  background: var(--panel); border: 1px solid var(--line-2); border-radius: 20px;
+  padding: 22px 20px 16px; animation: cfUp 0.16s ease;
+  box-shadow: 0 24px 70px -28px rgba(15, 23, 42, 0.45);
+}
+@keyframes cfUp { from { transform: translateY(10px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+.cf-badge {
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff4ee; color: var(--red); border: 1px solid rgba(180, 67, 42, 0.28);
+  font-weight: 800; font-size: 1rem; margin-bottom: 10px;
+}
+.cf-title { font-family: var(--font-head); font-size: 1.02rem; font-weight: 700; letter-spacing: -0.3px; margin: 0 0 8px; }
+.cf-sum {
+  padding: 9px 11px; border-radius: 10px; background: var(--panel-3); border: 1px solid var(--line);
+  font-size: 0.82rem; font-weight: 800; line-height: 1.45; word-break: break-all; margin-bottom: 9px;
+}
+.cf-msg { margin: 0 0 7px; font-size: 0.8rem; color: var(--ink-2); line-height: 1.5; }
+.cf-warn {
+  margin: 0 0 7px; padding: 8px 10px; border-radius: 10px; background: #fff4ee;
+  border: 1px solid rgba(180, 67, 42, 0.24); color: var(--red);
+  font-size: 0.78rem; font-weight: 800; line-height: 1.45;
+}
+.cf-note { margin: 0 0 7px; font-size: 0.73rem; color: var(--muted); line-height: 1.45; }
+.cf-actions { display: flex; gap: 8px; margin-top: 14px; }
+.cf-actions .btn { flex: 1; min-width: 0; height: 44px; font-size: 0.85rem; border-radius: 11px; }
+.btn.danger-solid { background: var(--red); border-color: var(--red); color: #ffffff; }
+.btn.danger-solid:active { background: #9e3924; border-color: #9e3924; }

@@ -424,13 +424,24 @@
     var list = supplierList(), hit = null;
     for (var i = 0; i < list.length; i++) if (list[i].id === id) { hit = list[i]; break; }
     if (!hit) return;
-    if (!confirm(hit.name + " — 이 기기 목록에서 뺄까요?")) return;
-    if (hit.custom) SUP.custom = SUP.custom.filter(function (s) { return s.id !== id; });
-    else if (SUP.hidden.indexOf(id) < 0) SUP.hidden.push(id);
-    if (UI.sup.edit === id) UI.sup.edit = null;
-    saveSupLocal();
-    paintSuppliers();
-    toast("목록에서 뺐습니다 · " + hit.name);
+    confirmAction({
+      title: "거래처 목록에서 빼기",
+      summary: hit.name,
+      message: hit.custom ? "이 기기에서 추가한 거래처를 목록에서 뺍니다." : "기본 거래처를 이 기기 목록에서 숨깁니다.",
+      note: "이 기기에만 적용되며 구글 시트는 바뀌지 않습니다.",
+      okText: "빼기"
+    }).then(function (ok) {
+      if (!ok) return;
+      var curList = supplierList(), cur = null;
+      for (var j = 0; j < curList.length; j++) if (curList[j].id === id) { cur = curList[j]; break; }
+      if (!cur) return;
+      if (cur.custom) SUP.custom = SUP.custom.filter(function (s) { return s.id !== id; });
+      else if (SUP.hidden.indexOf(id) < 0) SUP.hidden.push(id);
+      if (UI.sup.edit === id) UI.sup.edit = null;
+      saveSupLocal();
+      paintSuppliers();
+      toast("목록에서 뺐습니다 · " + cur.name);
+    });
   }
 
   /* ---------------------------------------------------------- 시트 주소·잠금 토큰 */
@@ -683,22 +694,47 @@
     }
     render();
   }
-  /* 상세 창의 [삭제] — 확인 → (시트면) 서버 삭제 → 목록·행 번호 정리 */
+  function recordDeleteTitle(kind) {
+    return kind === "repair" ? "정비 기록 삭제" : kind === "sale" ? "판매 기록 삭제" : "업무 기록 삭제";
+  }
+  function recordDeleteSummary(kind, rec) {
+    var what;
+    if (kind === "task") {
+      what = String(rec.진행업무 || rec.내용 || "업무").trim() || "업무";
+    } else {
+      var name = String(rec.고객명 || "").trim() || "고객 미기재";
+      var model = String(rec.모델명 || rec.접수내용 || rec.내용 || "").trim();
+      what = name + (model ? " · " + model : "");
+    }
+    var dateRaw = kind === "repair" ? rec.접수일 : kind === "sale" ? rec.계약일 : (rec.마감일 || rec.시작일);
+    var dateTxt = dateRaw ? K.dateText(dateRaw) : "";
+    return dateTxt ? what + " · " + dateTxt : what;
+  }
+  /* 상세 창의 [삭제] — 커스텀 확인 모달 → (시트면) 서버 삭제 → 목록·행 번호 정리 */
   function deleteRecord(kind, key) {
     var rec = findRecord(kind, key);
     if (!rec) { toast("삭제할 기록을 찾지 못했습니다", true); return; }
     if (DELETING[key]) return;
     var row = K.rowOf(rec);
-    var name = String(rec.고객명 || "").trim() || "고객 미기재";
-    var model = String(rec.모델명 || rec.접수내용 || rec.내용 || "").trim();
-    var what = name + (model ? " · " + model : "");
+    var title = recordDeleteTitle(kind);
+    var summary = recordDeleteSummary(kind, rec);
 
     if (row === null) {
-      if (!confirm(what + "\n\n이 기록을 이 기기에서 지울까요?\n(아직 시트에 안 올라간 기록입니다)")) return;
-      removeRecord(kind, rec, null);
-      closeSheet();
-      refreshAfterRecordDelete();
-      toast("삭제했습니다");
+      confirmAction({
+        title: title,
+        summary: summary,
+        message: "이 기기에 저장된 기록을 삭제합니다.",
+        note: "아직 구글 시트에 올라가지 않은 기록입니다. 구글 시트는 바뀌지 않습니다.",
+        okText: "삭제"
+      }).then(function (ok) {
+        if (!ok) return;
+        var cur = findRecord(kind, key);
+        if (!cur) { toast("삭제할 기록을 찾지 못했습니다", true); return; }
+        removeRecord(kind, cur, null);
+        closeSheet();
+        refreshAfterRecordDelete();
+        toast("삭제했습니다");
+      });
       return;
     }
 
@@ -711,7 +747,33 @@
       toast("오프라인입니다 · 연결된 뒤에 지울 수 있습니다", true);
       return;
     }
-    if (!confirm(what + "\n\n구글 시트에서 이 줄을 완전히 지웁니다. 되돌릴 수 없습니다.\n삭제할까요?")) return;
+    confirmAction({
+      title: title,
+      summary: summary,
+      message: "이 기록을 삭제합니다.",
+      sheet: true,
+      okText: "삭제"
+    }).then(function (ok) {
+      if (!ok) return;
+      deleteRecordFromSheet(kind, key);
+    });
+  }
+  /* 확인된 뒤 시트 행 삭제 — 확인 모달을 기다리는 동안 바뀌었을 수 있어 다시 찾아 검사한다 */
+  function deleteRecordFromSheet(kind, key) {
+    var rec = findRecord(kind, key);
+    if (!rec) { toast("삭제할 기록을 찾지 못했습니다", true); return; }
+    if (DELETING[key]) return;
+    var row = K.rowOf(rec);
+    if (row === null) { toast("시트 행 번호를 찾지 못했습니다 · 새로고침 후 다시 시도해 주세요", true); return; }
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) {
+      toast("시트 기록은 설정의 시트 주소·토큰이 있어야 지울 수 있습니다", true);
+      return;
+    }
+    if (navigator.onLine === false) {
+      toast("오프라인입니다 · 연결된 뒤에 지울 수 있습니다", true);
+      return;
+    }
 
     DELETING[key] = true;
     var body = K.deletePayload(kind, row, K.expectFields(kind, rec), conn.token || "");
@@ -804,7 +866,8 @@
     }
     var name = String(r.고객명 || "").trim() || "이름 없음";
     var ph = String(r.전화번호 || "").trim();
-    var what = name + (ph ? " · " + ph : "");
+    var dateTxt = r._pdate || "";
+    var summary = [name, ph, dateTxt].filter(Boolean).join(" · ");
     var conn = sheetConn();
     if (!conn.url || !conn.token) {
       toast("시트 기록은 설정의 시트 주소·토큰이 있어야 지울 수 있습니다", true);
@@ -814,7 +877,35 @@
       toast("오프라인입니다 · 연결된 뒤에 지울 수 있습니다", true);
       return;
     }
-    if (!confirm(what + "\n\n구글 시트에서 이 줄을 완전히 지웁니다. 되돌릴 수 없습니다.\n삭제할까요?")) return;
+    confirmAction({
+      title: "정비동의서 삭제",
+      summary: summary,
+      message: "이 정비동의서를 삭제합니다.",
+      sheet: true,
+      okText: "삭제"
+    }).then(function (ok) {
+      if (!ok) return;
+      deleteConsentFromSheet(key);
+    });
+  }
+  function deleteConsentFromSheet(key) {
+    var r = (BASE.consent || []).filter(function (x) { return x.__key === key; })[0];
+    if (!r) { toast("삭제할 동의서를 찾지 못했습니다", true); return; }
+    if (CONSENT_DELETING[key]) return;
+    var row = K.rowOf(r);
+    if (row === null) {
+      toast("시트 행 번호가 없어 지울 수 없습니다 · 새로고침 후 다시 시도해 주세요", true);
+      return;
+    }
+    var conn = sheetConn();
+    if (!conn.url || !conn.token) {
+      toast("시트 기록은 설정의 시트 주소·토큰이 있어야 지울 수 있습니다", true);
+      return;
+    }
+    if (navigator.onLine === false) {
+      toast("오프라인입니다 · 연결된 뒤에 지울 수 있습니다", true);
+      return;
+    }
 
     CONSENT_DELETING[key] = true;
     var body = K.deletePayload("consent", row, K.expectFields("consent", r), conn.token || "");
@@ -4217,7 +4308,7 @@
           quickCheckStrip("sale") +
           '<div class="form-actions">' +
             '<button class="btn lime" type="submit">판매 저장</button>' +
-            '<button class="btn ghost" type="reset">비우기</button>' +
+            '<button class="btn ghost" type="button" data-act="resetSale">비우기</button>' +
           "</div>" +
         "</div>" +
       "</form>" +
@@ -4402,7 +4493,7 @@
         recalc(form);
         setPageTitle("판매 수정");
         var ss = $('button[type="submit"]', form); if (ss) ss.textContent = "수정 저장";
-        var sc = $('button[type="reset"]', form); if (sc) { sc.type = "button"; sc.setAttribute("data-act", "cancelEdit"); sc.textContent = "취소"; }
+        var sc = $('[data-act="resetSale"]', form); if (sc) { sc.setAttribute("data-act", "cancelEdit"); sc.textContent = "취소"; }
       }
     }
     /* 동의서에서 넘어온 고객 정보 채우기 (판매 수정 모드가 아닐 때만) */
@@ -5284,6 +5375,68 @@
     finishEdit("task", el("formTask"), "업무 수정 · " + title.replace(/\s+/g, " ").slice(0, 18), queued);
   }
 
+  /* ---------------------------------------------------------- 10-2. 삭제·비우기 확인 모달 (v75)
+     삭제·초기화·되돌리기처럼 되돌릴 수 없거나 저장된 항목이 사라지는 동작 앞에 한 번 더 묻는다.
+     · [취소] 가 기본(포커스) · Esc · 바깥(어두운 배경) 클릭 → 취소
+     · 구글 시트에 바로 반영되는 삭제면 "구글 시트에서도 바로 삭제되며 되돌릴 수 없습니다." 를 함께 보여 준다 */
+  var CONFIRM = { resolve: null, prevFocus: null };
+  function confirmIsOpen() { return !!(CONFIRM && CONFIRM.resolve); }
+  function confirmClose(ok) {
+    var cur = CONFIRM;
+    CONFIRM = { resolve: null, prevFocus: null };
+    var cf = el("cf");
+    if (cf) cf.hidden = true;
+    if (cur.prevFocus && cur.prevFocus.focus) { try { cur.prevFocus.focus(); } catch (e) { } }
+    if (cur.resolve) { try { cur.resolve(!!ok); } catch (e) { } }
+  }
+  function confirmAction(opts) {
+    opts = opts || {};
+    if (confirmIsOpen()) return Promise.resolve(false);
+    var cf = el("cf");
+    if (!cf) return Promise.resolve(false);
+    var title = el("cfTitle"), sum = el("cfSummary"), msg = el("cfMsg");
+    var warn = el("cfWarn"), note = el("cfNote"), ok = el("cfOk"), cancel = el("cfCancel");
+    if (title) title.textContent = opts.title || "삭제 확인";
+    var sumTxt = String(opts.summary == null ? "" : opts.summary).trim();
+    if (sum) { sum.textContent = sumTxt; sum.hidden = !sumTxt; }
+    if (msg) { msg.textContent = opts.message || ""; msg.hidden = !opts.message; }
+    if (warn) {
+      warn.textContent = opts.sheet ? "구글 시트에서도 바로 삭제되며 되돌릴 수 없습니다." : "";
+      warn.hidden = !opts.sheet;
+    }
+    var noteTxt = String(opts.note == null ? "" : opts.note).trim();
+    if (note) { note.textContent = noteTxt; note.hidden = !noteTxt; }
+    if (cancel) cancel.textContent = opts.cancelText || "취소";
+    if (ok) {
+      ok.textContent = opts.okText || "삭제";
+      ok.className = opts.danger === false ? "btn lime" : "btn danger-solid";
+    }
+    cf.hidden = false;
+    var prev = document.activeElement || null;
+    if (cancel && cancel.focus) { try { cancel.focus(); } catch (e) { } }
+    return new Promise(function (resolve) { CONFIRM = { resolve: resolve, prevFocus: prev }; });
+  }
+  function bindConfirmDialog() {
+    var cancel = el("cfCancel"), ok = el("cfOk"), back = el("cfBack");
+    function answer(v) { if (confirmIsOpen()) confirmClose(v); }
+    if (cancel) cancel.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); answer(false); });
+    if (ok) ok.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); answer(true); });
+    if (back) back.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); answer(false); });
+    document.addEventListener("keydown", function (e) {
+      if (!confirmIsOpen()) return;
+      if (e.key === "Escape" || e.key === "Esc") {
+        if (e.preventDefault) e.preventDefault();
+        confirmClose(false);
+        return;
+      }
+      if (e.key === "Tab") {
+        var c = el("cfCancel"), o = el("cfOk");
+        if (e.shiftKey && document.activeElement === c && o) { if (e.preventDefault) e.preventDefault(); o.focus(); }
+        else if (!e.shiftKey && document.activeElement === o && c) { if (e.preventDefault) e.preventDefault(); c.focus(); }
+      }
+    }, true);
+  }
+
   /* ---------------------------------------------------------- 11. 상세 시트 */
   var PREFILL = { model: "", cust: "", phone: "", memo: "", brand: "" };
 
@@ -5536,33 +5689,46 @@
     BASE.inventory.forEach(function (r) {
       if (!dup && String(r.모델명 || "").trim() === rec.모델명 && String(r.색상 || "").trim() === rec.색상 && String(r.사이즈 || "").trim() === rec.사이즈) dup = r;
     });
-    if (dup && !confirm("같은 모델·색상·사이즈가 이미 있습니다 (시트 " + (K.rowOf(dup) === null ? "–" : K.rowOf(dup) + "행") + "). 그래도 새 상품으로 추가할까요?")) return;
-    var btn = el("sfSave");
-    sfBusy(btn, true, "상품 추가 저장");
-    postSheet(conn, { action: "stock_add", record: rec, staff: SET.staff || DEF.staff || "고상일", token: conn.token || "" }, 15000).then(function (j) {
-      if (!j || j.ok === false || !j.row) throw new Error((j && (j.message || j.error)) || "저장하지 못했습니다");
-      sfBusy(btn, false, "상품 추가 저장");
-      var row = { _row: Number(j.row) };
-      Object.keys(rec).forEach(function (k) { row[k] = rec[k]; });
-      if (j.record) Object.keys(j.record).forEach(function (k) { row[k] = j.record[k]; });
-      keyed([row], "b"); /* __key = "br" + 시트 행 번호 */
-      BASE.inventory = BASE.inventory.filter(function (r) { return r.__key !== row.__key; });
-      BASE.inventory.push(row);
-      /* 지금 필터로는 새 상품이 가려질 수 있으니 목록을 열어 주고, 정렬 위치 페이지로 맞춘다 */
-      UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = ""; UI.stock.inch = "";
-      if (UI.stock.status !== "all") UI.stock.status = "all";
-      UI.stock.page = 1; UI.stock.sel = row.__key; UI.stock.reveal = row.__key;
-      invSyncedAt = Date.now();
-      saveSheetCache();
-      closeSheet();
-      if (UI.tab === "stock") render(); else { refreshStockSummary(); refreshStockList(); }
-      selectStock(row.__key);
-      toast("상품 추가 · " + rec.모델명 + " → 시트 " + j.row + "행에 저장");
-      pullStockLog(conn, true); /* 초기 입고 기록이 생겼으면 바로 반영 */
-    }).catch(function (err) {
-      sfBusy(btn, false, "상품 추가 저장");
-      toast("상품 추가 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
-    });
+    var addNow = function () {
+      var btn = el("sfSave");
+      sfBusy(btn, true, "상품 추가 저장");
+      postSheet(conn, { action: "stock_add", record: rec, staff: SET.staff || DEF.staff || "고상일", token: conn.token || "" }, 15000).then(function (j) {
+        if (!j || j.ok === false || !j.row) throw new Error((j && (j.message || j.error)) || "저장하지 못했습니다");
+        sfBusy(btn, false, "상품 추가 저장");
+        var row = { _row: Number(j.row) };
+        Object.keys(rec).forEach(function (k) { row[k] = rec[k]; });
+        if (j.record) Object.keys(j.record).forEach(function (k) { row[k] = j.record[k]; });
+        keyed([row], "b"); /* __key = "br" + 시트 행 번호 */
+        BASE.inventory = BASE.inventory.filter(function (r) { return r.__key !== row.__key; });
+        BASE.inventory.push(row);
+        /* 지금 필터로는 새 상품이 가려질 수 있으니 목록을 열어 주고, 정렬 위치 페이지로 맞춘다 */
+        UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = ""; UI.stock.inch = "";
+        if (UI.stock.status !== "all") UI.stock.status = "all";
+        UI.stock.page = 1; UI.stock.sel = row.__key; UI.stock.reveal = row.__key;
+        invSyncedAt = Date.now();
+        saveSheetCache();
+        closeSheet();
+        if (UI.tab === "stock") render(); else { refreshStockSummary(); refreshStockList(); }
+        selectStock(row.__key);
+        toast("상품 추가 · " + rec.모델명 + " → 시트 " + j.row + "행에 저장");
+        pullStockLog(conn, true); /* 초기 입고 기록이 생겼으면 바로 반영 */
+      }).catch(function (err) {
+        sfBusy(btn, false, "상품 추가 저장");
+        toast("상품 추가 실패 · " + (err && err.message ? err.message : "시트 연결을 확인하세요"), true);
+      });
+    };
+    if (dup) {
+      confirmAction({
+        title: "중복 상품 추가",
+        summary: [rec.모델명, rec.색상, rec.사이즈].filter(Boolean).join(" · "),
+        message: "같은 모델·색상·사이즈가 이미 있습니다 (시트 " + (K.rowOf(dup) === null ? "–" : K.rowOf(dup) + "행") + ").",
+        note: "그래도 새 상품으로 추가할까요? 구글 시트에 새 줄로 추가됩니다.",
+        okText: "추가",
+        danger: false
+      }).then(function (ok) { if (ok) addNow(); });
+      return;
+    }
+    addNow();
   }
   function saveStockEdit(key) {
     var conn = sheetConn();
@@ -5820,26 +5986,51 @@
       next[name] = pEl ? K.num(pEl.value) : 0;
     });
     var oldPrices = SET.partPrices || {};
-    SET.partOrder = order;
-    SET.partPrices = K.orderPartPrices(next, order);
-    saveSettings();
-    closeSheet();
-    repricePartTags(oldPrices, SET.partPrices);
-    applyPartSettingsToRepair();
-    toast("부품 단가·순서를 저장했습니다");
+    var apply = function () {
+      SET.partOrder = order;
+      SET.partPrices = K.orderPartPrices(next, order);
+      saveSettings();
+      closeSheet();
+      repricePartTags(oldPrices, SET.partPrices);
+      applyPartSettingsToRepair();
+      toast("부품 단가·순서를 저장했습니다");
+    };
+    var oldNames = K.partOrderNames(oldPrices, SET.partOrder);
+    var removed = oldNames.filter(function (n) { return order.indexOf(n) < 0; });
+    if (removed.length) {
+      var rmTxt = removed.slice(0, 3).join(", ") + (removed.length > 3 ? " 외 " + (removed.length - 3) + "개" : "");
+      confirmAction({
+        title: "부품 단가 항목 삭제",
+        summary: rmTxt,
+        message: "목록에서 뺀 부품을 저장하면 단가 목록에서 사라집니다.",
+        note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+        okText: "삭제하고 저장"
+      }).then(function (ok) { if (ok) apply(); });
+      return;
+    }
+    apply();
   }
-  /* 기본 단가·기본 순서(config.js)로 되돌린다 */
+  /* 기본 단가·기본 순서(config.js)로 되돌린다 — 확인 모달 뒤에 실행 */
   function resetPartPrices() {
-    var defPP = CFG.partPrices || {};
-    var oldPrices = SET.partPrices || {};
-    var order = K.partOrderNames(defPP, []);
-    SET.partOrder = order;
-    SET.partPrices = K.orderPartPrices(defPP, order);
-    saveSettings();
-    openPartPrices();
-    repricePartTags(oldPrices, SET.partPrices);
-    applyPartSettingsToRepair();
-    toast("부품 단가·순서를 기본값으로 되돌렸습니다");
+    confirmAction({
+      title: "부품 단가 되돌리기",
+      summary: "수정한 부품 단가와 순서",
+      message: "부품 단가와 순서를 기본값으로 되돌립니다.",
+      note: "이 기기에만 저장되며 정비접수 처리결과 칩도 기본값으로 바뀝니다.",
+      okText: "되돌리기"
+    }).then(function (ok) {
+      if (!ok) return;
+      var defPP = CFG.partPrices || {};
+      var oldPrices = SET.partPrices || {};
+      var order = K.partOrderNames(defPP, []);
+      SET.partOrder = order;
+      SET.partPrices = K.orderPartPrices(defPP, order);
+      saveSettings();
+      openPartPrices();
+      repricePartTags(oldPrices, SET.partPrices);
+      applyPartSettingsToRepair();
+      toast("부품 단가·순서를 기본값으로 되돌렸습니다");
+    });
   }
 
   /* ---------------------------------------------------------- 12-4. 접수 내용 목록 수정 (v71) */
@@ -5880,18 +6071,69 @@
       var nEl = $(".pp-name", row);
       names.push(nEl ? nEl.value : "");
     });
-    SET.itemPresets = K.cleanNames(names); /* 빈 줄 제외 · 중복은 첫 번째만 */
-    saveSettings();
-    closeSheet();
-    applyItemSettingsToRepair();
-    toast("접수 내용 목록을 저장했습니다");
+    var oldNames = itemPresetList();
+    var clean = K.cleanNames(names);
+    var removed = oldNames.filter(function (n) { return clean.indexOf(n) < 0; });
+    var apply = function () {
+      SET.itemPresets = K.cleanNames(names); /* 빈 줄 제외 · 중복은 첫 번째만 */
+      saveSettings();
+      closeSheet();
+      applyItemSettingsToRepair();
+      toast("접수 내용 목록을 저장했습니다");
+    };
+    if (removed.length) {
+      var rmTxt = removed.slice(0, 3).join(", ") + (removed.length > 3 ? " 외 " + (removed.length - 3) + "개" : "");
+      confirmAction({
+        title: "접수 내용 항목 삭제",
+        summary: rmTxt,
+        message: "목록에서 뺀 항목을 저장하면 접수 내용 목록에서 사라집니다.",
+        note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+        okText: "삭제하고 저장"
+      }).then(function (ok) { if (ok) apply(); });
+      return;
+    }
+    apply();
   }
   function resetItemPresets() {
-    delete SET.itemPresets;
-    saveSettings();
-    openItemPresets();
-    applyItemSettingsToRepair();
-    toast("접수 내용 목록을 기본값으로 되돌렸습니다");
+    confirmAction({
+      title: "접수 내용 목록 되돌리기",
+      summary: "현재 목록 " + itemPresetList().length + "개 → 기본 목록",
+      message: "접수 내용 미리쓰기 목록을 기본값으로 되돌립니다.",
+      note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+      okText: "되돌리기"
+    }).then(function (ok) {
+      if (!ok) return;
+      delete SET.itemPresets;
+      saveSettings();
+      openItemPresets();
+      applyItemSettingsToRepair();
+      toast("접수 내용 목록을 기본값으로 되돌렸습니다");
+    });
+  }
+
+  /* 확인 뒤 실제로 입력칸을 비우는 함수 (정비·판매) */
+  function clearRepairForm() {
+    var form = el("formRepair");
+    if (!form) return;
+    try { form.reset(); } catch (e) { }
+    recalc(form);
+    UI.lastMoney = null;
+    resetTags();
+    $$(".chip.on", form).forEach(function (c) { c.classList.remove("on"); });
+    paintRequired(form);
+    refreshVisitPanel("repair");
+    toast("입력칸을 비웠습니다");
+  }
+  function clearSaleForm() {
+    var form = el("formSale");
+    if (!form) return;
+    try { form.reset(); } catch (e) { }
+    UI.salePct = null;
+    recalc(form);
+    UI.lastMoney = null;
+    paintSaleStock("");
+    refreshVisitPanel("sale");
+    toast("입력칸을 비웠습니다");
   }
 
   /* ---------------------------------------------------------- 13. 잠금 */
@@ -6021,19 +6263,27 @@
   function clearPending() {
     var n = pendingCount();
     if (!n) { toast("비울 대기 기록이 없습니다"); return; }
-    if (!confirm("시트에 아직 못 보낸 대기 기록 " + n + "건을 이 기기에서 지웁니다. 시트에는 반영되지 않습니다. 계속할까요?")) return;
-    S.edits = [];
-    S.stockPending = {};
-    S.stock = {}; /* v53: 대기 중이던 재고 조정도 함께 비운다 — 남겨 두면 시트 값과 화면이 어긋난다 */
-    if (S.stockLog) S.stockLog = S.stockLog.filter(function (l) { return l.synced !== false; });
-    S.repairs = S.repairs.filter(function (r) { return r.synced; });
-    S.sales = S.sales.filter(function (r) { return r.synced; });
-    S.tasks = S.tasks.filter(function (r) { return r.synced; });
-    saveData();
-    updateSync();
-    render();
-    openSettings();
-    toast("대기 기록 " + n + "건을 비웠습니다");
+    confirmAction({
+      title: "대기 기록 비우기",
+      summary: "시트에 아직 못 보낸 대기 기록 " + n + "건",
+      message: "이 기기에 남은 대기 기록을 모두 지웁니다. 구글 시트에는 반영되지 않습니다.",
+      note: "되돌릴 수 없습니다. 이 기기에만 저장된 대기 기록이 사라집니다.",
+      okText: "비우기"
+    }).then(function (ok) {
+      if (!ok) return;
+      S.edits = [];
+      S.stockPending = {};
+      S.stock = {}; /* v53: 대기 중이던 재고 조정도 함께 비운다 — 남겨 두면 시트 값과 화면이 어긋난다 */
+      if (S.stockLog) S.stockLog = S.stockLog.filter(function (l) { return l.synced !== false; });
+      S.repairs = S.repairs.filter(function (r) { return r.synced; });
+      S.sales = S.sales.filter(function (r) { return r.synced; });
+      S.tasks = S.tasks.filter(function (r) { return r.synced; });
+      saveData();
+      updateSync();
+      render();
+      openSettings();
+      toast("대기 기록 " + n + "건을 비웠습니다");
+    });
   }
   function syncText() {
     var conn = sheetConn();
@@ -6840,10 +7090,19 @@
     if (act === "homeEdit") { UI.homeEdit = true; render(); window.scrollTo(0, 0); return; }
     if (act === "homeDone") { UI.homeEdit = false; render(); return; }
     if (act === "homeReset") {
-      delete SET.home;
-      saveSettings();
-      render();
-      toast("기본 홈으로 되돌렸습니다");
+      confirmAction({
+        title: "홈 화면 되돌리기",
+        summary: "켜고 끈 섹션 · 빠른 실행 순서 · 열 배치 · 접힘 설정",
+        message: "홈 편집 내용을 기본 배치로 되돌립니다.",
+        note: "이 기기에만 저장된 홈 설정이며 구글 시트는 바뀌지 않습니다.",
+        okText: "되돌리기"
+      }).then(function (ok) {
+        if (!ok) return;
+        delete SET.home;
+        saveSettings();
+        render();
+        toast("기본 홈으로 되돌렸습니다");
+      });
       return;
     }
     if (act === "homeSecToggle" || act === "homeSecUp" || act === "homeSecDown") {
@@ -6954,10 +7213,24 @@
       var idx = +btn.getAttribute("data-i");
       var dstaff = attTodayStaff();
       var drow = attRowOf(ddate, dstaff);
-      var dev = K.attEvents(drow).map(function (e) { return [e.label, e.time]; });
-      var removed = dev.splice(idx, 1)[0];
-      closeSheet();
-      attSetEvents(ddate, dstaff, dev, (removed ? removed[0] + " " + removed[1].slice(0, 5) + " 삭제" : "기록 삭제") + " · " + dstaff);
+      var dlist = K.attEvents(drow);
+      var dtarget = dlist[idx];
+      if (!dtarget) { toast("삭제할 출퇴근 기록이 없습니다", true); return; }
+      confirmAction({
+        title: "출퇴근 기록 삭제",
+        summary: K.dateText(ddate) + " · " + dstaff + " · " + dtarget.label + " " + dtarget.time.slice(0, 5),
+        message: "이 출퇴근 기록을 삭제합니다.",
+        note: "출퇴근 기록은 이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+        okText: "삭제"
+      }).then(function (ok) {
+        if (!ok) return;
+        var drow2 = attRowOf(ddate, dstaff);
+        var dev = K.attEvents(drow2).map(function (e) { return [e.label, e.time]; });
+        var removed = dev.splice(idx, 1)[0];
+        if (!removed) { toast("삭제할 출퇴근 기록이 없습니다", true); return; }
+        closeSheet();
+        attSetEvents(ddate, dstaff, dev, removed[0] + " " + removed[1].slice(0, 5) + " 삭제 · " + dstaff);
+      });
       return;
     }
     /* v54: 정비 접수 — 접수 폼 접기/펼치기 · 하단 정비 내역 펼치기 · 자동 접기 ON/OFF */
@@ -7055,11 +7328,20 @@
       return;
     }
     if (act === "navOrderReset") {
-      try { localStorage.removeItem(NAVORDER_KEY); } catch (e) { }
-      NAV_ORDER = loadNavOrder();
-      applyNavOrder();
-      if (btn.closest && btn.closest("#sheet")) openNavOrder();
-      toast("사이드바를 기본 순서로 되돌렸습니다");
+      confirmAction({
+        title: "사이드바 순서 되돌리기",
+        summary: "현재 " + NAV_ORDER.length + "개 메뉴 순서",
+        message: "사이드바와 모바일 하단 메뉴 순서를 기본 순서로 되돌립니다.",
+        note: "이 기기에만 저장된 메뉴 순서이며 구글 시트는 바뀌지 않습니다.",
+        okText: "되돌리기"
+      }).then(function (ok) {
+        if (!ok) return;
+        try { localStorage.removeItem(NAVORDER_KEY); } catch (e) { }
+        NAV_ORDER = loadNavOrder();
+        applyNavOrder();
+        if (btn.closest && btn.closest("#sheet")) openNavOrder();
+        toast("사이드바를 기본 순서로 되돌렸습니다");
+      });
       return;
     }
     if (act === "navOrderDone") { closeSheet(); toast("사이드바 순서를 저장했습니다"); return; }
@@ -7153,8 +7435,23 @@
       return;
     }
     if (act === "resetRepair") {
-      var form = el("formRepair");
-      if (form) { form.reset(); recalc(form); $$(".chip.on", form).forEach(function (c) { c.classList.remove("on"); }); toast("입력칸을 비웠습니다"); }
+      confirmAction({
+        title: "정비 접수 입력칸 비우기",
+        summary: "접수 폼에 적고 있는 내용 전체",
+        message: "입력 중인 내용과 고른 항목을 모두 비웁니다.",
+        note: "이미 저장된 기록은 지워지지 않습니다.",
+        okText: "비우기"
+      }).then(function (ok) { if (ok) clearRepairForm(); });
+      return;
+    }
+    if (act === "resetSale") {
+      confirmAction({
+        title: "판매 등록 입력칸 비우기",
+        summary: "판매 폼에 적고 있는 내용 전체",
+        message: "입력 중인 내용을 모두 비웁니다.",
+        note: "이미 저장된 기록은 지워지지 않습니다.",
+        okText: "비우기"
+      }).then(function (ok) { if (ok) clearSaleForm(); });
       return;
     }
     if (act === "taskGroup") { UI.task.group = btn.getAttribute("data-v"); render(); return; }
@@ -7189,11 +7486,21 @@
     if (act === "supEdit") { startSupplierEdit(btn.getAttribute("data-id")); return; }
     if (act === "supEditCancel") { UI.sup.edit = null; paintSuppliers(); return; }
     if (act === "supReset") {
-      SUP = { custom: [], hidden: [], edits: {} };
-      saveSupLocal();
-      UI.sup.cat = ""; UI.sup.q = ""; UI.sup.add = false; UI.sup.edit = null;
-      render();
-      toast("기본 거래처 목록으로 되돌렸습니다");
+      var supChanges = (SUP.custom || []).length + (SUP.hidden || []).length + Object.keys(SUP.edits || {}).length;
+      confirmAction({
+        title: "거래처 목록 되돌리기",
+        summary: "이 기기에서 바꾼 거래처 " + supChanges + "곳",
+        message: "추가·숨김·수정한 거래처를 모두 지우고 기본 거래처 목록으로 되돌립니다.",
+        note: "이 기기에만 저장된 목록이며 구글 시트는 바뀌지 않습니다.",
+        okText: "되돌리기"
+      }).then(function (ok) {
+        if (!ok) return;
+        SUP = { custom: [], hidden: [], edits: {} };
+        saveSupLocal();
+        UI.sup.cat = ""; UI.sup.q = ""; UI.sup.add = false; UI.sup.edit = null;
+        render();
+        toast("기본 거래처 목록으로 되돌렸습니다");
+      });
       return;
     }
     if (act === "savePin") {
@@ -7225,21 +7532,43 @@
     }
     if (act === "saveUrl") {
       var cut = splitSheetUrl(el("setUrl").value || "");
-      SET.sheetUrl = cut.url;
-      if (cut.token) SET.sheetToken = cut.token;
-      if (!cut.url) SET.sheetToken = ""; /* 주소를 비우면 토큰도 같이 비운다 */
-      saveSettings();
-      updateSync();
-      openSettings(); /* 토큰 저장 여부가 화면에 바로 보이게 */
-      toast(!cut.url ? "시트 주소를 비웠습니다" : (cut.token ? "시트 주소와 잠금 토큰을 저장했습니다" : "주소만 저장했습니다 · 잠금 토큰이 없습니다"), !!cut.url && !cut.token);
+      var applyUrl = function () {
+        SET.sheetUrl = cut.url;
+        if (cut.token) SET.sheetToken = cut.token;
+        if (!cut.url) SET.sheetToken = ""; /* 주소를 비우면 토큰도 같이 비운다 */
+        saveSettings();
+        updateSync();
+        openSettings(); /* 토큰 저장 여부가 화면에 바로 보이게 */
+        toast(!cut.url ? "시트 주소를 비웠습니다" : (cut.token ? "시트 주소와 잠금 토큰을 저장했습니다" : "주소만 저장했습니다 · 잠금 토큰이 없습니다"), !!cut.url && !cut.token);
+      };
+      if (!cut.url && (SET.sheetUrl || SET.sheetToken)) {
+        confirmAction({
+          title: "시트 연동 지우기",
+          summary: "이 기기에 저장된 구글 시트 주소와 잠금 토큰",
+          message: "주소를 비우면 저장된 시트 주소와 잠금 토큰이 함께 지워집니다.",
+          note: "이 기기에서만 연동이 끊기며 구글 시트의 데이터는 지워지지 않습니다.",
+          okText: "지우기"
+        }).then(function (ok) { if (ok) applyUrl(); });
+        return;
+      }
+      applyUrl();
       return;
     }
     if (act === "clearToken") {
-      SET.sheetToken = "";
-      saveSettings();
-      updateSync();
-      openSettings();
-      toast("이 기기에서 잠금 토큰을 지웠습니다");
+      confirmAction({
+        title: "잠금 토큰 지우기",
+        summary: "이 기기에 저장된 시트 잠금 토큰",
+        message: "토큰을 지우면 이 기기에서 구글 시트 연동이 끊깁니다.",
+        note: "구글 시트의 데이터는 지워지지 않습니다.",
+        okText: "지우기"
+      }).then(function (ok) {
+        if (!ok) return;
+        SET.sheetToken = "";
+        saveSettings();
+        updateSync();
+        openSettings();
+        toast("이 기기에서 잠금 토큰을 지웠습니다");
+      });
       return;
     }
     if (act === "syncNow") { syncNow(btn); return; }
@@ -7278,8 +7607,25 @@
     if (act === "ppDel") {
       var prow = btn.closest(".pp-row");
       var pbox = prow ? prow.parentNode : null;
-      if (prow && pbox) pbox.removeChild(prow);
-      refreshPartPriceMoves(pbox);
+      if (!prow || !pbox) return;
+      var listId = pbox.id || "";
+      var isItemRow = listId === "ipList";
+      var pNameEl = $(".pp-name", prow);
+      var pPriceEl = $(".pp-price", prow);
+      var pName = pNameEl ? String(pNameEl.value || "").trim() : "";
+      if (!pName) { /* 빈 새 줄은 적은 내용이 없으므로 바로 뺀다 */ pbox.removeChild(prow); refreshPartPriceMoves(pbox); return; }
+      var pPrice = pPriceEl ? String(pPriceEl.value || "").trim() : "";
+      confirmAction({
+        title: isItemRow ? "접수 내용 줄 삭제" : "부품 단가 줄 삭제",
+        summary: pName + (pPrice ? " · " + pPrice + (pPrice.indexOf("원") >= 0 ? "" : "원") : ""),
+        message: isItemRow ? "이 항목을 접수 내용 목록에서 뺍니다." : "이 부품을 단가 목록에서 뺍니다.",
+        note: isItemRow ? "저장하지 않으면 반영되지 않습니다. '목록 저장'을 눌러야 적용됩니다." : "저장하지 않으면 반영되지 않습니다. '단가 저장'을 눌러야 적용됩니다.",
+        okText: "삭제"
+      }).then(function (ok) {
+        if (!ok) return;
+        if (!prow.parentNode || prow.parentNode === pbox) { try { pbox.removeChild(prow); } catch (e) { } }
+        refreshPartPriceMoves(pbox);
+      });
       return;
     }
     if (act === "ppUp") { if (!btn.disabled) movePartPriceRow(btn, -1); return; }
@@ -7290,12 +7636,23 @@
     if (act === "ipReset") { resetItemPresets(); return; }
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
-      if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;
-      S = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, stockLog: [], status: {}, done: {} };
-      saveData();
-      closeSheet();
-      render();
-      toast("이 기기 기록을 비웠습니다");
+      var wipeN = (S.repairs || []).length + (S.sales || []).length + (S.tasks || []).length;
+      var wipeS = Object.keys(S.stock || {}).length;
+      var wipeE = (S.edits || []).length;
+      confirmAction({
+        title: "기기에 저장된 기록 비우기",
+        summary: "새로 입력 " + wipeN + "건 · 재고 조정 " + wipeS + "종" + (wipeE ? " · 대기 수정 " + wipeE + "건" : ""),
+        message: "이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다.",
+        note: "되돌릴 수 없습니다. 구글 시트에 이미 저장된 기록은 지워지지 않습니다.",
+        okText: "비우기"
+      }).then(function (ok) {
+        if (!ok) return;
+        S = { repairs: [], sales: [], tasks: [], stock: {}, stockPending: {}, stockLog: [], status: {}, done: {} };
+        saveData();
+        closeSheet();
+        render();
+        toast("이 기기 기록을 비웠습니다");
+      });
       return;
     }
   });
@@ -7367,6 +7724,7 @@
   }
 
   /* ---------------------------------------------------------- 17. 시작 */
+  bindConfirmDialog(); /* v75: 커스텀 확인 모달 버튼·Esc·바깥 클릭 */
   UI.tab = parseHash();
   applyFontScale();
   applyNavOrder(); /* v62: 저장해 둔 사이드바 순서를 레일·하단 탭에 반영 */
@@ -7420,6 +7778,23 @@
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
     },
     go: go,
+    /* v75: 삭제 확인 모달 상태·답변 (스모크 테스트용) */
+    confirmState: function () {
+      var cf = el("cf"), warn = el("cfWarn"), note = el("cfNote"), sum = el("cfSummary"), msg = el("cfMsg"), ok = el("cfOk"), cancel = el("cfCancel");
+      return {
+        open: confirmIsOpen(),
+        title: el("cfTitle") ? el("cfTitle").textContent : "",
+        summary: sum ? sum.textContent : "",
+        message: msg ? msg.textContent : "",
+        warn: warn && !warn.hidden ? warn.textContent : "",
+        note: note && !note.hidden ? note.textContent : "",
+        okText: ok ? ok.textContent : "",
+        okClass: ok ? ok.className : "",
+        cancelText: cancel ? cancel.textContent : "",
+        shown: !!(cf && !cf.hidden)
+      };
+    },
+    confirmAnswer: function (ok) { if (!confirmIsOpen()) return false; confirmClose(!!ok); return true; },
     /* v74: 폼·이력 2단 좌우 드래그 상태 (스모크 테스트용) */
     splitReset: resetSplitSide,
     splitState: function () {
