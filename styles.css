@@ -2734,3 +2734,56 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 /* v69: 업무리포트 여러 줄 — 저장된 \n 줄바꿈을 그대로 보여 준다 (목록·상세) */
 .pre-wrap { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .task-add #t_title.inp { min-height: 110px; line-height: 1.5; resize: vertical; }
+
+/* ==========================================================================
+   v74 · 정비 접수·판매 등록 — 폼/이력 2단 좌우 드래그 · 기본 폼 폭 정리
+   ========================================================================== */
+.entry-split { display: none; }
+.entry-split-grip { display: none; }
+
+@media (min-width: 960px) {
+  /* 2단 전체는 화면 폭을 그대로 쓴다 — max-width 로 가두지 않아 드래그로 폼·이력 둘 다 키울 수 있다.
+     기본 오른쪽 이력 칸 폭 clamp(340px, 전체 - 1014px, 760px):
+       1440 노트북 → 340px (폼 약 830px) · 1920 와이드 → 650px (폼 약 1000px) */
+  .entry-layout .entry-body {
+    --split-side: clamp(340px, calc(100% - 1014px), 760px);
+    grid-template-columns: minmax(0, 1fr) 14px var(--split-side);
+    gap: 0;
+    align-items: start;
+  }
+  .entry-layout .entry-formcol { grid-column: 1; grid-row: 1; min-width: 0; }
+  .entry-layout .entry-side { grid-column: 3; grid-row: 1; min-width: 0; }
+
+  /* 가운데 좌우 드래그 핸들 — 얇은 세로 선, 호버·드래그 중 #55CBCD 하이라이트 */
+  .entry-split {
+    display: flex; align-items: center; justify-content: center; align-self: stretch;
+    grid-column: 2; grid-row: 1;
+    width: 14px; min-height: 100%; margin: 0; padding: 0; border: 0; background: transparent;
+    cursor: col-resize; touch-action: none; outline: none;
+    user-select: none; -webkit-user-select: none;
+  }
+  .entry-split::before {
+    content: ""; display: block; width: 3px; height: 100%; min-height: 140px;
+    border-radius: 999px; background: var(--line-2); opacity: .7;
+    transition: width .12s ease, background-color .12s ease, opacity .12s ease;
+  }
+  .entry-split:hover::before, .entry-split:focus-visible::before,
+  .entry-split.dragging::before, body.is-resizing .entry-split::before {
+    width: 5px; background: #55CBCD; opacity: 1;
+  }
+  /* 드래그 중 — 글자 선택 막고 커서 고정, 폭은 pointermove 마다 즉시 바뀐다 */
+  body.is-resizing, body.is-resizing * {
+    user-select: none !important; -webkit-user-select: none !important;
+    cursor: col-resize !important;
+  }
+
+  /* 판매 등록 폼: 화면 높이를 억지로 채우며 생기던 큰 세로 빈칸 제거 */
+  #formSale { min-height: 0; justify-content: flex-start; }
+}
+
+/* 넓은 화면: 수입사·브랜드 + 모델명이 4열 중 앞 2칸만 쓰고 오른쪽 절반이 비지 않게 2칸씩 채운다 */
+@media (min-width: 1280px) {
+  #formRepair .form-grid > .field:nth-child(5),
+  #formRepair .form-grid > .field:nth-child(6) { grid-column: span 2; }
+  .entry-layout { max-width: 1800px; margin-left: auto; margin-right: auto; }
+}

@@ -2794,6 +2794,116 @@ function __click73(act, attrs) {
         print("  ✗ v73 스모크 실패:", e)
         return 1
 
+    # ㉔ v74: 폼 · 이력 2단 좌우 드래그 핸들 — pointermove 실시간 반영(버튼 안 뗀 상태) · 클램프 · 저장 · 복원 · 더블클릭
+    print("v74: 폼·이력 2단 좌우 드래그 — 핸들 · pointermove 즉시 반영 · 클램프 · 저장 · 복원 · 더블클릭")
+    try:
+        seed74 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "repair": [], "sales": [], "consent": [], "tasks": []}
+        c74 = quickjs.Context()
+        c74.eval(PRELUDE)
+        c74.eval('location.hash = "#/repair";')
+        c74.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed74, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c74.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c74.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c74.eval('window.__opsApp.go("repair")')
+
+        h74 = c74.eval('document.getElementById("view").innerHTML')
+        check("v74: 정비 접수 화면에 entryBody · entrySplit · entrySide",
+              ('id="entryBody"' in h74 and 'id="entrySplit"' in h74 and 'id="entrySide"' in h74), True)
+        check("v74: 핸들이 왼쪽 폼과 오른쪽 이력 칸 사이에 자리한다",
+              (h74.index('id="rpFormCard"') < h74.index('id="entrySplit"') < h74.index('id="entrySide"')), True)
+        check("v74: 핸들 role=separator · aria-orientation=vertical · tabindex=0 · title",
+              ('role="separator"' in h74 and 'aria-orientation="vertical"' in h74 and 'tabindex="0"' in h74
+               and 'title="좌우 드래그로 너비 조절 · 더블클릭 기본값"' in h74), True)
+        check("v74: 판매 등록 화면에도 같은 핸들", (c74.eval('window.__opsApp.go("sale")') or True) and
+              ('id="entrySplit"' in c74.eval('document.getElementById("view").innerHTML')), True)
+        c74.eval('window.__opsApp.go("repair")')
+
+        # 세로 폭 환경 흉내 — 컨테이너 1664(1920 와이드), 처음 이력 칸 650px, --split-side 기록 수집
+        c74.eval(r"""
+var __eb = document.getElementById("entryBody"); __eb.clientWidth = 1664;
+var __sd = document.getElementById("entrySide"); __sw = 650;
+__sd.getBoundingClientRect = function () { return { width: __sw, top: 0, left: 1014, right: 1664, bottom: 900 }; };
+var __sp = document.getElementById("entrySplit");
+var __setCalls = [];
+__eb.style.setProperty = function (k, v) { __setCalls.push(k + "=" + v); };
+function __ev(t, x) { return { type: t, pointerId: 7, button: 0, clientX: x, preventDefault: function () { }, stopPropagation: function () { } }; }
+function __fire(type, ev) { var l = (__sp.__on[type] || []); if (l.length) l[l.length - 1](ev); }
+""")
+        c74.eval('__fire("pointermove", __ev("pointermove", 1000))')
+        check("v74: pointerdown 전 pointermove 는 무시", c74.eval('window.__opsApp.splitState().now'), None)
+        c74.eval('__fire("pointerdown", __ev("pointerdown", 1300))')
+        check("v74: pointerdown → body.is-resizing 켜짐", c74.eval('window.__opsApp.splitState().resizing'), True)
+        check("v74: pointerdown → 핸들 dragging 클래스", c74.eval('!!document.getElementById("entrySplit").classList.contains("dragging")'), True)
+
+        # ① 왼쪽으로 150px 끌기(아직 pointerup 안 함) → 650 + 150 = 800 이지만 최대 760 클램프
+        c74.eval('__fire("pointermove", __ev("pointermove", 1150))')
+        check("v74: pointermove 중(버튼 안 뗀 상태) 즉시 760(최대 클램프)", c74.eval('window.__opsApp.splitState().now'), 760)
+        check("v74: pointermove 마다 --split-side CSS 변수를 바로 갱신", c74.eval('__setCalls[__setCalls.length - 1]'), "--split-side=760px")
+        check("v74: pointermove 중에도 has-split · is-resizing 유지",
+              c74.eval('[window.__opsApp.splitState().has, window.__opsApp.splitState().resizing].join("|")'), "true|true")
+
+        # ② 오른쪽으로 100px 끌기 (1300 → 1400) → 650 - 100 = 550
+        c74.eval('__fire("pointermove", __ev("pointermove", 1400))')
+        check("v74: pointermove 로 바로 550 (실시간 추적)", c74.eval('window.__opsApp.splitState().now'), 550)
+        check("v74: CSS 변수도 --split-side=550px", c74.eval('__setCalls[__setCalls.length - 1]'), "--split-side=550px")
+        check("v74: pointerup 전에는 아직 저장되지 않는다", c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")'), None)
+
+        # ③ 오른쪽으로 더 끌기 (1400 → 1900) → 650 - 600 = 50 → 최소 260 클램프
+        c74.eval('__fire("pointermove", __ev("pointermove", 1900))')
+        check("v74: 아무리 줄여도 오른쪽 이력 칸 최소 260", c74.eval('window.__opsApp.splitState().now'), 260)
+
+        # ④ 다시 550 자리로 두고 pointerup → 저장 · is-resizing 해제
+        c74.eval('__fire("pointermove", __ev("pointermove", 1400))')
+        c74.eval('__sw = 550; __fire("pointerup", __ev("pointerup", 1400))')
+        check("v74: pointerup → localStorage 에 최종 폭 저장", c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")'), "550")
+        check("v74: pointerup → is-resizing 해제 · dragging 해제",
+              (c74.eval('window.__opsApp.splitState().resizing'),
+               c74.eval('!!document.getElementById("entrySplit").classList.contains("dragging")')), (False, False))
+
+        # ⑤ 새로고침(새 컨텍스트) 뒤 저장값 복원
+        c74b = quickjs.Context()
+        c74b.eval(PRELUDE)
+        c74b.eval('location.hash = "#/repair";')
+        c74b.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed74, ensure_ascii=False)))
+        c74b.eval('localStorage.setItem("ymbike.ops.splitWidth.v1", "550");')
+        for f in ["config.js", "data.js", "core.js"]:
+            c74b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c74b.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c74b.eval('document.getElementById("entryBody").clientWidth = 1664;')
+        c74b.eval('window.__opsApp.go("repair")')
+        st74b = json.loads(c74b.eval('JSON.stringify(window.__opsApp.splitState())'))
+        check("v74: 새로고침 후 저장값 550 복원(has-split)", (st74b["saved"], st74b["now"], st74b["has"]), (550, 550, True))
+        check("v74: 복원된 값도 1920 컨테이너에서 클램프 범위 안(260~760)",
+              (st74b["limits"]["min"], st74b["limits"]["max"]), (260, 760))
+        # 좁은 컨테이너(1184)에서는 저장 550 이 최대 650 안이라 그대로
+        c74b.eval('document.getElementById("entryBody").clientWidth = 1184; window.__opsApp.go("repair");')
+        st74c = json.loads(c74b.eval('JSON.stringify(window.__opsApp.splitState())'))
+        check("v74: 1440 컨테이너(1184)에서 550 은 그대로 유지", st74c["now"], 550)
+        # 좁아져서 저장값이 최대를 넘으면 클램프 — 900 컨테이너 최대 366
+        c74b.eval('document.getElementById("entryBody").clientWidth = 900; window.__opsApp.go("repair");')
+        st74d = json.loads(c74b.eval('JSON.stringify(window.__opsApp.splitState())'))
+        check("v74: 더 좁은 컨테이너에서 저장값이 최대 폭으로 클램프(366)", st74d["now"], 366)
+
+        # ⑥ 더블클릭 → 기본값 복원(localStorage 삭제 · has-split 해제)
+        c74.eval('__sw = 550; __fire("dblclick", __ev("dblclick", 1400))')
+        check("v74: 더블클릭 → 저장값 삭제 · 기본값 복원",
+              (c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")'), c74.eval('window.__opsApp.splitState().has')), (None, False))
+
+        # ⑦ 키보드 ←/→ 24px · Enter 기본값
+        c74.eval('__fire("keydown", { type: "keydown", key: "ArrowLeft", preventDefault: function () { } })')
+        check("v74: 키보드 ← 24px → 574 저장", (c74.eval('window.__opsApp.splitState().now'), c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")')), (574, "574"))
+        c74.eval('__fire("keydown", { type: "keydown", key: "Enter", preventDefault: function () { } })')
+        check("v74: 키보드 Enter → 기본값 복원", c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")'), None)
+
+        # ⑧ pointercancel 도 저장하고 드래그 종료
+        c74.eval('__fire("pointerdown", __ev("pointerdown", 1300)); __fire("pointermove", __ev("pointermove", 1250)); __sw = 600; __fire("pointercancel", __ev("pointercancel", 1250))')
+        check("v74: pointercancel → 저장(600) · is-resizing 해제",
+              (c74.eval('localStorage.getItem("ymbike.ops.splitWidth.v1")'), c74.eval('window.__opsApp.splitState().resizing')), ("600", False))
+    except Exception as e:
+        print("  ✗ v74 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

@@ -1580,6 +1580,40 @@
     return out;
   }
 
+  /* v74: 정비 접수·판매 등록 2단(왼쪽 폼 · 오른쪽 이력 칸) 좌우 드래그 너비 계산
+     · 기본 오른쪽 이력 칸 폭: CSS clamp(340px, 전체 - 1014px, 760px) → 넓은 화면에서 폼 약 1000px
+     · 드래그 범위: 오른쪽 이력 260 ~ min(760, 전체의 55%), 왼쪽 폼 520 이상 */
+  var SPLIT_GAP = 14, SPLIT_MIN_FORM = 520, SPLIT_MIN_SIDE = 260, SPLIT_MAX_SIDE = 760, SPLIT_MAX_RATIO = 0.55;
+  function splitSideLimits(containerW) {
+    var w = Number(containerW);
+    if (!(w > 0)) return { min: SPLIT_MIN_SIDE, max: SPLIT_MAX_SIDE, gap: SPLIT_GAP };
+    var maxByRatio = Math.floor(w * SPLIT_MAX_RATIO);
+    var maxSide = Math.min(SPLIT_MAX_SIDE, maxByRatio, w - SPLIT_GAP - SPLIT_MIN_FORM);
+    if (maxSide < SPLIT_MIN_SIDE) {
+      /* 아주 좁은 2단(약 794px 미만)에서는 폼 최소 폭을 잠시 420px 까지 낮춰 드래그가 살아 있게 */
+      maxSide = Math.min(maxByRatio, w - SPLIT_GAP - 420);
+    }
+    if (maxSide < SPLIT_MIN_SIDE) maxSide = SPLIT_MIN_SIDE;
+    var minSide = Math.min(SPLIT_MIN_SIDE, maxSide);
+    return { min: minSide, max: maxSide, gap: SPLIT_GAP };
+  }
+  function splitClampSide(side, containerW) {
+    var lim = splitSideLimits(containerW);
+    var n = Number(side);
+    if (!isFinite(n)) return lim.min;
+    n = Math.round(n);
+    if (n < lim.min) n = lim.min;
+    if (n > lim.max) n = lim.max;
+    return n;
+  }
+  /* localStorage 에 저장해 둔 값 해석 — 비어 있거나 숫자가 아니면 null(기본값 사용) */
+  function splitStoredSide(raw) {
+    if (raw === null || raw === undefined || raw === "") return null;
+    var n = Number(raw);
+    if (!isFinite(n) || n <= 0) return null;
+    return Math.round(n);
+  }
+
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, normDate: normDate, fromISO: fromISO, addDays: addDays,
@@ -1628,7 +1662,9 @@
     consentVolParse: consentVolParse, consentTtsVol: consentTtsVol, consentChimeGain: consentChimeGain, consentVolLabel: consentVolLabel,
     CONSENT_VOL_FULL: CONSENT_VOL_FULL, CONSENT_CHIME_MAX: CONSENT_CHIME_MAX,
     /* v62 사이드바 메뉴 순서 */
-    navOrderParse: navOrderParse, navOrderMerge: navOrderMerge, navOrderMove: navOrderMove
+    navOrderParse: navOrderParse, navOrderMerge: navOrderMerge, navOrderMove: navOrderMove,
+    /* v74 폼·이력 2단 좌우 드래그 */
+    SPLIT_GAP: SPLIT_GAP, splitSideLimits: splitSideLimits, splitClampSide: splitClampSide, splitStoredSide: splitStoredSide
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

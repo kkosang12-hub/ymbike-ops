@@ -3451,6 +3451,119 @@
       "</div>";
   }
 
+  /* ---------------------------------------------------------- v74. 폼 · 이력 2단 좌우 드래그 크기 조절
+     왼쪽 폼 카드와 오른쪽 '기존 고객 검색 · 정비 내역 · 이전 방문 이력' 칼럼 사이의
+     얇은 separator 를 pointerdown → pointermove → pointerup 으로 끌어 오른쪽 이력 칸 폭을
+     움직이는 그 순간 바로 바꾼다. 조절한 폭은 localStorage(기기)에 저장, 더블클릭이면 기본값. */
+  var SPLIT_KEY = "ymbike.ops.splitWidth.v1";
+  var SPLIT_NOW = null; /* 지금 기기에 적용된 오른쪽 이력 칸 폭(px) — aria·스모크 테스트용 */
+  function splitBodyEl() { return el("entryBody"); }
+  function splitSideEl() { return el("entrySide"); }
+  function storedSplitSide() {
+    try { return K.splitStoredSide(localStorage.getItem(SPLIT_KEY)); } catch (e) { return null; }
+  }
+  function entrySplitHtml(kind) {
+    var label = kind === "sale" ? "판매 등록 폼과 이력 칸" : "정비 접수 폼과 이력 칸";
+    return '<div class="entry-split" id="entrySplit" role="separator" aria-orientation="vertical" ' +
+      'aria-label="' + label + ' 너비 조절" aria-valuemin="260" aria-valuemax="760" aria-valuenow="340" ' +
+      'tabindex="0" title="좌우 드래그로 너비 조절 · 더블클릭 기본값">' +
+      '<span class="entry-split-grip" aria-hidden="true"></span></div>';
+  }
+  function paintSplitAria() {
+    var sp = el("entrySplit"), body = splitBodyEl(), side = splitSideEl();
+    if (!sp || !body) return;
+    var lim = K.splitSideLimits(body.clientWidth || 0);
+    var w = side && side.getBoundingClientRect ? Math.round(side.getBoundingClientRect().width || 0) : 0;
+    sp.setAttribute("aria-valuemin", String(lim.min));
+    sp.setAttribute("aria-valuemax", String(lim.max));
+    if (w > 0) sp.setAttribute("aria-valuenow", String(w));
+  }
+  /* 오른쪽 이력 칸 폭을 clamp 해서 CSS 변수 --split-side 에 즉시 반영한다 */
+  function setSplitSide(side) {
+    var body = splitBodyEl();
+    if (!body) return null;
+    var w = K.splitClampSide(side, body.clientWidth || 0);
+    if (body.classList) body.classList.add("has-split");
+    if (body.style && body.style.setProperty) body.style.setProperty("--split-side", w + "px");
+    SPLIT_NOW = w;
+    paintSplitAria();
+    return w;
+  }
+  function resetSplitSide() {
+    var body = splitBodyEl();
+    if (body) {
+      if (body.classList) body.classList.remove("has-split");
+      if (body.style && body.style.removeProperty) body.style.removeProperty("--split-side");
+    }
+    try { localStorage.removeItem(SPLIT_KEY); } catch (e) { }
+    var side = splitSideEl();
+    SPLIT_NOW = side && side.getBoundingClientRect ? Math.round(side.getBoundingClientRect().width || 0) || null : null;
+    paintSplitAria();
+  }
+  function applyStoredSplit() {
+    var saved = storedSplitSide();
+    if (saved == null) { SPLIT_NOW = null; paintSplitAria(); return; }
+    setSplitSide(saved);
+  }
+  function bindEntrySplit() {
+    var body = splitBodyEl(), sp = el("entrySplit"), side = splitSideEl();
+    if (!body || !sp || !side) return;
+    applyStoredSplit();
+    var drag = { on: false, id: null, x0: 0, side0: 0 };
+    function sideNow() {
+      var r = side.getBoundingClientRect ? side.getBoundingClientRect() : null;
+      return r && r.width ? r.width : (SPLIT_NOW || 340);
+    }
+    sp.addEventListener("pointerdown", function (e) {
+      if (e.button != null && e.button !== 0) return;
+      if (e.preventDefault) e.preventDefault();
+      drag.on = true;
+      drag.id = e.pointerId;
+      drag.x0 = e.clientX || 0;
+      drag.side0 = sideNow();
+      try { if (sp.setPointerCapture && e.pointerId != null) sp.setPointerCapture(e.pointerId); } catch (err) { }
+      if (sp.classList) sp.classList.add("dragging");
+      if (document.body && document.body.classList) document.body.classList.add("is-resizing");
+    });
+    sp.addEventListener("pointermove", function (e) {
+      if (!drag.on) return;
+      if (drag.id != null && e.pointerId != null && e.pointerId !== drag.id) return;
+      if (e.preventDefault) e.preventDefault();
+      /* 마우스를 움직이는 그 순간 바로 --split-side 를 갱신 — 화면이 손에 붙어 따라온다 */
+      setSplitSide(drag.side0 - ((e.clientX || 0) - drag.x0));
+    });
+    function endDrag(e) {
+      if (!drag.on) return;
+      drag.on = false;
+      if (sp.classList) sp.classList.remove("dragging");
+      if (document.body && document.body.classList) document.body.classList.remove("is-resizing");
+      try {
+        if (e && e.pointerId != null && sp.releasePointerCapture && sp.hasPointerCapture && sp.hasPointerCapture(e.pointerId)) sp.releasePointerCapture(e.pointerId);
+      } catch (err) { }
+      drag.id = null;
+      var w = setSplitSide(sideNow());
+      if (w != null) { try { localStorage.setItem(SPLIT_KEY, String(w)); } catch (err) { } }
+      if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (err) { } }
+    }
+    sp.addEventListener("pointerup", endDrag);
+    sp.addEventListener("pointercancel", endDrag);
+    sp.addEventListener("lostpointercapture", function (e) { if (drag.on) endDrag(e); });
+    sp.addEventListener("dblclick", function (e) {
+      if (e.preventDefault) e.preventDefault();
+      resetSplitSide();
+      toast("기본 너비로 되돌렸습니다");
+    });
+    /* 키보드: ←/→ 24px 씩, Enter·Home 이면 기본값 */
+    sp.addEventListener("keydown", function (e) {
+      var k = e.key;
+      if (k !== "ArrowLeft" && k !== "ArrowRight" && k !== "Home" && k !== "Enter") return;
+      if (e.preventDefault) e.preventDefault();
+      if (k === "Home" || k === "Enter") { resetSplitSide(); return; }
+      var w = setSplitSide(sideNow() + (k === "ArrowLeft" ? 24 : -24));
+      if (w != null) { try { localStorage.setItem(SPLIT_KEY, String(w)); } catch (err) { } }
+    });
+  }
+
   function viewRepair() {
     var today = K.today();
     var itemChips = itemPresetList();
@@ -3462,7 +3575,7 @@
     VISIT.open = true;
     return '<div class="entry-layout">' +
       '<div class="entry-bars">' + (editing ? "" : consentQuickCard("repair")) + '</div>' +
-      '<div class="entry-body"><div class="entry-formcol">' +
+      '<div class="entry-body" id="entryBody"><div class="entry-formcol">' +
       '<section class="card form-card rp-form' + (formOpen ? "" : " is-folded") + '" id="rpFormCard">' +
         '<div class="rp-formhead">' +
           '<span class="rp-formhead-t"><strong>정비 접수</strong><small>' + (editing ? "등록된 기록을 고치는 중" : "새 정비 한 건을 적고 저장") + "</small></span>" +
@@ -3522,7 +3635,8 @@
         "</div></div>" +
       "</section>" +
       "</div>" +
-      '<div class="entry-side">' + entryLinks("repair") + visitPanelHtml("repair") + "</div>" +
+      entrySplitHtml("repair") +
+      '<div class="entry-side" id="entrySide">' + entryLinks("repair") + visitPanelHtml("repair") + "</div>" +
       "</div>" +
       repairSheetHtml() +
       "</div>";
@@ -4044,7 +4158,7 @@
     VISIT.open = true;
     return '<div class="entry-layout">' +
       '<div class="entry-bars">' + (editingSale ? "" : consentQuickCard("sale")) + '</div>' +
-      '<div class="entry-body"><div class="entry-formcol">' +
+      '<div class="entry-body" id="entryBody"><div class="entry-formcol">' +
       '<form id="formSale" class="card form-card" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "s_date", key: "date", label: "계약일", type: "date", value: today }) +
@@ -4107,7 +4221,8 @@
         "</div>" +
       "</form>" +
       "</div>" +
-      '<div class="entry-side">' + entryLinks("sale") + visitPanelHtml("sale") + "</div>" +
+      entrySplitHtml("sale") +
+      '<div class="entry-side" id="entrySide">' + entryLinks("sale") + visitPanelHtml("sale") + "</div>" +
       "</div></div>";
   }
 
@@ -6676,6 +6791,7 @@
       if (actTab && actTab.scrollIntoView) { try { actTab.scrollIntoView({ inline: "center", block: "nearest" }); } catch (e) { } }
     }
     if (BINDS[tab]) BINDS[tab]();
+    bindEntrySplit(); /* v74: 폼·이력 2단 좌우 드래그 핸들(정비·판매 화면에만 있음) */
     updateSync();
     paintRailConsent();
     paintConsentAlertUi(); /* v64: 동의서 화면 알림 바·소리 크기 표시를 현재 값으로 맞춘다 */
@@ -7233,6 +7349,13 @@
     if (document.visibilityState === "visible") { autoSyncFromSheet(false); if (UI.tab === "stock") ensureInventoryFresh(false); }
   });
   window.addEventListener("focus", function () { autoSyncFromSheet(false); if (UI.tab === "stock") ensureInventoryFresh(false); });
+  window.addEventListener("resize", function () {
+    if (UI.tab !== "repair" && UI.tab !== "sale") return;
+    var body = splitBodyEl();
+    if (!body) return;
+    var saved = storedSplitSide();
+    if (saved != null) setSplitSide(saved); else paintSplitAria();
+  });
   window.addEventListener("online", function () { autoSyncFromSheet(true); });
   function parseHash() {
     var m = /^#\/([\w-]+)/.exec(location.hash || "");
@@ -7296,6 +7419,17 @@
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
     },
     go: go,
+    /* v74: 폼·이력 2단 좌우 드래그 상태 (스모크 테스트용) */
+    splitState: function () {
+      var b = splitBodyEl(), side = splitSideEl();
+      return {
+        key: SPLIT_KEY, saved: storedSplitSide(), now: SPLIT_NOW,
+        has: !!(b && b.classList && b.classList.contains("has-split")),
+        resizing: !!(document.body && document.body.classList && document.body.classList.contains("is-resizing")),
+        sideWidth: side && side.getBoundingClientRect ? Math.round(side.getBoundingClientRect().width || 0) : 0,
+        limits: K.splitSideLimits(b ? (b.clientWidth || 0) : 0)
+      };
+    },
     autoSync: function () { autoSyncFromSheet(true); },
     syncedAt: function () { return autoSyncAt; },
     syncing: function () { return autoSyncBusy; },
