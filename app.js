@@ -3521,6 +3521,7 @@
       drag.id = e.pointerId;
       drag.x0 = e.clientX || 0;
       drag.side0 = sideNow();
+      try { if (sp.focus) sp.focus({ preventScroll: true }); } catch (err) { }
       try { if (sp.setPointerCapture && e.pointerId != null) sp.setPointerCapture(e.pointerId); } catch (err) { }
       if (sp.classList) sp.classList.add("dragging");
       if (document.body && document.body.classList) document.body.classList.add("is-resizing");
@@ -7420,6 +7421,7 @@
     },
     go: go,
     /* v74: 폼·이력 2단 좌우 드래그 상태 (스모크 테스트용) */
+    splitReset: resetSplitSide,
     splitState: function () {
       var b = splitBodyEl(), side = splitSideEl();
       return {
