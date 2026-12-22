@@ -644,6 +644,15 @@
     partOrderNames(src, order).forEach(function (k) { out[k] = num(src[k]); });
     return out;
   }
+  /* 이름 목록 정리 (v71) — 앞뒤 공백을 지우고 빈 줄은 빼며, 중복 이름은 처음 나온 것만 남긴다 */
+  function cleanNames(list) {
+    var out = [], seen = {};
+    (list || []).forEach(function (n) {
+      var k = String(n == null ? "" : n).trim();
+      if (k && !seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  }
   /* 목록의 항목을 위(dir<0)·아래(dir>0)로 한 칸 옮긴다 — 범위를 벗어나면 그대로 둔다 */
   function moveItem(list, i, dir) {
     if (!list) return list;
@@ -1478,7 +1487,7 @@
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
     partInlineMatch: partInlineMatch, partInlineAmount: partInlineAmount, partTagSheetText: partTagSheetText, partsSheetText: partsSheetText, repricePartTags: repricePartTags,
     splitPayMemo: splitPayMemo, payMemoJoin: payMemoJoin, payTerms: payTerms,
-    partOrderNames: partOrderNames, orderPartPrices: orderPartPrices, moveItem: moveItem,
+    partOrderNames: partOrderNames, orderPartPrices: orderPartPrices, moveItem: moveItem, cleanNames: cleanNames,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
     updatePayload: updatePayload, deletePayload: deletePayload, afterDeleteRows: afterDeleteRows,
     /* 매출현황 */

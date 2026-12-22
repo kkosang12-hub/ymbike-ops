@@ -214,7 +214,7 @@
     saveData();
   }
   function loadSettings() {
-    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [] };
+    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [], itemPresets: null };
     /* 부품 단가 기본값 (config.js) */
     var defPP = CFG.partPrices || {};
     for (var pk in defPP) if (defPP.hasOwnProperty(pk)) o.partPrices[pk] = defPP[pk];
@@ -3392,6 +3392,16 @@
     var box = el("f_part_presets");
     if (box) box.innerHTML = partPresetList().map(function (p) { return presetChipHtml("f_part", p); }).join("");
   }
+  /* v71: 정비접수 '접수 내용' 미리쓰기 칩 목록 — 기기에 저장한 목록(SET.itemPresets)이 있으면 그 순서,
+     없으면 기본 목록(itemChips)을 쓴다 */
+  var ITEM_PRESETS_DEFAULT = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
+  function itemPresetList() {
+    return Array.isArray(SET.itemPresets) ? K.cleanNames(SET.itemPresets) : K.cleanNames(ITEM_PRESETS_DEFAULT);
+  }
+  function refreshItemPresets() {
+    var box = el("f_item_presets");
+    if (box) box.innerHTML = itemPresetList().map(function (p) { return presetChipHtml("f_item", p); }).join("");
+  }
   /* 아직 태그로 확정하지 않고 입력칸에 적어 둔 부품까지 합쳐 지금 부품 목록을 만든다.
      입력칸의 글은 콤마로 나눠(addTags 와 같은 규칙) 보고, 쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55). */
   function livePartTags() {
@@ -3443,7 +3453,7 @@
 
   function viewRepair() {
     var today = K.today();
-    var itemChips = ["튜브교환", "변속세팅", "블리딩", "기본점검", "출고조립"];
+    var itemChips = itemPresetList();
 
     var editing = !!(EDIT && EDIT.kind === "repair");
     /* v54: 정비 수정·고객 불러오기로 들어오면 폼은 반드시 펼쳐 둔다 */
@@ -3468,7 +3478,8 @@
           field({ id: "f_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
           brandField("f_brand", "수입사 · 브랜드", "삼천리", true) +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5", req: true }) +
-          tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true }) +
+          tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true,
+            head: '<button type="button" class="tag-price-btn" data-act="itemPresets" aria-label="접수 내용 목록 수정">⚙️ 목록 수정</button>' }) +
           tagField({ id: "f_part", label: "처리결과", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
@@ -5544,6 +5555,11 @@
         '<div class="sheet-actions"><button class="btn lime block" type="button" data-act="partPrices">⚙️ 부품 단가 수정</button></div>' +
       "</div>" +
 
+      '<div class="set-block"><h3>접수 내용 목록 수정</h3><p>정비접수 접수 내용 미리쓰기 칩 · 순서 변경</p>' +
+        '<p class="hint">지금 목록 — ' + h(itemPresetList().join(" · ")) + "</p>" +
+        '<div class="sheet-actions"><button class="btn sm block" type="button" data-act="itemPresets">⚙️ 접수 내용 목록 수정</button></div>' +
+      "</div>" +
+
       fontBlock() +
       '<div class="set-block"><h3>사이드바 순서</h3><p>왼쪽 메뉴와 모바일 하단 메뉴의 순서를 바꿉니다</p>' +
         '<div class="sheet-actions"><button class="btn sm" type="button" data-act="openNavOrder">⇅ 메뉴 순서 편집</button></div>' +
@@ -5667,6 +5683,58 @@
     repricePartTags(oldPrices, SET.partPrices);
     applyPartSettingsToRepair();
     toast("부품 단가·순서를 기본값으로 되돌렸습니다");
+  }
+
+  /* ---------------------------------------------------------- 12-4. 접수 내용 목록 수정 (v71) */
+  /* 처리결과 '단가 수정' 과 같은 줄 구조(↑/↓ · 이름 · ×)에서 가격 칸만 뺐다 */
+  function itemPresetRowHtml(name) {
+    return '<div class="pp-row ip-row">' +
+      '<div class="pp-ord">' +
+        '<button type="button" class="pp-move pp-up" data-act="ppUp" aria-label="위로 옮기기" title="위로 옮기기">↑</button>' +
+        '<button type="button" class="pp-move pp-down" data-act="ppDown" aria-label="아래로 옮기기" title="아래로 옮기기">↓</button>' +
+      "</div>" +
+      '<input class="inp pp-name" placeholder="접수 내용" value="' + h(name || "") + '" />' +
+      '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
+  }
+  function openItemPresets() {
+    var rows = itemPresetList().map(function (n) { return itemPresetRowHtml(n); }).join("");
+    rows += itemPresetRowHtml(""); /* 새 접수 내용을 바로 적을 수 있는 빈 줄 */
+    openSheet(
+      '<h2 class="sheet-title">접수 내용 목록 수정</h2>' +
+      '<p class="sheet-sub">↑ ↓ 로 순서를 바꾸면 정비접수 <b>접수 내용</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
+      '<div class="pp-scroll" id="ipList">' + rows + "</div>" +
+      '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="saveItemPresets">목록 저장</button>' +
+        '<button class="btn ghost" type="button" data-act="ipReset">기본값으로 되돌리기</button>' +
+        '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+      "</div>",
+      function () { refreshPartPriceMoves(el("ipList")); }
+    );
+  }
+  /* 접수 내용 목록을 바꾼 뒤 정비접수 화면의 미리쓰기 칩을 새 목록으로 맞춘다 (이미 고른 태그는 그대로) */
+  function applyItemSettingsToRepair() {
+    refreshItemPresets();
+  }
+  function saveItemPresets() {
+    var box = el("ipList");
+    if (!box) return;
+    var names = [];
+    $$(".pp-row", box).forEach(function (row) {
+      var nEl = $(".pp-name", row);
+      names.push(nEl ? nEl.value : "");
+    });
+    SET.itemPresets = K.cleanNames(names); /* 빈 줄 제외 · 중복은 첫 번째만 */
+    saveSettings();
+    closeSheet();
+    applyItemSettingsToRepair();
+    toast("접수 내용 목록을 저장했습니다");
+  }
+  function resetItemPresets() {
+    delete SET.itemPresets;
+    saveSettings();
+    openItemPresets();
+    applyItemSettingsToRepair();
+    toast("접수 내용 목록을 기본값으로 되돌렸습니다");
   }
 
   /* ---------------------------------------------------------- 13. 잠금 */
@@ -7040,16 +7108,20 @@
       return;
     }
     if (act === "partPrices") { openPartPrices(); return; }
+    if (act === "itemPresets") { openItemPresets(); return; }
     if (act === "ppDel") {
       var prow = btn.closest(".pp-row");
-      if (prow && prow.parentNode) prow.parentNode.removeChild(prow);
-      refreshPartPriceMoves();
+      var pbox = prow ? prow.parentNode : null;
+      if (prow && pbox) pbox.removeChild(prow);
+      refreshPartPriceMoves(pbox);
       return;
     }
     if (act === "ppUp") { if (!btn.disabled) movePartPriceRow(btn, -1); return; }
     if (act === "ppDown") { if (!btn.disabled) movePartPriceRow(btn, 1); return; }
     if (act === "savePartPrices") { savePartPrices(); return; }
     if (act === "ppReset") { resetPartPrices(); return; }
+    if (act === "saveItemPresets") { saveItemPresets(); return; }
+    if (act === "ipReset") { resetItemPresets(); return; }
     if (act === "export") { exportJson(); return; }
     if (act === "wipe") {
       if (!confirm("이 기기에 새로 입력한 기록과 재고 조정을 모두 지웁니다. 계속할까요?")) return;

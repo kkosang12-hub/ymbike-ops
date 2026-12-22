@@ -2327,6 +2327,91 @@ function __click70s(act, attrs) {
         print("  ✗ v70 스모크 실패:", e)
         return 1
 
+    # ⑳ v71: 정비접수 접수 내용 목록 수정
+    print("v71: 정비접수 접수 내용 목록 수정(버튼·모달·저장·재접속 유지·기본값 복원)")
+    try:
+        c71 = quickjs.Context()
+        c71.eval(PRELUDE)
+        c71.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c71.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c71.eval(r"""
+function __click71(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function (k, v) { this.__attrs[k] = String(v); },
+    getAttribute: function (k) { if (k === "data-act") return act; return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __setIpRows(values) {
+  var box = document.getElementById("ipList");
+  var rows = values.map(function (v) {
+    return { value: v, querySelector: function (sel) { return sel === ".pp-name" ? { value: v } : null; } };
+  });
+  box.querySelectorAll = function (sel) { return sel === ".pp-row" ? rows : []; };
+  return rows;
+}
+""")
+        c71.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c71.eval('window.__opsApp.go("repair")')
+        h71 = c71.eval('document.getElementById("view").innerHTML')
+        check("v71: 접수 내용 라벨 옆 ⚙️ 목록 수정 버튼", 'data-act="itemPresets"' in h71 and '⚙️ 목록 수정' in h71 and 'aria-label="접수 내용 목록 수정"' in h71, True)
+        check("v71: 접수 내용 기본 칩 순서 그대로", h71.index('data-target="f_item" data-val="튜브교환"') < h71.index('data-target="f_item" data-val="변속세팅"') < h71.index('data-target="f_item" data-val="출고조립"'), True)
+        check("v71: 기본 상태 itemPresets 없음", json.loads(c71.eval("JSON.stringify(window.__opsApp.settings().itemPresets)")), None)
+        c71.eval('__click71("itemPresets")')
+        s71 = c71.eval('document.getElementById("sheetContent").innerHTML')
+        check("v71: 모달 제목·안내 문구", '접수 내용 목록 수정' in s71 and '칩도 그 순서를 따릅니다' in s71 and '이 기기에만 저장' in s71, True)
+        check("v71: 모달 줄 5개 + 맨 아래 빈 줄 1개", s71.count('class="pp-row ip-row"') == 6 and 'value=""' in s71, True)
+        check("v71: 모달 버튼 3개", 'data-act="saveItemPresets">목록 저장' in s71 and 'data-act="ipReset">기본값으로 되돌리기' in s71 and 'data-close="1">닫기' in s71, True)
+        # 순서 변경 + 새 항목 + 빈 줄 + 중복 → 저장
+        c71.eval('__setIpRows(["블리딩","변속세팅","튜브교환"," 기본점검 ","","출고조립","블리딩","체인교환","   "])')
+        c71.eval('__click71("saveItemPresets")')
+        saved71 = json.loads(c71.eval('JSON.stringify(window.__opsApp.settings().itemPresets)'))
+        check("v71: 저장 — 화면 순서 유지 · 빈 줄 제외 · 중복은 첫 번째만 · 공백 정리", saved71, ["블리딩", "변속세팅", "튜브교환", "기본점검", "출고조립", "체인교환"])
+        check("v71: 저장하면 모달이 닫힌다", c71.eval('document.getElementById("sheet").hidden'), True)
+        chips71 = c71.eval('document.getElementById("f_item_presets").innerHTML')
+        check("v71: 접수 내용 칩이 저장 목록 순서로 즉시 갱신", chips71.index('data-val="블리딩"') < chips71.index('data-val="변속세팅"') < chips71.index('data-val="튜브교환"') and 'data-val="체인교환"' in chips71, True)
+        ls71 = c71.eval('localStorage.getItem("ymbike.ops.settings.v1")')
+        check("v71: localStorage 에 itemPresets 저장", json.loads(ls71).get("itemPresets"), saved71)
+
+        # 새로 연 기기(재접속) — 저장한 목록·순서 그대로
+        c71b = quickjs.Context()
+        c71b.eval(PRELUDE)
+        c71b.eval('location.hash = "#/repair";')
+        c71b.eval('localStorage.setItem("ymbike.ops.settings.v1", %s);' % json.dumps(ls71))
+        for f in ["config.js", "data.js", "core.js"]:
+            c71b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c71b.eval(r"""
+function __click71b(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function (k, v) { this.__attrs[k] = String(v); },
+    getAttribute: function (k) { if (k === "data-act") return act; return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c71b.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c71b.eval('window.__opsApp.go("repair")')
+        h71b = c71b.eval('document.getElementById("view").innerHTML')
+        check("v71: 새로 열어도 저장한 목록·순서 유지", h71b.index('data-target="f_item" data-val="블리딩"') < h71b.index('data-target="f_item" data-val="변속세팅"') < h71b.index('data-target="f_item" data-val="튜브교환"') and 'data-target="f_item" data-val="체인교환"' in h71b, True)
+        c71b.eval('__click71b("ipReset")')
+        check("v71: 기본값으로 되돌리면 itemPresets 삭제", c71b.eval("window.__opsApp.settings().itemPresets == null"), True)
+        chips71b = c71b.eval('document.getElementById("f_item_presets").innerHTML')
+        check("v71: 기본값 복원 후 칩이 원래 순서로", chips71b.index('data-val="튜브교환"') < chips71b.index('data-val="변속세팅"') < chips71b.index('data-val="출고조립"') and 'data-val="체인교환"' not in chips71b, True)
+        check("v71: 기본값 복원 후 모달이 다시 열려 있다", '접수 내용 목록 수정' in c71b.eval('document.getElementById("sheetContent").innerHTML'), True)
+        check("v71: 기본값 복원 뒤 localStorage 에서도 itemPresets 사라짐", json.loads(c71b.eval('localStorage.getItem("ymbike.ops.settings.v1")')).get("itemPresets"), None)
+    except Exception as e:
+        print("  ✗ v71 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")
