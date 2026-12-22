@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"/><title>YMBike OPS v71 검증 하네스 (임시)</title>
+<meta name="robots" content="noindex"/>
+<style>
+html,body{margin:0;padding:0;background:#ffffff;}
+#wrap{display:flex;justify-content:flex-start;}
+iframe{border:0;background:#f4f6f8;display:block;}
+</style></head><body>
+<div id="wrap"></div>
+<script>
+(function () {
+  var p = new URLSearchParams(location.search);
+  var mode = p.get("mode") || "mobile";
+  var hash = p.get("hash") || "#/repair";
+  var w = mode === "desktop" ? 1280 : 390;
+  var hh = mode === "desktop" ? 800 : 844;
+  var open = p.get("open") || "";
+  var f = document.createElement("iframe");
+  f.id = "appFrame"; f.width = w; f.height = hh;
+  f.src = "./index.html?v=71&h=" + Date.now() + hash;
+  f.onload = function () {
+    if (!open) return;
+    setTimeout(function () {
+      try {
+        var b = f.contentDocument.querySelector('[data-act="' + open + '"]');
+        if (b) b.click();
+      } catch (e) {}
+    }, 350);
+  };
+  document.getElementById("wrap").appendChild(f);
+})();
+</script></body></html>
