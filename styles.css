@@ -1522,9 +1522,9 @@ textarea.inp { height: auto; min-height: calc(66px * var(--ctl)); }
 .field.req.ok .req-pill { display: none; }
 .field.req.ok .req-ok { display: grid; }
 .field.req.need > label, .field.req.need .field-head > label { color: var(--coral-ink); }
-.field.req.need .inp { border-color: var(--coral); background: #fff4ee; }
+.field.req.need .inp { border-color: var(--coral); background-color: #fff4ee; }
 .field.req.need .inp:focus { border-color: var(--coral-ink); box-shadow: 0 0 0 3px rgba(252, 185, 170, 0.42); }
-.field.req.ok .inp { border-color: var(--mint); background: #f4fbf9; }
+.field.req.ok .inp { border-color: var(--mint); background-color: #f4fbf9; }
 .field.req.ok .inp:focus { border-color: var(--brand-strong); box-shadow: 0 0 0 3px rgba(162, 225, 219, 0.5); }
 .field.req.need .inp::placeholder { color: #a8735f; }
 .field.req.need .tag-box,

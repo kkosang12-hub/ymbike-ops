@@ -2412,6 +2412,263 @@ function __click71b(act, attrs) {
         print("  ✗ v71 스모크 실패:", e)
         return 1
 
+    # ㉑ v72: 정비접수 처리결과·상태·결제수단 빨강→초록 표시
+    print("v72: 정비접수 처리결과·상태·결제수단 빨강→초록 표시(초기 need · 토글 · 저장 fallback · 수정 모드)")
+    try:
+        c72 = quickjs.Context()
+        c72.eval(PRELUDE)
+        c72.eval('location.hash = "#/repair";')
+        seed72 = {
+            "at": 1, "fullAt": 1, "inventory": [], "tasks": [], "consent": [], "consentFull": True, "sales": [],
+            "repair": [
+                # br72(72행): 견적(처리결과) 없음 · 상태 접수중 · 비고에 결제수단 없이 메모만
+                {"완료일시": "", "작업진행사항": "1.매장보유/발주", "수입사": "스마트", "모델명": "테트라", "접수내용": "튜브교환", "접수일": "2026-12-22", "완료예정일": "2026-12-22", "정비부품": "", "견적": "", "고객명": "홍길동", "전화번호": "010-9999-8888", "결제예정총액": 15000, "선금": 0, "잔액": 15000, "비고": "메모만", "_row": 72, "__i": 0},
+                # br73(73행): 처리결과·결제수단(카드)·메모가 모두 있는 기록
+                {"완료일시": "", "작업진행사항": "4.정비중", "수입사": "삼천리", "모델명": "칼라스", "접수내용": "브레이크 정비", "접수일": "2026-12-22", "완료예정일": "2026-12-22", "정비부품": "", "견적": "브레이크 케이블 8000", "고객명": "김비고", "전화번호": "010-2222-3333", "결제예정총액": 8000, "선금": 8000, "잔액": 0, "비고": "카드 · 헬멧 증정", "_row": 73, "__i": 1}
+            ]
+        }
+        c72.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed72, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c72.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c72.eval(r"""
+function __syncThen72(v, err) {
+  return {
+    then: function (f) { if (err) return __syncThen72(v, err); try { var r = f(v); return (r && r.then) ? r : __syncThen72(r, null); } catch (e) { return __syncThen72(null, e); } },
+    catch: function (f) { if (err) { try { return __syncThen72(f(err), null); } catch (e) { return __syncThen72(null, e); } } return __syncThen72(v, null); }
+  };
+}
+var __posts72 = [];
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var body = JSON.parse(opts.body); __posts72.push(body);
+    var resp = { ok: true, row: 9101, sheet: "정비진행관리" };
+    return __syncThen72({ text: function () { return __syncThen72(JSON.stringify(resp)); }, json: function () { return __syncThen72(resp); } }, null);
+  }
+  var __ok72 = JSON.stringify({ ok: true });
+  return __syncThen72({ text: function () { return __syncThen72(__ok72); } }, null);
+};
+function __click72(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function (k, v) { this.__attrs[k] = String(v); },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      var a = { "data-key": attrs.key, "data-kind": attrs.kind };
+      if (a[k] != null) return String(a[k]);
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __cl72(obj) {
+  obj.__cls = obj.__cls || {};
+  return {
+    toggle: function (c, on) { var has = !!obj.__cls[c]; var want = (on === undefined) ? !has : !!on; if (want) obj.__cls[c] = 1; else delete obj.__cls[c]; return want; },
+    contains: function (c) { return !!obj.__cls[c]; },
+    add: function () { for (var i = 0; i < arguments.length; i++) obj.__cls[arguments[i]] = 1; },
+    remove: function () { for (var i = 0; i < arguments.length; i++) delete obj.__cls[arguments[i]]; }
+  };
+}
+var __f72 = {};
+var __form72 = document.getElementById("formRepair");
+function __mkField72(id) {
+  var inp = document.getElementById(id);
+  inp.form = __form72;
+  var f = { __cls: { field: 1, req: 1, need: 1 } };
+  f.classList = __cl72(f);
+  f.querySelector = function (sel) { return sel === "input, textarea, select" ? inp : null; };
+  __f72[id] = { field: f, inp: inp };
+  return f;
+}
+var __ids72 = ["f_cust", "f_phone", "f_brand", "f_model", "f_item", "f_part", "f_status", "f_pay"];
+__ids72.forEach(__mkField72);
+__form72.querySelectorAll = function (sel) {
+  if (sel !== ".field.req") return [];
+  return __ids72.map(function (id) { return __f72[id].field; });
+};
+document.getElementById("f_part_tags").closest = function (sel) { return sel === "form" ? __form72 : null; };
+__form72.reset = function () {
+  __ids72.forEach(function (id) { __f72[id].inp.value = ""; });
+  (__form72.__on.reset || []).forEach(function (fn) { try { fn({}); } catch (e) { } });
+};
+function __need72(id) { var c = __f72[id].field.__cls; return c.need === 1 && !c.ok; }
+function __ok72(id) { var c = __f72[id].field.__cls; return c.ok === 1 && !c.need; }
+function __fire72(type, target) {
+  var ev = { target: target, preventDefault: function () { }, stopPropagation: function () { } };
+  ((target.__on && target.__on[type]) || []).forEach(function (fn) { fn(ev); });
+  (__docOn[type] || []).forEach(function (fn) { fn(ev); });
+}
+function __setSel72(id, v) { var inp = __f72[id].inp; inp.value = v; __fire72("change", inp); }
+function __submit72() {
+  var hs = __form72.__on.submit || [];
+  hs[hs.length - 1]({ preventDefault: function () { } });
+}
+""")
+        c72.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c72.eval('document.getElementById("setUrl").value = "https://example.test/exec?token=abcdefghijklmnop1234"; __click72("saveUrl");')
+        c72.eval('window.__opsApp.go("repair")')
+        h72 = c72.eval('document.getElementById("view").innerHTML')
+
+        def js72(expr):
+            return c72.eval(expr)
+
+        def flush72():
+            while c72.execute_pending_job():
+                pass
+
+        def last_post72(pred):
+            raw = js72('JSON.stringify(__posts72.filter(function (b) { return %s; }).pop() || {})' % pred)
+            return json.loads(raw) if raw and raw != "{}" else {}
+
+        # 1) 초기 HTML — 세 칸 모두 req need + '필수' 알약, 상태·결제수단은 '선택'(빈 값)으로 시작
+        check("v72: 처리결과 f_part 칸이 req need(빨강) + 단가 수정 버튼 유지",
+              ('class="field wide req need"><div class="field-head"><label for="f_part">처리결과' in h72) and 'data-act="partPrices"' in h72, True)
+        check("v72: 상태 f_status 라벨이 req need + 필수 알약/체크",
+              'class="field req need"><label for="f_status">상태<span class="req-pill">필수</span><span class="req-ok" aria-hidden="true">✓</span></label>' in h72, True)
+        check("v72: 결제수단 f_pay 라벨이 req need + 필수 알약/체크",
+              'class="field req need"><label for="f_pay">결제수단<span class="req-pill">필수</span><span class="req-ok" aria-hidden="true">✓</span></label>' in h72, True)
+        seg72 = h72[h72.index('id="f_status"'):]
+        seg72 = seg72[:seg72.index("</select>")]
+        check("v72: 상태 select 는 '선택'(빈 값)으로 시작하고 아무것도 선택 안 됨",
+              '<option value="">선택</option>' in seg72 and 'selected' not in seg72 and 'value="접수중"' in seg72, True)
+        segp72 = h72[h72.index('id="f_pay"'):]
+        segp72 = segp72[:segp72.index("</select>")]
+        check("v72: 결제수단 select 는 '선택'(빈 값)으로 시작하고 아무것도 선택 안 됨",
+              '<option value="">선택</option>' in segp72 and 'selected' not in segp72 and 'value="카드"' in segp72, True)
+
+        # 2) 초기 상태 — paintRequired 후 세 칸 모두 need(빨강)
+        js72('__fire72("input", __f72.f_cust.inp)')
+        check("v72: 새 접수 초기 — 처리결과·상태·결제수단 모두 need(빨강)",
+              js72('__need72("f_part") && __need72("f_status") && __need72("f_pay") && __need72("f_cust") && __need72("f_item")'), True)
+
+        # 3) 처리결과 — 칩 추가 → 초록, 삭제 → 빨강, 직접 입력 → 초록, 비우면 → 빨강
+        js72('__click72("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이블" })')
+        check("v72: 처리결과 칩 추가 → ok(초록), 상태·결제수단은 그대로 need",
+              js72('__ok72("f_part") && __need72("f_status") && __need72("f_pay")'), True)
+        js72('__click72("tagDel", { "data-target": "f_part", "data-val": "브레이크 케이블", "data-idx": "0" })')
+        check("v72: 처리결과 칩 삭제 → 다시 need(빨강)", js72('__need72("f_part")'), True)
+        js72('__f72.f_part.inp.value = "타이어 25000"; __fire72("input", __f72.f_part.inp)')
+        check("v72: 처리결과 직접 입력 → ok(초록)", js72('__ok72("f_part")'), True)
+        js72('__f72.f_part.inp.value = ""; __fire72("input", __f72.f_part.inp)')
+        check("v72: 처리결과 입력을 지우면 → need(빨강)", js72('__need72("f_part")'), True)
+        js72('__click72("tagAdd", { "data-target": "f_part", "data-val": "튜브" })')
+        check("v72: 처리결과 자동완성 선택(addTags 경로) → ok(초록)", js72('__ok72("f_part")'), True)
+        js72('__click72("tagDel", { "data-target": "f_part", "data-val": "튜브", "data-idx": "0" })')
+
+        # 4) 상태 select — 선택 → 초록, '선택'(빈값) → 빨강
+        js72('__setSel72("f_status", "작업중")')
+        check("v72: 상태 선택(작업중) → ok(초록)", js72('__ok72("f_status")'), True)
+        js72('__setSel72("f_status", "")')
+        check("v72: 상태를 '선택'(빈값)으로 되돌리면 → need(빨강)", js72('__need72("f_status")'), True)
+        js72('__setSel72("f_status", "접수중")')
+        check("v72: 상태 다시 선택(접수중) → ok(초록)", js72('__ok72("f_status")'), True)
+
+        # 5) 결제수단 select — 선택 → 초록, '선택'(빈값) → 빨강
+        js72('__setSel72("f_pay", "카드")')
+        check("v72: 결제수단 선택(카드) → ok(초록)", js72('__ok72("f_pay")'), True)
+        js72('__setSel72("f_pay", "")')
+        check("v72: 결제수단을 '선택'(빈값)으로 되돌리면 → need(빨강)", js72('__need72("f_pay")'), True)
+        js72('__setSel72("f_pay", "현금")')
+        check("v72: 결제수단 다시 선택(현금) → ok(초록)", js72('__ok72("f_pay")'), True)
+
+        # 6) 비우기(resetRepair) — select 가 '선택'으로 돌아가고 세 칸 모두 need(빨강)
+        js72('__click72("tagAdd", { "data-target": "f_part", "data-val": "튜브" })')
+        js72('__setSel72("f_status", "출고대기"); __setSel72("f_pay", "카드")')
+        check("v72: 비우기 전 — 세 칸 모두 ok(초록)",
+              js72('__ok72("f_part") && __ok72("f_status") && __ok72("f_pay")'), True)
+        c72.eval('(function () { var __st = globalThis.setTimeout; globalThis.setTimeout = function (fn) { fn(); return 0; }; __click72("resetRepair", {}); globalThis.setTimeout = __st; })()')
+        check("v72: 비우기 직후 — 처리결과·상태·결제수단 모두 need(빨강), select 값 빈값",
+              js72('__need72("f_part") && __need72("f_status") && __need72("f_pay") && document.getElementById("f_status").value === "" && document.getElementById("f_pay").value === ""'), True)
+
+        # 7) 저장 안전장치 — 처리결과 없음·상태 미선택·결제수단 미선택이어도 저장되고, 상태는 기본값·비고는 메모만
+        js72(r"""
+__f72.f_cust.inp.value = "빨강고객";
+__f72.f_phone.inp.value = "010-1111-2222";
+__f72.f_brand.inp.value = "스마트";
+__f72.f_model.inp.value = "테트라";
+document.getElementById("f_memo").value = "메모만";
+__click72("tagAdd", { "data-target": "f_item", "data-val": "튜브교환" });
+__submit72();
+""")
+        flush72()
+        add72 = last_post72('b.action === "add" && b.type === "repair"')
+        rec72 = add72.get("record", {})
+        check("v72: 처리결과 비어도 저장이 막히지 않는다 (add 전송됨)", bool(add72), True)
+        check("v72: 상태 미선택 저장 → 기본 상태 '접수중' 으로 저장", rec72.get("상태"), "접수중")
+        check("v72: 상태 미선택 저장 → 시트 작업진행사항은 '접수중' 표기", rec72.get("작업진행사항"), "1.매장보유/발주")
+        check("v72: 결제수단 미선택 + 메모 → 비고는 메모만", rec72.get("비고"), "메모만")
+        check("v72: 결제수단 미선택 → 결제수단은 빈 값", rec72.get("결제수단"), "")
+        check("v72: 처리결과 비어 있으면 견적도 빈 값", rec72.get("견적"), "")
+
+        # 8) 값이 있는 저장 — 처리결과·상태·결제수단 모두 선택 후 저장
+        js72('window.__opsApp.go("repair")')
+        js72(r"""
+__fire72("input", __f72.f_cust.inp);
+__f72.f_cust.inp.value = "초록고객";
+__f72.f_phone.inp.value = "010-3333-4444";
+__f72.f_brand.inp.value = "스마트";
+__f72.f_model.inp.value = "테트라";
+document.getElementById("f_memo").value = "헬멧 증정";
+__setSel72("f_status", "작업중");
+__setSel72("f_pay", "카드");
+__click72("tagAdd", { "data-target": "f_item", "data-val": "변속세팅" });
+__click72("tagAdd", { "data-target": "f_part", "data-val": "타이어 25000" });
+""")
+        check("v72: 세 칸 선택 후 모두 ok(초록)",
+              js72('__ok72("f_part") && __ok72("f_status") && __ok72("f_pay")'), True)
+        js72('__submit72()')
+        flush72()
+        add72b = last_post72('b.action === "add" && b.type === "repair"')
+        rec72b = add72b.get("record", {})
+        check("v72: 처리결과 저장 → 견적 '타이어 25000'", rec72b.get("견적"), "타이어 25000")
+        check("v72: 상태 선택 저장 → 상태 '작업중'", rec72b.get("상태"), "작업중")
+        check("v72: 상태 선택 저장 → 시트 작업진행사항 '4.정비중'", rec72b.get("작업진행사항"), "4.정비중")
+        check("v72: 결제수단 선택 + 메모 → 비고 '카드 · 헬멧 증정'", rec72b.get("비고"), "카드 · 헬멧 증정")
+
+        # 9) 수정 모드 — 저장된 값이 있으면 초록(ok), 처리결과가 비어 있던 기록은 need
+        key72 = "br72"
+        js72('window.__opsApp.go("repair-list")')
+        js72('__click72("editRecord", { kind: "repair", key: "%s" })' % key72)
+        check("v72: 수정 모드 — 처리결과 비어 있던 기록은 need(빨강)", js72('__need72("f_part")'), True)
+        check("v72: 수정 모드 — 저장된 상태(접수중) 복원 → ok(초록) · 값 '접수중'",
+              js72('__ok72("f_status") && document.getElementById("f_status").value === "접수중"'), True)
+        check("v72: 수정 모드 — 결제수단(기본 현금) 복원 → ok(초록) · 값 '현금'",
+              js72('__ok72("f_pay") && document.getElementById("f_pay").value === "현금"'), True)
+        check("v72: 수정 모드 — 나머지 필수칸(고객명·접수 내용)도 ok",
+              js72('__ok72("f_cust") && __ok72("f_item") && __ok72("f_phone") && __ok72("f_model")'), True)
+        # 수정 모드 — 값이 다 있는 기록(br73)은 들어가자마자 세 칸 모두 ok
+        js72('window.__opsApp.go("repair-list")')
+        js72('__click72("editRecord", { kind: "repair", key: "br73" })')
+        check("v72: 수정 모드(br73) — 처리결과·상태·결제수단 모두 ok(초록)",
+              js72('__ok72("f_part") && __ok72("f_status") && __ok72("f_pay")'), True)
+        check("v72: 수정 모드(br73) — 값 '브레이크 케이블 8000' · '작업중' · '카드' 복원",
+              js72('document.getElementById("f_status").value === "작업중" && document.getElementById("f_pay").value === "카드" && window.__opsApp.repairTags().part.join("|") === "브레이크 케이블 8000"'), True)
+        # 다시 br72 로 돌아와 수정 중 토글·저장 fallback 확인
+        js72('window.__opsApp.go("repair-list")')
+        js72('__click72("editRecord", { kind: "repair", key: "br72" })')
+        # 수정 중 처리결과 추가 → 초록, 상태·결제수단을 '선택'으로 되돌리면 빨강 → 저장 시 fallback
+        js72(r"""
+__setSel72("f_status", "");
+__setSel72("f_pay", "");
+__click72("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이블" });
+""")
+        check("v72: 수정 중 상태·결제수단 비우면 need, 처리결과 추가하면 ok",
+              js72('__need72("f_status") && __need72("f_pay") && __ok72("f_part")'), True)
+        js72('__submit72()')
+        flush72()
+        upd72 = last_post72('b.action === "update" && b.type === "repair"')
+        d72 = upd72.get("data", {})
+        check("v72: 수정 저장 — 상태 빈값이면 기본 '접수중' fallback", d72.get("상태"), "접수중")
+        check("v72: 수정 저장 — 시트 작업진행사항 '1.매장보유/발주'", d72.get("작업진행사항"), "1.매장보유/발주")
+        check("v72: 수정 저장 — 결제수단 빈값이면 비고는 메모만 '메모만'", d72.get("비고"), "메모만")
+        check("v72: 수정 저장 — 처리결과 '브레이크 케이블 8000'", d72.get("견적"), "브레이크 케이블 8000")
+    except Exception as e:
+        print("  ✗ v72 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

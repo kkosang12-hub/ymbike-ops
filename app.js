@@ -3480,7 +3480,7 @@
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5", req: true }) +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true,
             head: '<button type="button" class="tag-price-btn" data-act="itemPresets" aria-label="접수 내용 목록 수정">⚙️ 목록 수정</button>' }) +
-          tagField({ id: "f_part", label: "처리결과", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
+          tagField({ id: "f_part", label: "처리결과", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(), req: true,
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
 
@@ -3507,8 +3507,8 @@
         "</div>" +
 
         '<div class="form-grid form-grid-bottom">' +
-          field({ id: "f_status", key: "status", label: "상태", type: "select", options: options(REPAIR_STATUS, DEF.repairStatus || "접수중") }) +
-          field({ id: "f_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
+          field({ id: "f_status", key: "status", label: "상태", type: "select", req: true, options: options(REPAIR_STATUS, "", "선택") }) +
+          field({ id: "f_pay", key: "pay", label: "결제수단", type: "select", req: true, options: options(SUG.pay || ["현금", "카드", "계좌이체"], "", "선택") }) +
           field({ id: "f_memo", key: "memo", label: "메모", opt: "선택", type: "textarea", ph: "특이사항 · 증정 · 연락 메모", cls: "span2" }) +
         "</div>" +
         '<div class="form-foot">' +
@@ -3858,6 +3858,7 @@
         setSelectValue(el("f_pay"), pm.pay || cur.결제수단 || DEF.pay || "현금");
         el("f_memo").value = pm.pay ? pm.memo : noteRaw;
         recalc(form);
+        paintRequired(form);
         setPageTitle("정비 수정");
         var rs = $('button[type="submit"]', form); if (rs) rs.textContent = "수정 저장";
         var rc = $('[data-act="resetRepair"]', form); if (rc) { rc.setAttribute("data-act", "cancelEdit"); rc.textContent = "취소"; }
@@ -3887,6 +3888,7 @@
         UI.lastMoney = null;
         resetTags();
         $$(".chip.on", form).forEach(function (c) { c.classList.remove("on"); });
+        paintRequired(form);
         refreshVisitPanel("repair");
       }, 0);
     });
@@ -3917,6 +3919,7 @@
     if (EDIT && EDIT.kind === "repair") { saveRepairEdit(form, f, content, t); return; }
     var now = Date.now();
     var partText = partSheetValue(); /* v60: 이름만 있는 부품에도 단가를 붙여 "브레이크 케이블 8000" 으로 */
+    var statusVal = el("f_status").value || DEF.repairStatus || "접수중"; /* v72: 미선택("")이면 기본 상태로 저장 */
     var pay = el("f_pay").value;
     var rec = {
       id: uid("r"),
@@ -3935,10 +3938,10 @@
       결제예정총액: t.total,
       선금: t.paid,
       잔액: t.rest,
-      상태: el("f_status").value,
+      상태: statusVal,
       결제수단: pay,
       비고: payMemoText(pay, el("f_memo").value.trim()), /* v60: 결제수단 + 메모를 비고 한 칸에 */
-      작업진행사항: K.statusToSheet("repair", el("f_status").value),
+      작업진행사항: K.statusToSheet("repair", statusVal),
       synced: false
     };
     rec.__key = rec.id;
@@ -3958,7 +3961,7 @@
   function saveRepairEdit(form, f, content, t) {
     var rec = findRecord("repair", EDIT.key);
     if (!rec) { EDIT = null; toast("수정할 기록을 찾지 못했습니다", true); go("repair-list"); return; }
-    var status = el("f_status").value;
+    var status = el("f_status").value || DEF.repairStatus || "접수중"; /* v72: 미선택("")이면 기본 상태로 저장 */
     var pay = el("f_pay").value;
     var partText = partSheetValue(); /* v60: 이름만 있는 부품에도 단가를 붙여 시트에 보낸다 */
     var fields = {
