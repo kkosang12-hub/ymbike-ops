@@ -386,6 +386,118 @@
     return arr;
   }
 
+  /* v73: 휠 인치수 판별 — 판매상담 앱 v64(GAS v14)의 attachWheels_ 와 같은 규칙.
+     1) 사이즈 칸: '27.5(17)' → 27.5 · '29(40)' → 29 · '700c(490)' → 700C · '20"' → 20
+        괄호 안 프레임 사이즈(17·440)는 지우고 봅니다. 프레임 사이즈(440·480·M) · 기어 단수(12단·24단) ·
+        연식(24년)은 인치가 아닙니다.
+     2) 모델명: 숫자 뒤에 " · 인치 · inch 가 붙은 것만 ('700C 아팔란치아R14' → 700C · '벤츄라 29"' → 29)
+        R16 · 14D · 자비스 18 같은 모델 번호는 인치가 아닙니다.
+     3) 같은 모델의 다른 행에서 확인된 인치 (브랜드+모델 → 모델명만 순서)
+     4) 카테고리 기본값: 로드 · 픽시 · 하이브리드 → 700C
+     그래도 모르면 빈 값 — 인치 칩에 나오지 않습니다. */
+  var WHEEL_ORDER = ["12", "14", "16", "18", "20", "22", "24", "26", "27.5", "29", "650B", "700C"];
+  function wheelFromSize(sizeStr) {
+    var s = String(sizeStr == null ? "" : sizeStr).toLowerCase().replace(/[″＂]/g, "\"").replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    if (/700\s*c/.test(s)) return "700C";
+    if (/650\s*b/.test(s)) return "650B";
+    var t = s.replace(/\([^)]*\)/g, " ");
+    if (/(^|[^\d.])27\.5(?![\d])/.test(t)) return "27.5";
+    var m = t.match(/(^|[^\d.])(12|14|16|18|20|22|24|26|29)(?![\d.]|\s*(?:단|년))/);
+    return m ? m[2] : "";
+  }
+  function wheelFromModel(modelStr) {
+    var s = String(modelStr == null ? "" : modelStr).toLowerCase().replace(/[″＂]/g, "\"");
+    if (!s) return "";
+    if (/700\s*c/.test(s)) return "700C";
+    if (/650\s*b/.test(s)) return "650B";
+    if (/(^|[^\d.])27\.5(?![\d])/.test(s)) return "27.5";
+    var m = s.match(/(^|[^\d.])(12|14|16|18|20|22|24|26|29)\s*(?:"|인치|inch)/);
+    return m ? m[2] : "";
+  }
+  function wheelDefault(catStr) {
+    var c = String(catStr == null ? "" : catStr).trim();
+    if (c === "로드" || c === "픽시" || c.indexOf("하이브리") === 0) return "700C";
+    return "";
+  }
+  function wheelInch(row) {
+    if (!row) return "";
+    return wheelFromSize(row.사이즈) || wheelFromModel(row.모델명) || wheelDefault(row.카테고리);
+  }
+  function wheelKey(row, i) {
+    if (row && row.__key != null) return String(row.__key);
+    if (row && row.__i != null) return String(row.__i);
+    return i == null ? "" : String(i);
+  }
+  /* 재고 행 전체의 인치 지도 {행키: 인치} — 같은 모델의 다른 행에서 확인된 인치까지 채운다 */
+  function stockWheelMap(rows) {
+    var list = rows || [];
+    var byBM = {}, byM = {}, out = {}, i;
+    function nrm(v) { return String(v == null ? "" : v).toLowerCase().replace(/\s+/g, ""); }
+    function bump(map, k, w) {
+      if (!k) return;
+      if (!map[k]) map[k] = {};
+      map[k][w] = (map[k][w] || 0) + 1;
+    }
+    function top(map, k) {
+      var m = map[k];
+      if (!m) return "";
+      var best = "", n = 0;
+      for (var w in m) {
+        if (Object.prototype.hasOwnProperty.call(m, w) && m[w] > n) { best = w; n = m[w]; }
+      }
+      return best;
+    }
+    for (i = 0; i < list.length; i++) {
+      var r = list[i] || {};
+      var w = wheelInch(r);
+      out[wheelKey(r, i)] = w;
+      if (w) {
+        bump(byBM, nrm(r.제조사) + "|" + nrm(r.모델명), w);
+        bump(byM, nrm(r.모델명), w);
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      var row = list[i] || {};
+      var k = wheelKey(row, i);
+      if (out[k]) continue;
+      out[k] = top(byBM, nrm(row.제조사) + "|" + nrm(row.모델명)) || top(byM, nrm(row.모델명)) || "";
+    }
+    return out;
+  }
+  function wheelRank(inch) {
+    var i = WHEEL_ORDER.indexOf(String(inch == null ? "" : inch));
+    return i < 0 ? WHEEL_ORDER.length : i;
+  }
+  /* 인치 키를 작은 숫자 오름차순 → 650B → 700C 순서로 정렬하고 중복·빈 값을 뺀다 */
+  function sortInchKeys(list) {
+    return uniq((list || []).map(function (x) { return String(x == null ? "" : x); }))
+      .sort(function (a, b) { return wheelRank(a) - wheelRank(b) || cmpText(a, b); });
+  }
+  function inchLabel(inch) {
+    var w = String(inch == null ? "" : inch);
+    if (!w) return "";
+    return (w === "700C" || w === "650B") ? w : w + "인치";
+  }
+  /* 인치별 보유 현황 — 모델 수(models)와 보유 대수(units, 조정 반영·총재고>0)를 작은 인치부터 */
+  function stockInchSummary(rows, deltas) {
+    var list = rows || [];
+    var map = stockWheelMap(list);
+    var acc = {}, i;
+    for (i = 0; i < list.length; i++) {
+      var r = list[i] || {};
+      var k = wheelKey(r, i);
+      var w = map[k] || "";
+      if (!w) continue;
+      var s = stockOf(r, deltas && deltas[k]);
+      if (!s.총재고) continue;
+      if (!acc[w]) acc[w] = { inch: w, label: inchLabel(w), models: 0, units: 0 };
+      acc[w].models += 1;
+      acc[w].units += s.총재고;
+    }
+    return sortInchKeys(Object.keys(acc)).map(function (x) { return acc[x]; });
+  }
+
   /* ---------------------------------------------------------- 집계 */
   function sumField(list, f) {
     var s = 0;
@@ -1481,6 +1593,10 @@
     stockOf: stockOf, stockSummary: stockSummary,
     stockAfterPush: stockAfterPush, stockDeltaState: stockDeltaState,
     STOCK_SORTS: STOCK_SORTS, stockSort: stockSort, stockKindCmp: stockKindCmp, stockVarCmp: stockVarCmp,
+    /* v73 재고조정 인치수 필터 */
+    WHEEL_ORDER: WHEEL_ORDER, wheelFromSize: wheelFromSize, wheelFromModel: wheelFromModel, wheelDefault: wheelDefault,
+    wheelInch: wheelInch, wheelKey: wheelKey, stockWheelMap: stockWheelMap, wheelRank: wheelRank,
+    sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,

@@ -163,7 +163,7 @@
     /* v54: sheet = 하단 '정비 내역' 패널 펼침, form = 위 '정비 접수' 폼 펼침, panelPage = 패널 더 보기 */
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true, panelPage: 1 },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
-    stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "kind", page: 1 },
+    stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -4509,6 +4509,27 @@
     var list = K.uniq(invAll().map(function (r) { return String(r.카테고리 || "").trim(); })).filter(Boolean).sort(K.cmpText);
     return list.length ? list : (SUG.categories || []);
   }
+  /* v73: 인치수 칩 — invAll() 전체 재고(조정 반영) 중 보유(총재고>0)인 인치만 판매상담 앱 v64와 같은 순서로 셉니다 */
+  function stockInches() {
+    return K.stockInchSummary(invAll(), S.stock);
+  }
+  function stockInchButtonsHtml() {
+    var list = stockInches();
+    if (!list.length) return "";
+    var all = !UI.stock.inch;
+    var out = '<button type="button" class="chip' + (all ? " on" : "") + '" data-act="stockInchFilter" data-inch="" aria-pressed="' + (all ? "true" : "false") + '">전체</button>';
+    list.forEach(function (x) {
+      var on = UI.stock.inch === x.inch;
+      var lab = K.inchLabel(x.inch);
+      out += '<button type="button" class="chip' + (on ? " on" : "") + '" data-act="stockInchFilter" data-inch="' + h(x.inch) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + h(lab + " " + x.units + "대") + '">' +
+        h(lab) + ' <b>' + x.units + "</b></button>";
+    });
+    return out;
+  }
+  function syncStockInchUi() {
+    var host = el("stockInchHost");
+    if (host) host.innerHTML = stockInchButtonsHtml();
+  }
   function syncStockSortUi() {
     var sel = el("stockSortSel");
     if (sel) sel.value = UI.stock.sort || "kind";
@@ -4557,6 +4578,7 @@
         '<select class="select-mini" id="stockLoc" aria-label="위치">' + options(LOCS, UI.stock.loc, "전체 위치") + "</select>" +
         '<select class="select-mini" id="stockSortSel" aria-label="정렬">' + stockSortOptions() + "</select>" +
         '<span class="stock-count">조회 결과 <b id="stockCount"></b></span>' +
+        '<div class="stock-inches" id="stockInchHost" role="group" aria-label="인치수로 보기">' + stockInchButtonsHtml() + "</div>" +
       "</div>" +
       '<div class="stock-split">' +
         '<section class="card stock-table-pane">' +
@@ -4696,10 +4718,23 @@
   }
 
   function refreshStockList() {
-    var list = K.search(invAll(), UI.stock.q, ["모델명", "제조사", "색상", "카테고리", "사이즈", "연식", "비고"]);
+    var allInv = invAll();
+    /* v73: 보유 인치가 사라졌으면 선택도 풀고, 칩·개수를 지금 재고 기준으로 다시 그린다 */
+    if (UI.stock.inch) {
+      var still = K.stockInchSummary(allInv, S.stock).some(function (x) { return x.inch === UI.stock.inch; });
+      if (!still) UI.stock.inch = "";
+    }
+    var list = K.search(allInv, UI.stock.q, ["모델명", "제조사", "색상", "카테고리", "사이즈", "연식", "비고"]);
     if (UI.stock.cat) list = list.filter(function (r) { return r.카테고리 === UI.stock.cat; });
     if (UI.stock.brand) list = list.filter(function (r) { return r.제조사 === UI.stock.brand; });
     if (UI.stock.loc) list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key])[UI.stock.loc] > 0; });
+    if (UI.stock.inch) {
+      var wmap = K.stockWheelMap(allInv);
+      list = list.filter(function (r) {
+        var k = (r.__key != null) ? String(r.__key) : String(allInv.indexOf(r));
+        return wmap[k] === UI.stock.inch;
+      });
+    }
     if (UI.stock.status === "in") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 > 0; });
     else if (UI.stock.status === "out") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 === 0; });
     list = K.stockSort(list, UI.stock.sort, S.stock);
@@ -4723,7 +4758,10 @@
     var boxM = el("stockListM");
     if (boxM) boxM.innerHTML = shown.length ? shown.map(function (r, i) { return stockRowHtml(r, i); }).join("") + moreHtml : emptyHtml;
     var cnt = el("stockCount");
-    if (cnt) cnt.textContent = K.comma(list.length) + "종" + (UI.stock.loc ? " · " + UI.stock.loc + "만" : "");
+    if (cnt) cnt.textContent = K.comma(list.length) + "종" +
+      (UI.stock.loc ? " · " + UI.stock.loc + "만" : "") +
+      (UI.stock.inch ? " · " + K.inchLabel(UI.stock.inch) + "만" : "");
+    syncStockInchUi();
     paintStockDetail();
   }
 
@@ -5395,7 +5433,7 @@
       BASE.inventory = BASE.inventory.filter(function (r) { return r.__key !== row.__key; });
       BASE.inventory.push(row);
       /* 지금 필터로는 새 상품이 가려질 수 있으니 목록을 열어 주고, 정렬 위치 페이지로 맞춘다 */
-      UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = "";
+      UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = ""; UI.stock.inch = "";
       if (UI.stock.status !== "all") UI.stock.status = "all";
       UI.stock.page = 1; UI.stock.sel = row.__key; UI.stock.reveal = row.__key;
       invSyncedAt = Date.now();
@@ -7013,6 +7051,14 @@
       refreshStockList();
       return;
     }
+    /* v73: 재고조정 인치수 칩 — 해당 인치만 보기. 같은 칩을 다시 누르거나 '전체'를 누르면 해제 */
+    if (act === "stockInchFilter") {
+      var inchV = btn.getAttribute("data-inch") || "";
+      UI.stock.inch = (inchV && UI.stock.inch === inchV) ? "" : inchV;
+      UI.stock.page = 1;
+      refreshStockList();
+      return;
+    }
     if (act === "copy") {
       var v = btn.getAttribute("data-v") || "";
       if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { toast("복사했습니다"); });
@@ -7227,7 +7273,7 @@
       return { repairs: repairs().length, sales: salesAll().length, tasks: tasksAll().length, consent: (BASE.consent || []).length, stock: K.stockSummary(invAll(), S.stock).total };
     },
     /* v57: 재고 화면 상태·목록 (화면 조립 스모크 테스트용) */
-    stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, page: UI.stock.page, total: invAll().length }; },
+    stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, inch: UI.stock.inch, page: UI.stock.page, total: invAll().length }; },
     inventory: function () { return BASE.inventory; },
     /* v26: 재고 드롭다운 목록 (인자 없으면 보기, 주면 넣기) */
     stockRules: function (rules) { if (rules) setStockRules(rules); return STOCKRULES.lists; },

@@ -2669,6 +2669,131 @@ __click72("tagAdd", { "data-target": "f_part", "data-val": "브레이크 케이�
         print("  ✗ v72 스모크 실패:", e)
         return 1
 
+    # ㉓ v73: 재고조정 인치수 칩 바 (판매상담 앱 v64와 같은 판별·순서·대수·조합 필터)
+    print("v73: 재고조정 인치수 칩 — 판별(사이즈→모델→같은 모델→카테고리) · 보유 대수 · 클릭 필터 · 조합 · 해제")
+    try:
+        icols73 = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "1층", "복층", "2층조립", "4층박스", "총재고", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"]
+
+        def irow73(row, model, cat, brand, size, l1, l2, l3, l4):
+            d = {c: "" for c in icols73}
+            d.update({"카테고리": cat, "제조사": brand, "연식": "2026", "모델명": model, "색상": "블랙", "사이즈": size,
+                      "1층": l1, "복층": l2, "2층조립": l3, "4층박스": l4, "총재고": l1 + l2 + l3 + l4,
+                      "권장소비자가격": 500000, "_row": row, "__i": row})
+            return d
+
+        inv73 = [
+            irow73(2, "로드A", "로드", "브랜드A", "440", 1, 0, 0, 0),      # 프레임 사이즈 440 → 카테고리 로드 = 700C
+            irow73(3, "로드A", "로드", "브랜드A", "", 0, 2, 0, 0),          # 빈 사이즈 → 카테고리 로드 = 700C
+            irow73(4, "엠티비B", "MTB", "브랜드B", "27.5(17)", 0, 0, 3, 0),  # 27.5 (괄호 프레임 사이즈 무시)
+            irow73(5, "코디악 T20", "전기자전거", "알톤", "20\"", 2, 0, 0, 0), # 20 (모델 속 20은 무관, 사이즈가 20")
+            irow73(6, "코디악 T20", "전기자전거", "알톤", "", 0, 1, 0, 0),     # 빈 사이즈 → 같은 모델 다른 행에서 20
+            irow73(7, "R16", "아동용", "삼천리", "440", 0, 0, 0, 1),        # 모델 R16 · 440 → 인치 아님(칩 없음)
+            irow73(8, "어른C", "MTB", "브랜드C", "29(40)", 0, 0, 0, 0),     # 29 이지만 총재고 0 → 칩 없음
+            irow73(9, "픽시D", "픽시", "브랜드D", "", 1, 0, 0, 0),         # 카테고리 픽시 = 700C
+            irow73(10, "자비스 18", "MTB", "브랜드E", "M", 0, 0, 1, 0),   # 모델 숫자 18 → 인치 아님(칩 없음)
+        ]
+        seed73 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": inv73, "repair": [], "sales": [], "consent": [], "tasks": []}
+        c73 = quickjs.Context()
+        c73.eval(PRELUDE)
+        c73.eval('location.hash = "#/stock";')
+        c73.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed73, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c73.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c73.eval(r"""
+function __click73(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function (k, v) { this.__attrs[k] = String(v); },
+    getAttribute: function (k) { if (k === "data-act") return act; return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c73.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c73.eval('window.__opsApp.go("stock")')
+
+        h73 = c73.eval('document.getElementById("view").innerHTML')
+        check("v73: 필터 바 안에 인치수 칩 영역(stockInchHost · stock-inches)",
+              'id="stockInchHost"' in h73 and 'class="stock-inches"' in h73 and 'role="group"' in h73 and 'aria-label="인치수로 보기"' in h73, True)
+        check("v73: 칩 버튼은 data-act=stockInchFilter · 전체 + 보유 인치만",
+              h73.count('data-act="stockInchFilter"') == 4 and 'data-inch=""' in h73, True)
+        chips73 = c73.eval('document.getElementById("stockInchHost").innerHTML')
+        check("v73: 칩 순서 20인치 → 27.5인치 → 700C (숫자 오름차순 → 700C)",
+              chips73.index('data-inch="20"') < chips73.index('data-inch="27.5"') < chips73.index('data-inch="700C"'), True)
+        check("v73: 보유 대수 표시 — 20인치 3 · 27.5인치 3 · 700C 4 (같은 모델 다른 행·카테고리 기본값 합산)",
+              ('20인치 <b>3</b>' in chips73 and '27.5인치 <b>3</b>' in chips73 and '700C <b>4</b>' in chips73), True)
+        check("v73: 프레임 사이즈(440) · 모델 번호(R16·자비스 18) · 총재고 0(29)은 칩에 나오지 않는다",
+              ('data-inch="16"' not in chips73 and 'data-inch="18"' not in chips73 and 'data-inch="29"' not in chips73), True)
+        check("v73: 처음 전체 칩이 활성(.chip on · aria-pressed=true)",
+              'class="chip on" data-act="stockInchFilter" data-inch="" aria-pressed="true">전체</button>' in chips73, True)
+        check("v73: 처음에는 전체 8종(품절 1행(R16 제외 아님)·재고 0 어른C 빠짐)",
+              c73.eval('document.getElementById("stockCount").textContent'), "8종")
+        check("v73: 인치 칩 aria-label 에 대수 포함(20인치 3대)", 'aria-label="20인치 3대"' in chips73, True)
+
+        # 20인치 클릭 → 코디악 T20 두 행만(사이즈 행 + 같은 모델 빈 사이즈 행)
+        c73.eval('__click73("stockInchFilter", { "data-inch": "20" })')
+        check("v73: 20인치 칩 클릭 → UI.stock.inch=20", json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], "20")
+        check("v73: 20인치만 2종 · 건수에 '20인치만'",
+              c73.eval('document.getElementById("stockCount").textContent'), "2종 · 20인치만")
+        l73 = c73.eval('document.getElementById("stockList").innerHTML')
+        check("v73: 20인치 목록에 코디악 T20 두 행만(로드A 빠짐)",
+              ('코디악 T20' in l73 and '로드A' not in l73 and l73.count('코디악 T20') == 2), True)
+        chips73b = c73.eval('document.getElementById("stockInchHost").innerHTML')
+        check("v73: 20인치 칩이 활성(.chip on · aria-pressed=true) · 전체는 해제",
+              ('class="chip on" data-act="stockInchFilter" data-inch="20" aria-pressed="true"' in chips73b
+               and 'class="chip" data-act="stockInchFilter" data-inch="" aria-pressed="false">전체</button>' in chips73b), True)
+
+        # 위치 필터와 조합 — 1층만 + 20인치만 → 코디악 T20(1층 2대) 한 행
+        c73.eval('__click73("stockLocFilter", { "data-loc": "1층" })')
+        check("v73: 위치+인치 조합 — 1종 · 1층만 · 20인치만",
+              c73.eval('document.getElementById("stockCount").textContent'), "1종 · 1층만 · 20인치만")
+        check("v73: 위치+인치 조합 목록에도 20인치 코디악 한 행",
+              ('코디악 T20' in c73.eval('document.getElementById("stockList").innerHTML') and '엠티비B' not in c73.eval('document.getElementById("stockList").innerHTML')), True)
+        c73.eval('__click73("stockLocFilter", { "data-loc": "1층" })')   # 위치 해제 (인치 20은 유지)
+        c73.eval('__click73("stockInchFilter", { "data-inch": "20" })')  # 같은 인치 칩 다시 → 해제
+        check("v73: 위치·인치 모두 해제 → 전체 8종",
+              (json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], c73.eval('document.getElementById("stockCount").textContent')), ("", "8종"))
+
+        # 검색어(q)와 조합 — setTimeout 을 즉시 실행으로 바꿔 input 이벤트가 바로 목록을 다시 그리게
+        c73.eval('var __st73 = globalThis.setTimeout; globalThis.setTimeout = function (fn) { fn(); return 0; };')
+        c73.eval('document.getElementById("stockQ").value = "T20"; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+        check("v73: 검색어 T20 검색 → 2종", c73.eval('document.getElementById("stockCount").textContent'), "2종")
+        c73.eval('__click73("stockInchFilter", { "data-inch": "20" })')
+        check("v73: 검색어 + 20인치 조합 → 2종 · 20인치만",
+              c73.eval('document.getElementById("stockCount").textContent'), "2종 · 20인치만")
+        c73.eval('__click73("stockInchFilter", { "data-inch": "700C" })')
+        check("v73: 검색어와 맞지 않는 700C → 0종 · 700C만",
+              (c73.eval('document.getElementById("stockCount").textContent'), '조건에 맞는 재고가 없습니다' in c73.eval('document.getElementById("stockList").innerHTML')), ("0종 · 700C만", True))
+        c73.eval('document.getElementById("stockQ").value = ""; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+        c73.eval('globalThis.setTimeout = __st73;')
+        l73c = c73.eval('document.getElementById("stockList").innerHTML')
+        check("v73: 검색어를 지우면 700C만 3종(로드A 두 행 + 픽시D)",
+              (c73.eval('document.getElementById("stockCount").textContent'), l73c.count('로드A') == 2 and '픽시D' in l73c and '코디악 T20' not in l73c), ("3종 · 700C만", True))
+        # 전체 칩을 누르면 해제
+        c73.eval('__click73("stockInchFilter", { "data-inch": "" })')
+        check("v73: 전체 칩 클릭 → 인치 필터 해제",
+              (json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], c73.eval('document.getElementById("stockCount").textContent')), ("", "8종"))
+        # 같은 칩 다시 클릭 → 해제
+        c73.eval('__click73("stockInchFilter", { "data-inch": "700C" })')
+        check("v73: 700C 다시 클릭 → 3종",
+              c73.eval('document.getElementById("stockCount").textContent'), "3종 · 700C만")
+        c73.eval('__click73("stockInchFilter", { "data-inch": "700C" })')
+        check("v73: 같은 인치 칩 다시 클릭 → 해제(전체 8종)",
+              (json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], c73.eval('document.getElementById("stockCount").textContent')), ("", "8종"))
+        # 품절/재고 있는 상품 상태 필터와 조합 — 품절(status=out)로 바꾸면 어른C(29) 1종
+        c73.eval('var __ss = document.getElementById("stockStatus"); __ss.value = "out"; (__ss.__on.change || []).forEach(function (fn) { fn({ target: __ss }); });')
+        check("v73: 상태=품절 로 바꿔도 칩은 보유 인치 그대로(29 없음)",
+              ('data-inch="29"' not in c73.eval('document.getElementById("stockInchHost").innerHTML') and c73.eval('document.getElementById("stockCount").textContent') == "1종"), True)
+    except Exception as e:
+        print("  ✗ v73 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

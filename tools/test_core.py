@@ -371,8 +371,8 @@ check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
 check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops19";' in GS, True)
 check("gs 연결 시트 새 ID(1hCmwv6Q…)", 'var BOOK_ID = "1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w";' in GS and "1EwW4cT69" not in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v72";' in SW, True)
-check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX, True)
+check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v73";' in SW, True)
+check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -658,7 +658,7 @@ check("gs boot 정비 50·판매 30 꼬리", "sliceTail(fast.repair, BOOT_REPAIR
 check("gs getFastCompact 정비·판매 tail", 'readTailCompact("repair", RECENT_REPAIR)' in GS and 'readTailCompact("sales", RECENT_SALES)' in GS, True)
 check("gs readTopCompact·sliceHead 제거", "readTopCompact" not in GS and "sliceHead" not in GS, True)
 check("gs stock_log 는 boot/fast/all 밖", "stock_log" not in GS[GS.index("function getBootCompact"):GS.index("function getRecentCompact")] and "stock_log" not in GS[GS.index("function getFastCompact"):GS.index("function getBootCompact")] and "stock_log" not in GS[GS.index("function getAllCompact"):GS.index("function getFastCompact")], True)
-check("app v49 캐시", 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX, True)
+check("app v49 캐시", 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX, True)
 # 중간에 빈 줄이 있어도 실제 마지막 기록 줄 바로 아래에 붙인다
 ctx.eval("function mkSheet(rows){return {getLastRow:function(){return rows.length;},getRange:function(r,c,nr,nc){return {getDisplayValues:function(){var out=[];for(var i=0;i<nr;i++){var row=rows[r-1+i]||[];var seg=[];for(var j=0;j<nc;j++)seg.push(row[c-1+j]==null?'':row[c-1+j]);out.push(seg);}return out;}};}};}")
 ctx.eval("var GR=[['h','h','h','모델명','접수내용'],['','','','A','a'],['','','','',''],['','','','B','b'],['','','','',''],['','','','','']];")
@@ -668,8 +668,8 @@ print()
 print("13) v42: 대기 동기화 건 확인·비우기 · 전송 실패 안내")
 CFGJS = open(os.path.join(ROOT, "config.js"), encoding="utf-8").read()
 MAN = open(os.path.join(ROOT, "manifest.json"), encoding="utf-8").read()
-check("config CFG.version 49", 'version: "72"' in CFGJS, True)
-check("manifest 자산 v49", "icon-192.png?v=72" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("config CFG.version 49", 'version: "73"' in CFGJS, True)
+check("manifest 자산 v49", "icon-192.png?v=73" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
 check("대기 목록 함수 있음", "function pendingItems()" in APP and "function pendingInnerHtml()" in APP and "function paintPendingList()" in APP, True)
 check("대기 비우기 함수 있음", "function clearPending()" in APP and 'data-act="clearPending"' in APP and "대기 기록 비우기" in APP, True)
 check("대기 종류 5가지 표시", all(('kind: "' + k + '"') in APP for k in ["정비", "판매", "업무", "수정", "재고조정"]), True)
@@ -689,7 +689,7 @@ check("홈 KPI 강조 단색 민트", ".hm-kpi.hl { background: var(--mint);" in
 check("버튼 단색 틸", ".btn.lime { background: var(--brand);" in CSS, True)
 check("동의서 카드 민트소프트·고객검색 살구", "background: var(--mint-soft);" in CSS and "background: var(--apricot);" in CSS, True)
 check("필수 입력칸 강조 유지", ".field.req.need .inp { border-color: var(--coral); background-color: #fff4ee; }" in CSS and ".field.req.ok .inp { border-color: var(--mint); background-color: #f4fbf9; }" in CSS, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v72";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v73";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("15) v44: 정비·판매 실제 삭제 (시트 행 삭제 + 행 번호 보정)")
@@ -752,10 +752,10 @@ check("app v70: 재고조정 상단 수입사·거래처 주문 배너 제거됨
 check("app 내역·업무에 수입사·거래처 항목", 'href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처"' in APP, True)
 check("app 홈 빠른 실행에 수입사·거래처", '{ id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" }' in APP and 'suppliers: \'<path d="M10 13' in APP, True)
 check("styles 수입사·거래처 스타일", all(c in CSS for c in ['.sup-head', '.sup-tools', '.sup-row', '.sup-hit', '.sup-actions', '.sup-btn', '.sup-add-grid', '.sup-empty']) and '.stock-order-btn' not in CSS, True)
-check("config v49", 'version: "72"' in CFGJS, True)
-check("index.html v49 자산", "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
-check("manifest v49", "icon-192.png?v=72" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v72";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("config v49", 'version: "73"' in CFGJS, True)
+check("index.html v49 자산", "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
+check("manifest v49", "icon-192.png?v=73" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v73";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("17) v46: 사이드바·하단 탭에 수입사·거래처 정식 탭 추가")
@@ -768,7 +768,7 @@ check("레일 수입사·거래처 아이콘 있음", 'data-nav="suppliers" href
 check("하단 탭 거래처 아이콘 있음", 'data-nav="suppliers" href="#/suppliers">\n      <svg viewBox="0 0 24 24"' in tabbar, True)
 check("navKey: suppliers 는 suppliers 탭 활성", 'if (tab === "suppliers") return "hub";' not in APP and 'return tab;' in APP[APP.index('function navKey'):APP.index('function navKey') + 500], True)
 check("v62: .tabbar 8열 그리드 제거", "grid-template-columns: repeat(8, minmax(0, 1fr));" not in CSS and "flex: 1 0 calc((100% - 8px) / 6);" in CSS, True)
-check("v46: config·manifest·sw·index 버전 49", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX, True)
+check("v46: config·manifest·sw·index 버전 49", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX, True)
 
 print()
 print("18) v47: 수입사·거래처 89곳 확장 · 분류 6종 · 분류순 가나다 정렬")
@@ -786,7 +786,7 @@ check("app 거래처 분류 목록 6종", 'var SUP_CATS = ["수입·유통", "�
 check("app 분류순 가나다 정렬 함수", 'function supCatRank(cat)' in APP and 'function supCompare(a, b)' in APP and 'return out.sort(supCompare);' in APP and 'localeCompare(nb, "ko")' in APP, True)
 check("app 목록 분류 머리글·개수 표시", 'class=\"sup-group sup-group-all\"' in APP and 'class=\"sup-group-head\"' in APP and 'id=\"supSummary\"' in APP and 'function refreshSuppliersList()' in APP, True)
 check("styles 분류 머리글·개수 스타일", all(c in CSS for c in ['.sup-summary', '.sup-group', '.sup-group-head']), True)
-check("v47 버전 49", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v47 버전 49", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 
 print()
 print("19) v48: ★ 주수입사 별도 목록 · 셀프 수정(주수입사 토글 · 거래처 수정 · 초기화)")
@@ -796,7 +796,7 @@ check("★ 주수입사 15곳은 계정관리 15곳 그대로", js("YMBIKE_OPS_C
 check("main 값은 true 만", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main!==undefined && s.main!==true}).length"), 0)
 check("주수입사는 4개 분류에 걸쳐 있음(수입·유통 4 · 제조·완성차 3 · 부품·도매 6 · 기타 2)", js("(function(){var c={};YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).forEach(function(s){c[s.cat]=(c[s.cat]||0)+1});return [c['수입·유통'],c['제조·완성차'],c['부품·도매'],c['기타']].join(',')})()"), "4,3,6,2")
 check("주수입사 15곳 모두 http(s) 공개 주소", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).every(function(s){return /^https?:\/\//.test(s.url)})"), True)
-check("config v49 버전", 'version: "72"' in CFGJS, True)
+check("config v49 버전", 'version: "73"' in CFGJS, True)
 check("app ★ 주수입사 상수", 'var SUP_MAIN_KEY = "__main";' in APP and 'var SUP_MAIN_LABEL = "★ 주수입사";' in APP, True)
 check("app UI.sup.edit 상태", 'sup: { q: "", cat: "", add: false, edit: null }' in APP, True)
 check("app 기본 거래처 main 값 읽기 + 이 기기 수정(edits) 적용", 'main: !!s.main, builtin: true' in APP and 'var e = (SUP.edits && SUP.edits[s.id]) || null;' in APP and 's.edited = true;' in APP, True)
@@ -823,7 +823,7 @@ check("app 수정 폼 전용 목록 재그리기(paintSuppliers)", 'function pai
 check("styles v48: ★ 주수입사 민트/틸 헤더·★ 토글·수정 폼", all(c in CSS for c in ['.sup-group-main .sup-group-head', 'background: var(--mint);', '.sup-btn.star', '.sup-btn.star.on', '.sup-row-edit', '.sup-edit-form', '.sup-check', '.sup-cat.sup-edited', '.sup-cat.sup-mine']), True)
 check("styles 민트/틸 강조 헤더 색(주수입사 행 민트소프트)", '.sup-group-main .sup-row { background: var(--mint-soft); }' in CSS, True)
 check("styles 그라데이션 없음 유지", "gradient" not in CSS, True)
-check("v48 검증 뒤 버전 49", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v48 검증 뒤 버전 49", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 
 print()
 print("20) v49: 부품 단가 목록 순서 변경(↑/↓) · partOrder 저장 · 쓰는 부품 칩 순서")
@@ -870,7 +870,7 @@ check("app: 모달 안내에 순서·칩 안내 문구", '↑ ↓ 로 순서를 
 check("styles v49: ↑/↓ 버튼 파스텔 틸 스타일", all(c in CSS for c in ['.pp-ord {', '.pp-move {', '.pp-move:active:not(:disabled)', '.pp-move:disabled {', 'background: var(--brand-soft);', 'background: var(--mint);']), True)
 check("styles v49: 모바일 폭에서 줄 안 깨짐", '.pp-row { display: flex; align-items: center; gap: 5px;' in CSS and '.pp-row .pp-price { flex: 0 0 30%; min-width: 0; text-align: right; }' in CSS and '@media (max-width: 380px) {\n  .pp-row { gap: 4px; }\n  .pp-row .pp-price { flex-basis: 28%; }\n  .pp-move { width: 24px; }\n  .pp-ord { flex-basis: 24px; }\n}' in CSS, True)
 check("styles 그라데이션 없음 유지(v49)", "gradient" not in CSS, True)
-check("v49 버전 49", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v49 버전 49", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("21) v49: 수입사·거래처 분류 드롭다운 · 가나다순 정렬")
@@ -940,7 +940,7 @@ check("styles: 넓은 화면 좌우 여백 없이 꽉 채움", '.view { padding:
 check("styles: 홈 빠른 실행 한 줄 타일", '.hm-q { flex-direction: row; align-items: center; justify-content: flex-start;' in CSS and '.hm-qgrid { gap: 5px; }' in CSS, True)
 check("styles: 거래처 행 한 줄", '.sup-main { flex-direction: row; align-items: center; gap: 6px; overflow: hidden; }' in CSS and '.sup-row { padding: 5px 8px; gap: 5px; align-items: center; }' in CSS, True)
 check("styles: 그라데이션 없음 유지(v50)", "gradient" not in CSS, True)
-check("v50 버전 50", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v50 버전 50", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 # --- 상세 모달 가시성
 check("app: 상세 모달 3칸 금액 요약(결제예정·선금·잔액 / 결제총액·입금액·잔금)", APP.count('class="kv-amt"') == 2 and APP.count('class="kv-amt-i main"') == 2 and '<span>결제예정</span>' in APP and '<span>선금</span>' in APP and '<span>잔액</span>' in APP and '<span>결제총액</span>' in APP and '<span>입금액</span>' in APP and '<span>잔금</span>' in APP, True)
 check("app: 상세 모달 행 구분선용 kv-detail", APP.count('class="kv kv-detail"') == 2 and '.kv-detail dt, .kv-detail dd { padding: 7px 0; border-top: 1px solid var(--line-2); }' in CSS, True)
@@ -952,7 +952,7 @@ check("app: 상단 필터 바 1줄(검색·분류·제조사·재고상태·위�
 check("app: 재고표 열(모델명/제조사 · 색상/사이즈 · 총재고 · 소비자가)", 'function stockTableRowHtml(r)' in APP and 'class="stock-thead sorts"' in APP and '모델명 / 제조사</button>' in APP and '<span>색상 / 사이즈</span>' in APP and '>총재고</button>' in APP and '>소비자가</button>' in APP and 'class="stc-model"' in APP and 'class="stc-var"' in APP and 'class="stc-qty' in APP and 'class="stc-price' in APP, True)
 check("app: 행 클릭 → 선택 후 상세 패널", 'function selectStock(key)' in APP and 'if (window.innerWidth >= 1024 && UI.tab === "stock") { selectStock(key); return; }' in APP and 'function paintStockDetail()' in APP and 'function stockDetailHtml()' in APP, True)
 check("app: 상세 패널 층별 5칸 + 사양 + 최근 입출고 이력", 'class="sd-locs"' in APP and 'class="sd-loc l' in APP and 'class="sd-loc total"' in APP and '<b>상품 상세사양</b>' in APP and '["프레임", r.프레임]' in APP and '["변속", r.변속]' in APP and '["브레이크", r.브레이크]' in APP and '["무게", r.무게]' in APP and '["권장 키", r.권장키]' in APP and '["비고", r.비고]' in APP and '<b>최근 입출고 이력</b>' in APP and 'function stockDetailLogRow(l)' in APP and 'function stockLogsForRow(r)' in APP, True)
-check("app: 필터 상태 처리(재고 있는 상품/품절) · 두 목록 다 그림", 'if (UI.stock.status === "in") list = list.filter' in APP and 'else if (UI.stock.status === "out") list = list.filter' in APP and 'stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "kind", page: 1 }' in APP and 'el("stockListM")' in APP and 'shown.map(stockTableRowHtml)' in APP, True)
+check("app: 필터 상태 처리(재고 있는 상품/품절) · 두 목록 다 그림", 'if (UI.stock.status === "in") list = list.filter' in APP and 'else if (UI.stock.status === "out") list = list.filter' in APP and 'stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 }' in APP and 'el("stockListM")' in APP and 'shown.map(stockTableRowHtml)' in APP, True)
 check("app: 재고 조정 뒤 목록·상세 다시 그림", 'saveData();\n    refreshStockList();\n    refreshStockSummary();\n    refreshStockLogList();' in APP and 'paintStockDetail();' in APP and 'ensureStockLog();' in APP, True)
 check("styles: 재고 2분할 표·상세 패널", all(c in CSS for c in ['.stock-filterbar {', '.stock-split { display: block; }', '.stock-table-pane { display: none; }', '@media (min-width: 1024px)', '.stock-split { display: grid; grid-template-columns: minmax(0, 1fr) 368px;', '.stock-tr {', '.stock-tr.on { background: var(--brand-soft);', '.stc-model {', '.stc-qty {', '.stock-detail {', '.sd-locs {', '.sd-specs {', '.sd-log-row {', '.stock-mobile-pane { display: none; }']), True)
 
@@ -976,7 +976,7 @@ check("styles v52: 홈 최근 내역 행 간격", '.hm-recent { padding: 14px 16
 # --- 왼쪽 동의서 위젯
 check("styles v52: 동의서 위젯 위쪽 여백·행 간격", '.rail-consent { margin-top: 16px; padding: 12px 11px 10px; gap: 8px; max-height: 420px; border-radius: 14px; }' in CSS and '.rc-row { padding: 7px 8px; border-radius: 8px; }' in CSS, True)
 # --- 버전
-check("v52 버전 52", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v52 버전 52", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 
 print()
 print("24) v52: 재고 상세 '최근 입출고 이력' — 선택한 상품만 엄격 필터 + 중복 제거")
@@ -1114,7 +1114,7 @@ check("styles v54: 접수 폼 머리·접기 버튼", all(c in CSS for c in ['.r
 check("styles v54: 하단 패널 바·접힘", all(c in CSS for c in ['.rp-sheetbar', '.rp-sheet-toggle', '.rp-sheet.open .rp-sheet-toggle', '.rp-auto.on', '.rp-sheet:not(.open) .rp-sheetbody', '.rp-sheetcount']), True)
 check("styles v54: 좁은 화면 두 줄 바", '@media (max-width: 560px)' in CSS and '.rp-auto { flex: 1 1 100%; justify-content: center;' in CSS, True)
 # --- 버전
-check("v55 버전 55", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v55 버전 55", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print("27) v55: 정비접수 '쓰는 부품' — 같은 부품 여러 번 선택·입력·합산·개별 삭제")
@@ -1137,7 +1137,7 @@ check("v55: 저장 값(tagValue)도 부품은 입력칸의 같은 부품을 한 
 check("v55: 합산 미리보기(livePartTags)도 같은 부품을 한 번 더 센다", '쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55)' in APP and '        if (v) l.push(v);' in APP, True)
 check("v55/v60: 저장 문자열은 쉼표로 이은 태그를 단가와 함께(partSheetValue)", 'K.partsSheetText(K.tagsFrom(tagValue("f_part")), SET.partPrices)' in APP and 'partText' in APP, True)
 # --- 버전
-check("v55 버전 55", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v55 버전 55", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print()
@@ -1165,7 +1165,7 @@ check("v56: 누적 합산·초기화·재계산 규칙", 'if (amount === 0) targ
 # --- styles
 check("styles v56: 입금액 빠른 버튼 줄·라벨·민트 강조", all(c in CSS for c in ['.quick.quick-paid {', '.quick.quick-paid .quick-label {', '.quick.quick-paid button {', 'background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.35);', '.quick.quick-paid button:active { background: var(--mint); color: var(--ink); }']), True)
 # --- 버전
-check("v56 버전 56", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v56 버전 56", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v56: 옛 자산 주소 남지 않음", "?v=55" not in IDX and "?v=55" not in MAN and "?v=55" not in SW, True)
 
 print()
@@ -1194,7 +1194,7 @@ check("v57 core: STOCK_SORTS 목록", js("K.STOCK_SORTS.join(',')"), "kind,name,
 # --- app: 정렬 UI — 필터 바 드롭다운 + 표 머리글 단추
 check("v57 app: 정렬 선택지 4가지(종류·이름순 기본/이름순/재고순/가격순)", 'var STOCK_SORT_LABELS = [["kind", "종류·이름순"], ["name", "이름순"], ["stock", "재고순"], ["price", "가격순"]];' in APP and 'function stockSortOptions()' in APP, True)
 check("v57 app: 필터 바에 정렬 드롭다운 id=stockSortSel", 'id="stockSortSel" aria-label="정렬"' in APP and "+ stockSortOptions() +" in APP, True)
-check("v57 app: 기본 정렬은 종류·이름순(kind)", 'stock: { q: "", cat: "", brand: "", loc: "", status: "in", sel: null, sort: "kind", page: 1 }' in APP, True)
+check("v57 app: 기본 정렬은 종류·이름순(kind)", 'stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 }' in APP, True)
 check("v57 app: 목록은 K.stockSort 로 정렬", "list = K.stockSort(list, UI.stock.sort, S.stock);" in APP, True)
 check("v57 app: 표 머리글 첫 단추는 종류·이름순(data-v=kind)", 'data-act="sort" data-scope="stock" data-v="kind">모델명 / 제조사</button>' in APP, True)
 check("v57 app: 정렬 바꾸면 드롭다운·머리글 표시 동기화", 'function syncStockSortUi()' in APP and 'if (scope === "stock") { syncStockSortUi(); refreshStockList(); }' in APP and 'sortSel.addEventListener("change"' in APP, True)
@@ -1220,7 +1220,7 @@ check("v57 app: row_mismatch 면 최신 재고 다시 받기", 'if (code === "ro
 check("v57 app: 시트에 저장된 상품(행 번호 있음)만 수정", 'if (K.rowOf(r) === null) { toast("시트에 저장된 상품만 수정할 수 있습니다", true); return; }' in APP, True)
 check("v57 app: 시트 POST 도우미 postSheet", "function postSheet(conn, body, timeoutMs)" in APP and "method: \"POST\"" in APP, True)
 check("v57 app: 재고 수정 모달은 수량 대신 현재 재고 안내(수량은 − / + 로)", "수량은 − / + 로 조정합니다" in APP and "function stockFormHtml(mode, r)" in APP, True)
-check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, page: UI.stock.page, total: invAll().length }; }," in APP and "inventory: function () { return BASE.inventory; }," in APP, True)
+check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, inch: UI.stock.inch, page: UI.stock.page, total: invAll().length }; }," in APP and "inventory: function () { return BASE.inventory; }," in APP, True)
 # --- styles
 check("styles v57: 상단 실행 묶음·상품 수정 줄·상품 모달 칸", all(c in CSS for c in ['.stock-head-actions {', '.stock-add-btn {', '.sd-toolrow {', '.sf-form {', '.sf-grid {', '.sf-qtygrid {', '.sf-qf {', '.sf-qtynow {']), True)
 # --- Apps Script v25: 상품 추가 · 정보 수정
@@ -1392,7 +1392,7 @@ check("app v58: 이 자전거 채우기 버튼에 전화번호·고객명 싣는
 check("app v58: 이 자전거 채우기가 전화번호·고객명도 채운다", 'function fillBikeFromVisit(kind, brand, model, size, phone, name)' in APP and 'if (tel && telInp) telInp.value = K.phone(tel);' in APP and 'if (who && custInp) custInp.value = who;' in APP, True)
 check("app v58: visitBike 클릭이 data-phone·data-name 전달", 'btn.getAttribute("data-phone") || "", btn.getAttribute("data-name") || "")' in APP, True)
 check("app v58: 고객 불러오기도 tel 없으면 phone 사용", 'if (g.tel || g.phone) p.value = K.phone(g.tel || g.phone);' in APP and 'PREFILL.phone = g.tel || g.phone || "";' in APP, True)
-check("v58 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v58 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 
 # ============================================================
 # v59 · 정비접수 '쓰는 부품' → 시트 '견적 / 처리결과' 열 반영
@@ -1421,7 +1421,7 @@ check("core v59 실행: 옛 견적 글을 쓰는 부품 칩 1개로 복원", js(
 check("core v59 실행: 숫자 콤마는 칩 구분자로 나누지 않는다", js("K.tagsFrom('타이어 25,000, 튜브 15,000').join('|')"), "타이어 25,000|튜브 15,000")
 check("core v59 실행: 견적 글 금액과 쓰는 부품 합산이 같은 금액", js("K.partsTotal({}, K.tagsFrom('타이어 25,000, 튜브 15,000'))"), 40000)
 # --- version
-check("v59 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v59 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v59: 옛 자산 주소(?v=58) 남지 않음", "?v=58" not in IDX and "?v=58" not in MAN and "?v=58" not in SW, True)
 
 # ============================================================
@@ -1469,7 +1469,7 @@ check("app v60: 판매 수정 비고는 항상 새 결제수단 반영(보존 �
 check("app v60: 상세 화면 결제·비고는 recPayMemoText", APP.count('recPayMemoText(r)') >= 2 and '[r.결제수단, r.비고]' not in APP, True)
 check("app v60: 단가 수정 시 칩 금액도 새 단가로(repricePartTags)", 'function repricePartTags(oldPrices, newPrices)' in APP and APP.count('repricePartTags(oldPrices, SET.partPrices);') == 2, True)
 # --- version
-check("v60 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v60 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v60: 옛 자산 주소(?v=59) 남지 않음", "?v=59" not in IDX and "?v=59" not in MAN and "?v=59" not in SW, True)
 
 # ============================================================
@@ -1527,7 +1527,7 @@ check("app v61: 첫 클릭·키 입력에 AudioContext 잠금 해제", 'document
 check("app v61: 버튼 — 왼쪽 동의서 패널 + 상단 바", 'data-act="consentAlertToggle"' in IDX and 'data-act="consentAlertTest"' in IDX and "🔊 알림 ON" in IDX and "테스트" in IDX and 'id="topAlertToggle"' in IDX, True)
 check("app v61: 버튼 CSS", ".chip.alert-chip" in CSS and ".rc-alert" in CSS, True)
 # --- version
-check("v61 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v61 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v61: 옛 자산 주소(?v=60) 남지 않음", "?v=60" not in IDX and "?v=60" not in MAN and "?v=60" not in SW, True)
 
 # ============================================================
@@ -1582,7 +1582,7 @@ check("index v62: 레일 '내역·업무'는 격자 아이콘", '<rect x="4" y="
 check("css v62: 레일 스크롤·항목 여백·순서 버튼 스타일", 'overflow-y: auto;' in CSS and '.rail-order {' in CSS and '.rail-order:hover {' in CSS and '.rail-item { padding: 5px 9px; border-radius: 9px; font-size: 0.78125rem; gap: 8px; }' in CSS, True)
 check("css v62: 순서 편집 시트 스타일", '.nav-ord-list {' in CSS and '.nav-ord-row {' in CSS and '.nav-ord-name {' in CSS and '.nav-ord-ctl .hm-ed-arrow {' in CSS, True)
 # --- version
-check("v62 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX, True)
+check("v62 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX, True)
 check("v62: 옛 자산 주소(?v=61) 남지 않음", "?v=61" not in IDX and "?v=61" not in MAN and "?v=61" not in SW, True)
 
 # ============================================================
@@ -1639,7 +1639,7 @@ check("index v66: 기본 표시 🔊 100% 부스트", IDX.count('🔊 100% 부�
 check("css v64: 슬라이더·표시·상단/레일/동의서 바 스타일", all(c in CSS for c in ['.vol-range {', '.vol-range::-webkit-slider-thumb', '.vol-out {', '.top-vol {', '.rc-vol {', '.consent-alert {', '.ca-btn {', '.consent-vol {', '.set-vol-row .vol-range']), True)
 check("css v64: 좁은 화면에서 상단 바 슬라이더 숨김", '@media (max-width: 639px) {\n  .top-vol { display: none; }\n}' in CSS, True)
 # --- version
-check("v64 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v64 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v64: 옛 자산 주소(?v=63) 남지 않음", "?v=63" not in IDX and "?v=63" not in MAN and "?v=63" not in SW, True)
 
 # ============================================================
@@ -1730,7 +1730,7 @@ check("app v65: baseline 동의서 키도 당김", 'if (consentWatch && consentW
 check("app v65: 성공 뒤 목록·건수 즉시 갱신 및 전체 재수신", 'var returnCust = UI.tab === "customers" ? CUST_OPEN_KEY : "";\n        closeSheet();\n        refreshAfterConsentDelete(returnCust);\n        updateSync();\n        toast("삭제했습니다 · 시트에서도 지웠습니다");' in APP and 'return pullConsentTab(conn, true).then(function () {' in APP, True)
 check("app v65: 두 번 눌러 두 번 지우기 방지", "var CONSENT_DELETING = {};" in APP and "if (CONSENT_DELETING[key]) return;" in APP, True)
 # --- version
-check("v65 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v65 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v65: 옛 자산 주소(?v=64) 남지 않음", "?v=64" not in IDX and "?v=64" not in MAN and "?v=64" not in SW, True)
 
 
@@ -1755,7 +1755,7 @@ check("core v66: 0%는 TTS·차임 모두 0(무음)", js("K.consentTtsVol(0) + '
 check("core v66: 범위 밖·잘못된 값도 안전(음수 0, 100 초과 100)", js("K.consentTtsVol(-10) + '/' + K.consentChimeGain(-10) + '/' + K.consentTtsVol(250) + '/' + K.consentChimeGain(250) + '/' + K.consentTtsVol('abc')"), "0/0/1/5/1")
 check("core v66: 음성 문구에 고객명·건수 없음", js("['홍길동 님','외 1건','2건'].some(function(s){return K.consentAlertSpeech([{__key:'cr9', _row:9, 고객명:'홍길동'}, {__key:'cr8', _row:8, 고객명:'김철수'}]).indexOf(s) >= 0})"), False)
 # --- version
-check("v66 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v66 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v66: 옛 자산 주소(?v=65) 남지 않음", "?v=65" not in IDX and "?v=65" not in MAN and "?v=65" not in SW, True)
 
 # ============================================================
@@ -1782,7 +1782,7 @@ check("index v67: 하단 탭에도 정비동의서", 'class="tab" data-nav="cons
 check("index v67: 레일·하단 탭 순서 — 업무리포트 다음 정비동의서 다음 통합조회", rail.index('data-nav="task"') < rail.index('data-nav="consent"') < rail.index('data-nav="customers"') and tabbar.index('data-nav="task"') < tabbar.index('data-nav="consent"') < tabbar.index('data-nav="customers"'), True)
 check("css v67: 통합조회 동의서 줄 스타일", '.tl-body.tl-consent-body {' in CSS and '.tl-open {' in CSS and '.tl-del {' in CSS, True)
 # --- version
-check("v67 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v67 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v67: 옛 자산 주소(?v=67) 남지 않음", "?v=68" not in IDX and "?v=68" not in MAN and "?v=68" not in SW, True)
 
 # ============================================================
@@ -1811,7 +1811,7 @@ check("css v68: 오른쪽 금액·상태 — flex-shrink 0·말줄임", '.hm-ite
 check("css v68: 좁은 화면(≤640px) 세로 정렬에서도 폭 제한", '@media (max-width: 640px) {' in v68css and '.hm-item-main { flex-direction: column; align-items: stretch; gap: 0; overflow: hidden; }' in v68css and '.hm-item-main b, .hm-item-main small { width: 100%; }' in v68css, True)
 check("css v68: 접힌 카드 표시(is-collapsed)", 'hm-recent' in APP and '.hm-recent-toggle:active { background: var(--brand-soft); }' in v68css, True)
 # --- version
-check("v68 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v68 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v68: 옛 자산 주소(?v=67) 남지 않음", "?v=68" not in IDX and "?v=68" not in MAN and "?v=68" not in SW, True)
 check("v68: README 에 v68 항목", "앱 v68" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -1868,7 +1868,7 @@ if m_norm:
           ctx_gs.eval("cellVal({tab:'업무리포트'}, ['  첫줄\\n둘째줄  '], 0, '진행업무')"), "첫줄\n둘째줄")
 check("gs v69: Apps Script 캐시 버전·시트 버전 그대로(수정 없음)", 'var CACHE_VER = "ymops19";' in GS and 'v30:' in GS, True)
 # --- version
-check("v69 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v69 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v69: 옛 자산 주소(?v=68) 남지 않음", "?v=68" not in IDX and "?v=68" not in MAN and "?v=68" not in SW, True)
 check("v69: README 에 v69 항목", "앱 v69" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -1932,7 +1932,7 @@ check("app v70: 업무리포트 목록(group-head·taskRow) 구조 그대로",
 check("gs v70: 업무리포트 TYPES.tasks 매핑·캐시 버전 그대로(수정 없음)",
       'tab: "업무리포트"' in GS and 'var CACHE_VER = "ymops19";' in GS and 'v30:' in GS, True)
 # --- version
-check("v70 버전: config·manifest·sw·index", 'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX and 'id="railMeta">v72<' in IDX, True)
+check("v70 버전: config·manifest·sw·index", 'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX and 'id="railMeta">v73<' in IDX, True)
 check("v70: 옛 자산 주소(?v=69) 남지 않음", "?v=69" not in IDX and "?v=69" not in MAN and "?v=69" not in SW, True)
 check("v70: README 에 v70 항목", "앱 v70" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -1945,7 +1945,7 @@ check("app v70: 층별 필터는 해당 위치 수량 > 0 상품만 표시",
 check("app v70: 위치 필터 활성 상태 동기화(syncStockLocUi) — 버튼·드롭다운",
       'function syncStockLocUi()' in APP and 'b.classList.toggle("on", on);' in APP and 'b.setAttribute("aria-pressed", on ? "true" : "false");' in APP and 'if (sel) sel.value = UI.stock.loc || "";' in APP, True)
 check("app v70: 필터 시 건수 표시에 위치 이름 함께",
-      'K.comma(list.length) + "종" + (UI.stock.loc ? " · " + UI.stock.loc + "만" : "")' in APP, True)
+      '(UI.stock.loc ? " · " + UI.stock.loc + "만" : "")' in APP and '(UI.stock.inch ? " · " + K.inchLabel(UI.stock.inch) + "만" : "")' in APP, True)
 check("styles v70: 위치 타일 버튼·활성 강조(.loc-tile.on)",
       '.loc-tile.on { background: var(--brand-soft); border-color: var(--brand-text); box-shadow: inset 0 0 0 1px var(--brand-text); }' in CSS
       and 'width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer;' in CSS, True)
@@ -2008,9 +2008,9 @@ check("gs v71: Apps Script 변경 없음(시트 스키마 그대로)",
       'tab: "업무리포트"' in GS and 'var CACHE_VER = "ymops19";' in GS, True)
 # --- version
 check("v71 버전: config·manifest·sw·index",
-      'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW
-      and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX
-      and 'id="railMeta">v72<' in IDX, True)
+      'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW
+      and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX
+      and 'id="railMeta">v73<' in IDX, True)
 check("v71: 옛 자산 주소(?v=70) 남지 않음", "?v=70" not in IDX and "?v=70" not in MAN and "?v=70" not in SW, True)
 check("v71: README 에 v71 항목", "앱 v71" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2048,11 +2048,88 @@ check("core v72: 결제수단 빈값 + 메모 빈값이면 빈 문자열", js("K
 check("core v72: 상태 접수중 → 시트 표기 그대로", js("K.statusToSheet('repair', '접수중')"), "1.매장보유/발주")
 # --- version
 check("v72 버전: config·manifest·sw·index",
-      'version: "72"' in CFGJS and "icon-192.png?v=72" in MAN and 'var VERSION = "ymbike-ops-v72";' in SW
-      and "app.js?v=72" in IDX and "core.js?v=72" in IDX and "styles.css?v=72" in IDX and "config.js?v=72" in IDX
-      and 'id="railMeta">v72<' in IDX, True)
+      'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW
+      and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX
+      and 'id="railMeta">v73<' in IDX, True)
 check("v72: 옛 자산 주소(?v=71) 남지 않음", "?v=71" not in IDX and "?v=71" not in MAN and "?v=71" not in SW, True)
 check("v72: README 에 v72 항목", "앱 v72" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
+
+print()
+print("v73 · 재고조정 인치수 필터 — 판별 순수 함수 · 같은 모델 추론 · 보유 대수 · 칩 UI 정적 검사")
+# --- 인치 판별 순수 함수 (판매상담 앱 v64 / GAS v14 attachWheels_ 와 같은 규칙)
+check("core v73: 인치 순서 상수", js("K.WHEEL_ORDER.join(',')"), "12,14,16,18,20,22,24,26,27.5,29,650B,700C")
+check("core v73: 사이즈 '27.5(17)' → 27.5", js("K.wheelFromSize('27.5(17)')"), "27.5")
+check("core v73: 사이즈 '29(40)' → 29", js("K.wheelFromSize('29(40)')"), "29")
+check("core v73: 사이즈 '700c(490)' → 700C", js("K.wheelFromSize('700c(490)')"), "700C")
+check("core v73: 사이즈 '20\"' → 20", js('K.wheelFromSize(\'20"\')'), "20")
+check("core v73: 사이즈 '650B' → 650B", js("K.wheelFromSize('650B')"), "650B")
+check("core v73: 프레임 사이즈 440·480·XS 340 은 인치 아님", js("K.wheelFromSize('440') + '|' + K.wheelFromSize('480') + '|' + K.wheelFromSize('XS 340')"), "||")
+check("core v73: 기어 단수 12단·24단·27단 은 인치 아님", js("K.wheelFromSize('12단') + '|' + K.wheelFromSize('24단') + '|' + K.wheelFromSize('27단')"), "||")
+check("core v73: 연식 24년 은 인치 아님", js("K.wheelFromSize('24년')"), "")
+check("core v73: 괄호 안 프레임 사이즈 무시 '26(M)' → 26", js("K.wheelFromSize('26(M)')"), "26")
+check("core v73: 괄호 안 숫자만 있으면 인치 아님 'M(20)'", js("K.wheelFromSize('M(20)')"), "")
+check("core v73: 모델명 '700C 아팔란치아R14' → 700C", js("K.wheelFromModel('700C 아팔란치아R14')"), "700C")
+check("core v73: 모델명 '벤츄라 5S 12단 29\"' → 29", js('K.wheelFromModel(\'벤츄라 5S 12단 29"\')'), "29")
+check("core v73: 모델명 'XC30 27.5\"' → 27.5", js('K.wheelFromModel(\'XC30 27.5"\')'), "27.5")
+check("core v73: 모델명 '27.5테트라300' → 27.5", js("K.wheelFromModel('27.5테트라300')"), "27.5")
+check("core v73: 모델 번호 R16·14D·자비스 18 은 인치 아님", js("[K.wheelFromModel('R16'),K.wheelFromModel('14D'),K.wheelFromModel('자비스 18')].join('|')"), "||")
+check("core v73: 카테고리 기본값 로드·픽시·하이브리드 → 700C, MTB 는 빈 값", js("[K.wheelDefault('로드'),K.wheelDefault('픽시'),K.wheelDefault('하이브리드'),K.wheelDefault('하이브리'),K.wheelDefault('MTB')].join('|')"), "700C|700C|700C|700C|")
+check("core v73: 인치 라벨", js("[K.inchLabel('700C'),K.inchLabel('650B'),K.inchLabel('20'),K.inchLabel('')].join('|')"), "700C|650B|20인치|")
+check("core v73: 인치 키 정렬 — 작은 숫자 오름차순 → 700C, 중복·빈 값 제거", js("K.sortInchKeys(['700C','26','14','27.5','20','700C','','16']).join(',')"), "14,16,20,26,27.5,700C")
+
+# --- 같은 모델 다른 행 추론 · 보유 대수 · 조정 반영
+ctx.eval(r"""var W=[
+  {__key:'a', 카테고리:'로드', 제조사:'A', 모델명:'로드A', 사이즈:'440', '1층':1},
+  {__key:'b', 카테고리:'MTB', 제조사:'B', 모델명:'엠티비', 사이즈:'27.5(17)', '1층':2},
+  {__key:'c', 카테고리:'전기자전거', 제조사:'알톤', 모델명:'코디악 T20', 사이즈:'20"', '1층':1},
+  {__key:'d', 카테고리:'전기자전거', 제조사:'알톤', 모델명:'코디악 T20', 사이즈:'', '복층':1},
+  {__key:'e', 카테고리:'아동용', 제조사:'삼천리', 모델명:'R16', 사이즈:'440', '1층':1},
+  {__key:'f', 카테고리:'MTB', 제조사:'C', 모델명:'어른C', 사이즈:'29(40)', '1층':0}
+];""")
+check("core v73: 같은 모델 다른 행에서 인치 추론(코디악 T20 빈 사이즈 → 20)", js("K.stockWheelMap(W)['d']"), "20")
+check("core v73: 브랜드가 달라도 모델명만으로 추론", js("K.stockWheelMap([{__key:'x',카테고리:'MTB',제조사:'A',모델명:'같은모델',사이즈:'24'},{__key:'y',카테고리:'MTB',제조사:'B',모델명:'같은모델',사이즈:''}])['y']"), "24")
+check("core v73: 프레임 사이즈·모델 번호만 있는 행은 지도에서도 빈 값", js("K.stockWheelMap(W)['e']"), "")
+check("core v73: 인치 지도 행 수", js("Object.keys(K.stockWheelMap(W)).length"), 6)
+check("core v73: 인치별 보유 현황 — 20:2대/2모델 · 27.5:2대/1모델 · 700C:1대/1모델 (품절 29·미상 제외)",
+      js("K.stockInchSummary(W).map(function(x){return x.inch+':'+x.units+'/'+x.models}).join(',')"), "20:2/2,27.5:2/1,700C:1/1")
+check("core v73: 재고 조정(delta) 반영 — 27.5 +1 → 3대", js("K.stockInchSummary(W,{b:{'1층':1}}).filter(function(x){return x.inch==='27.5'})[0].units"), 3)
+check("core v73: 조정으로 유일 재고가 0이 되면 현황에서 빠진다", js("K.stockInchSummary(W,{a:{'1층':-1}}).map(function(x){return x.inch}).join(',')"), "20,27.5")
+# --- 내장 재고 스냅샷(data.js)으로 실제 데이터 확인
+ctx.eval(r"""var INV_OBJ = D.inventory.map(function(r){ var o = {}; for (var i = 0; i < D.cols.inventory.length; i++) o[D.cols.inventory[i]] = r[i]; return o; });""")
+check("core v73: 내장 재고 스냅샷 인치 순서 14→700C 10종",
+      js("K.stockInchSummary(INV_OBJ).map(function(x){return x.inch}).join(',')"), "14,16,18,20,22,24,26,27.5,29,700C")
+check("core v73: 내장 스냅샷 14인치 23대 · 700C 163대",
+      js("(function(){var s=K.stockInchSummary(INV_OBJ);return s[0].units+'|'+s[s.length-1].units;})()"), "23|163")
+
+# --- app 정적 검사
+check("app v73: UI.stock.inch 초기값 빈 문자열", 'inch: "", status: "in"' in APP, True)
+check("app v73: 필터 바 안 인치 칩 host · data-act=stockInchFilter · aria-pressed",
+      'id="stockInchHost"' in APP and 'class="stock-inches"' in APP and 'role="group" aria-label="인치수로 보기"' in APP
+      and 'data-act="stockInchFilter"' in APP and 'aria-pressed="' in APP, True)
+check("app v73: 칩은 판매상담 v64와 같은 '전체' + 인치 라벨 + 보유 대수",
+      'function stockInchButtonsHtml()' in APP and 'K.inchLabel(x.inch)' in APP and "' <b>' + x.units + \"</b></button>\"" in APP, True)
+check("app v73: 클릭 — 같은 칩을 다시 누르거나 '전체'를 누르면 해제",
+      'if (act === "stockInchFilter") {' in APP and 'UI.stock.inch = (inchV && UI.stock.inch === inchV) ? "" : inchV;' in APP, True)
+check("app v73: 목록 필터가 K.stockWheelMap 지도와 UI.stock.inch 를 쓴다",
+      'var wmap = K.stockWheelMap(allInv);' in APP and 'return wmap[k] === UI.stock.inch;' in APP, True)
+check("app v73: 건수 표시에 '· 20인치만'", '(UI.stock.inch ? " · " + K.inchLabel(UI.stock.inch) + "만" : "")' in APP, True)
+check("app v73: 필터 초기화(상품 추가 뒤)에 UI.stock.inch 도 비운다",
+      'UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = ""; UI.stock.inch = "";' in APP, True)
+check("app v73: 테스트 노출 stock() 에 inch", 'inch: UI.stock.inch,' in APP, True)
+check("app v73: 시트·Apps Script 변경 없음", 'var CACHE_VER = "ymops19";' in GS and 'tab: "업무리포트"' in GS, True)
+# --- CSS
+check("css v73: 인치 칩 바 — 필터 바 아래 둘째 줄 · flex-wrap · 활성은 파스텔 틸 #55CBCD(--brand) 단색",
+      '.stock-inches { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }' in CSS
+      and '.stock-inches .chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 800; }' in CSS
+      and '--brand: #55cbcd;' in CSS and 'gradient' not in CSS, True)
+check("css v73: 모바일 560px 이하 인치 칩 축소", '@media (max-width: 560px) {\n  .stock-inches .chip { height: 28px; padding: 0 9px; font-size: 0.71875rem; }' in CSS, True)
+# --- version
+check("v73 버전: config·manifest·sw·index",
+      'version: "73"' in CFGJS and "icon-192.png?v=73" in MAN and 'var VERSION = "ymbike-ops-v73";' in SW
+      and "app.js?v=73" in IDX and "core.js?v=73" in IDX and "styles.css?v=73" in IDX and "config.js?v=73" in IDX
+      and 'id="railMeta">v73<' in IDX, True)
+check("v73: 옛 자산 주소(?v=72) 남지 않음", "?v=72" not in IDX and "?v=72" not in MAN and "?v=72" not in SW, True)
+check("v73: README 에 v73 항목", "앱 v73" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 print()
 if fails:

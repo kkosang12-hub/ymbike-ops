@@ -2283,6 +2283,15 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
 .stock-filterbar .search-wrap { flex: 1 1 220px; min-width: 160px; }
 .stock-filterbar .select-mini { flex: 0 1 auto; max-width: 150px; }
 .stock-count { margin-left: auto; font-size: 0.6875rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+/* v73: 재고조정 인치수 칩 — 필터 바 아래 둘째 줄, 활성은 파스텔 틸(#55CBCD) 단색 */
+.stock-inches { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }
+.stock-inches .chip { height: 30px; padding: 0 11px; font-size: 0.75rem; gap: 5px; }
+.stock-inches .chip b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 800; opacity: .65; }
+.stock-inches .chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 800; }
+.stock-inches .chip.on b { opacity: 1; }
+@media (max-width: 560px) {
+  .stock-inches .chip { height: 28px; padding: 0 9px; font-size: 0.71875rem; }
+}
 .stock-count b { color: var(--ink); font-weight: 800; }
 .stock-split { display: block; }
 .stock-table-pane { display: none; }
