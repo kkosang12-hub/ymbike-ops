@@ -2533,6 +2533,7 @@ check("v79 css: v79 전체 규칙에 그라데이션 없음", 'gradient' not in 
 check("v79 css: 정비 3열 그리드 · 760px 3열 · 모바일 36px", '.money-grid.money-grid-repair { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }' in CSS and '.money-grid.money-grid-repair { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }' in CSS and '.money-grid-repair .quick button { height: 36px; font-size: 0.8125rem; }' in CSS, True)
 check("v79 css: ⚙ 버튼 수정 absolute · mb 모달 줄 · 세로 핸들 ns-resize · #55CBCD", '.money-edit-btn { position: absolute; top: 5px; right: 8px; z-index: 2; }' in CSS and '.mb-groups { max-height: 52vh; overflow-y: auto;' in CSS and 'cursor: ns-resize;' in CSS and '.sale-inline-split.dragging::before' in CSS and 'body.is-resizing-inline' in CSS and '#saleInline .si-list { height: var(--sale-inline-h, 300px); max-height: none; }' in CSS, True)
 check("v79 css: 세로 핸들은 기본 숨김(모바일) · 960px 이상에서만 표시", '.sale-inline-split { display: none; }' in CSS and '@media (min-width: 960px) {' in CSS[CSS.index("v79 · 사이드바"):], True)
+check("v79 css: 미진행 패널 .pp-row 를 .pending-panel 안으로 한정 — 모달 줄 가로 배치 복원", '.pending-panel .pp-row { display: flex; flex-direction: column;' in CSS and '\n.pp-row { display: flex; flex-direction: column;' not in CSS and '.pending-panel .pp-name {' in CSS, True)
 # --- Apps Script · 구글 시트 변경 없음
 check("v79: Apps Script 변경 없음(캐시 ymops19 · v30)", 'var CACHE_VER = "ymops19";' in GS and 'v30:' in GS, True)
 # --- 버전 · README

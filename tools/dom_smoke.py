@@ -3959,6 +3959,7 @@ __setSel78("s_pay", "카드");
     check("v79 css: 정비 3열 그리드 · ⚙ 버튼 수정 · 모달 · 세로 핸들 규칙", all(x in v79css for x in [".money-grid.money-grid-repair {", "@media (min-width: 760px)", ".money-edit-btn {", ".mb-groups {", ".mb-prev {", ".sale-inline-split {", "cursor: ns-resize;", "body.is-resizing-inline", "#saleInline .si-list { height: var(--sale-inline-h, 300px); max-height: none; }", ".sale-inline-split.dragging::before", "background: #55CBCD;"]), True)
     check("v79 css: 세로 핸들은 기본 숨김 · 960px 이상에서만 표시", ".sale-inline-split { display: none; }" in v79css and ".sale-inline-split-grip { display: none; }" in v79css and "@media (min-width: 960px) {" in v79css, True)
     check("v79 css: v79 규칙에도 그라데이션 없음", "gradient" not in v79css, True)
+    check("v79 css: 미진행 패널 행은 .pending-panel 안으로 한정(모달 가로 줄 보호)", ".pending-panel .pp-row { display: flex; flex-direction: column;" in CSS79 and "\n.pp-row { display: flex; flex-direction: column;" not in CSS79 and ".pending-panel .pp-name {" in CSS79, True)
 
     try:
         ctx79 = quickjs.Context()

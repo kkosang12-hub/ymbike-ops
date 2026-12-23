@@ -2906,12 +2906,14 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .pp-head strong b { color: var(--coral-ink); font-weight: 800; }
 .pp-sub { font-size: 0.56875rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .pp-list { margin-top: 5px; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; scrollbar-width: thin; }
-.pp-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-align: left; color: inherit; }
-.pp-row:active { background: var(--panel-3); }
+/* v79: 미진행 패널 행 스타일은 .pending-panel 안으로 한정한다 — 같은 .pp-row 클래스를 쓰는
+   부품 단가·접수 내용·금액 버튼 수정 모달의 가로 줄(↑↓ | 입력 | ×)을 세로 카드로 덮지 않게 */
+.pending-panel .pp-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); text-align: left; color: inherit; }
+.pending-panel .pp-row:active { background: var(--panel-3); }
 .pp-row-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.pp-name { font-size: 0.6875rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pp-date { margin-left: auto; flex: none; font-size: 0.59375rem; color: var(--muted); font-weight: 700; }
-.pp-meta { font-size: 0.625rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pending-panel .pp-name { font-size: 0.6875rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pending-panel .pp-date { margin-left: auto; flex: none; font-size: 0.59375rem; color: var(--muted); font-weight: 700; }
+.pending-panel .pp-meta { font-size: 0.625rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-empty { margin: 0; padding: 4px 2px; font-size: 0.65625rem; color: var(--muted); }
 
 @media (min-width: 640px) {
