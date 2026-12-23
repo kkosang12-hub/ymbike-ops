@@ -2472,7 +2472,8 @@ check("css v78: 정비 하단 바 sticky + 펼침 시 미진행 숨김·오른�
       '.entry-layout.has-rp-sheet .rp-sheet:not(.open) {' in CSS and 'position: sticky; bottom: 8px;' in CSS
       and '.pending-panel[hidden] { display: none !important; }' in CSS
       and '.entry-layout.has-rp-sheet.is-sheet-open .entry-side {' in CSS
-      and '.entry-layout.has-rp-sheet.is-sheet-open .entry-side .pending-panel { display: none; }' in CSS, True)
+      and '.entry-layout.has-rp-sheet.is-sheet-open .entry-side .pending-panel { display: none; }' in CSS
+      and '.entry-layout.has-rp-sheet .entry-body { padding-bottom: 64px; }' in CSS, True)
 check("css v78: 새 규칙에도 그라데이션 없음", 'gradient' not in CSS[CSS.index('v78 · 판매 등록'):], True)
 check("v78: README 에 v78 항목", "앱 v78" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 check("v78 버전: config·manifest·sw·index", 'version: "78"' in CFGJS and "icon-192.png?v=78" in MAN and 'var VERSION = "ymbike-ops-v78";' in SW and "app.js?v=78" in IDX and "core.js?v=78" in IDX and "styles.css?v=78" in IDX and "config.js?v=78" in IDX and 'id="railMeta">v78<' in IDX, True)
