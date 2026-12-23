@@ -3226,4 +3226,12 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-step,
   .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-paid { margin-top: 3px; gap: 3px; }
   .entry-layout.has-rp-sheet .money-grid-repair .pct-row { gap: 3px; }
+  /* 1920×945 한 화면에 접수 저장·비우기 버튼이 하단 정비 내역 바 위로 깔끔하게 들어오도록 세로 여백을 조금 조인다 */
+  .entry-layout.has-rp-sheet #rpFormCard { padding-top: 10px; padding-bottom: 10px; }
+  .entry-layout.has-rp-sheet .rp-formhead { margin: -2px 0 4px; }
+  .entry-layout.has-rp-sheet #formRepair .form-grid { gap: 6px 14px; }
+  .entry-layout.has-rp-sheet #formRepair .money-block { margin-top: 6px; padding-top: 8px; padding-bottom: 8px; }
+  .entry-layout.has-rp-sheet #formRepair .money-grid-repair { gap: 6px 10px; }
+  .entry-layout.has-rp-sheet #formRepair .form-grid-bottom { margin-top: 4px; }
+  .entry-layout.has-rp-sheet #formRepair .form-foot { margin-top: 4px; padding-top: 4px; }
 }
