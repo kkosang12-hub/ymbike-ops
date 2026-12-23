@@ -3068,3 +3068,13 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .entry-layout.has-rp-sheet #formRepair .form-grid-bottom { margin-top: 6px; }
   .entry-layout.has-rp-sheet #formRepair .form-foot { margin-top: 6px; padding-top: 6px; }
 }
+
+/* --- v78 모바일: 판매가·입금액 버튼·내역 패널을 한 손으로 누르기 편하게 높이 확보 --- */
+@media (max-width: 759px) {
+  .money-grid-sale .quick button { height: 36px; font-size: 0.8125rem; }
+  .money-grid-sale .pill.pct { height: 36px; font-size: 0.8125rem; }
+  .sale-inline .si-search input { height: 42px; font-size: 0.875rem; }
+  .sale-inline .si-all { height: 34px; padding: 0 10px; font-size: 0.75rem; }
+  .sil-row { padding: 8px 9px; }
+  .sil-more { height: 36px; }
+}
