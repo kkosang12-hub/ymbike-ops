@@ -1336,6 +1336,25 @@
     else target.value = K.comma(K.num(target.value) + amount);
     recalc(target.form);
   }
+  /* v80: 결제예정총액(정비)·결제총액(판매) 전액을 선금(f_paid)·입금액(s_paid) 한 칸에 원클릭으로 채운다 */
+  function fillPaidFromTotal(targetId) {
+    var target = el(targetId);
+    if (!target) return;
+    var isSale = targetId === "s_paid";
+    var form = el(isSale ? "formSale" : "formRepair") || target.form;
+    if (!form) return;
+    var t = isSale
+      ? K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") })
+      : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
+    if (!t.total) {
+      toast(isSale ? "결제총액이 0원이라 입금액에 반영할 금액이 없습니다" : "결제예정총액이 0원이라 선금에 반영할 금액이 없습니다");
+      return;
+    }
+    target.value = K.comma(t.total);
+    recalc(form);
+    paintRequired(form);
+    toast((isSale ? "입금액" : "선금") + " " + K.won(t.total) + " 반영");
+  }
 
   /* ---------------------------------------------------------- 4-2. v79: 금액 버튼 · 할인율 칩 설정 (정비·판매 화면별)
      기본값은 K.MONEY_BTNS_DEFAULT. 화면에서 ⚙ 버튼 수정으로 바꾼 값은 SET.moneyBtns[kind] 에
@@ -4062,7 +4081,8 @@
             "</div>" +
           "</div>" +
           '<div class="calc">' +
-            '<span class="calc-i"><span class="c-label">결제예정총액</span><span class="c-value big" id="calcTotal">0원</span></span>' +
+            '<span class="calc-i"><span class="c-label">결제예정총액</span><span class="c-value big" id="calcTotal">0원</span>' +
+              '<button type="button" class="calc-fill" data-act="fillPaid" data-target="f_paid" aria-label="결제예정총액을 선금에 모두 반영" title="결제예정총액 전액을 선금에 넣습니다">선금 반영 →</button></span>' +
             '<span class="calc-i"><span class="c-label">선금</span><span class="c-value ok" id="calcPaid">0원</span></span>' +
             '<span class="calc-i"><span class="c-label" id="calcRestLabel">잔액</span><span class="c-value ok" id="calcRest">0원</span></span>' +
           "</div>" +
@@ -4653,7 +4673,8 @@
             "</div>" +
           "</div>" +
           '<div class="calc">' +
-            '<span class="calc-i"><span class="c-label">결제총액</span><span class="c-value big" id="saleTotal">0원</span></span>' +
+            '<span class="calc-i"><span class="c-label">결제총액</span><span class="c-value big" id="saleTotal">0원</span>' +
+              '<button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid" aria-label="결제총액을 입금액에 모두 반영" title="결제총액 전액을 입금액에 넣습니다">입금 반영 →</button></span>' +
             '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
             '<span class="calc-i"><span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span></span>' +
           "</div>" +
@@ -8133,6 +8154,8 @@
       return;
     }
     if (act === "addMoney") { addMoney(+btn.getAttribute("data-add"), btn.getAttribute("data-target")); return; }
+    /* v80: 결제예정총액·결제총액 바로 옆 '선금 반영 →'·'입금 반영 →' — 총액 전액을 선금·입금액 칸에 채운다 */
+    if (act === "fillPaid") { fillPaidFromTotal(btn.getAttribute("data-target")); return; }
     /* v78: 판매 내역 패널 더 보기 */
     if (act === "saleInlineMore") { UI.saleInline.page = (UI.saleInline.page || 1) + 1; refreshSaleInline(); return; }
     if (act === "salePct") {

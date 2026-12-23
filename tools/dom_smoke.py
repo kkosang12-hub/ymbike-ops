@@ -4180,6 +4180,198 @@ function __ev79(y) { return { button: 0, pointerId: 7, clientY: y, preventDefaul
         traceback.print_exc()
         return 1
 
+    # ㉙ v80: 결제예정총액 → 선금 · 결제총액 → 입금액 원클릭 반영 버튼
+    print("v80: 결제예정총액 → 선금 · 결제총액 → 입금액 원클릭 반영 버튼")
+    try:
+        ctx80 = quickjs.Context()
+        ctx80.eval(PRELUDE)
+        ctx80.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            ctx80.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        ctx80.eval(r"""
+function __click80(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (attrs[k] != null) return String(attrs[k]);
+      return null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+var __f80 = {};
+function __cl80(obj) {
+  return {
+    toggle: function (c, on) { var has = !!obj.__cls[c]; var want = (on === undefined) ? !has : !!on; if (want) obj.__cls[c] = 1; else delete obj.__cls[c]; return want; },
+    contains: function (c) { return !!obj.__cls[c]; },
+    add: function () { for (var i = 0; i < arguments.length; i++) obj.__cls[arguments[i]] = 1; },
+    remove: function () { for (var i = 0; i < arguments.length; i++) delete obj.__cls[arguments[i]]; }
+  };
+}
+function __mkField80(id, form) {
+  var inp = document.getElementById(id);
+  inp.form = form;
+  var f = { __cls: { field: 1, req: 1, need: 1 } };
+  f.classList = __cl80(f);
+  f.querySelector = function (sel) { return sel === "input, textarea, select" ? inp : null; };
+  __f80[id] = { field: f, inp: inp };
+  return f;
+}
+function __need80(id) { var c = __f80[id].field.__cls; return c.need === 1 && !c.ok; }
+function __ok80(id) { var c = __f80[id].field.__cls; return c.ok === 1 && !c.need; }
+function __fireInput80(id) { (__docOn.input || []).forEach(function (fn) { fn({ target: document.getElementById(id) }); }); }
+""")
+        ctx80.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        ctx80.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+
+        def js80(expr):
+            return ctx80.eval(expr)
+
+        # --- 정비 접수 화면 구조
+        js80('window.__opsApp.go("repair")')
+        h80r = js80('document.getElementById("view").innerHTML')
+        calc_r80 = h80r[h80r.index('<div class="calc">'):]
+        calc_r80 = calc_r80[:calc_r80.index("</div>")]
+        check("v80: 정비 합계 줄에 '선금 반영 →' 버튼 — calc-fill · data-act=fillPaid · data-target=f_paid",
+              'class="calc-fill" data-act="fillPaid" data-target="f_paid"' in calc_r80 and '>선금 반영 →</button>' in calc_r80
+              and 'aria-label="결제예정총액을 선금에 모두 반영"' in calc_r80, True)
+        check("v80: 정비 — 결제예정총액(calcTotal) 바로 옆 → 선금 반영 버튼 → 선금(calcPaid) 순서",
+              calc_r80.index('id="calcTotal">0원</span>') < calc_r80.index('data-act="fillPaid" data-target="f_paid"')
+              < calc_r80.index('>선금 반영 →</button>') < calc_r80.index('id="calcPaid"'), True)
+        check("v80: 정비 — 버튼이 결제예정총액과 같은 calc-i 안(값 span 바로 뒤 · </span> 뒤에 다음 칸)",
+              'id="calcTotal">0원</span><button type="button" class="calc-fill"' in calc_r80
+              and '선금 반영 →</button></span><span class="calc-i">' in calc_r80, True)
+
+        # 버튼 동작 — 300,000 − 45,000 = 255,000(첨부 사진 예시)
+        ctx80.eval(r"""
+var __fr80 = document.getElementById("formRepair");
+["f_price", "f_disc", "f_paid"].forEach(function (id) { var n = document.getElementById(id); n.form = __fr80; n.classList.add("money"); });
+""")
+        js80('document.getElementById("f_price").value = "300000"; __fireInput80("f_price");')
+        js80('document.getElementById("f_disc").value = "45000"; __fireInput80("f_disc");')
+        check("v80: 정비 300,000 − 45,000 → 결제예정총액 255,000원 · 선금 반영 전 선금 0원 · 잔액 255,000원",
+              (js80('document.getElementById("calcTotal").textContent'), js80('document.getElementById("calcPaid").textContent'), js80('document.getElementById("calcRest").textContent')),
+              ("255,000원", "0원", "255,000원"))
+        ctx80.eval('__click80("fillPaid", { "data-target": "f_paid" })')
+        check("v80: '선금 반영 →' 클릭 → f_paid 값 255,000 (콤마 형식)",
+              js80('document.getElementById("f_paid").value'), "255,000")
+        check("v80: 클릭 직후 선금 255,000원 · 잔액 0원(라벨 '잔액', ok 초록) · 총액 유지",
+              (js80('document.getElementById("calcTotal").textContent'), js80('document.getElementById("calcPaid").textContent'),
+               js80('document.getElementById("calcRestLabel").textContent'), js80('document.getElementById("calcRest").textContent'),
+               js80('document.getElementById("calcRest").className')),
+              ("255,000원", "255,000원", "잔액", "0원", "c-value ok"))
+        check("v80: 클릭해도 정비 금액·할인은 그대로 · 안내 토스트",
+              (js80('document.getElementById("f_price").value'), js80('document.getElementById("f_disc").value'), js80('document.getElementById("toast").textContent')),
+              ("300,000", "45,000", "선금 255,000원 반영"))
+        check("v80: 선금 반영 뒤 '잔액'이 '거스름돈'으로 바뀌지 않는다", js80('document.getElementById("calcRestLabel").textContent'), "잔액")
+        js80('document.getElementById("f_paid").value = "100000"; __fireInput80("f_paid");')
+        check("v80: 선금을 일부(100,000)만 넣어 둔 상태 → 잔액 155,000원",
+              (js80('document.getElementById("calcPaid").textContent'), js80('document.getElementById("calcRest").textContent')), ("100,000원", "155,000원"))
+        ctx80.eval('__click80("fillPaid", { "data-target": "f_paid" })')
+        check("v80: 버튼 누르면 남은 155,000이 아니라 총액 255,000으로 전액 덮어쓰기 · 잔액 0원 · 라벨 '잔액'",
+              (js80('document.getElementById("f_paid").value'), js80('document.getElementById("calcPaid").textContent'),
+               js80('document.getElementById("calcRest").textContent'), js80('document.getElementById("calcRestLabel").textContent')),
+              ("255,000", "255,000원", "0원", "잔액"))
+
+        # % 칩이 켜진 상태에서도 할인 반영된 총액이 들어간다
+        js80('document.getElementById("f_price").value = "200000"; __fireInput80("f_price");')
+        ctx80.eval('__click80("repairPct", { "data-v": "10" })')
+        check("v80: 정비 10% 칩 → 할인 20,000 · 결제예정총액 180,000원",
+              (js80('document.getElementById("f_disc").value'), js80('document.getElementById("calcTotal").textContent')), ("20,000", "180,000원"))
+        ctx80.eval('__click80("fillPaid", { "data-target": "f_paid" })')
+        check("v80: % 할인 뒤 클릭 → 할인된 총액 180,000이 선금에 반영 · 잔액 0원",
+              (js80('document.getElementById("f_paid").value'), js80('document.getElementById("calcPaid").textContent'), js80('document.getElementById("calcRest").textContent')),
+              ("180,000", "180,000원", "0원"))
+
+        # 총액 0원이면 안내 토스트만 띄우고 반영하지 않는다
+        js80('document.getElementById("f_paid").value = ""; __fireInput80("f_paid");')
+        js80('document.getElementById("f_price").value = ""; __fireInput80("f_price");')
+        js80('document.getElementById("f_disc").value = ""; __fireInput80("f_disc");')
+        check("v80: 정비 총액 0원 상태", js80('document.getElementById("calcTotal").textContent'), "0원")
+        ctx80.eval('__click80("fillPaid", { "data-target": "f_paid" })')
+        check("v80: 정비 총액 0원이면 반영하지 않고 안내 토스트",
+              (js80('document.getElementById("f_paid").value'), js80('document.getElementById("toast").textContent')),
+              ("", "결제예정총액이 0원이라 선금에 반영할 금액이 없습니다"))
+
+        # --- 판매 등록 화면 구조
+        js80('window.__opsApp.go("sale")')
+        h80s = js80('document.getElementById("view").innerHTML')
+        calc_s80 = h80s[h80s.index('<div class="calc">'):]
+        calc_s80 = calc_s80[:calc_s80.index("</div>")]
+        check("v80: 판매 합계 줄에 '입금 반영 →' 버튼 — calc-fill · data-act=fillPaid · data-target=s_paid",
+              'class="calc-fill" data-act="fillPaid" data-target="s_paid"' in calc_s80 and '>입금 반영 →</button>' in calc_s80
+              and 'aria-label="결제총액을 입금액에 모두 반영"' in calc_s80, True)
+        check("v80: 판매 — 결제총액(saleTotal) 바로 옆 → 입금 반영 버튼 → 입금액(salePaid) 순서",
+              calc_s80.index('id="saleTotal">0원</span>') < calc_s80.index('data-act="fillPaid" data-target="s_paid"')
+              < calc_s80.index('>입금 반영 →</button>') < calc_s80.index('id="salePaid"'), True)
+        check("v80: 판매 — 버튼이 결제총액과 같은 calc-i 안(값 span 바로 뒤 · </span> 뒤에 다음 칸)",
+              'id="saleTotal">0원</span><button type="button" class="calc-fill"' in calc_s80
+              and '입금 반영 →</button></span><span class="calc-i">' in calc_s80, True)
+
+        ctx80.eval(r"""
+var __fs80 = document.getElementById("formSale");
+["s_price", "s_disc", "s_paid"].forEach(function (id) { var n = document.getElementById(id); n.form = __fs80; n.classList.add("money"); });
+__mkField80("s_paid", __fs80);
+__fs80.querySelectorAll = function (sel) { return sel === ".field.req" ? [__f80["s_paid"].field] : []; };
+""")
+        check("v80: 판매 입금액 초기 상태 — need(빨강)", js80('__need80("s_paid")'), True)
+        js80('document.getElementById("s_price").value = "500000"; __fireInput80("s_price");')
+        js80('document.getElementById("s_disc").value = "50000"; __fireInput80("s_disc");')
+        check("v80: 판매 500,000 − 50,000 → 결제총액 450,000원 · 입금액 0원 · 잔금 450,000원",
+              (js80('document.getElementById("saleTotal").textContent'), js80('document.getElementById("salePaid").textContent'), js80('document.getElementById("saleRest").textContent')),
+              ("450,000원", "0원", "450,000원"))
+        ctx80.eval('__click80("fillPaid", { "data-target": "s_paid" })')
+        check("v80: '입금 반영 →' 클릭 → s_paid 값 450,000 · 입금액 초록 ok(need 해제)",
+              (js80('document.getElementById("s_paid").value'), js80('__ok80("s_paid")'), js80('__need80("s_paid")')),
+              ("450,000", True, False))
+        check("v80: 클릭 직후 입금액 450,000원 · 잔금 0원(라벨 '잔금', ok 초록) · 결제총액 유지",
+              (js80('document.getElementById("salePaid").textContent'), js80('document.getElementById("saleRestLabel").textContent'),
+               js80('document.getElementById("saleRest").textContent'), js80('document.getElementById("saleRest").className'),
+               js80('document.getElementById("saleTotal").textContent')),
+              ("450,000원", "잔금", "0원", "c-value ok", "450,000원"))
+        check("v80: 클릭해도 판매가·할인은 그대로 · 안내 토스트",
+              (js80('document.getElementById("s_price").value'), js80('document.getElementById("s_disc").value'), js80('document.getElementById("toast").textContent')),
+              ("500,000", "50,000", "입금액 450,000원 반영"))
+
+        # 판매 % 칩이 켜진 상태에서도 할인 반영 총액이 들어간다
+        ctx80.eval('__click80("salePct", { "data-v": "15" })')
+        check("v80: 판매 15% 칩 → 할인 75,000 · 결제총액 425,000원",
+              (js80('document.getElementById("s_disc").value'), js80('document.getElementById("saleTotal").textContent')), ("75,000", "425,000원"))
+        ctx80.eval('__click80("fillPaid", { "data-target": "s_paid" })')
+        check("v80: 판매 % 할인 뒤 클릭 → 425,000이 입금액에 반영 · 잔금 0원 · ok 유지",
+              (js80('document.getElementById("s_paid").value'), js80('document.getElementById("salePaid").textContent'),
+               js80('document.getElementById("saleRest").textContent'), js80('__ok80("s_paid")')),
+              ("425,000", "425,000원", "0원", True))
+
+        # 판매 총액 0원이면 안내 토스트만 띄우고 반영하지 않는다
+        js80('document.getElementById("s_paid").value = ""; __fireInput80("s_paid");')
+        js80('document.getElementById("s_price").value = ""; __fireInput80("s_price");')
+        js80('document.getElementById("s_disc").value = ""; __fireInput80("s_disc");')
+        check("v80: 판매 총액 0원 상태 · 입금액 다시 need",
+              (js80('document.getElementById("saleTotal").textContent'), js80('__need80("s_paid")')), ("0원", True))
+        ctx80.eval('__click80("fillPaid", { "data-target": "s_paid" })')
+        check("v80: 판매 총액 0원이면 반영하지 않고 안내 토스트",
+              (js80('document.getElementById("s_paid").value'), js80('document.getElementById("toast").textContent')),
+              ("", "결제총액이 0원이라 입금액에 반영할 금액이 없습니다"))
+
+        # --- CSS: 파스텔 민트 단색 · 그라데이션 없음 · 모바일 배치
+        CSS80 = open(os.path.join(ROOT, "styles.css"), encoding="utf-8").read()
+        v80css = CSS80[CSS80.index("v80 · 결제예정총액"):]
+        check("v80 css: .calc-fill 민트 단색(#E6F7F7 / #8CD9DA / #0D6B6D)",
+              ".calc-fill {" in v80css and "background: #E6F7F7;" in v80css and "border: 1px solid #8CD9DA;" in v80css and "color: #0D6B6D;" in v80css, True)
+        check("v80 css: 줄바꿈 없음 · 아담한 높이 · 모바일(759px 이하) 30px", "white-space: nowrap;" in v80css and "height: calc(26px * var(--ctl));" in v80css and "@media (max-width: 759px)" in v80css and "height: calc(30px * var(--ctl));" in v80css, True)
+        check("v80 css: 그라데이션 없음", "gradient" not in v80css, True)
+    except Exception as e:
+        import traceback
+        print("  ✗ v80 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

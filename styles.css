@@ -3235,3 +3235,22 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .entry-layout.has-rp-sheet #formRepair .form-grid-bottom { margin-top: 4px; }
   .entry-layout.has-rp-sheet #formRepair .form-foot { margin-top: 4px; padding-top: 4px; }
 }
+
+/* ------------------------------------------------------------------ v80 · 결제예정총액 → 선금 · 결제총액 → 입금액 원클릭 반영 버튼
+   정비 접수 '결제예정총액 X원' 옆 '선금 반영 →'(#f_paid), 판매 등록 '결제총액 X원' 옆 '입금 반영 →'(#s_paid).
+   누르면 그 총액 전액이 선금·입금액 칸에 바로 들어간다. 파스텔 민트 단색(그라데이션 없음). */
+.calc-fill {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  align-self: center;
+  height: calc(26px * var(--ctl)); padding: 0 10px; margin-left: 2px;
+  border-radius: 8px; border: 1px solid #8CD9DA; background: #E6F7F7; color: #0D6B6D;
+  font-family: inherit; font-size: 0.6875rem; font-weight: 800; letter-spacing: -0.2px; line-height: 1;
+  white-space: nowrap; cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+.calc-fill:hover { background: #DAF2F2; border-color: #55CBCD; }
+.calc-fill:active { background: #CFEEEF; border-color: #55CBCD; transform: translateY(1px); }
+.calc-fill:focus-visible { outline: 2px solid #0D6B6D; outline-offset: 2px; }
+@media (max-width: 759px) {
+  .calc-fill { height: calc(30px * var(--ctl)); padding: 0 9px; font-size: 0.71875rem; }
+}
