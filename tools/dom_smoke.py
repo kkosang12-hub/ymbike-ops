@@ -3270,6 +3270,279 @@ var __setParts75 = function (pairs) {
         print("  ✗ v75 스모크 실패:", e)
         return 1
 
+
+    # ㉖ v76: 매출현황 카드·현금 정산 · 건별 결제수단 수정 · 정산 수정 · 미진행 패널
+    print("v76: 매출현황 카드·현금 정산 · 건별 결제수단 수정 · 정산 수정 · 미진행 패널")
+
+    ctx76 = quickjs.Context()
+    ctx76.eval(PRELUDE)
+    ctx76.eval('location.hash = "#/revenue";')
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx76.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx76.eval(r"""
+var __T76 = OpsCore.today();
+var __Y76 = OpsCore.addDays(__T76, -1);
+var __Y2_76 = OpsCore.addDays(__T76, -2);
+var __Y3_76 = OpsCore.addDays(__T76, -3);
+var __live76 = {
+  repair: [
+    { _row: 10, 고객명: "정비카드", 전화번호: "010-1111-0001", 수입사: "스마트", 모델명: "테스트R10", 접수일: __T76,
+      접수내용: "튜브교환", 견적: "", 작업진행사항: "4.정비중", 결제예정총액: 15000, 선금: 15000, 잔액: 0, 비고: "카드 · 헬멧 증정" },
+    { _row: 11, 고객명: "정비완료", 전화번호: "010-1111-0002", 수입사: "스마트", 모델명: "테스트R11", 접수일: __Y2_76,
+      접수내용: "점검", 견적: "", 작업진행사항: "7.출고/인수완료", 결제예정총액: 5000, 선금: 5000, 잔액: 0, 비고: "현금" },
+    { _row: 12, 고객명: "정비취소", 전화번호: "010-1111-0003", 수입사: "스마트", 모델명: "테스트R12", 접수일: __Y3_76,
+      접수내용: "점검", 견적: "", 작업진행사항: "9.취소", 결제예정총액: 10000, 선금: 0, 잔액: 10000, 비고: "현금" },
+    { _row: 13, 고객명: "정비현금", 전화번호: "010-1111-0004", 수입사: "엘파마", 모델명: "테스트R13", 접수일: __T76,
+      접수내용: "변속세팅", 견적: "", 작업진행사항: "1.매장보유/발주", 결제예정총액: 30000, 선금: 20000, 잔액: 10000, 비고: "현금결재" },
+    { _row: 14, 고객명: "정비미분류", 전화번호: "010-1111-0005", 수입사: "삼천리", 모델명: "테스트R14", 접수일: __Y76,
+      접수내용: "기본점검", 견적: "", 작업진행사항: "4.정비대기", 결제예정총액: 20000, 선금: 0, 잔액: 20000, 비고: "번호키 증정" }
+  ],
+  sales: [
+    { _row: 20, 고객명: "판매카드", 전화번호: "010-2222-0001", 수입사: "스마트", 모델명: "테스트S20", 계약일: __T76,
+      구분: "6.통보/출고대기", 진행메모: "출고 대기", 결제총액: 550000, 입금액: 500000, 잔금: 50000, 비고: "카드 · 메모" },
+    { _row: 21, 고객명: "판매완료", 전화번호: "010-2222-0002", 수입사: "스마트", 모델명: "테스트S21", 계약일: __Y2_76,
+      구분: "7.출고/인수완료", 진행메모: "출고완료", 결제총액: 300000, 입금액: 300000, 잔금: 0, 비고: "현금" },
+    { _row: 22, 고객명: "판매계좌", 전화번호: "010-2222-0003", 수입사: "엘파마", 모델명: "테스트S22", 계약일: __Y76,
+      구분: "2.담당자발주", 진행메모: "발주", 결제총액: 300000, 입금액: 0, 잔금: 300000, 비고: "계좌이체" }
+  ]
+};
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: [], tasks: [], consent: [], consentFull: true,
+  repair: __live76.repair, sales: __live76.sales }));
+var __posts76 = [];
+function __then76(v, err) {
+  return {
+    then: function (f) { if (err) return __then76(v, err); try { var r = f(v); return (r && r.then) ? r : __then76(r, null); } catch (e) { return __then76(null, e); } },
+    catch: function (f) { if (err) { try { return __then76(f(err), null); } catch (e) { return __then76(null, e); } } return __then76(v, null); }
+  };
+}
+function __resp76(obj) { var s = JSON.stringify(obj); return { text: function () { return __then76(s); }, json: function () { return __then76(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  var u = String(url);
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts76.push(b);
+    if (b.action === "update") return __then76(__resp76({ ok: true, row: Number(b.row), updated: 1 }), null);
+    if (b.action === "delete") return __then76(__resp76({ ok: true, deleted: b.row }), null);
+    return __then76(__resp76({ ok: true }), null);
+  }
+  if (u.indexOf("action=all") >= 0) {
+    return __then76(__resp76({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] } }), null);
+  }
+  return __then76(__resp76({ ok: true }), null);
+};
+function __click76(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (k === "data-key" && attrs.key != null) return String(attrs.key);
+      if (k === "data-kind" && attrs.kind != null) return String(attrs.kind);
+      if (attrs[k] != null) return String(attrs[k]);
+      return null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __change76(kind, key, value) {
+  var sel = {
+    value: value,
+    getAttribute: function (k) { if (k === "data-pay-kind") return kind; if (k === "data-key") return key; return null; },
+    closest: function (s) { return s === ".pay-edit-sel" ? sel : null; }
+  };
+  (__docOn.change || []).forEach(function (fn) { fn({ target: sel }); });
+}
+var __clickSelStop76 = function () {
+  var stopped = false;
+  var sel = {
+    value: "현금",
+    getAttribute: function (k) { return k === "data-pay-kind" ? "repair" : k === "data-key" ? "br10" : null; },
+    closest: function (s) {
+      if (s === ".pay-edit-sel") return sel;
+      if (s === "[data-act]") return { getAttribute: function (k) { return k === "data-act" ? "openSale" : k === "data-key" ? "br20" : null; } };
+      return null;
+    }
+  };
+  var ev = { target: sel, preventDefault: function () { }, stopPropagation: function () { stopped = true; } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return stopped;
+};
+""")
+    ctx76.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx76.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+    ctx76.eval('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+
+    def js76(expr):
+        return ctx76.eval(expr)
+
+    def flush76():
+        while ctx76.execute_pending_job():
+            pass
+
+    def check76(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    t0 = js76("OpsCore.today()")
+    t1 = js76("OpsCore.addDays(OpsCore.today(), -1)")
+
+    try:
+        # 1) 매출현황 진입 — 결제수단 정산 카드가 KPI 3칸 바로 아래, 모든 탭에서 보인다
+        js76('window.__opsApp.go("revenue")')
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 매출현황에 카드·현금 정산 카드(#payCard) · 정산 수정 버튼", 'id="payCard"' in html and "💳 카드 · 현금 정산" in html and 'id="payAdjOpen"' in html and 'data-act="payAdjOpen"' in html, True)
+        check76("v76: 정산 카드가 KPI 3칸 바로 아래 · 탭 전환(seg) 위", html.index('class="kpis three"') < html.index('id="payCard"') < html.index('class="seg stat-seg"'), True)
+        check76("v76: 정산 칸 4개(카드·현금·계좌이체·미분류)", html.count('class="pay-cell pay-cat-') == 4 and all(x in html for x in ['pay-cat-card', 'pay-cat-cash', 'pay-cat-transfer', 'pay-cat-unknown']), True)
+        check76("v76: 카드 칸 — 수금 515,000원 · 총액 다름 표시(565,000원)", 'class="pay-cell pay-cat-card' in html and "515,000" in html and "총액 565,000원" in html, True)
+        check76("v76: 현금 칸 — 수금 325,000원 · 총액 345,000원(취소 포함 4건)", "325,000" in html and "총액 345,000원" in html, True)
+        check76("v76: 계좌이체 칸 — 수금 0원 · 총액 300,000원", "총액 300,000원" in html and "계좌이체" in html, True)
+        check76("v76: 미분류 칸 — 수금 0원 · 총액 20,000원", "총액 20,000원" in html and "미분류" in html, True)
+        check76("v76: 정산 카드 공통 안내(기기 저장·시트 불변)", "수정값은 이 기기에만 저장됩니다" in html and "구글 시트는 바뀌지 않습니다" in html, True)
+        # 다른 탭에서도 항상 표시
+        js76('__click76("statView", { "data-v": "graph" })')
+        html_g = js76('document.getElementById("view").innerHTML')
+        check76("v76: 그래프 탭에서도 정산 카드 유지", 'id="payCard"' in html_g and "💳 카드 · 현금 정산" in html_g, True)
+        js76('__click76("statView", { "data-v": "detail" })')
+        html_d = js76('document.getElementById("view").innerHTML')
+        check76("v76: 상세 탭에서도 정산 카드 유지 · 결제수단 필터 바 등장", 'id="payCard"' in html_d and 'id="payFilterBar"' in html_d, True)
+        check76("v76: 상세 필터 칩 5종(전체/카드/현금/계좌이체/미분류)",
+                all(('data-act="statPayFilter" data-v="' + v + '"') in html_d for v in ["all", "card", "cash", "transfer", "unknown"]), True)
+
+        # 2) 정산 칸 클릭 → 상세 탭 + 결제수단 필터
+        js76('__click76("payFilter", { "data-v": "card" })')
+        st = json.loads(js76("JSON.stringify(window.__opsApp.statsState())"))
+        check76("v76: 카드 칸 클릭 → 상세 탭 · payFilter=card", (st.get("view"), st.get("payFilter")), ("detail", "card"))
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 카드만 필터된 기록 목록 — 카드 2건만", "판매카드" in html and "정비카드" in html and "정비현금" not in html and "판매계좌" not in html and "2건 · 카드만" in html, True)
+        check76("v76: 필터 칩 카드 활성(on · aria-pressed)", 'class="pill on" data-act="statPayFilter" data-v="card" aria-pressed="true"' in html, True)
+        check76("v76: 기록 행에 결제수단 셀렉트 칩 · 상세 열기 버튼 분리", 'class="row stat-rec"' in html and 'class="stat-rec-hit" type="button" data-act="openSale" data-key="br20"' in html and 'class="pay-edit-sel pay-cat-card" data-pay-kind="sale" data-key="br20"' in html, True)
+        js76('__click76("payFilter", { "data-v": "card" })')
+        st = json.loads(js76("JSON.stringify(window.__opsApp.statsState())"))
+        check76("v76: 같은 칸 다시 클릭 → 전체 필터로", (st.get("view"), st.get("payFilter")), ("detail", "all"))
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 전체 8건 복귀 · 미분류 셀렉트 선택 표시", "8건" in html and 'class="pay-edit-sel pay-cat-unknown" data-pay-kind="repair" data-key="br14"' in html and '<option value="미분류" selected>미분류</option>' in html, True)
+
+        # 3) 필터 칩 동작
+        js76('__click76("statPayFilter", { "data-v": "cash" })')
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 현금 필터 — 현금 4건만(취소 기록 포함)", "정비현금" in html and "판매완료" in html and "정비완료" in html and "정비취소" in html and "판매카드" not in html and "4건 · 현금만" in html, True)
+        js76('__click76("statPayFilter", { "data-v": "transfer" })')
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 계좌이체 필터 — 1건만", "판매계좌" in html and "1건 · 계좌이체만" in html and "정비현금" not in html, True)
+        js76('__click76("statPayFilter", { "data-v": "unknown" })')
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 미분류 필터 — 1건만", "정비미분류" in html and "1건 · 미분류만" in html and "판매카드" not in html, True)
+        js76('__click76("statPayFilter", { "data-v": "all" })')
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 전체 필터 복귀", "8건" in html and "정비미분류" in html and "판매카드" in html, True)
+
+        # 4) 셀렉트 클릭은 행 상세 열기와 충돌하지 않는다(stopPropagation)
+        check76("v76: 셀렉트 클릭 stopPropagation · 상세 안 열림", (js76("__clickSelStop76()"), js76('document.getElementById("sheet").hidden')), (True, True))
+
+        # 5) 건별 결제수단 즉시 수정 — 미분류 → 카드 (비고 저장 · 시트 update)
+        js76('__change76("repair", "br14", "카드")')
+        flush76()
+        posts = json.loads(js76("JSON.stringify(__posts76)"))
+        last = posts[-1] if posts else {}
+        check76("v76: 미분류 → 카드 수정 → 시트 update 행 14 · 비고만 갱신",
+                (last.get("action"), last.get("type"), last.get("row"), last.get("data"), last.get("expect")),
+                ("update", "repair", 14, {"비고": "카드 · 번호키 증정"}, {"고객명": "정비미분류", "모델명": "테스트R14"}))
+        check76("v76: 시트 반영 성공 뒤 대기열 비움", js76("window.__opsApp.state().edits.length"), 0)
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: br14 셀렉트가 카드로 바뀌고 옵션 선택", '<select class="pay-edit-sel pay-cat-card" data-pay-kind="repair" data-key="br14"' in html and '<option value="카드" selected>카드</option>' in html, True)
+        check76("v76: 미분류 칸 0건 · 카드 총액 585,000원으로 재집계", 'class="pay-edit-sel pay-cat-unknown"' not in html and "총액 585,000원" in html, True)
+
+        # 6) 기존 결제수단이 앞에 있는 비고도 메모를 보존하며 변경 — 카드 → 현금 (br10)
+        js76('window.__opsApp.quickSetPay("repair", "br10", "현금")')
+        flush76()
+        posts = json.loads(js76("JSON.stringify(__posts76)"))
+        last = posts[-1] if posts else {}
+        check76("v76: 카드 → 현금 수정 → 비고 '현금 · 헬멧 증정' (메모 보존)", (last.get("row"), last.get("data")), (10, {"비고": "현금 · 헬멧 증정"}))
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: br10 셀렉트 현금 · 카드 수금 500,000원 · 현금 총액 360,000원", 'class="pay-edit-sel pay-cat-cash" data-pay-kind="repair" data-key="br10"' in html and "500,000" in html and "총액 360,000원" in html, True)
+
+        # 7) 정산 수정 모달 — 기간별 금액·메모 저장 · 수정됨 배지 · 자동 집계 병기
+        js76('__click76("payAdjOpen")')
+        check76("v76: 정산 수정 모달 열림(sheet)", js76('document.getElementById("sheet").hidden'), False)
+        sh = js76('document.getElementById("sheetContent").innerHTML')
+        check76("v76: 모달에 카드·현금·계좌이체 입력칸 · 메모 · 되돌리기 · 저장",
+                all(x in sh for x in ['id="adj_card"', 'id="adj_cash"', 'id="adj_transfer"', 'id="adj_memo"',
+                                      'data-act="payAdjReset"', 'data-act="payAdjSave"', "자동 집계로 되돌리기", "정산 금액 수정"]), True)
+        check76("v76: 모달 자동 집계 표시(카드 500,000원) · 기기 저장 안내", "자동 집계 500,000원" in sh and "이 기기에만 저장되고 구글 시트 · 다른 기기에는 반영되지 않습니다" in sh, True)
+        js76('document.getElementById("adj_card").value = "600,000"; document.getElementById("adj_memo").value = "단말기 정산 기준";')
+        js76('__click76("payAdjSave")')
+        flush76()
+        rk = js76('(function(){var r=OpsCore.rangeOf("month", OpsCore.today()); return r.start + "_" + r.end;})()')
+        adj = json.loads(js76("JSON.stringify(window.__opsApp.payAdjState())"))
+        check76("v76: 정산 수정 저장 → localStorage 카드 600,000 · 메모 · 기간 키", (adj.get(rk, {}).get("card"), adj.get(rk, {}).get("memo"), "cash" in adj.get(rk, {})), (600000, "단말기 정산 기준", False))
+        check76("v76: 저장 후 모달 닫힘", js76('document.getElementById("sheet").hidden'), True)
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 수정된 카드 칸 — 수정됨 배지 · 600,000원 · 자동 집계 500,000원 · 메모", "수정됨" in html and "600,000" in html and "자동 집계 500,000원" in html and "단말기 정산 기준" in html, True)
+        js76('__click76("payAdjOpen")')
+        sh = js76('document.getElementById("sheetContent").innerHTML')
+        check76("v76: 다시 열면 저장한 수정값 · 메모가 채워짐", 'id="adj_card"' in sh and 'value="600,000"' in sh and 'value="단말기 정산 기준"' in sh, True)
+        # 되돌리기 — v75 커스텀 확인 모달(#cf)
+        js76('__click76("payAdjReset")')
+        cf = json.loads(js76("JSON.stringify(window.__opsApp.confirmState())"))
+        check76("v76: 자동 집계로 되돌리기 → 확인 모달(#cf)", (cf.get("open"), cf.get("title"), cf.get("okText"), "구글 시트는 바뀌지 않습니다" in cf.get("note", "")), (True, "정산 수정 되돌리기", "되돌리기", True))
+        js76("window.__opsApp.confirmAnswer(false)")
+        flush76()
+        adj2 = json.loads(js76("JSON.stringify(window.__opsApp.payAdjState())"))
+        check76("v76: 되돌리기 취소 → 수정값 유지 · 수정됨 배지 유지", (rk in adj2, "수정됨" in js76('document.getElementById("view").innerHTML')), (True, True))
+        js76('__click76("payAdjReset")')
+        js76("window.__opsApp.confirmAnswer(true)")
+        flush76()
+        adj3 = json.loads(js76("JSON.stringify(window.__opsApp.payAdjState())"))
+        check76("v76: 되돌리기 확인 → 수정값 삭제 · 모달 닫힘 · 수정됨 사라짐",
+                (rk in adj3, js76('document.getElementById("sheet").hidden'), "수정됨" in js76('document.getElementById("view").innerHTML')), (False, True, False))
+
+        # 8) 미진행 패널 — 정비 접수 오른쪽 아래 · 출고완료·취소 제외 · 최신순
+        js76('window.__opsApp.go("repair")')
+        ps = json.loads(js76("JSON.stringify(window.__opsApp.pendingState())"))
+        check76("v76: #/repair 에 미진행 패널 — 출고완료·취소 뺀 3건", (ps.get("present"), ps.get("kind"), ps.get("count"), [r["name"] for r in ps.get("rows", [])], [r["date"] for r in ps.get("rows", [])]),
+                (True, "repair", "3", ["정비현금", "정비카드", "정비미분류"], [t0, t0, t1]))
+        html = js76('document.getElementById("view").innerHTML')
+        check76("v76: 미진행 패널 마크업 — 카드 · 건수 · 제외 안내 · 상세 열기 버튼",
+                'id="pendingPanel" data-kind="repair"' in html and 'id="pendingCount">3</b>건' in html and "출고완료 · 취소 제외" in html and '<button type="button" class="pp-row" data-act="openRepair" data-key="br13"' in html, True)
+        check76("v76: 출고완료(정비완료)·취소(정비취소) 기록은 패널에 없다", ("정비완료" not in html) and ("정비취소" not in html), True)
+        check76("v76: 미진행 최신순 — 같은 날 _row 큰 br13이 br10보다 먼저, 어제 br14는 뒤", html.index("정비현금") < html.index("정비카드") < html.index("정비미분류"), True)
+        check76("v76: 미진행 패널이 오른쪽 칼럼(#entrySide) 안 · 이전 방문 이력 뒤", 'id="entrySide"' in html and html.index('id="visitPanel"') < html.index('id="pendingPanel"'), True)
+        # 상태 변경 → 출고완료가 되면 패널에서 즉시 빠진다
+        js76('__click76("openRepair", { "key": "br10" })')
+        js76('__click76("setStatus", { "key": "br10", "kind": "repair", "data-v": "출고완료" })')
+        flush76()
+        ps2 = json.loads(js76("JSON.stringify(window.__opsApp.pendingState())"))
+        check76("v76: 상태를 출고완료로 바꾸면 미진행 2건으로 즉시 감소", (ps2.get("count"), [r["name"] for r in ps2.get("rows", [])], js76('document.getElementById("pendingCount").textContent')), ("2", ["정비현금", "정비미분류"], "2"))
+        check76("v76: 패널 다시 그린 목록에도 정비카드 없음", "정비카드" not in js76('document.getElementById("pendingList").innerHTML'), True)
+        # 새 미진행 기록 추가 → 다시 그리면 포함
+        js76('var s76 = window.__opsApp.state(); s76.repairs.push({ id: "newr76", __key: "newr76", 고객명: "새접수", 접수일: OpsCore.today(), 접수내용: "점검", 상태: "접수중", 결제예정총액: 0, 선금: 0, synced: false });')
+        js76('window.__opsApp.go("repair")')
+        ps3 = json.loads(js76("JSON.stringify(window.__opsApp.pendingState())"))
+        check76("v76: 새 미진행 정비 접수를 넣으면 3건으로 늘고 목록에 보임", (ps3.get("count"), "새접수" in js76('document.getElementById("view").innerHTML')), ("3", True))
+        # 판매 등록 화면의 미진행 판매
+        js76('window.__opsApp.go("sale")')
+        ps4 = json.loads(js76("JSON.stringify(window.__opsApp.pendingState())"))
+        check76("v76: #/sale 미진행 판매 — 출고완료 뺀 2건", (ps4.get("present"), ps4.get("kind"), ps4.get("count"), [r["name"] for r in ps4.get("rows", [])]),
+                (True, "sale", "2", ["판매카드", "판매계좌"]))
+        html_s = js76('document.getElementById("view").innerHTML')
+        check76("v76: 판매 미진행 패널 마크업 · 판매완료 제외 · openSale 행", 'id="pendingPanel" data-kind="sale"' in html_s and "미진행 판매" in html_s and 'data-act="openSale" data-key="br20"' in html_s and "판매완료" not in html_s, True)
+
+        check76("v76: 구간 오류 없음", js76("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        print("  ✗ v76 스모크 실패:", e)
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

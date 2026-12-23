@@ -983,6 +983,97 @@
       sales: got.sales, repairs: got.repairs
     };
   }
+  /* ============================================================
+     v76 · 결제수단 분류(카드 · 현금 · 계좌이체 · 미분류) · 정산 집계
+     ============================================================ */
+  var PAY_CATS = [
+    { key: "card", label: "카드" },
+    { key: "cash", label: "현금" },
+    { key: "transfer", label: "계좌이체" },
+    { key: "unknown", label: "미분류" }
+  ];
+  function payCatKey(label) {
+    var s = String(label == null ? "" : label).trim();
+    if (s === "카드") return "card";
+    if (s === "현금") return "cash";
+    if (s === "계좌이체") return "transfer";
+    return "unknown";
+  }
+  /* 결제수단 글 하나를 카드/현금/계좌이체로 본다.
+     "현금+카드"·"현금10만원 신한 58만원"처럼 여러 결제수단이 섞였거나
+     "현금이체"처럼 애매하면 미분류로 안전하게 둔다. 키워드가 없으면 "". */
+  function classifyPayText(v) {
+    var t = String(v == null ? "" : v).trim();
+    if (!t) return "";
+    var card = /카드|비씨|온누리/.test(t) || /(^|[^A-Za-z0-9])(KB|NH|BC)(?![A-Za-z0-9])/i.test(t);
+    var cash = /현금/.test(t);
+    var transfer = /계좌|이체|무통장/.test(t);
+    var n = (card ? 1 : 0) + (cash ? 1 : 0) + (transfer ? 1 : 0);
+    if (n === 0) return "";
+    if (n > 1) return "미분류";
+    return card ? "카드" : cash ? "현금" : "계좌이체";
+  }
+  /* 기록 하나의 결제수단 분류 — "카드" | "현금" | "계좌이체" | "미분류"
+     1) 옛 기기 기록의 rec.결제수단 → 2) 비고 앞의 결제수단(splitPayMemo)
+     → 3) 비고 안의 결제 키워드 → 4) 판매 기록의 진행메모(보조) → 5) 미분류 */
+  function payCategoryOf(rec, pays) {
+    if (!rec) return "미분류";
+    var pv = String(rec.결제수단 == null ? "" : rec.결제수단).trim();
+    if (pv) return classifyPayText(pv) || "미분류";
+    var note = String(rec.비고 == null ? "" : rec.비고).trim();
+    if (note) {
+      var sp = splitPayMemo(note, pays);
+      if (sp.pay) {
+        var a = classifyPayText(sp.pay) || "미분류";
+        var b = sp.memo ? classifyPayText(sp.memo) : "";
+        if (b && b !== "미분류" && b !== a) return "미분류";
+        return a;
+      }
+      var byNote = classifyPayText(sp.memo || note);
+      if (byNote) return byNote;
+    }
+    var extra = String(rec.진행메모 == null ? "" : rec.진행메모).trim();
+    if (extra) {
+      var byMemo = classifyPayText(extra);
+      if (byMemo) return byMemo;
+    }
+    var legacy = String(rec.메모 == null ? "" : rec.메모).trim();
+    if (legacy) {
+      var sp2 = splitPayMemo(legacy, pays);
+      if (sp2.pay) return classifyPayText(sp2.pay) || "미분류";
+      var byLegacy = classifyPayText(sp2.memo || legacy);
+      if (byLegacy) return byLegacy;
+    }
+    return "미분류";
+  }
+  function revPayBucket(key, label) {
+    return { key: key, label: label, paid: 0, total: 0, salePaid: 0, repPaid: 0, saleTotal: 0, repTotal: 0, count: 0, saleCount: 0, repCount: 0 };
+  }
+  /* 기간 매출의 결제수단별 정산 — 수금액(판매 입금액 + 정비 선금)과
+     매출 총액(판매 결제총액 + 정비 결제예정총액)을 함께 집계한다.
+     반환: { card, cash, transfer, unknown, list } — 각 버킷은 revPayBucket 모양 */
+  function revenuePayBreakdown(sales, repairs, opts) {
+    opts = opts || {};
+    var got = opts.rows || revenueRows(sales, repairs, opts);
+    var pays = opts.pays;
+    var out = { list: [] };
+    for (var i = 0; i < PAY_CATS.length; i++) {
+      var c = PAY_CATS[i];
+      var b = revPayBucket(c.key, c.label);
+      out[c.key] = b; out.list.push(b);
+    }
+    (got.sales || []).forEach(function (o) {
+      var b = out[payCatKey(payCategoryOf(o, pays))];
+      var tot = saleAmountOf(o), pd = num(o && o.입금액);
+      b.count++; b.saleCount++; b.saleTotal += tot; b.salePaid += pd; b.total += tot; b.paid += pd;
+    });
+    (got.repairs || []).forEach(function (o) {
+      var b = out[payCatKey(payCategoryOf(o, pays))];
+      var tot = repairAmountOf(o), pd = num(o && o.선금);
+      b.count++; b.repCount++; b.repTotal += tot; b.repPaid += pd; b.total += tot; b.paid += pd;
+    });
+    return out;
+  }
   /* 날짜별 합계 — [{date, sale, repair, total, saleN, repN}] (오름차순) */
   function dailySeries(sales, repairs, opts) {
     var got = (opts && opts.rows) || revenueRows(sales, repairs, opts);
@@ -1644,6 +1735,9 @@
     monthStart: monthStart, monthEnd: monthEnd, monthAdd: monthAdd, rangeOf: rangeOf, inRange: inRange,
     isCanceled: isCanceled, saleRestOf: saleRestOf, repairRestOf: repairRestOf,
     revenueRows: revenueRows, revenueKpis: revenueKpis, dailySeries: dailySeries, monthlySeries: monthlySeries,
+    /* v76 결제수단 분류 · 카드/현금 정산 */
+    PAY_CATS: PAY_CATS, payCatKey: payCatKey, classifyPayText: classifyPayText,
+    payCategoryOf: payCategoryOf, revenuePayBreakdown: revenuePayBreakdown,
     calendarGrid: calendarGrid, cellLines: cellLines, topItems: topItems,
     /* 고객 통합조회 */
     phoneTail: phoneTail, customerKey: customerKey, customerBook: customerBook, findCustomers: findCustomers, recTel: recTel,

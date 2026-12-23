@@ -167,7 +167,7 @@
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
-    stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "" },
+    stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "", payFilter: "all" },
     cust: { q: "", filter: "all", sort: "recent" },
     homeEdit: false,
     salePct: null,           /* 판매 등록 — 지금 켜 둔 할인율(%) 칩. null 이면 직접 적은 금액 */
@@ -1851,10 +1851,210 @@
     var st = UI.stats;
     return K.revenueKpis(salesAll(), repairs(), { range: statRange(), excludeCancel: st.excludeCancel });
   }
+
+  /* v76: 결제수단별 정산 — 카드 · 현금 · 계좌이체 · 미분류.
+     큰 숫자는 수금액(판매 입금액 + 정비 선금) 기준, 매출 총액이 다르면 보조 줄에 함께 적는다.
+     기간별 수정값은 이 기기 localStorage 에만 저장한다. */
+  var PAY_ADJ_KEY = "ymbike.ops.paySettlementAdj.v1";
+  var PAY_FILTERS = [["all", "전체"], ["card", "카드"], ["cash", "현금"], ["transfer", "계좌이체"], ["unknown", "미분류"]];
+  function payAdjRead() {
+    try {
+      var o = JSON.parse(localStorage.getItem(PAY_ADJ_KEY) || "{}");
+      return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function payAdjWrite(all) {
+    try { localStorage.setItem(PAY_ADJ_KEY, JSON.stringify(all || {})); } catch (e) { }
+  }
+  function payAdjPeriodKey(range) {
+    return String((range && range.start) || "") + "_" + String((range && range.end) || "");
+  }
+  function payAdjForRange(range) {
+    var all = payAdjRead(), v = all[payAdjPeriodKey(range)];
+    return (v && typeof v === "object") ? v : null;
+  }
+  function payAdjValue(adj, key) {
+    if (!adj) return null;
+    var v = adj[key];
+    if (v === null || v === undefined || String(v).trim() === "") return null;
+    var n = K.num(v);
+    return isFinite(n) ? n : null;
+  }
+  function statPayBreakdown(k) {
+    return K.revenuePayBreakdown(null, null, { rows: k, pays: payOptions() });
+  }
+  function payCatOfRec(rec) { return K.payCategoryOf(rec, payOptions()); }
+  function payChipSelectHtml(kind, rec, key) {
+    var cat = payCatOfRec(rec);
+    var ck = K.payCatKey(cat);
+    var opts = ["카드", "현금", "계좌이체", "미분류"].map(function (c) {
+      return '<option value="' + c + '"' + (c === cat ? " selected" : "") + ">" + c + "</option>";
+    }).join("");
+    return '<select class="pay-edit-sel pay-cat-' + ck + '" data-pay-kind="' + h(kind) + '" data-key="' + h(key) +
+      '" aria-label="결제수단 변경" title="결제수단 변경">' + opts + "</select>";
+  }
+  function statRecRow(x) {
+    var isSale = x.kind === "sale", r = x.rec;
+    var typeBadge = isSale ? '<span class="badge s5">판매</span>' : '<span class="badge s1">정비</span>';
+    var bike = [r.수입사, r.모델명].filter(Boolean).join(" ");
+    var meta = isSale ? bike : (bike + (bike && r.접수내용 ? " " : "") + (r.접수내용 || ""));
+    var amt = isSale ? r.결제총액 : r.결제예정총액;
+    return '<div class="row stat-rec">' +
+      '<button class="stat-rec-hit" type="button" data-act="' + (isSale ? "openSale" : "openRepair") + '" data-key="' + h(r.__key) + '">' +
+        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + "</span>" + typeBadge + "</div>" +
+        '<div class="r-meta">' + h(meta) + "</div></div>" +
+        '<div class="r-right"><span class="r-amount num">' + h(K.won(amt)) + '</span><span class="r-date">' + h(K.shortDate(x.date)) + "</span></div>" +
+      "</button>" +
+      payChipSelectHtml(x.kind, r, r.__key) +
+      "</div>";
+  }
+  function statPayCardHtml(bd, adj) {
+    var cur = UI.stats.payFilter || "all";
+    var cells = bd.list.map(function (b) {
+      var adjN = b.key === "unknown" ? null : payAdjValue(adj, b.key);
+      var isAdj = adjN !== null;
+      var mk = moneyKpi(isAdj ? adjN : b.paid);
+      var sub = "판매 " + K.man(b.salePaid) + " · 정비 " + K.man(b.repPaid);
+      if (!isAdj && b.total !== b.paid) sub += " · 총액 " + K.won(b.total);
+      return '<button type="button" class="pay-cell pay-cat-' + b.key + (cur === b.key ? " on" : "") + '" data-act="payFilter" data-v="' + b.key + '" aria-pressed="' + (cur === b.key ? "true" : "false") + '">' +
+        '<span class="pay-cell-head"><span class="pay-label">' + h(b.label) + "</span>" +
+          (isAdj ? '<span class="badge pay-adj-badge">수정됨</span>' : "") + "</span>" +
+        '<span class="pay-value num">' + h(mk[0]) + "<small>" + h(mk[1]) + "</small></span>" +
+        '<span class="pay-sub">' + h(sub) + "</span>" +
+        (isAdj ? '<span class="pay-auto num">자동 집계 ' + h(K.won(b.paid)) + "</span>" : "") +
+        '<span class="pay-cnt num">' + K.comma(b.count) + "건</span>" +
+        "</button>";
+    }).join("");
+    var memo = adj && adj.memo ? '<p class="pay-memo">📝 ' + h(adj.memo) + "</p>" : "";
+    return '<section class="card pay-card" id="payCard">' +
+      '<div class="pay-head">' +
+        '<div class="pay-title"><h2>💳 카드 · 현금 정산</h2>' +
+          '<small>수금 기준 · ' + h(statRange().label) + " · 칸을 누르면 그 결제수단 상세 내역만</small></div>" +
+        '<button type="button" class="btn sm ghost" id="payAdjOpen" data-act="payAdjOpen">정산 수정</button>' +
+      "</div>" +
+      '<div class="pay-grid">' + cells + "</div>" +
+      memo +
+      '<p class="pay-note">수정값은 이 기기에만 저장됩니다 · 구글 시트는 바뀌지 않습니다</p>' +
+      "</section>";
+  }
+  function openPayAdjSheet() {
+    var range = statRange();
+    var k = statKpis();
+    var bd = statPayBreakdown(k);
+    var adj = payAdjForRange(range) || {};
+    function fld(key, b) {
+      var v = payAdjValue(adj, key);
+      return '<label class="adj-field" for="adj_' + key + '"><span class="adj-label">' + h(b.label) + "</span>" +
+        '<div class="adj-inp-wrap"><input class="inp" id="adj_' + key + '" type="text" inputmode="numeric" autocomplete="off" placeholder="' + h(K.comma(b.paid)) + '" value="' + (v === null ? "" : h(K.comma(v))) + '" /><span class="adj-unit">원</span></div>' +
+        '<small class="adj-auto">자동 집계 ' + h(K.won(b.paid)) + " · " + K.comma(b.count) + "건</small></label>";
+    }
+    openSheet(
+      '<h2 class="sheet-title">정산 금액 수정</h2>' +
+      '<p class="sheet-sub">' + h(range.label) + " · " + h(K.shortDate(range.start)) + " ~ " + h(K.shortDate(range.end)) + " 기간의 카드 · 현금 · 계좌이체 정산 금액을 직접 적습니다.</p>" +
+      '<div class="adj-form" id="payAdjForm">' +
+        fld("card", bd.card) + fld("cash", bd.cash) + fld("transfer", bd.transfer) +
+        '<label class="adj-field adj-memo" for="adj_memo"><span class="adj-label">메모</span>' +
+          '<input class="inp" id="adj_memo" type="text" autocomplete="off" placeholder="예) 카드+현금 분할결제 보정 · 단말기 정산 기준" value="' + h(adj.memo || "") + '" /></label>' +
+      "</div>" +
+      '<p class="hint">빈 칸은 자동 집계 금액을 그대로 씁니다 · 이 기기에만 저장되고 구글 시트 · 다른 기기에는 반영되지 않습니다.</p>' +
+      '<div class="sheet-actions adj-actions">' +
+        '<button type="button" class="btn ghost" id="payAdjReset" data-act="payAdjReset">자동 집계로 되돌리기</button>' +
+        '<button type="button" class="btn lime" id="payAdjSave" data-act="payAdjSave">저장</button>' +
+      "</div>"
+    );
+  }
+  function savePayAdj() {
+    var range = statRange();
+    var pkey = payAdjPeriodKey(range);
+    var all = payAdjRead();
+    var next = {};
+    ["card", "cash", "transfer"].forEach(function (key) {
+      var inp = el("adj_" + key);
+      if (!inp) return;
+      var raw = String(inp.value == null ? "" : inp.value).trim();
+      if (raw === "") return;
+      next[key] = K.num(raw);
+    });
+    var memoInp = el("adj_memo");
+    var memo = memoInp ? String(memoInp.value || "").trim() : "";
+    if (memo) next.memo = memo;
+    var has = Object.keys(next).length > 0;
+    if (has) { next.at = Date.now(); all[pkey] = next; }
+    else delete all[pkey];
+    payAdjWrite(all);
+    closeSheet();
+    render();
+    toast(has ? "정산 금액을 저장했습니다 · 이 기기에만 적용" : "정산 수정값을 지웠습니다");
+  }
+  function resetPayAdj() {
+    var range = statRange();
+    var pkey = payAdjPeriodKey(range);
+    var all = payAdjRead();
+    if (!all[pkey]) { toast("되돌릴 정산 수정값이 없습니다"); return; }
+    confirmAction({
+      title: "정산 수정 되돌리기",
+      summary: range.label + " · " + K.shortDate(range.start) + " ~ " + K.shortDate(range.end),
+      message: "이 기간에 직접 적은 카드 · 현금 · 계좌이체 정산 금액과 메모를 지우고 자동 집계로 되돌립니다.",
+      note: "이 기기에만 저장된 정산 수정값이며 구글 시트는 바뀌지 않습니다.",
+      okText: "되돌리기"
+    }).then(function (ok) {
+      if (!ok) return;
+      var all2 = payAdjRead();
+      delete all2[pkey];
+      payAdjWrite(all2);
+      closeSheet();
+      render();
+      toast("자동 집계로 되돌렸습니다");
+    });
+  }
+  /* v76: 건별 결제수단 즉시 수정 — 비고 한 칸 규칙(v60)대로 결제수단 + 메모를 다시 합쳐
+     로컬에 바로 반영하고, 시트 행이면 queueEdit → pushLocal 로 같은 행의 비고만 고친다. */
+  function quickSetPay(kind, key, newCat) {
+    if (kind !== "repair" && kind !== "sale") return;
+    var rec = findRecord(kind, key);
+    if (!rec) return;
+    newCat = String(newCat == null ? "" : newCat).trim();
+    if (["카드", "현금", "계좌이체", "미분류"].indexOf(newCat) < 0) return;
+    var oldNote = String(rec.비고 != null && rec.비고 !== "" ? rec.비고 : (rec.메모 || "")).trim();
+    var sp = payMemoSplit(oldNote);
+    var memo = sp.pay ? sp.memo : oldNote;
+    var pay = newCat === "미분류" ? "" : newCat;
+    var note = pay ? payMemoText(pay, memo) : memo;
+    var fields = { 결제수단: pay, 비고: note };
+    var orig = snapshotRecord(rec);
+    var expect = K.expectFields(kind, orig);
+    var local = isLocalRecord(kind, rec);
+    updateRecord(rec, fields);
+    var queued = false;
+    if (K.rowOf(rec) !== null) {
+      if (!local || rec.synced) queued = queueEdit(kind, rec, { 비고: note }, expect);
+    } else if (!local) {
+      saveLocalPatch(kind, rec, fields);
+    }
+    saveData();
+    var who = String(rec.고객명 || rec.모델명 || "").trim();
+    var msg = "결제수단 변경 · " + (who ? who + " → " : "") + newCat;
+    if (UI.tab === "revenue") {
+      var sy = window.scrollY || 0;
+      render();
+      try { window.scrollTo(0, sy); } catch (e) { }
+    }
+    if (queued || pendingCount() > 0) autoPushPending(msg);
+    else toast(msg);
+  }
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var sel = t.closest(".pay-edit-sel");
+    if (!sel) return;
+    quickSetPay(sel.getAttribute("data-pay-kind"), sel.getAttribute("data-key"), sel.value);
+  });
   function viewRevenue() {
     var st = UI.stats;
     var range = statRange();
     var k = statKpis();
+    var payBd = statPayBreakdown(k);
+    var payAdj = payAdjForRange(range);
     var presets = [["today", "오늘"], ["week", "이번 주"], ["month", "이번 달"], ["year", "올해"], ["custom", "직접"]];
     var pills = presets.map(function (p) {
       return '<button type="button" class="pill' + (st.preset === p[0] ? " on" : "") + '" data-act="statRange" data-v="' + p[0] + '">' + p[1] + "</button>";
@@ -1890,6 +2090,7 @@
         '<label class="switch-row"><input type="checkbox" id="statCancel"' + (st.excludeCancel ? " checked" : "") + ' /> 취소 제외</label>' +
       "</div>" +
       '<div class="kpis three">' + kpi + "</div>" +
+      statPayCardHtml(payBd, payAdj) +
       '<div class="seg stat-seg">' + seg + "</div>" +
       (st.view === "cal" ? statCalendar(k) : st.view === "graph" ? statGraph(k, range) : statDetail(k, range));
   }
@@ -1930,15 +2131,9 @@
     var rp = (mk.repairs || []).filter(function (r) { return String(r.접수일 || "").slice(0, 10) === day; });
     var saleSum = K.sumField(sl, "결제총액"), repSum = K.sumField(rp, "결제예정총액");
     var rows = sl.map(function (r) {
-      return '<button class="row" type="button" data-act="openSale" data-key="' + h(r.__key) + '">' +
-        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + '</span><span class="badge s5">판매</span></div>' +
-        '<div class="r-meta">' + h([r.수입사, r.모델명].filter(Boolean).join(" ")) + "</div></div>" +
-        '<div class="r-right"><span class="r-amount num">' + K.won(r.결제총액) + "</span></div></button>";
+      return statRecRow({ kind: "sale", date: r.계약일, rec: r });
     }).concat(rp.map(function (r) {
-      return '<button class="row" type="button" data-act="openRepair" data-key="' + h(r.__key) + '">' +
-        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + '</span><span class="badge s1">정비</span></div>' +
-        '<div class="r-meta">' + h([r.수입사, r.모델명].filter(Boolean).join(" ") + " " + (r.접수내용 || "")) + "</div></div>" +
-        '<div class="r-right"><span class="r-amount num">' + K.won(r.결제예정총액) + "</span></div></button>";
+      return statRecRow({ kind: "repair", date: r.접수일, rec: r });
     })).join("");
     return '<section class="card day-card">' +
       '<div class="sec-head" style="margin:0 0 8px"><h2>' + h(K.dateText(day)) + '</h2>' +
@@ -1986,31 +2181,26 @@
         '<span class="tr-bar"><i style="width:' + Math.max(2, pct) + '%"></i></span>' +
         '<span class="tr-amt num">' + h(K.man(it.amount)) + '<small>' + it.count + "건</small></span></div>";
     }).join("");
-    var recs = (k.sales || []).map(function (r) { return { kind: "sale", date: r.계약일, rec: r }; })
-      .concat
-      ((k.repairs || []).map(function (r) { return { kind: "repair", date: r.접수일, rec: r }; }))
+    var recsAll = (k.sales || []).map(function (r) { return { kind: "sale", date: r.계약일, rec: r }; })
+      .concat((k.repairs || []).map(function (r) { return { kind: "repair", date: r.접수일, rec: r }; }))
       .sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+    var pf = UI.stats.payFilter || "all";
+    var recs = pf === "all" ? recsAll : recsAll.filter(function (x) { return K.payCatKey(payCatOfRec(x.rec)) === pf; });
+    var pfl = (PAY_FILTERS.filter(function (f) { return f[0] === pf; })[0] || PAY_FILTERS[0])[1];
+    var payBar = '<div class="pay-filterbar" id="payFilterBar" role="group" aria-label="결제수단 필터">' +
+      PAY_FILTERS.map(function (f) {
+        return '<button type="button" class="pill' + (pf === f[0] ? " on" : "") + '" data-act="statPayFilter" data-v="' + f[0] + '" aria-pressed="' + (pf === f[0] ? "true" : "false") + '">' + f[1] + "</button>";
+      }).join("") + "</div>";
     var limit = 30;
-    var list = recs.slice(0, limit).map(function (x) {
-      if (x.kind === "sale") {
-        return '<button class="row" type="button" data-act="openSale" data-key="' + h(x.rec.__key) + '">' +
-          '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(x.rec.고객명 || "고객 미기재") + '</span><span class="badge s5">판매</span></div>' +
-          '<div class="r-meta">' + h([x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ")) + "</div></div>" +
-          '<div class="r-right"><span class="r-amount num">' + K.won(x.rec.결제총액) + '</span><span class="r-date">' + h(K.shortDate(x.date)) + "</span></div></button>";
-      }
-      return '<button class="row" type="button" data-act="openRepair" data-key="' + h(x.rec.__key) + '">' +
-        '<div style="min-width:0"><div class="r-top"><span class="r-name">' + h(x.rec.고객명 || "고객 미기재") + '</span><span class="badge s1">정비</span></div>' +
-        '<div class="r-meta">' + h([x.rec.수입사, x.rec.모델명].filter(Boolean).join(" ") + " " + (x.rec.접수내용 || "")) + "</div></div>" +
-        '<div class="r-right"><span class="r-amount num">' + K.won(x.rec.결제예정총액) + '</span><span class="r-date">' + h(K.shortDate(x.date)) + "</span></div></button>";
-    }).join("");
+    var list = recs.slice(0, limit).map(function (x) { return statRecRow(x); }).join("");
     return '<section class="card detail-card">' +
       '<div class="sec-head"><h2>품목별 매출</h2><span class="muted">' + h(range.label) + "</span></div>" +
       (itemRows || '<div class="empty"><b>기록이 없습니다</b></div>') +
       '<div class="breakdown"><span>판매 <b>' + K.won(k.saleTotal) + "</b> <small>" + K.comma(k.saleCount) + "건</small></span>" +
         '<span>정비 <b>' + K.won(k.repTotal) + "</b> <small>" + K.comma(k.repCount) + "건</small></span></div>" +
       '</section>' +
-      '<section class="card list-card"><div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted">' + K.comma(recs.length) + "건</span></h2></div></div>" +
-        '<div class="rows">' + (list || '<div class="empty"><b>기록이 없습니다</b></div>') + "</div>" +
+      '<section class="card list-card"><div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted">' + K.comma(recs.length) + "건" + (pf === "all" ? "" : " · " + h(pfl) + "만") + "</span></h2></div>" + payBar + "</div>" +
+        '<div class="rows">' + (list || '<div class="empty"><b>' + (pf === "all" ? "기록이 없습니다" : h(pfl) + " 기록이 없습니다") + "</b></div>") + "</div>" +
         (recs.length > limit ? '<div class="more-row"><span class="muted">최근 ' + limit + "건만 표시 · 기간을 좁히면 더 볼 수 있습니다</span></div>" : "") +
       "</section>";
   }
@@ -3285,6 +3475,63 @@
     }
     refreshVisitPanel(kind);
   }
+  /* ---------------------------------------------------------- v76. 미진행 패널
+     정비 접수·판매 등록 오른쪽 칼럼 아래쪽에 '출고완료'와 '취소'를 뺀 기록을 최신순으로 간단히 보여 준다.
+     행을 누르면 기존 상세 모달(openRepair/openSale)이 열리고, 상태·삭제가 바뀌면 refreshPendingPanel 로 바로 갱신한다. */
+  var PENDING_KIND = "repair"; /* 마지막으로 그린 미진행 패널 종류 — 스모크 테스트용 */
+  function pendingRowsOf(kind) {
+    var isSale = kind === "sale";
+    var src = isSale ? salesAll() : repairs();
+    var out = [];
+    for (var i = 0; i < src.length; i++) {
+      var r = src[i];
+      if (!r) continue;
+      var st = isSale ? saleStatus(r) : repStatus(r);
+      if (st === "출고완료" || st === "취소") continue;
+      if (K.isCanceled(r)) continue;
+      out.push({ r: r, st: st, date: String((isSale ? r.계약일 : r.접수일) || ""), i: i, row: K.rowOf(r) });
+    }
+    out.sort(function (a, b) {
+      if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+      var ra = a.row === null ? a.i : a.row, rb = b.row === null ? b.i : b.row;
+      return rb - ra;
+    });
+    return out;
+  }
+  function pendingRowHtml(x, isSale) {
+    var r = x.r;
+    var bike = [r.수입사, r.모델명].filter(Boolean).join(" ").trim();
+    var what = isSale ? String(r.진행메모 || r.내용 || "").trim() : String(r.접수내용 || "").trim();
+    var meta = [bike, what].filter(Boolean).join(" · ");
+    return '<button type="button" class="pp-row" data-act="' + (isSale ? "openSale" : "openRepair") + '" data-key="' + h(r.__key) + '">' +
+      '<div class="pp-row-top"><span class="pp-name">' + h(r.고객명 || "고객 미기재") + "</span>" + badge(x.st) +
+        '<span class="pp-date num">' + h(K.shortDate(x.date)) + "</span></div>" +
+      (meta ? '<div class="pp-meta">' + h(meta) + "</div>" : "") +
+      "</button>";
+  }
+  function pendingPanelHtml(kind) {
+    PENDING_KIND = kind === "sale" ? "sale" : "repair";
+    var isSale = kind === "sale";
+    var list = pendingRowsOf(kind);
+    var rows = list.length ? list.map(function (x) { return pendingRowHtml(x, isSale); }).join("") : '<p class="pp-empty">미진행 기록이 없습니다</p>';
+    return '<aside class="card pending-panel" id="pendingPanel" data-kind="' + h(kind) + '" aria-live="polite">' +
+      '<div class="pp-head"><strong>' + (isSale ? "📦 미진행 판매 " : "🛠️ 미진행 ") + '<b class="num" id="pendingCount">' + K.comma(list.length) + "</b>건</strong>" +
+        '<small class="pp-sub">출고완료 · 취소 제외</small></div>' +
+      '<div class="pp-list" id="pendingList">' + rows + "</div></aside>";
+  }
+  function refreshPendingPanel() {
+    var panel = el("pendingPanel");
+    if (!panel) return;
+    var kind = PENDING_KIND || panel.getAttribute("data-kind") || "repair";
+    PENDING_KIND = kind;
+    var isSale = kind === "sale";
+    var list = pendingRowsOf(kind);
+    var cnt = el("pendingCount");
+    if (cnt) cnt.textContent = K.comma(list.length);
+    var box = el("pendingList");
+    if (box) box.innerHTML = list.length ? list.map(function (x) { return pendingRowHtml(x, isSale); }).join("") : '<p class="pp-empty">미진행 기록이 없습니다</p>';
+  }
+
   /* 과거 방문의 자전거·고객 정보를 지금 폼에 한 번에 채운다 (v58: 전화번호·고객명도 함께) */
   function fillBikeFromVisit(kind, brand, model, size, phone, name) {
     var isSale = kind === "sale";
@@ -3728,7 +3975,7 @@
       "</section>" +
       "</div>" +
       entrySplitHtml("repair") +
-      '<div class="entry-side" id="entrySide">' + entryLinks("repair") + visitPanelHtml("repair") + "</div>" +
+      '<div class="entry-side" id="entrySide">' + entryLinks("repair") + visitPanelHtml("repair") + pendingPanelHtml("repair") + "</div>" +
       "</div>" +
       repairSheetHtml() +
       "</div>";
@@ -3947,6 +4194,7 @@
 
   /* 하단 '정비 내역' 패널 — 같은 목록·검색·상세를 그 자리에서 (페이지는 따로 센다) */
   function refreshRepairPanel() {
+    refreshPendingPanel(); /* v76: 미진행 패널도 함께 새로 그린다 */
     var box = el("rpList");
     if (!box) return;
     var list = repairFiltered();
@@ -4314,7 +4562,7 @@
       "</form>" +
       "</div>" +
       entrySplitHtml("sale") +
-      '<div class="entry-side" id="entrySide">' + entryLinks("sale") + visitPanelHtml("sale") + "</div>" +
+      '<div class="entry-side" id="entrySide">' + entryLinks("sale") + visitPanelHtml("sale") + pendingPanelHtml("sale") + "</div>" +
       "</div></div>";
   }
 
@@ -7080,6 +7328,11 @@
       closeSheet();
       return;
     }
+    /* v76: 행 안의 결제수단 변경 <select> 는 행 클릭(상세 열기)과 겹치지 않게 막는다 */
+    if (e.target.closest && e.target.closest(".pay-edit-sel")) {
+      if (e.stopPropagation) e.stopPropagation();
+      return;
+    }
     var btn = e.target.closest("[data-act]");
     if (!btn) return;
     var act = btn.getAttribute("data-act");
@@ -7155,6 +7408,18 @@
     }
     if (act === "statDay") { UI.stats.day = btn.getAttribute("data-date"); render(); return; }
     if (act === "statDayClose") { UI.stats.day = ""; render(); return; }
+    if (act === "statPayFilter") { UI.stats.payFilter = btn.getAttribute("data-v") || "all"; render(); return; }
+    if (act === "payFilter") {
+      var pv = btn.getAttribute("data-v") || "all";
+      UI.stats.payFilter = (UI.stats.payFilter === pv) ? "all" : pv;
+      UI.stats.view = "detail";
+      UI.stats.day = "";
+      render();
+      return;
+    }
+    if (act === "payAdjOpen") { openPayAdjSheet(); return; }
+    if (act === "payAdjSave") { savePayAdj(); return; }
+    if (act === "payAdjReset") { resetPayAdj(); return; }
     /* 통합조회 */
     if (act === "openCust") { openCustomerDetail(key); return; }
     if (act === "custFilter") { UI.cust.filter = btn.getAttribute("data-v") || "all"; render(); return; }
@@ -7351,7 +7616,7 @@
       closeSheet();
       applyStatus(skind, key, stv);
       if (UI.tab === "repair") { refreshRepairList(); refreshRepairPanel(); }
-      else if (UI.tab === "sale") refreshSaleList();
+      else if (UI.tab === "sale") { refreshSaleList(); refreshPendingPanel(); }
       else render();
       return;
     }
@@ -7795,6 +8060,23 @@
       };
     },
     confirmAnswer: function (ok) { if (!confirmIsOpen()) return false; confirmClose(!!ok); return true; },
+    /* v76: 매출현황 결제수단 정산 · 미진행 패널 (스모크 테스트용) */
+    statsState: function () {
+      return { view: UI.stats.view, preset: UI.stats.preset, payFilter: UI.stats.payFilter, start: UI.stats.start, end: UI.stats.end, day: UI.stats.day };
+    },
+    payAdjState: function () { return payAdjRead(); },
+    quickSetPay: quickSetPay,
+    pendingState: function () {
+      var viewHtml = (el("view") && el("view").innerHTML) || "";
+      var kind = PENDING_KIND || "repair";
+      var list = pendingRowsOf(kind);
+      var cntEl = el("pendingCount");
+      return {
+        present: viewHtml.indexOf('id="pendingPanel"') >= 0, kind: kind, count: String(list.length),
+        domCount: cntEl && cntEl.textContent ? String(cntEl.textContent) : "",
+        rows: list.map(function (x) { return { key: x.r.__key, name: x.r.고객명 || "", st: x.st, date: x.date }; })
+      };
+    },
     /* v74: 폼·이력 2단 좌우 드래그 상태 (스모크 테스트용) */
     splitReset: resetSplitSide,
     splitState: function () {
