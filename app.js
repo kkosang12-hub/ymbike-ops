@@ -4037,6 +4037,9 @@
     var editing = !!(EDIT && EDIT.kind === "repair");
     /* v54: 정비 수정·고객 불러오기로 들어오면 폼은 반드시 펼쳐 둔다 */
     if (editing || PREFILL.cust || PREFILL.phone || PREFILL.model || PREFILL.brand || PREFILL.memo) UI.repair.form = true;
+    /* v83: 상단의 수동 접기 버튼 제거 — 접수 폼은 항상 펴져 있고 '정비 내역' 패널을 펼칠 때(자동 접기 ON)만 접힌다.
+       상태가 꼬여도 여기서 바로잡는다 */
+    if (UI.repair.form === false && !(UI.repair.sheet && repairAutoFold())) UI.repair.form = true;
     var formOpen = UI.repair.form !== false;
     VISIT.open = true;
     /* v78: has-rp-sheet — 하단 '정비 내역' 바를 데스크톱에서 sticky 로 항상 보이게 한다.
@@ -4047,8 +4050,6 @@
       '<section class="card form-card rp-form' + (formOpen ? "" : " is-folded") + '" id="rpFormCard">' +
         '<div class="rp-formhead">' +
           '<span class="rp-formhead-t"><strong>정비 접수</strong><small>' + (editing ? "등록된 기록을 고치는 중" : "새 정비 한 건을 적고 저장") + "</small></span>" +
-          '<button class="rp-fold" type="button" data-act="repairForm" aria-expanded="' + (formOpen ? "true" : "false") + '" aria-controls="formRepair" title="접수 폼을 접거나 펼칩니다">' +
-            '<span class="rp-fold-t">' + (formOpen ? "접수 폼 접기 ▴" : "접수 폼 펼치기 ▾") + "</span></button>" +
         "</div>" +
         '<div class="rp-formbody"' + (formOpen ? "" : ' aria-hidden="true" inert') + '><div class="rp-forminner">' +
       '<form id="formRepair" class="rp-entry" autocomplete="off">' +
@@ -4216,12 +4217,6 @@
     if (card) {
       var folded = UI.repair.form === false;
       card.classList.toggle("is-folded", folded);
-      var fb = $(".rp-fold", card);
-      if (fb) {
-        fb.setAttribute("aria-expanded", folded ? "false" : "true");
-        var ft = $(".rp-fold-t", fb);
-        if (ft) ft.textContent = folded ? "접수 폼 펼치기 ▾" : "접수 폼 접기 ▴";
-      }
       var fbody = $(".rp-formbody", card);
       if (fbody) {
         if (animate && !repairFoldReduce()) { if (folded) foldCloseBox(fbody); else foldOpenBox(fbody); }
@@ -7979,12 +7974,7 @@
       });
       return;
     }
-    /* v54: 정비 접수 — 접수 폼 접기/펼치기 · 하단 정비 내역 펼치기 · 자동 접기 ON/OFF */
-    if (act === "repairForm") {
-      UI.repair.form = UI.repair.form === false;
-      applyRepairFold(true);
-      return;
-    }
+    /* v54: 정비 접수 — 하단 정비 내역 펼치기 · 자동 접기 ON/OFF (v83: 수동 버튼은 제거) */
     if (act === "repairSheet") {
       var rpOpen = !UI.repair.sheet;
       UI.repair.sheet = rpOpen;

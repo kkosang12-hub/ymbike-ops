@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """app.js 화면 조립 스모크 테스트 — 진짜 브라우저 없이 가짜 DOM 으로 render() 를 돌려
    v54 정비 접수 화면(접수 폼 + 하단 정비 내역 패널)이 오류 없이 그려지고,
-   버튼(접수 폼 접기 · 정비 내역 펼치기 · 자동 접기)이 상태를 바꾸는지 확인한다.
+   버튼(정비 내역 펼치기 · 자동 접기)이 상태를 바꾸는지 확인한다.
+   v83: 상단 '접수 폼 접기/펼치기' 버튼은 없어졌고, 폼은 자동 접기(정비 내역 펼침) 때만 접힌다.
 
 실행: cd tools && python3 dom_smoke.py
 """
@@ -159,7 +160,8 @@ function __click(act, attrs) {
     html = js('document.getElementById("view").innerHTML')
     check("정비 접수 화면이 그려진다", len(html) > 2000, True)
     check("접수 폼 카드", 'id="rpFormCard"' in html, True)
-    check("접수 폼 접기 버튼", 'data-act="repairForm"' in html and '접수 폼 접기 ▴' in html, True)
+    check("v83: 접수 폼 접기 버튼 없음", 'data-act="repairForm"' not in html and '접수 폼 접기' not in html and '접수 폼 펼치기' not in html and 'rp-fold' not in html, True)
+    check("v83: 접수 폼 머리에는 제목만", '<div class="rp-formhead"><span class="rp-formhead-t"><strong>정비 접수</strong>' in html, True)
     check("하단 정비 내역 바", 'id="rpSheet"' in html and 'data-act="repairSheet"' in html and '펼치기 ▾' in html, True)
     check("자동 접기 ON 기본", 'data-act="repairAuto"' in html and 'aria-pressed="true"' in html, True)
     check("폼은 접히지 않은 상태로 시작", 'rp-form is-folded' in html, False)
@@ -205,15 +207,17 @@ function __click(act, attrs) {
     check("ON 에서 다시 접으면 폼이 펴진다", "is-folded" in card_cls, False)
     check("패널이 닫힌다", "open" in sheet_cls, False)
 
-    # ④ 접수 폼만 수동으로 접기/펴기
-    try:
-        ctx.eval('__click("repairForm")')
-    except Exception as e:
-        print("  ✗ 접수 폼 접기 실패:", e)
-        return 1
-    check("수동으로 폼 접기", "is-folded" in js('Object.keys(document.getElementById("rpFormCard").__cls).join(",")'), True)
+    # ④ v83: 접수 폼 접기/펼치기 버튼 제거 — 수동 접기 동작이 없고, 패널을 닫은 뒤 폼은 항상 펴져 있다
+    card_cls = js('Object.keys(document.getElementById("rpFormCard").__cls).join(",")')
+    check("v83: 패널을 닫으면 폼이 펴진 상태", "is-folded" in card_cls, False)
     ctx.eval('__click("repairForm")')
-    check("수동으로 폼 펴기", "is-folded" in js('Object.keys(document.getElementById("rpFormCard").__cls).join(",")'), False)
+    check("v83: 제거된 repairForm 클릭은 아무 일도 하지 않는다", "is-folded" in js('Object.keys(document.getElementById("rpFormCard").__cls).join(",")'), False)
+    check("v83: 하단 정비 내역 바·자동 접기 버튼은 그대로", 'data-act="repairSheet"' in html and 'data-act="repairAuto"' in html and 'id="rpSheetState"' in html, True)
+    # 다시 그려도 접힌 채로 남지 않는다
+    ctx.eval('window.__opsApp.go("repair")')
+    html_v83 = js('document.getElementById("view").innerHTML')
+    check("v83: 다시 그린 정비 접수 화면도 폼이 펴진 상태", 'rp-form is-folded' in html_v83, False)
+    check("v83: 다시 그려도 접기 버튼 없음", 'data-act="repairForm"' not in html_v83 and 'rp-fold' not in html_v83, True)
 
     # ⑤ 패널의 행을 눌러 상세 → 상태 바꾸기 → 수정 → 패널로 돌아오기
     try:

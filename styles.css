@@ -2555,23 +2555,15 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* ==========================================================================
-   v54 · 정비 접수 — 하단 '정비 내역' 펼치기 패널 · 접수 폼 접기 · 자동 접기 ON/OFF
+   v54 · 정비 접수 — 하단 '정비 내역' 펼치기 패널 · 자동 접기 ON/OFF (v83: 상단 버튼 제거)
    ========================================================================== */
 
-/* --- 접수 폼 카드 머리: 제목 + '접수 폼 접기 ▴' --- */
+/* --- 접수 폼 카드 머리: 제목 --- */
 .rp-form { display: flex; flex-direction: column; }
 .rp-formhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 10px; }
 .rp-formhead-t { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
 .rp-formhead-t strong { font-family: var(--font-head); font-size: 0.875rem; font-weight: 800; letter-spacing: -0.3px; color: var(--ink); }
 .rp-formhead-t small { font-size: 0.65625rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-fold {
-  flex: none; display: inline-flex; align-items: center; height: calc(28px * var(--ctl));
-  padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel);
-  color: var(--ink-2); font-size: 0.6875rem; font-weight: 700; white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-.rp-fold:hover { color: var(--brand-text); border-color: rgba(58, 176, 178, 0.45); background: var(--brand-soft); }
-.rp-fold:active { transform: translateY(1px); }
 .rp-form.is-folded .rp-formhead { margin-bottom: 0; }
 /* 펼친 상태에서는 overflow 를 열어 두어야 자동완성 목록이 잘리지 않는다 (접는 순간만 JS 가 hidden) */
 .rp-formbody { overflow: visible; }
@@ -2632,10 +2624,9 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 @media (max-width: 420px) {
   .rp-formhead-t small { display: none; }
-  .rp-fold { padding: 0 8px; font-size: 0.65625rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rp-fold, .rp-sheet-toggle, .rp-auto { transition: none; }
+  .rp-sheet-toggle, .rp-auto { transition: none; }
 }
 
 /* ==========================================================================
