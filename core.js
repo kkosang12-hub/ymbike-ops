@@ -1091,7 +1091,11 @@
   }
   /* 기록 하나의 결제수단 분류 — "카드" | "현금" | "계좌이체" | "무상" | "미분류"
      1) 옛 기기 기록의 rec.결제수단 → 2) 비고 앞의 결제수단(splitPayMemo)
-     → 3) 비고 안의 결제 키워드 → 4) 판매 기록의 진행메모(보조) → 5) 미분류 */
+     → 3) 비고 안의 결제 키워드 → 4) 판매 기록의 진행메모(보조) → 5) 미분류
+     v82: 비고 앞에 명시된 결제수단(sp.pay)이 카드·현금·계좌이체·무상 중 하나로
+     확실히 분류되면, 뒤 메모(sp.memo)에 다른 결제 키워드(예: "1월 4일에 온누리 카드로
+     변경 예정" 같은 미래·참고 문구)가 있어도 명시된 결제수단을 그대로 확정한다.
+     sp.pay 자체가 "현금+카드" 같은 복합이면 기존처럼 미분류. */
   function payCategoryOf(rec, pays) {
     if (!rec) return "미분류";
     var pv = String(rec.결제수단 == null ? "" : rec.결제수단).trim();
@@ -1099,12 +1103,7 @@
     var note = String(rec.비고 == null ? "" : rec.비고).trim();
     if (note) {
       var sp = splitPayMemo(note, pays);
-      if (sp.pay) {
-        var a = classifyPayText(sp.pay) || "미분류";
-        var b = sp.memo ? classifyPayText(sp.memo) : "";
-        if (b && b !== "미분류" && b !== a) return "미분류";
-        return a;
-      }
+      if (sp.pay) return classifyPayText(sp.pay) || "미분류";
       var byNote = classifyPayText(sp.memo || note);
       if (byNote) return byNote;
     }
