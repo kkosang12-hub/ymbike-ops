@@ -163,6 +163,7 @@
     /* v54: sheet = 하단 '정비 내역' 패널 펼침, form = 위 '정비 접수' 폼 펼침, panelPage = 패널 더 보기 */
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true, panelPage: 1 },
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
+    saleInline: { q: "", page: 1 }, /* v78: 판매 등록 화면 왼쪽 아래 '판매 내역' 패널 검색어·페이지 */
     stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
@@ -689,6 +690,15 @@
       refreshRepairList();
       refreshRepairPanel();
       setCnt("repair", repairs().length);
+      updateSync();
+      return;
+    }
+    if (UI.tab === "sale") {
+      /* v78: 판매 화면에서 상세 모달로 지우면 폼에 적던 내용을 지키고 목록·패널만 새로 그린다 */
+      refreshSaleList();
+      refreshPendingPanel();
+      refreshSaleInline();
+      setCnt("sale", salesAll().length);
       updateSync();
       return;
     }
@@ -3509,12 +3519,12 @@
       (meta ? '<div class="pp-meta">' + h(meta) + "</div>" : "") +
       "</button>";
   }
-  function pendingPanelHtml(kind) {
+  function pendingPanelHtml(kind, hidden) {
     PENDING_KIND = kind === "sale" ? "sale" : "repair";
     var isSale = kind === "sale";
     var list = pendingRowsOf(kind);
     var rows = list.length ? list.map(function (x) { return pendingRowHtml(x, isSale); }).join("") : '<p class="pp-empty">미진행 기록이 없습니다</p>';
-    return '<aside class="card pending-panel" id="pendingPanel" data-kind="' + h(kind) + '" aria-live="polite">' +
+    return '<aside class="card pending-panel" id="pendingPanel" data-kind="' + h(kind) + '"' + (hidden ? " hidden" : "") + ' aria-live="polite">' +
       '<div class="pp-head"><strong>' + (isSale ? "📦 미진행 판매 " : "🛠️ 미진행 ") + '<b class="num" id="pendingCount">' + K.comma(list.length) + "</b>건</strong>" +
         '<small class="pp-sub">출고완료 · 취소 제외</small></div>' +
       '<div class="pp-list" id="pendingList">' + rows + "</div></aside>";
@@ -3912,7 +3922,9 @@
     if (editing || PREFILL.cust || PREFILL.phone || PREFILL.model || PREFILL.brand || PREFILL.memo) UI.repair.form = true;
     var formOpen = UI.repair.form !== false;
     VISIT.open = true;
-    return '<div class="entry-layout">' +
+    /* v78: has-rp-sheet — 하단 '정비 내역' 바를 데스크톱에서 sticky 로 항상 보이게 한다.
+       is-sheet-open — 정비 내역을 펼치면 미진행 패널을 쉬고 오른쪽 칼럼 높이를 풀어 내역이 위로 시원하게 나오게 한다 */
+    return '<div class="entry-layout has-rp-sheet' + (UI.repair.sheet ? " is-sheet-open" : "") + '" id="rpLayout">' +
       '<div class="entry-bars">' + (editing ? "" : consentQuickCard("repair")) + '</div>' +
       '<div class="entry-body" id="entryBody"><div class="entry-formcol">' +
       '<section class="card form-card rp-form' + (formOpen ? "" : " is-folded") + '" id="rpFormCard">' +
@@ -3975,7 +3987,7 @@
       "</section>" +
       "</div>" +
       entrySplitHtml("repair") +
-      '<div class="entry-side" id="entrySide">' + entryLinks("repair") + visitPanelHtml("repair") + pendingPanelHtml("repair") + "</div>" +
+      '<div class="entry-side" id="entrySide">' + entryLinks("repair") + visitPanelHtml("repair") + pendingPanelHtml("repair", !!UI.repair.sheet) + "</div>" +
       "</div>" +
       repairSheetHtml() +
       "</div>";
@@ -4101,6 +4113,11 @@
     if (sheet) {
       var open = !!UI.repair.sheet;
       sheet.classList.toggle("open", open);
+      /* v78: 정비 내역을 펼치면 미진행 패널을 쉬고(접으면 다시 보임) 오른쪽 칼럼 높이를 풀어 내역이 위로 나오게 */
+      var pp = el("pendingPanel");
+      if (pp) pp.hidden = open;
+      var lay = el("rpLayout");
+      if (lay) lay.classList.toggle("is-sheet-open", open);
       var tg = el("rpSheetToggle");
       if (tg) tg.setAttribute("aria-expanded", open ? "true" : "false");
       var st = el("rpSheetState");
@@ -4520,13 +4537,7 @@
           '<div class="money-grid money-grid-sale">' +
             '<div class="money-col money-col-price" data-col="price">' +
               field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
-              '<div class="quick quick-paid" id="salePriceQuick" role="group" aria-label="판매가 빠른 금액">' +
-                '<span class="quick-label">판매가</span>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="300000" aria-label="판매가에 30만원 더하기">+30만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="500000" aria-label="판매가에 50만원 더하기">+50만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="700000" aria-label="판매가에 70만원 더하기">+70만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000000" aria-label="판매가에 100만원 더하기">+100만</button>' +
-              "</div>" +
+              /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) */
               '<div class="quick quick-step" id="salePriceStep" role="group" aria-label="판매가 조정">' +
                 '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000">+1천</button>' +
                 '<button type="button" data-act="addMoney" data-target="s_price" data-add="5000">+5천</button>' +
@@ -4534,15 +4545,28 @@
                 '<button type="button" data-act="addMoney" data-target="s_price" data-add="50000">+5만</button>' +
                 '<button type="button" data-act="addMoney" data-target="s_price" data-add="0">초기화</button>' +
               "</div>" +
+              '<div class="quick quick-paid" id="salePriceQuick" role="group" aria-label="판매가 빠른 금액">' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="300000" aria-label="판매가에 30만원 더하기">+30만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="500000" aria-label="판매가에 50만원 더하기">+50만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="700000" aria-label="판매가에 70만원 더하기">+70만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000000" aria-label="판매가에 100만원 더하기">+100만</button>' +
+              "</div>" +
             "</div>" +
             '<div class="money-col money-col-disc" data-col="disc">' +
               field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
               salePctChips() +
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +
-              field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
+              /* v78: 입금액도 판매가와 같은 2줄 구조 — 위 +1천~초기화, 아래 +30만~+100만 */
+              '<div class="quick quick-step" id="salePaidStep" role="group" aria-label="입금액 조정">' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="1000">+1천</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="5000">+5천</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="10000">+1만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="50000">+5만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="0">초기화</button>' +
+              "</div>" +
               '<div class="quick quick-paid" id="salePaidQuick" role="group" aria-label="입금액 빠른 금액">' +
-                '<span class="quick-label">입금액</span>' +
                 '<button type="button" data-act="addMoney" data-target="s_paid" data-add="300000" aria-label="입금액에 30만원 더하기">+30만</button>' +
                 '<button type="button" data-act="addMoney" data-target="s_paid" data-add="500000" aria-label="입금액에 50만원 더하기">+50만</button>' +
                 '<button type="button" data-act="addMoney" data-target="s_paid" data-add="700000" aria-label="입금액에 70만원 더하기">+70만</button>' +
@@ -4558,8 +4582,9 @@
         "</div>" +
 
         '<div class="form-grid form-grid-bottom">' +
-          field({ id: "s_status", key: "status", label: "상태", type: "select", options: options(SALE_STATUS, DEF.saleStatus || "계약완료") }) +
-          field({ id: "s_pay", key: "pay", label: "결제수단", type: "select", options: options(SUG.pay || ["현금", "카드", "계좌이체"], DEF.pay || "현금") }) +
+          /* v78: 상태·결제수단도 필수 — 새 등록은 '선택'(빈 값)에서 시작(빨강), 고르면 초록. 비어 있어도 저장은 막지 않는다 */
+          field({ id: "s_status", key: "status", label: "상태", type: "select", req: true, options: options(SALE_STATUS, "", "선택") }) +
+          field({ id: "s_pay", key: "pay", label: "결제수단", type: "select", req: true, options: options(SUG.pay || ["현금", "카드", "계좌이체"], "", "선택") }) +
           '<div class="field s-deduct-field">' +
             '<label class="chk-label"><input type="checkbox" id="s_deduct" /> 재고에서 차감</label>' +
             '<select class="inp" id="s_deductLoc">' + options(LOCS, DEF.location || "1층") + '</select>' +
@@ -4575,6 +4600,7 @@
           "</div>" +
         "</div>" +
       "</form>" +
+      saleInlinePanelHtml() +
       "</div>" +
       entrySplitHtml("sale") +
       '<div class="entry-side" id="entrySide">' + entryLinks("sale") + visitPanelHtml("sale") + pendingPanelHtml("sale") + "</div>" +
@@ -4636,6 +4662,64 @@
       : '<div class="empty"><b>조건에 맞는 판매가 없습니다</b>검색어를 지우거나 새로 등록해 보세요.</div>';
     var cnt = el("saleCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "건";
+  }
+
+  /* ---------------------------------------------------------- v78. 판매 등록 화면 왼쪽 아래 '판매 내역' 패널
+     #formSale 바로 아래(.entry-formcol)에서 판매 기록을 최신순으로 검색·조회한다.
+     검색어는 고객명·전화번호·모델명(수입사 포함)·메모를 바로 거르고, 행을 누르면 상세 모달(openSale)이 열린다.
+     목록은 30건씩 보여 주고 내부 스크롤(si-list)로 페이지가 길어지지 않게 한다. */
+  var SALE_INLINE_PAGE = 30;
+  function saleInlinePanelHtml() {
+    return '<section class="card sale-inline" id="saleInline" aria-label="판매 내역">' +
+      '<div class="si-head">' +
+        '<span class="si-title"><span class="si-ic" aria-hidden="true">🧾</span><span class="si-t">판매 내역</span> ' +
+          '<b class="si-n num" id="saleInlineCount">' + K.comma(salesAll().length) + '</b><span class="si-unit">건</span></span>' +
+        '<a class="si-all" href="#/sale-list" data-nav="sale-list">전체 보기 →</a>' +
+      '</div>' +
+      '<div class="si-tools">' +
+        '<div class="search-wrap si-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="saleInlineQ" type="search" placeholder="고객명 · 전화번호 · 모델명 · 브랜드 · 메모 검색" autocomplete="off" value="' + h(UI.saleInline.q || "") + '" /></div>' +
+      '</div>' +
+      '<p class="si-status" id="saleInlineStatus"></p>' +
+      '<div class="si-list" id="saleInlineList"></div>' +
+    '</section>';
+  }
+  function saleInlineRows() {
+    var list = salesAll();
+    var q = String(UI.saleInline.q || "").trim();
+    if (q) list = K.search(list, q, ["고객명", "전화번호", "모델명", "수입사", "내용", "진행메모", "비고"]);
+    /* 최신순 — 계약일 내림차순 → 시각·시트 행(_row) 내림차순 → 이 기기에서 방금 저장한 기록이 맨 위 */
+    return K.sortList(list, "new", { date: "계약일", money: "결제총액", name: "고객명" });
+  }
+  function saleInlineRowHtml(r) {
+    var st = saleStatus(r);
+    var amt = saleAmount(r);
+    var bike = [r.수입사, r.모델명].filter(Boolean).join(" ").trim();
+    return '<button class="sil-row" type="button" data-act="openSale" data-key="' + h(r.__key) + '">' +
+      '<span class="sil-top"><b class="sil-name">' + h(r.고객명 || "고객 미기재") + "</b>" + badge(st) + "</span>" +
+      '<b class="sil-amt num' + (amt ? "" : " zero") + '">' + (amt ? K.won(amt) : "무상") + "</b>" +
+      '<span class="sil-meta">' + h(bike || "모델 미기재") + "</span>" +
+      '<span class="sil-date num">' + h(K.shortDate(r.계약일)) + "</span></button>";
+  }
+  function refreshSaleInline() {
+    var box = el("saleInlineList");
+    if (!box) return;
+    var list = saleInlineRows();
+    var shown = list.slice(0, (UI.saleInline.page || 1) * SALE_INLINE_PAGE);
+    var q = String(UI.saleInline.q || "").trim();
+    box.innerHTML = shown.length
+      ? shown.map(saleInlineRowHtml).join("") + (list.length > shown.length
+        ? '<div class="sil-more-row"><button type="button" class="sil-more" data-act="saleInlineMore">' + K.comma(list.length - shown.length) + "건 더 보기</button></div>"
+        : "")
+      : '<p class="sil-empty">' + (q ? "검색 결과가 없습니다 · 다른 말로 찾아보세요" : "판매 내역이 없습니다") + "</p>";
+    var cnt = el("saleInlineCount");
+    if (cnt) cnt.textContent = K.comma(list.length);
+    var st = el("saleInlineStatus");
+    if (st) {
+      st.innerHTML = (q ? "검색 결과 <b>" + K.comma(list.length) + "건</b>" : "전체 <b>" + K.comma(list.length) + "건</b>") +
+        (list.length ? "<span> · 최근 " + K.comma(shown.length) + "건 표시</span>" : "") +
+        (q ? ' · <span>“' + h(q) + '”</span>' : "");
+    }
   }
 
   /* 주소 해시의 쿼리 — #/sale?brand=스마트&model=테트라&size=M&color=검정&price=350000
@@ -4786,6 +4870,16 @@
     }
     bindVisitPanel("sale");
     paintQuickCheck(form);
+    /* v78: 왼쪽 아래 '판매 내역' 패널 — 검색 입력은 바로 거른다(110ms 디바운스) */
+    var siQ = el("saleInlineQ");
+    if (siQ) {
+      var siTimer;
+      siQ.addEventListener("input", function () {
+        clearTimeout(siTimer);
+        siTimer = setTimeout(function () { UI.saleInline.q = siQ.value; UI.saleInline.page = 1; refreshSaleInline(); }, 110);
+      });
+    }
+    refreshSaleInline();
   }
 
   function bindSaleList() {
@@ -4834,12 +4928,13 @@
     var now = Date.now();
     var saleMemo = el("s_memo").value.trim();
     var salePay = el("s_pay").value;
+    var saleStatusVal = el("s_status").value || DEF.saleStatus || "계약완료"; /* v78: 상태 미선택(빈 값)이면 기본 상태로 저장 */
     var rec = {
       id: uid("s"),
       _ts: now,
       계약일: el("s_date").value || K.today(),
       예정일: el("s_due").value || K.today(),
-      구분: K.statusToSheet("sale", el("s_status").value),
+      구분: K.statusToSheet("sale", saleStatusVal),
       수입사: f.brand.value.trim(),
       내용: "판매",
       모델명: model + (f.size.value.trim() ? " " + f.size.value.trim() : ""),
@@ -4853,7 +4948,7 @@
       결제총액: t.total,
       입금액: t.paid,
       잔금: t.rest,
-      상태: el("s_status").value,
+      상태: saleStatusVal,
       결제수단: salePay,
       비고: payMemoText(salePay, saleMemo), /* v60: 결제수단 + 메모를 비고 한 칸에 */
       synced: false
@@ -4907,7 +5002,7 @@
     if (!rec) { EDIT = null; toast("수정할 기록을 찾지 못했습니다", true); go("sale-list"); return; }
     var size = f.size.value.trim();
     var memo = el("s_memo").value.trim();
-    var status = el("s_status").value;
+    var status = el("s_status").value || DEF.saleStatus || "계약완료"; /* v78: 상태 미선택(빈 값)이면 기본 상태로 저장 */
     var fullModel = model + (size ? " " + size : "");
     var pay = el("s_pay").value;
     var orig = EDIT.orig || rec;
@@ -7317,6 +7412,8 @@
     if (tab !== "suppliers") UI.sup.edit = null; /* 거래처 수정 폼을 열어 둔 채 다른 탭으로 가면 닫는다 */
     /* v54: 정비 접수로 들어오면 '접수 폼 펼침 + 하단 정비 내역 접힘' 기본 화면으로 */
     if (tab === "repair" && UI.tab !== "repair") { UI.repair.sheet = false; UI.repair.form = true; }
+    /* v78: 판매 등록으로 들어오면 아래 '판매 내역' 패널 검색을 초기화 */
+    if (tab === "sale" && UI.tab !== "sale") { UI.saleInline.q = ""; UI.saleInline.page = 1; }
     UI.tab = tab;
     if (location.hash !== "#/" + tab) history.replaceState(null, "", "#/" + tab);
     render();
@@ -7631,7 +7728,7 @@
       closeSheet();
       applyStatus(skind, key, stv);
       if (UI.tab === "repair") { refreshRepairList(); refreshRepairPanel(); }
-      else if (UI.tab === "sale") { refreshSaleList(); refreshPendingPanel(); }
+      else if (UI.tab === "sale") { refreshSaleList(); refreshPendingPanel(); refreshSaleInline(); }
       else render();
       return;
     }
@@ -7692,6 +7789,8 @@
       return;
     }
     if (act === "addMoney") { addMoney(+btn.getAttribute("data-add"), btn.getAttribute("data-target")); return; }
+    /* v78: 판매 내역 패널 더 보기 */
+    if (act === "saleInlineMore") { UI.saleInline.page = (UI.saleInline.page || 1) + 1; refreshSaleInline(); return; }
     if (act === "salePct") {
       var saleForm = el("formSale");
       if (!saleForm) return;

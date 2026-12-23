@@ -2945,3 +2945,115 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @media (min-width: 760px) {
   .money-grid.money-grid-sale { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 }
+
+/* ==========================================================================
+   v78 · 판매 등록 — 금액 버튼 2줄 대칭 + 왼쪽 아래 '판매 내역' 검색·보기 패널
+          + 정비 접수 화면 하단 '정비 내역' 바가 데스크톱에서 항상 보이게(sticky)
+   ========================================================================== */
+
+/* --- 판매가·입금액 버튼 2줄: 위 줄(+1천~초기화) → 아래 줄(+30만~+100만) --- */
+.money-grid-sale .quick.quick-step { margin-top: 5px; }
+.money-grid-sale .quick.quick-paid { margin-top: 4px; }
+.money-grid-sale .quick button { font-variant-numeric: tabular-nums; }
+
+/* --- 왼쪽 아래 '판매 내역' 패널 (#formSale 바로 아래, .entry-formcol 안) --- */
+.sale-inline { margin-top: 10px; padding: 10px 12px 11px; border-radius: 12px; min-width: 0; }
+.si-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.si-title {
+  display: inline-flex; align-items: baseline; gap: 5px; min-width: 0;
+  font-family: var(--font-head); font-size: 0.8125rem; font-weight: 800; letter-spacing: -0.2px; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.si-ic { font-size: 0.875rem; line-height: 1; }
+.si-n { font-family: var(--font-num); font-size: 0.8125rem; font-weight: 800; color: var(--brand-text); font-variant-numeric: tabular-nums; }
+.si-unit { font-size: 0.6875rem; color: var(--muted); margin-left: -3px; }
+.si-all {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center;
+  height: 28px; padding: 0 9px; border-radius: 8px;
+  font-size: 0.6875rem; font-weight: 800; color: var(--brand-text); text-decoration: none; white-space: nowrap;
+}
+.si-all:hover, .si-all:active { background: var(--brand-soft); }
+.si-tools { margin-top: 6px; min-width: 0; }
+.si-search { display: block; }
+.si-search input { height: 36px; font-size: 0.8125rem; }
+.si-status { margin: 6px 2px 5px; font-size: 0.625rem; color: var(--muted); line-height: 1.35; }
+.si-status b { color: var(--ink); font-weight: 800; }
+.si-status span { white-space: normal; }
+.si-list {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 300px; overflow-y: auto; overflow-x: hidden;
+  padding-right: 2px; scrollbar-width: thin; min-width: 0;
+}
+.sil-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center;
+  width: 100%; min-width: 0; flex: none; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); text-align: left; color: inherit; cursor: pointer;
+}
+.sil-row:hover { border-color: rgba(58, 176, 178, 0.4); }
+.sil-row:active { background: var(--panel-3); }
+.sil-top { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 5px; min-width: 0; }
+.sil-name { min-width: 0; font-size: 0.75rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sil-top .badge { flex: none; height: 18px; padding: 0 6px; border-radius: 6px; font-size: 0.625rem; }
+.sil-amt {
+  grid-column: 2; grid-row: 1; justify-self: end; text-align: right;
+  font-family: var(--font-num); font-size: 0.75rem; font-weight: 800; white-space: nowrap;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.2px;
+}
+.sil-amt.zero { color: var(--muted); font-weight: 700; }
+.sil-meta {
+  grid-column: 1; grid-row: 2; min-width: 0;
+  font-size: 0.625rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sil-date {
+  grid-column: 2; grid-row: 2; justify-self: end; text-align: right;
+  font-family: var(--font-num); font-size: 0.59375rem; font-weight: 700; color: var(--muted);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.sil-empty { margin: 0; padding: 12px 4px; font-size: 0.6875rem; color: var(--muted); text-align: center; }
+.sil-more-row { display: flex; justify-content: center; padding: 2px 0 1px; flex: none; }
+.sil-more {
+  height: 28px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2);
+  background: var(--panel-2); color: var(--brand-text); font-size: 0.6875rem; font-weight: 800; white-space: nowrap;
+}
+.sil-more:active { background: var(--brand-soft); }
+
+@media (max-width: 560px) {
+  .sale-inline { padding: 9px 10px 10px; }
+  .si-list { max-height: 260px; }
+  .sil-name { font-size: 0.71875rem; }
+  .sil-amt { font-size: 0.71875rem; }
+}
+/* 모바일(<960px): #formSale 아래에 자연스럽게 이어지고 가로 넘침 없음 */
+@media (max-width: 959px) {
+  .sale-inline { width: 100%; min-width: 0; overflow: hidden; }
+  .sil-row { max-width: 100%; }
+}
+
+/* --- #/repair 하단 '정비 내역' 바 — 데스크톱에서 스크롤 없이 화면 하단에 항상 노출 --- */
+@media (min-width: 1000px) {
+  .entry-layout.has-rp-sheet .rp-sheet:not(.open) {
+    position: sticky; bottom: 8px; z-index: 29;
+    box-shadow: 0 -12px 28px -22px rgba(15, 23, 42, 0.55);
+  }
+  /* 오른쪽 이력 칸이 하단 바 뒤로 숨지 않도록 높이를 줄인다 */
+  .entry-layout.has-rp-sheet .entry-side {
+    height: calc(100vh - 62px - 66px);
+    max-height: calc(100vh - 62px - 66px);
+  }
+  /* 마지막 저장 버튼 줄이 하단 바에 가리지 않도록 여유 */
+  .entry-layout.has-rp-sheet .entry-body { padding-bottom: 2px; }
+}
+
+/* --- v78: 정비 내역을 펼치면 미진행 패널 숨김 · 오른쪽 칼럼 높이를 풀어 내역이 위로 시원하게 --- */
+.pending-panel[hidden] { display: none !important; }
+@media (min-width: 960px) {
+  .entry-layout.has-rp-sheet.is-sheet-open .entry-side {
+    height: auto; max-height: none; overflow: visible; position: static;
+  }
+  .entry-layout.has-rp-sheet.is-sheet-open .entry-side .visit-panel {
+    position: static; top: auto; max-height: none; overflow: visible;
+  }
+  .entry-layout.has-rp-sheet.is-sheet-open .entry-side .pending-panel { display: none; }
+  /* 펼친 내역이 화면 위쪽부터 넓게 쓰이도록 아래 여유만 남긴다 */
+  .entry-layout.has-rp-sheet.is-sheet-open .rp-sheet { margin-top: 8px; }
+}

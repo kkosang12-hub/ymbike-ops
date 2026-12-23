@@ -358,11 +358,11 @@ function __click(act, attrs) {
     i_price = html_sale.index('data-col="price"'); i_disc = html_sale.index('data-col="disc"'); i_paid = html_sale.index('data-col="paid"'); i_calc = html_sale.index('<div class="calc">')
     col_price = html_sale[i_price:i_disc]; col_disc = html_sale[i_disc:i_paid]; col_paid = html_sale[i_paid:i_calc]
     check("v77: 열 순서 — 판매가 → 할인 → 입금액 → 계산 줄", i_price < i_disc < i_paid < i_calc, True)
-    check("v77: 1열 판매가 칸 — 입력칸 아래 +30만~+100만 · +1천~초기화", 'id="s_price"' in col_price and col_price.index('id="s_price"') < col_price.index('id="salePriceQuick"') < col_price.index('id="salePriceStep"') and col_price.count('data-act="salePct"') == 0 and col_price.count('data-target="s_paid"') == 0, True)
+    check("v77/v78: 1열 판매가 칸 — 입력칸 아래 +1천~초기화(위) → +30만~+100만(아래)", 'id="s_price"' in col_price and col_price.index('id="s_price"') < col_price.index('id="salePriceStep"') < col_price.index('id="salePriceQuick"') and col_price.count('data-act="salePct"') == 0 and col_price.count('data-target="s_paid"') == 0, True)
     check("v77: 판매가 큰 버튼 4개(+30만·+50만·+70만·+100만) 모두 data-target=s_price", all(('data-target="s_price" data-add="%s"' % a) in col_price and ('>%s</button>' % t) in col_price for a, t in [("300000", "+30만"), ("500000", "+50만"), ("700000", "+70만"), ("1000000", "+100만")]), True)
     check("v77: 판매가 조정 버튼 5개(+1천·+5천·+1만·+5만·초기화) 모두 data-target=s_price", all(('data-target="s_price" data-add="%s"' % a) in col_price for a in ["1000", "5000", "10000", "50000", "0"]) and 'data-target="s_price" data-add="0">초기화</button>' in col_price, True)
     check("v77: 2열 할인 칸 — 입력칸 아래 % 칩 5개 · 할인율 라벨 없음 · 힌트는 칸 안", 'id="s_disc"' in col_disc and col_disc.index('id="s_disc"') < col_disc.index('id="salePctRow"') and col_disc.count('data-act="salePct"') == 5 and "할인율" not in col_disc and 'id="salePctHint"' in col_disc and col_disc.count('data-act="addMoney"') == 0, True)
-    check("v77: 3열 입금액 칸 — 입력칸 아래 +30만~+100만(data-target=s_paid)", 'id="s_paid"' in col_paid and col_paid.index('id="s_paid"') < col_paid.index('id="salePaidQuick"') and col_paid.count('data-target="s_paid"') == 4 and col_paid.count('data-target="s_price"') == 0, True)
+    check("v77/v78: 3열 입금액 칸 — 입력칸 아래 +1천~초기화 → +30만~+100만(data-target=s_paid 9개)", 'id="s_paid"' in col_paid and col_paid.index('id="s_paid"') < col_paid.index('id="salePaidStep"') < col_paid.index('id="salePaidQuick"') and col_paid.count('data-target="s_paid"') == 9 and col_paid.count('data-target="s_price"') == 0, True)
     check("v77: 기존 계산 줄(결제총액·입금액·잔금)은 그대로 아래에", 'id="saleTotal"' in html_sale and 'id="salePaid"' in html_sale and 'id="saleRest"' in html_sale and i_calc < html_sale.index('id="saleTotal"'), True)
 
     # v77 동작: % 칩(10%) → 판매가 +30만/+100만 → 판매가만 오르고 할인도 따라 오른다
@@ -3586,6 +3586,353 @@ var __clickSelStop76 = function () {
         check76("v76: 구간 오류 없음", js76("JSON.stringify(window.__opsErrors)"), "[]")
     except Exception as e:
         print("  ✗ v76 스모크 실패:", e)
+        return 1
+
+    # ㉗ v78: 판매 등록 — 판매가·입금액 2줄 대칭 버튼 · 입금액/상태/결제수단 필수 색 · 판매 내역 패널 · 정비 하단 바 sticky
+    print("v78: 판매가·입금액 2줄 대칭 · 입금액/상태/결제수단 빨강→초록 · 판매 내역 검색 패널 · 정비 하단 바")
+    ctx78 = quickjs.Context()
+    ctx78.eval(PRELUDE)
+    ctx78.eval('location.hash = "#/sale";')
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx78.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx78.eval(r"""
+var __T78 = OpsCore.today();
+var __Y78 = OpsCore.addDays(__T78, -1);
+var __live78 = {
+  repair: [
+    { _row: 10, 고객명: "정비일등", 전화번호: "010-1111-0001", 수입사: "스마트", 모델명: "테스트R10", 접수일: __T78,
+      접수내용: "튜브교환", 견적: "", 작업진행사항: "4.정비중", 상태: "작업중", 결제예정총액: 15000, 선금: 0, 잔액: 15000, 비고: "현금" }
+  ],
+  sales: [
+    { _row: 20, 고객명: "판매일등", 전화번호: "010-2222-0001", 수입사: "스마트", 모델명: "테스트S20", 계약일: __T78,
+      상태: "계약완료", 진행메모: "출고 대기", 결제총액: 550000, 입금액: 500000, 잔금: 50000, 비고: "카드 · 번호키 증정" },
+    { _row: 21, 고객명: "판매어제", 전화번호: "010-2222-0002", 수입사: "스마트", 모델명: "테스트S21", 계약일: __Y78,
+      상태: "출고완료", 진행메모: "출고완료", 결제총액: 300000, 입금액: 300000, 잔금: 0, 비고: "현금" },
+    { _row: 22, 고객명: "판매검색", 전화번호: "010-2222-0003", 수입사: "엘파마", 모델명: "엘파마테스트", 계약일: __T78,
+      상태: "계약완료", 진행메모: "발주", 결제총액: 1200000, 입금액: 0, 잔금: 1200000, 비고: "계좌이체" }
+  ]
+};
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: [], tasks: [], consent: [], consentFull: true,
+  repair: __live78.repair, sales: __live78.sales }));
+var __posts78 = [];
+function __then78(v, err) {
+  return {
+    then: function (f) { if (err) return __then78(v, err); try { var r = f(v); return (r && r.then) ? r : __then78(r, null); } catch (e) { return __then78(null, e); } },
+    catch: function (f) { if (err) { try { return __then78(f(err), null); } catch (e) { return __then78(null, e); } } return __then78(v, null); }
+  };
+}
+function __resp78(obj) { var s = JSON.stringify(obj); return { text: function () { return __then78(s); }, json: function () { return __then78(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  var u = String(url);
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts78.push(b);
+    if (b.action === "update") return __then78(__resp78({ ok: true, row: Number(b.row), updated: 1 }), null);
+    if (b.action === "delete") return __then78(__resp78({ ok: true, deleted: b.row }), null);
+    return __then78(__resp78({ ok: true, row: 30, record: b.record }), null);
+  }
+  if (u.indexOf("action=all") >= 0) {
+    return __then78(__resp78({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] } }), null);
+  }
+  return __then78(__resp78({ ok: true }), null);
+};
+function __click78(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (k === "data-key" && attrs.key != null) return String(attrs.key);
+      if (k === "data-kind" && attrs.kind != null) return String(attrs.kind);
+      if (attrs[k] != null) return String(attrs[k]);
+      return null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+    ctx78.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx78.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+    ctx78.eval('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+
+    def js78(expr):
+        return ctx78.eval(expr)
+
+    def flush78():
+        while ctx78.execute_pending_job():
+            pass
+
+    def check78(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    import re as _re78
+    try:
+        # 1) 판매 등록 화면 — 판매가·입금액 버튼 2줄 대칭 (위 +1천~초기화 → 아래 +30만~+100만)
+        js78('window.__opsApp.go("sale")')
+        h78 = js78('document.getElementById("view").innerHTML')
+        ip78 = h78.index('data-col="price"'); id78 = h78.index('data-col="disc"'); ia78 = h78.index('data-col="paid"'); ic78 = h78.index('<div class="calc">')
+        cp78 = h78[ip78:id78]; cd78 = h78[id78:ia78]; ca78 = h78[ia78:ic78]
+        want_order = ["+1천", "+5천", "+1만", "+5만", "초기화", "+30만", "+50만", "+70만", "+100만"]
+        rx78 = r'>(\+1천|\+5천|\+1만|\+5만|초기화|\+30만|\+50만|\+70만|\+100만)</button>'
+        check78("v78: 판매가 칸 — 입력칸 → 위줄 salePriceStep(+1천~초기화) → 아래줄 salePriceQuick(+30만~+100만)",
+                'id="s_price"' in cp78 and cp78.index('id="s_price"') < cp78.index('id="salePriceStep"') < cp78.index('id="salePriceQuick"')
+                and 'class="quick quick-step" id="salePriceStep" role="group"' in cp78 and 'class="quick quick-paid" id="salePriceQuick" role="group"' in cp78, True)
+        check78("v78: 판매가 버튼 2줄 순서 = +1천 +5천 +1만 +5만 초기화 / +30만 +50만 +70만 +100만", _re78.findall(rx78, cp78), want_order)
+        check78("v78: 판매가 버튼 9개 모두 data-target=s_price (입금액 섞임 없음)", cp78.count('data-target="s_price"') == 9 and cp78.count('data-target="s_paid"') == 0, True)
+        check78("v78: 입금액 칸 — 판매가와 똑같은 2줄 구조(위 salePaidStep → 아래 salePaidQuick)",
+                'id="s_paid"' in ca78 and ca78.index('id="s_paid"') < ca78.index('id="salePaidStep"') < ca78.index('id="salePaidQuick"')
+                and 'class="quick quick-step" id="salePaidStep" role="group"' in ca78 and 'class="quick quick-paid" id="salePaidQuick" role="group"' in ca78, True)
+        check78("v78: 입금액 버튼 라벨 순서도 판매가와 완전히 동일", _re78.findall(rx78, ca78), want_order)
+        check78("v78: 입금액 버튼 9개 모두 data-target=s_paid (판매가 섞임 없음)", ca78.count('data-target="s_paid"') == 9 and ca78.count('data-target="s_price"') == 0, True)
+        check78("v78: 할인 칸은 그대로 % 칩 5개 · 버튼 없음", cd78.count('data-act="salePct"') == 5 and cd78.count('data-act="addMoney"') == 0, True)
+
+        # 2) 입금액·상태·결제수단 필수 표시 — 초기 빨강(need), 값 있으면 초록(ok)
+        check78("v78: 입금액 라벨이 req need + 필수 알약/체크",
+                'class="field req need"><label for="s_paid">입금액<span class="req-pill">필수</span><span class="req-ok" aria-hidden="true">✓</span></label>' in h78, True)
+        check78("v78: 상태 라벨이 req need + 필수 알약/체크",
+                'class="field req need"><label for="s_status">상태<span class="req-pill">필수</span><span class="req-ok" aria-hidden="true">✓</span></label>' in h78, True)
+        check78("v78: 결제수단 라벨이 req need + 필수 알약/체크",
+                'class="field req need"><label for="s_pay">결제수단<span class="req-pill">필수</span><span class="req-ok" aria-hidden="true">✓</span></label>' in h78, True)
+        seg78 = h78[h78.index('id="s_status"'):]; seg78 = seg78[:seg78.index("</select>")]
+        check78("v78: 상태 select 는 '선택'(빈 값)으로 시작하고 아무것도 선택 안 됨",
+                '<option value="">선택</option>' in seg78 and 'selected' not in seg78 and 'value="계약완료"' in seg78, True)
+        segp78 = h78[h78.index('id="s_pay"'):]; segp78 = segp78[:segp78.index("</select>")]
+        check78("v78: 결제수단 select 는 '선택'(빈 값)으로 시작하고 아무것도 선택 안 됨",
+                '<option value="">선택</option>' in segp78 and 'selected' not in segp78 and 'value="카드"' in segp78, True)
+
+        # 가짜 필드 등록 — paintRequired 가 s_paid·s_status·s_pay 칸의 need/ok 클래스를 바꾸는지 본다
+        ctx78.eval(r"""
+var __f78 = {};
+var __form78 = document.getElementById("formSale");
+function __cl78(obj) {
+  return {
+    toggle: function (c, on) { var has = !!obj.__cls[c]; var want = (on === undefined) ? !has : !!on; if (want) obj.__cls[c] = 1; else delete obj.__cls[c]; return want; },
+    contains: function (c) { return !!obj.__cls[c]; },
+    add: function () { for (var i = 0; i < arguments.length; i++) obj.__cls[arguments[i]] = 1; },
+    remove: function () { for (var i = 0; i < arguments.length; i++) delete obj.__cls[arguments[i]]; }
+  };
+}
+function __mkField78(id) {
+  var inp = document.getElementById(id);
+  inp.form = __form78;
+  var f = { __cls: { field: 1, req: 1, need: 1 } };
+  f.classList = __cl78(f);
+  f.querySelector = function (sel) { return sel === "input, textarea, select" ? inp : null; };
+  __f78[id] = { field: f, inp: inp };
+  return f;
+}
+var __ids78 = ["s_paid", "s_status", "s_pay"];
+__ids78.forEach(__mkField78);
+document.getElementById("s_paid").classList.add("money");
+__form78.querySelectorAll = function (sel) {
+  if (sel !== ".field.req") return [];
+  return __ids78.map(function (id) { return __f78[id].field; });
+};
+__form78.reset = function () {
+  __ids78.forEach(function (id) { __f78[id].inp.value = ""; });
+  ["s_price", "s_disc", "s_cust", "s_phone", "s_brand", "s_model", "s_memo"].forEach(function (id) { document.getElementById(id).value = ""; });
+  (__form78.__on.reset || []).forEach(function (fn) { try { fn({}); } catch (e) { } });
+};
+function __need78(id) { var c = __f78[id].field.__cls; return c.need === 1 && !c.ok; }
+function __ok78(id) { var c = __f78[id].field.__cls; return c.ok === 1 && !c.need; }
+function __fire78(type, target) {
+  var ev = { target: target, preventDefault: function () { }, stopPropagation: function () { } };
+  ((target.__on && target.__on[type]) || []).forEach(function (fn) { fn(ev); });
+  (__docOn[type] || []).forEach(function (fn) { fn(ev); });
+}
+function __setSel78(id, v) { var inp = __f78[id].inp; inp.value = v; __fire78("change", inp); }
+function __submit78() {
+  var hs = __form78.__on.submit || [];
+  hs[hs.length - 1]({ preventDefault: function () { } });
+}
+function __lastPost78(pred) {
+  for (var i = __posts78.length - 1; i >= 0; i--) { try { if (pred(__posts78[i])) return __posts78[i]; } catch (e) { } }
+  return {};
+}
+""")
+        js78('__fire78("input", __f78.s_paid.inp)')
+        check78("v78: 초기 — 입금액·상태·결제수단 모두 need(빨강)", js78('__need78("s_paid") && __need78("s_status") && __need78("s_pay")'), True)
+        js78('__f78.s_paid.inp.value = "300000"; __fire78("input", __f78.s_paid.inp)')
+        check78("v78: 입금액 직접 입력 → ok(초록) · 값 300,000", js78('__ok78("s_paid") && document.getElementById("s_paid").value === "300,000"'), True)
+        check78("v78: 입금액만 입력했을 때 상태·결제수단은 그대로 need", js78('__need78("s_status") && __need78("s_pay")'), True)
+        js78('__f78.s_paid.inp.value = ""; __fire78("input", __f78.s_paid.inp)')
+        check78("v78: 입금액을 지우면 → need(빨강)", js78('__need78("s_paid")'), True)
+        js78('__click78("addMoney", { "data-target": "s_paid", "data-add": "300000" })')
+        check78("v78: 입금액 +30만 버튼 → 값 300,000 · ok(초록)", (js78('document.getElementById("s_paid").value'), js78('__ok78("s_paid")')), ("300,000", True))
+        js78('__click78("addMoney", { "data-target": "s_paid", "data-add": "0" })')
+        check78("v78: 입금액 초기화 버튼 → 입금액만 비움 · need(빨강)", (js78('document.getElementById("s_paid").value'), js78('__need78("s_paid")'), js78('document.getElementById("s_price").value')), ("", True, ""))
+        js78('__setSel78("s_status", "계약완료")')
+        check78("v78: 상태 선택(계약완료) → ok(초록)", js78('__ok78("s_status")'), True)
+        js78('__setSel78("s_status", "")')
+        check78("v78: 상태를 '선택'(빈 값)으로 되돌리면 → need(빨강)", js78('__need78("s_status")'), True)
+        js78('__setSel78("s_pay", "카드")')
+        check78("v78: 결제수단 선택(카드) → ok(초록)", js78('__ok78("s_pay")'), True)
+        js78('__setSel78("s_pay", "")')
+        check78("v78: 결제수단을 '선택'(빈 값)으로 되돌리면 → need(빨강)", js78('__need78("s_pay")'), True)
+
+        # 3) 저장 안전장치 — 입금액·상태·결제수단이 비어 있어도 저장되고, 상태는 계약완료·비고는 메모만
+        js78(r"""
+__f78.s_cust = __mkField78("s_cust");
+document.getElementById("s_cust").value = "빈칸고객";
+document.getElementById("s_phone").value = "010-7777-0001";
+document.getElementById("s_brand").value = "스마트";
+document.getElementById("s_model").value = "테트라";
+document.getElementById("s_price").value = "500000";
+document.getElementById("s_memo").value = "메모만";
+__submit78();
+""")
+        flush78()
+        add78 = json.loads(js78('JSON.stringify(__lastPost78(function (b) { return b.action === "add" && b.type === "sale"; }))'))
+        rec78 = add78.get("record", {})
+        check78("v78: 입금액·상태·결제수단이 비어도 저장이 막히지 않는다 (add 전송됨)", bool(add78), True)
+        check78("v78: 상태 미선택 저장 → 기본 상태 '계약완료'", rec78.get("상태"), "계약완료")
+        check78("v78: 상태 미선택 저장 → 시트 구분은 계약완료에 해당하는 값", rec78.get("구분"), "2.담당자발주")
+        check78("v78: 결제수단 미선택 + 메모 → 비고는 메모만", rec78.get("비고"), "메모만")
+        check78("v78: 결제수단 미선택 → 결제수단은 빈 값", rec78.get("결제수단"), "")
+        check78("v78: 입금액 비어 있음 → 0원으로 저장", rec78.get("입금액"), 0)
+        check78("v78: 저장 뒤 폼이 비워져 다시 need(빨강)", js78('__need78("s_paid") && __need78("s_status") && __need78("s_pay")'), True)
+
+        # 값이 있는 저장 — 상태(상담중)·결제수단(카드) 선택
+        js78('window.__opsApp.go("sale")')
+        ctx78.eval('__mkField78("s_paid"); __mkField78("s_status"); __mkField78("s_pay");')
+        ctx78.eval(r"""
+document.getElementById("s_cust").value = "초록고객";
+document.getElementById("s_phone").value = "010-7777-0002";
+document.getElementById("s_brand").value = "스마트";
+document.getElementById("s_model").value = "테트라";
+document.getElementById("s_price").value = "800000";
+document.getElementById("s_memo").value = "헬멧 증정";
+__click78("addMoney", { "data-target": "s_paid", "data-add": "500000" });
+__setSel78("s_status", "상담중");
+__setSel78("s_pay", "카드");
+""")
+        check78("v78: 입금액(+50만)·상태·결제수단 선택 후 모두 ok(초록)", js78('__ok78("s_paid") && __ok78("s_status") && __ok78("s_pay")'), True)
+        js78('__submit78()')
+        flush78()
+        add78b = json.loads(js78('JSON.stringify(__lastPost78(function (b) { return b.action === "add" && b.type === "sale"; }))'))
+        rec78b = add78b.get("record", {})
+        check78("v78: 선택 저장 → 상태 '상담중' · 결제수단 '카드' · 비고 '카드 · 헬멧 증정'", (rec78b.get("상태"), rec78b.get("결제수단"), rec78b.get("비고")), ("상담중", "카드", "카드 · 헬멧 증정"))
+        check78("v78: 선택 저장 → 입금액 500,000 · 잔금 300,000", (rec78b.get("입금액"), rec78b.get("잔금")), (500000, 300000))
+
+        # 수정 모드 — 저장된 값을 불러와 초록 ✓ 로 시작
+        js78('window.__opsApp.go("sale-list")')
+        js78('__click78("editRecord", { kind: "sale", key: "br20" })')
+        ctx78.eval('__mkField78("s_paid"); __mkField78("s_status"); __mkField78("s_pay");')
+        js78('__fire78("input", __f78.s_paid.inp)')
+        check78("v78: 수정 모드 — 저장된 상태(계약완료)·결제수단(카드)·입금액(500,000) 모두 ok(초록)",
+                js78('__ok78("s_status") && __ok78("s_pay") && __ok78("s_paid") && document.getElementById("s_status").value === "계약완료" && document.getElementById("s_pay").value === "카드"'), True)
+        js78('__click78("cancelEdit")')
+        js78('window.__opsApp.go("sale")')
+
+        # 4) 왼쪽 아래 '판매 내역' 패널 — #formSale 바로 아래(.entry-formcol) · 검색 · 최신순 · 행 클릭 상세
+        h78b = js78('document.getElementById("view").innerHTML')
+        check78("v78: 판매 내역 패널이 #formSale 바로 아래(.entry-formcol)에 있다",
+                'id="saleInline"' in h78b and h78b.index('</form>') < h78b.index('id="saleInline"') < h78b.index('id="entrySplit"') and 'class="card sale-inline"' in h78b, True)
+        check78("v78: 헤더 — 🧾 판매 내역 N건 · 전체 보기 →(#/sale-list) · 검색 입력창",
+                '🧾' in h78b and '판매 내역' in h78b and 'id="saleInlineCount"' in h78b and 'data-nav="sale-list">전체 보기 →</a>' in h78b
+                and 'id="saleInlineQ"' in h78b and '고객명 · 전화번호 · 모델명 · 브랜드 · 메모 검색' in h78b, True)
+        check78("v78: 검색·목록 영역 — saleInlineStatus · saleInlineList", 'id="saleInlineStatus"' in h78b and 'id="saleInlineList"' in h78b, True)
+
+        list78 = js78('document.getElementById("saleInlineList").innerHTML')
+        check78("v78: 초기 목록 — 시트 3건 전체 · 헤더 건수와 목록 건수가 같다", (js78('document.getElementById("saleInlineCount").textContent'), list78.count('class="sil-row"')), (js78('OpsCore.comma(window.__opsApp.counts().sales)'), 3))
+        check78("v78: 상태 줄에 전체 건수·표시 건수", '전체 <b>' in js78('document.getElementById("saleInlineStatus").innerHTML') and '건 표시</span>' in js78('document.getElementById("saleInlineStatus").innerHTML'), True)
+        check78("v78: 최신순 — 오늘 계약 두 건은 _row 큰 판매검색(br22) → 판매일등(br20), 어제(판매어제)는 맨 아래",
+                list78.index("판매검색") < list78.index("판매일등") < list78.index("판매어제") and "초록고객" not in list78, True)
+        seg20 = list78[list78.index('data-key="br20"'):]; seg20 = seg20[:seg20.index('</button>')]
+        short_today = js78('OpsCore.shortDate(OpsCore.today())')
+        check78("v78: 각 행 — 고객명 · 상태 배지 · 수입사 모델명 · 결제총액 · 계약일(MM/DD)",
+                'class="sil-row" type="button" data-act="openSale" data-key="br20"' in list78
+                and '>판매일등</b>' in seg20 and 'badge s3">계약완료</span>' in seg20 and '스마트 테스트S20' in seg20 and '550,000원' in seg20 and short_today in seg20, True)
+        seg21 = list78[list78.index('data-key="br21"'):]; seg21 = seg21[:seg21.index('</button>')]
+        check78("v78: 출고완료 행은 grey 배지 · 어제 날짜", 'badge grey">출고완료</span>' in seg21 and js78('OpsCore.shortDate(OpsCore.addDays(OpsCore.today(), -1))') in seg21, True)
+
+        # 검색 필터 — 이름 · 전화번호 · 브랜드 · 메모
+        ctx78.eval('globalThis.setTimeout = function (fn, ms) { if (ms === 110 && typeof fn === "function") fn(); return 0; };')
+        def search78(q):
+            js78('var q78 = document.getElementById("saleInlineQ"); q78.value = %s; (q78.__on.input || []).forEach(function (fn) { fn({ target: q78 }); });' % json.dumps(q, ensure_ascii=False))
+            return js78('document.getElementById("saleInlineList").innerHTML')
+
+        lq = search78("판매검색")
+        check78("v78: 검색(이름 '판매검색') → 그 행만 · 건수 1", (lq.count('class="sil-row"'), '판매검색' in lq, '판매일등' not in lq, js78('document.getElementById("saleInlineCount").textContent')), (1, True, True, "1"))
+        check78("v78: 검색 결과 건수 표시", '검색 결과 <b>1건</b>' in js78('document.getElementById("saleInlineStatus").innerHTML'), True)
+        lq = search78("0001")
+        check78("v78: 검색(전화번호 끝 '0001') → 판매일등 1건", (lq.count('class="sil-row"'), '판매일등' in lq), (1, True))
+        lq = search78("엘파마")
+        check78("v78: 검색(브랜드 '엘파마') → 판매검색 1건", (lq.count('class="sil-row"'), '판매검색' in lq), (1, True))
+        lq = search78("번호키")
+        check78("v78: 검색(메모 '번호키') → 판매일등 1건", (lq.count('class="sil-row"'), '판매일등' in lq), (1, True))
+        lq = search78("없는검색어")
+        check78("v78: 검색 결과 없음 → 안내 문구 · 건수 0", ('검색 결과가 없습니다' in lq, js78('document.getElementById("saleInlineCount").textContent')), (True, "0"))
+        lq = search78("")
+        check78("v78: 검색어를 지우면 전체 목록 복귀", (lq.count('class="sil-row"'), js78('document.getElementById("saleInlineCount").textContent')), (int(js78('window.__opsApp.counts().sales')), js78('OpsCore.comma(window.__opsApp.counts().sales)')))
+
+        # 행 클릭 → 상세 모달(openSale)
+        js78('__click78("openSale", { key: "br21" })')
+        sh78 = js78('document.getElementById("sheetContent").innerHTML')
+        check78("v78: 목록 행 클릭 → 판매 상세 모달이 열린다", (js78('document.getElementById("sheet").hidden'), '판매어제' in sh78 and '테스트S21' in sh78), (False, True))
+
+        # 상태 변경 → 상세 모달의 상태 칩 → 패널 즉시 갱신
+        js78('__click78("openSale", { key: "br22" })')
+        js78('__click78("setStatus", { kind: "sale", key: "br22", "data-v": "출고완료" })')
+        flush78()
+        list78c = js78('document.getElementById("saleInlineList").innerHTML')
+        seg22 = list78c[list78c.index('data-key="br22"'):]; seg22 = seg22[:seg22.index('</button>')]
+        check78("v78: 상태 변경(출고완료) → 판매 내역 패널의 그 행 배지가 즉시 바뀐다", 'badge grey">출고완료</span>' in seg22, True)
+
+        # 삭제 → 패널 즉시 갱신 (이 기기 기록)
+        js78('var st78 = window.__opsApp.state(); st78.sales.push({ id: "del78", __key: "del78", _ts: Date.now(), 계약일: OpsCore.today(), 고객명: "삭제될고객", 전화번호: "010-5555-0000", 수입사: "스마트", 모델명: "삭제모델", 상태: "계약완료", 결제총액: 100000, 입금액: 0, synced: false }); window.__opsApp.go("sale");')
+        check78("v78: 새 기록을 넣고 다시 그리면 패널에 보인다", '삭제될고객' in js78('document.getElementById("saleInlineList").innerHTML'), True)
+        before78 = int(js78('window.__opsApp.counts().sales'))
+        js78('__click78("openSale", { key: "del78" })')
+        js78('__click78("delRecord", { kind: "sale", key: "del78" })')
+        js78('window.__opsApp.confirmAnswer(true)')
+        flush78()
+        list78d = js78('document.getElementById("saleInlineList").innerHTML')
+        check78("v78: 상세 모달에서 삭제 → 패널에서 즉시 사라지고 건수 감소", ('삭제될고객' not in list78d, js78('document.getElementById("saleInlineCount").textContent'), before78), (True, js78('OpsCore.comma(window.__opsApp.counts().sales)'), before78))
+
+        # 30건 제한 + 더 보기
+        js78('var st78b = window.__opsApp.state(); for (var i78 = 0; i78 < 35; i78++) { st78b.sales.push({ id: "loc78-" + i78, __key: "loc78-" + i78, _ts: Date.now() + i78, 계약일: OpsCore.today(), 고객명: "더보기고객" + i78, 전화번호: "010-9999-" + (1000 + i78), 수입사: "스마트", 모델명: "더보기모델" + i78, 상태: "계약완료", 결제총액: 100000 + i78, 입금액: 0, synced: false }); } window.__opsApp.go("sale");')
+        total78 = int(js78('window.__opsApp.counts().sales'))
+        list78e = js78('document.getElementById("saleInlineList").innerHTML')
+        check78("v78: 처음에는 30건만 그리고 'N건 더 보기' 버튼", (list78e.count('class="sil-row"'), '>%s건 더 보기</button>' % f"{total78 - 30:,}" in list78e, 'data-act="saleInlineMore"' in list78e), (30, True, True))
+        js78('__click78("saleInlineMore")')
+        list78f = js78('document.getElementById("saleInlineList").innerHTML')
+        check78("v78: 더 보기 → 남은 기록까지 모두 그리고 버튼 사라짐", (list78f.count('class="sil-row"'), 'data-act="saleInlineMore"' in list78f), (total78, False))
+
+        # 5) 정비 접수 하단 '정비 내역' 바 — has-rp-sheet 클래스(데스크톱 sticky 대상) · 기존 버튼 유지
+        js78('window.__opsApp.go("repair")')
+        h78c = js78('document.getElementById("view").innerHTML')
+        check78("v78: 정비 접수 루트에 has-rp-sheet · 하단 정비 내역 바(#rpSheet) 그대로", 'class="entry-layout has-rp-sheet"' in h78c and 'id="rpSheet"' in h78c and 'data-act="repairSheet"' in h78c and 'id="rpAutoBtn"' in h78c, True)
+        check78("v78: 정비 화면에서도 판매 내역 패널은 없다", 'id="saleInline"' not in h78c, True)
+        check78("v78: 정비 내역 접힘 상태 — 미진행 패널은 hidden 없이 보임", 'id="pendingPanel" data-kind="repair" aria-live="polite"' in h78c and 'data-kind="repair" hidden' not in h78c, True)
+        js78('__click78("repairSheet")')
+        check78("v78: 정비 내역 펼침 → 미진행 패널 숨김 · rpSheet open · rpLayout is-sheet-open",
+                (js78('document.getElementById("pendingPanel").hidden'), js78('document.getElementById("rpSheet").classList.contains("open")'), js78('document.getElementById("rpLayout").classList.contains("is-sheet-open")')), (True, True, True))
+        check78("v78: 펼치면 접수 폼도 접힘(is-folded)", js78('document.getElementById("rpFormCard").classList.contains("is-folded")'), True)
+        js78('__click78("repairSheet")')
+        check78("v78: 정비 내역 다시 접음 → 미진행 패널 다시 보임 · is-sheet-open 해제",
+                (js78('document.getElementById("pendingPanel").hidden'), js78('document.getElementById("rpLayout").classList.contains("is-sheet-open")')), (False, False))
+        js78('__click78("repairSheet")')
+        js78('window.__opsApp.go("repair")')
+        h78d = js78('document.getElementById("view").innerHTML')
+        check78("v78: 펼친 채 다시 그려도 미진행 패널은 hidden · 루트에 is-sheet-open", 'id="pendingPanel" data-kind="repair" hidden' in h78d and 'class="entry-layout has-rp-sheet is-sheet-open" id="rpLayout"' in h78d, True)
+        js78('__click78("repairSheet")')
+
+        check78("v78: 구간 오류 없음", js78("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        print("  ✗ v78 스모크 실패:", e)
         return 1
 
     print()
