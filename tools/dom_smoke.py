@@ -347,6 +347,51 @@ function __click(act, attrs) {
     check("v56: 입금액 초기화 → 입금액 비움", js('document.getElementById("s_paid").value'), "")
     check("v56: 입금액 초기화 → 잔금 2,010,000원", js('document.getElementById("saleRest").textContent'), "2,010,000원")
 
+    # ⑧-2 v77: 판매 등록 금액 3열 — 판매가 | 할인 | 입금액 각 입력칸 아래에 그 칸의 버튼이 온다
+    try:
+        js('window.__opsApp.go("sale")')
+    except Exception as e:
+        print("  ✗ v77 판매 등록 화면 render 실패:", e)
+        return 1
+    html_sale = js('document.getElementById("view").innerHTML')
+    check("v77: 금액 그리드가 3열(money-grid-sale) · money-col 3개", 'class="money-grid money-grid-sale"' in html_sale and html_sale.count('class="money-col ') == 3, True)
+    i_price = html_sale.index('data-col="price"'); i_disc = html_sale.index('data-col="disc"'); i_paid = html_sale.index('data-col="paid"'); i_calc = html_sale.index('<div class="calc">')
+    col_price = html_sale[i_price:i_disc]; col_disc = html_sale[i_disc:i_paid]; col_paid = html_sale[i_paid:i_calc]
+    check("v77: 열 순서 — 판매가 → 할인 → 입금액 → 계산 줄", i_price < i_disc < i_paid < i_calc, True)
+    check("v77: 1열 판매가 칸 — 입력칸 아래 +30만~+100만 · +1천~초기화", 'id="s_price"' in col_price and col_price.index('id="s_price"') < col_price.index('id="salePriceQuick"') < col_price.index('id="salePriceStep"') and col_price.count('data-act="salePct"') == 0 and col_price.count('data-target="s_paid"') == 0, True)
+    check("v77: 판매가 큰 버튼 4개(+30만·+50만·+70만·+100만) 모두 data-target=s_price", all(('data-target="s_price" data-add="%s"' % a) in col_price and ('>%s</button>' % t) in col_price for a, t in [("300000", "+30만"), ("500000", "+50만"), ("700000", "+70만"), ("1000000", "+100만")]), True)
+    check("v77: 판매가 조정 버튼 5개(+1천·+5천·+1만·+5만·초기화) 모두 data-target=s_price", all(('data-target="s_price" data-add="%s"' % a) in col_price for a in ["1000", "5000", "10000", "50000", "0"]) and 'data-target="s_price" data-add="0">초기화</button>' in col_price, True)
+    check("v77: 2열 할인 칸 — 입력칸 아래 % 칩 5개 · 할인율 라벨 없음 · 힌트는 칸 안", 'id="s_disc"' in col_disc and col_disc.index('id="s_disc"') < col_disc.index('id="salePctRow"') and col_disc.count('data-act="salePct"') == 5 and "할인율" not in col_disc and 'id="salePctHint"' in col_disc and col_disc.count('data-act="addMoney"') == 0, True)
+    check("v77: 3열 입금액 칸 — 입력칸 아래 +30만~+100만(data-target=s_paid)", 'id="s_paid"' in col_paid and col_paid.index('id="s_paid"') < col_paid.index('id="salePaidQuick"') and col_paid.count('data-target="s_paid"') == 4 and col_paid.count('data-target="s_price"') == 0, True)
+    check("v77: 기존 계산 줄(결제총액·입금액·잔금)은 그대로 아래에", 'id="saleTotal"' in html_sale and 'id="salePaid"' in html_sale and 'id="saleRest"' in html_sale and i_calc < html_sale.index('id="saleTotal"'), True)
+
+    # v77 동작: % 칩(10%) → 판매가 +30만/+100만 → 판매가만 오르고 할인도 따라 오른다
+    ctx.eval(r"""
+      var __sf78 = document.getElementById("formSale");
+      ["s_price", "s_disc", "s_paid"].forEach(function (id) {
+        var n = document.getElementById(id); n.value = ""; n.form = __sf78; n.classList.add("money");
+      });
+      document.body.contains = function (n) { return !!n; };
+      (__docOn.focusin || []).forEach(function (fn) { fn({ target: document.getElementById("s_price") }); });
+    """)
+    js('document.getElementById("s_price").value = "2,000,000";')
+    ctx.eval('__click("salePct", { "data-v": "10" })')
+    check("v77: 할인 칸 10% 칩 → 할인 200,000 · 결제총액 1,800,000원", (js('document.getElementById("s_disc").value'), js('document.getElementById("saleTotal").textContent'), js('document.getElementById("salePctHint").textContent')), ("200,000", "1,800,000원", "10% = 200,000원 할인"))
+    ctx.eval('__click("addMoney", { "data-target": "s_price", "data-add": "300000" })')
+    check("v77: 판매가 +30만 → 판매가 2,300,000 · 할인 230,000(10% 연동)", (js('document.getElementById("s_price").value'), js('document.getElementById("s_disc").value'), js('document.getElementById("saleTotal").textContent')), ("2,300,000", "230,000", "2,070,000원"))
+    # 입금액 칸을 마지막으로 만진 상태여도 판매가 버튼은 판매가에만 더한다
+    ctx.eval('(__docOn.focusin || []).forEach(function (fn) { fn({ target: document.getElementById("s_paid") }); })')
+    js('document.getElementById("s_paid").value = "500,000";')
+    ctx.eval('__click("addMoney", { "data-target": "s_price", "data-add": "1000000" })')
+    check("v77: 입금액을 보다가 판매가 +100만 → 판매가 3,300,000 · 입금액 그대로 500,000", (js('document.getElementById("s_price").value'), js('document.getElementById("s_paid").value'), js('document.getElementById("saleRest").textContent')), ("3,300,000", "500,000", "2,470,000원"))
+    ctx.eval('__click("addMoney", { "data-target": "s_paid", "data-add": "300000" })')
+    check("v77: 입금액 칸 +30만 → 입금액 800,000 (판매가 그대로)", (js('document.getElementById("s_paid").value'), js('document.getElementById("s_price").value')), ("800,000", "3,300,000"))
+    ctx.eval('__click("addMoney", { "data-target": "s_price", "data-add": "5000" })')
+    check("v77: 판매가 칸 +5천 → 판매가 3,305,000", js('document.getElementById("s_price").value'), "3,305,000")
+    ctx.eval('__click("addMoney", { "data-target": "s_price", "data-add": "0" })')
+    check("v77: 판매가 초기화 → 판매가 비움 · 10% 할인도 0(빈 값) · 결제총액 0원", (js('document.getElementById("s_price").value'), js('document.getElementById("s_disc").value'), js('document.getElementById("saleTotal").textContent')), ("", "", "0원"))
+    check("v77: 판매가 초기화는 입금액을 건드리지 않는다", js('document.getElementById("s_paid").value'), "800,000")
+
     # ⑨ v57: 재고조정 — 종류·이름순 기본 정렬 · 상품 추가 · 상품 정보 수정
     try:
         js('window.__opsApp.go("stock")')

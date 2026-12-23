@@ -2924,3 +2924,24 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .entry-layout .entry-side .pending-panel { margin-top: auto; flex: none; }
   .entry-layout .entry-side .pending-panel .pp-list { max-height: min(34vh, 320px); }
 }
+
+/* ==========================================================================
+   v77 · 판매 등록 금액 박스 — 판매가 | 할인 | 입금액 3열 정렬
+   각 입력칸 바로 아래에 그 칸의 버튼(판매가: +30만~+100만·+1천~초기화 / 할인: % 칩 / 입금액: +30만~+100만)을 둔다.
+   데스크톱(≥760px)은 3열 나란히, 모바일(<760px)은 판매가 → 할인 → 입금액 순 세로 배치.
+   ========================================================================== */
+.money-grid.money-grid-sale { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+.money-grid-sale .money-col { display: flex; flex-direction: column; min-width: 0; }
+.money-grid-sale .money-col .field { min-width: 0; }
+.money-grid-sale .quick { margin-top: 5px; gap: 4px; }
+.money-grid-sale .quick button { flex: 1 1 auto; min-width: 0; padding: 0 6px; white-space: nowrap; }
+.money-grid-sale .quick-label { display: none; }
+.money-grid-sale .pct-wrap { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; min-width: 0; }
+.money-grid-sale .pct-row { margin-top: 0; gap: 4px; }
+.money-grid-sale .pill.pct { flex: 1 1 auto; min-width: 0; padding: 0 7px; white-space: nowrap; }
+.money-grid-sale .pct-hint { display: block; margin-left: 0; min-height: 0; line-height: 1.3; }
+.money-grid-sale .pct-hint:empty { display: none; }
+.money-grid-sale .quick.quick-step button { font-variant-numeric: tabular-nums; }
+@media (min-width: 760px) {
+  .money-grid.money-grid-sale { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}

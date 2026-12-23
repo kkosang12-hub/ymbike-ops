@@ -4467,11 +4467,14 @@
   var SALE_PCTS = [0, 5, 10, 15, 20];
   function salePctOn() { return UI.salePct !== null && UI.salePct !== undefined; }
   function salePctChips() {
-    return '<div class="pct-row" id="salePctRow"><span class="pct-label">할인율</span>' +
+    /* v77: 할인 칸 바로 아래 — 칸 제목이 이미 '할인' 이라 라벨 없이 % 칩만 두고, 계산 힌트는 그 아래 줄에 보여 준다 */
+    return '<div class="pct-wrap" id="salePctWrap">' +
+      '<div class="pct-row" id="salePctRow">' +
       SALE_PCTS.map(function (p) {
         return '<button type="button" class="pill pct' + (salePctOn() && UI.salePct === p ? " on" : "") +
           '" data-act="salePct" data-v="' + p + '">' + p + "%</button>";
       }).join("") +
+      '</div>' +
       '<span class="pct-hint" id="salePctHint"></span></div>';
   }
   function applySaleDiscPct() {
@@ -4512,28 +4515,40 @@
         "</div>" +
         '<p class="hint" id="saleStockHint"></p>' +
 
+        /* v77: 판매가 | 할인 | 입금액 세 열 각각의 입력칸 바로 아래에 그 칸의 버튼을 둔다 */
         '<div class="money-block">' +
-          '<div class="money-grid">' +
-            field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
-            field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-            field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-          "</div>" +
-          '<div class="money-tools">' +
-            salePctChips() +
-            '<div class="quick">' +
-              '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
-              '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
-              '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
-              '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
-              '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
+          '<div class="money-grid money-grid-sale">' +
+            '<div class="money-col money-col-price" data-col="price">' +
+              field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
+              '<div class="quick quick-paid" id="salePriceQuick" role="group" aria-label="판매가 빠른 금액">' +
+                '<span class="quick-label">판매가</span>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="300000" aria-label="판매가에 30만원 더하기">+30만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="500000" aria-label="판매가에 50만원 더하기">+50만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="700000" aria-label="판매가에 70만원 더하기">+70만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000000" aria-label="판매가에 100만원 더하기">+100만</button>' +
+              "</div>" +
+              '<div class="quick quick-step" id="salePriceStep" role="group" aria-label="판매가 조정">' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000">+1천</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="5000">+5천</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="10000">+1만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="50000">+5만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_price" data-add="0">초기화</button>' +
+              "</div>" +
             "</div>" +
-          "</div>" +
-          '<div class="quick quick-paid" id="salePaidQuick" role="group" aria-label="입금액 빠른 금액">' +
-            '<span class="quick-label">입금액</span>' +
-            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="300000" aria-label="입금액에 30만원 더하기">+30만</button>' +
-            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="500000" aria-label="입금액에 50만원 더하기">+50만</button>' +
-            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="700000" aria-label="입금액에 70만원 더하기">+70만</button>' +
-            '<button type="button" data-act="addMoney" data-target="s_paid" data-add="1000000" aria-label="입금액에 100만원 더하기">+100만</button>' +
+            '<div class="money-col money-col-disc" data-col="disc">' +
+              field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              salePctChips() +
+            "</div>" +
+            '<div class="money-col money-col-paid" data-col="paid">' +
+              field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              '<div class="quick quick-paid" id="salePaidQuick" role="group" aria-label="입금액 빠른 금액">' +
+                '<span class="quick-label">입금액</span>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="300000" aria-label="입금액에 30만원 더하기">+30만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="500000" aria-label="입금액에 50만원 더하기">+50만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="700000" aria-label="입금액에 70만원 더하기">+70만</button>' +
+                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="1000000" aria-label="입금액에 100만원 더하기">+100만</button>' +
+              "</div>" +
+            "</div>" +
           "</div>" +
           '<div class="calc">' +
             '<span class="calc-i"><span class="c-label">결제총액</span><span class="c-value big" id="saleTotal">0원</span></span>' +
