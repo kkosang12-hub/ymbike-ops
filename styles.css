@@ -3057,3 +3057,14 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   /* 펼친 내역이 화면 위쪽부터 넓게 쓰이도록 아래 여유만 남긴다 */
   .entry-layout.has-rp-sheet.is-sheet-open .rp-sheet { margin-top: 8px; }
 }
+
+/* --- v78: 데스크톱 정비 접수 — 하단 바(56px)가 떠 있어도 맨 아래 '접수 저장·비우기' 줄이
+       스크롤 없이 바 위에 드러나도록 폼 세로 여백을 조금 조인다(정비 화면에만 적용) --- */
+@media (min-width: 1000px) {
+  .entry-layout.has-rp-sheet #rpFormCard { padding-top: 12px; padding-bottom: 12px; }
+  .entry-layout.has-rp-sheet .rp-formhead { margin: -2px 0 6px; }
+  .entry-layout.has-rp-sheet #formRepair .form-grid { gap: 8px 14px; }
+  .entry-layout.has-rp-sheet #formRepair .money-block { margin-top: 8px; padding-top: 10px; padding-bottom: 10px; }
+  .entry-layout.has-rp-sheet #formRepair .form-grid-bottom { margin-top: 6px; }
+  .entry-layout.has-rp-sheet #formRepair .form-foot { margin-top: 6px; padding-top: 6px; }
+}
