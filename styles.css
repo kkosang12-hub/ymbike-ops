@@ -3078,3 +3078,150 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .sil-row { padding: 8px 9px; }
   .sil-more { height: 36px; }
 }
+
+/* ------------------------------------------------------------------ v79 · 사이드바 핵심 5개 메뉴 색상 강조
+   정비접수(피치) · 정비내역(앰버) · 판매등록(민트) · 판매내역(스카이) · 통합조회(라벤더)
+   — 파스텔 단색만 쓴다(그라데이션 없음). 나머지 메뉴는 기존 기본 스타일 그대로.
+   border 1px 만큼 안쪽 여백을 1px 줄여(padding 5px 9px → 4px 8px) 기존 사이드바
+   높이·간격·너비를 그대로 유지하고, 라벨은 줄바꿈되지 않는다. */
+@media (min-width: 1000px) {
+  .rail-item[data-nav="repair"],
+  .rail-item[data-nav="repair-list"],
+  .rail-item[data-nav="sale"],
+  .rail-item[data-nav="sale-list"],
+  .rail-item[data-nav="customers"] {
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .rail-item[data-nav="repair"] svg,
+  .rail-item[data-nav="repair-list"] svg,
+  .rail-item[data-nav="sale"] svg,
+  .rail-item[data-nav="sale-list"] svg,
+  .rail-item[data-nav="customers"] svg { color: currentColor; }
+  .rail-item[data-nav="repair"]:focus-visible,
+  .rail-item[data-nav="repair-list"]:focus-visible,
+  .rail-item[data-nav="sale"]:focus-visible,
+  .rail-item[data-nav="sale-list"]:focus-visible,
+  .rail-item[data-nav="customers"]:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+
+  /* 정비접수 — 피치 */
+  .rail-item[data-nav="repair"] { background: #FFF0E8; border-color: #F6C3A8; color: #9C441E; }
+  .rail-item[data-nav="repair"]:hover { background: #FFE9DD; border-color: #F4B08B; }
+  .rail-item[data-nav="repair"].active { background: #FFE3D4; border-color: #F4B08B; color: #9C441E; font-weight: 700; }
+
+  /* 정비내역 — 앰버 */
+  .rail-item[data-nav="repair-list"] { background: #FFF7E3; border-color: #F1D38D; color: #845A07; }
+  .rail-item[data-nav="repair-list"]:hover { background: #FFEFC9; border-color: #E9BF5B; }
+  .rail-item[data-nav="repair-list"].active { background: #FFEDC2; border-color: #E9BF5B; color: #845A07; font-weight: 700; }
+
+  /* 판매등록 — 민트 */
+  .rail-item[data-nav="sale"] { background: #E6F7F7; border-color: #8CD9DA; color: #0D6B6D; }
+  .rail-item[data-nav="sale"]:hover { background: #DAF2F2; border-color: #55CBCD; }
+  .rail-item[data-nav="sale"].active { background: #CFEEEF; border-color: #55CBCD; color: #0D6B6D; font-weight: 700; }
+
+  /* 판매내역 — 스카이 */
+  .rail-item[data-nav="sale-list"] { background: #EAF4FD; border-color: #9EC8EE; color: #1A5A8C; }
+  .rail-item[data-nav="sale-list"]:hover { background: #DFEEFC; border-color: #6CAEE6; }
+  .rail-item[data-nav="sale-list"].active { background: #D4E8FA; border-color: #6CAEE6; color: #1A5A8C; font-weight: 700; }
+
+  /* 통합조회 — 라벤더 */
+  .rail-item[data-nav="customers"] { background: #F2EDFC; border-color: #C6B4EA; color: #52398A; }
+  .rail-item[data-nav="customers"]:hover { background: #EBE3FB; border-color: #A288DC; }
+  .rail-item[data-nav="customers"].active { background: #E5DAFA; border-color: #A288DC; color: #52398A; font-weight: 700; }
+}
+
+/* ------------------------------------------------------------------ v79 · 정비 접수 3열 금액 구조
+   판매 등록(#sale)과 똑같이 정비 금액 | 할인 | 선금 세 열, 각 입력칸 아래에 그 칸의 버튼(위줄 금액·아래줄 큰 금액)과
+   할인율 % 칩. 데스크톱(≥760px)은 3열 나란히, 모바일(<760px)은 정비 금액 → 할인 → 선금 세로 배치. */
+.money-grid.money-grid-repair { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+.money-grid-repair .money-col { display: flex; flex-direction: column; min-width: 0; }
+.money-grid-repair .money-col .field { min-width: 0; }
+.money-grid-repair .quick { margin-top: 5px; gap: 4px; }
+.money-grid-repair .quick button { flex: 1 1 auto; min-width: 0; padding: 0 6px; white-space: nowrap; }
+.money-grid-repair .quick.quick-step { margin-top: 5px; }
+.money-grid-repair .quick.quick-paid { margin-top: 4px; }
+.money-grid-repair .quick button { font-variant-numeric: tabular-nums; }
+.money-grid-repair .pct-wrap { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; min-width: 0; }
+.money-grid-repair .pct-row { margin-top: 0; gap: 4px; }
+.money-grid-repair .pill.pct { flex: 1 1 auto; min-width: 0; padding: 0 7px; white-space: nowrap; }
+.money-grid-repair .pct-hint { display: block; margin-left: 0; min-height: 0; line-height: 1.3; }
+.money-grid-repair .pct-hint:empty { display: none; }
+@media (min-width: 760px) {
+  .money-grid.money-grid-repair { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+}
+@media (max-width: 759px) {
+  .money-grid-repair .quick button { height: 36px; font-size: 0.8125rem; }
+  .money-grid-repair .pill.pct { height: 36px; font-size: 0.8125rem; }
+}
+
+/* --- v79: 금액 상자 우측 상단 ⚙ 버튼 수정 (정비·판매) --- */
+.money-block { position: relative; }
+.money-edit-btn { position: absolute; top: 5px; right: 8px; z-index: 2; }
+
+/* --- v79: 버튼 금액 수정 모달 --- */
+.mb-groups { max-height: 52vh; overflow-y: auto; margin-bottom: 8px; padding-right: 2px; }
+.mb-group { margin-bottom: 10px; }
+.mb-group:last-child { margin-bottom: 0; }
+.mb-group-head { display: flex; align-items: baseline; gap: 6px; margin: 0 0 5px; }
+.mb-group-head b { font-size: 0.75rem; font-weight: 800; color: var(--ink); }
+.mb-group-head span { font-size: 0.625rem; color: var(--muted); }
+.mb-list.pp-scroll { max-height: none; overflow: visible; margin-bottom: 0; }
+.mb-row .pp-name { text-align: right; font-variant-numeric: tabular-nums; }
+.mb-row .mb-prev { flex: 0 0 50px; text-align: right; font-size: 0.6875rem; font-weight: 800; color: var(--brand-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 380px) {
+  .mb-row .mb-prev { flex-basis: 42px; font-size: 0.625rem; }
+}
+
+/* --- v79: 판매 등록 폼 ↔ 판매 내역 세로 높이 조절 핸들 (#saleInlineSplit) --- */
+.sale-inline-split { display: none; }
+.sale-inline-split-grip { display: none; }
+@media (min-width: 960px) {
+  #saleInline .si-list { height: var(--sale-inline-h, 300px); max-height: none; }
+  #saleInline { margin-top: 0; }
+  .sale-inline-split {
+    display: flex; align-items: center; justify-content: center;
+    position: relative; width: 100%; height: 18px; margin: 4px 0 0; padding: 0; border: 0; background: transparent;
+    cursor: ns-resize; touch-action: none; outline: none; user-select: none; -webkit-user-select: none;
+  }
+  .sale-inline-split::before {
+    content: ""; display: block; width: 100%; height: 3px; border-radius: 999px;
+    background: var(--line-2); opacity: .8;
+    transition: height .12s ease, background-color .12s ease, opacity .12s ease;
+  }
+  .sale-inline-split-grip {
+    display: block; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 48px; height: 8px; border-radius: 999px; pointer-events: none;
+    background: var(--panel); border: 1px solid var(--line-2);
+    box-shadow: 0 1px 3px rgba(30, 41, 59, 0.16);
+    transition: border-color .12s ease, background-color .12s ease;
+  }
+  .sale-inline-split:hover::before, .sale-inline-split:focus-visible::before,
+  .sale-inline-split.dragging::before {
+    height: 5px; background: #55CBCD; opacity: 1;
+  }
+  .sale-inline-split:hover .sale-inline-split-grip, .sale-inline-split:focus-visible .sale-inline-split-grip,
+  .sale-inline-split.dragging .sale-inline-split-grip {
+    border-color: #55CBCD; background: #55CBCD;
+  }
+  body.is-resizing-inline, body.is-resizing-inline * {
+    user-select: none !important; -webkit-user-select: none !important;
+    cursor: ns-resize !important;
+  }
+}
+
+/* --- v79: 1920×945 데스크톱에서 정비 접수 폼·접수 저장 버튼·하단 정비 내역 바가 한 화면에 들어오게 여백 조정 --- */
+@media (min-width: 1000px) {
+  .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-step,
+  .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-paid { margin-top: 3px; }
+  .entry-layout.has-rp-sheet .money-grid-repair .pct-wrap { margin-top: 3px; }
+}
+@media (min-width: 1000px) and (max-height: 1000px) {
+  .entry-layout.has-rp-sheet .money-grid-repair .quick button { height: calc(22px * var(--ctl)); font-size: 0.65625rem; padding: 0 5px; }
+  .entry-layout.has-rp-sheet .money-grid-repair .pill.pct { height: calc(22px * var(--ctl)); font-size: 0.65625rem; padding: 0 6px; }
+  .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-step,
+  .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-paid { margin-top: 3px; gap: 3px; }
+  .entry-layout.has-rp-sheet .money-grid-repair .pct-row { gap: 3px; }
+}

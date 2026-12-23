@@ -172,6 +172,7 @@
     cust: { q: "", filter: "all", sort: "recent" },
     homeEdit: false,
     salePct: null,           /* 판매 등록 — 지금 켜 둔 할인율(%) 칩. null 이면 직접 적은 금액 */
+    repairPct: null,         /* v79: 정비 접수 — 지금 켜 둔 할인율(%) 칩. null 이면 직접 적은 금액 */
     lastMoney: null
   };
   UI.stats.month = K.monthKey(K.today());
@@ -215,7 +216,7 @@
     saveData();
   }
   function loadSettings() {
-    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [], itemPresets: null };
+    var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", moneyBtns: {}, staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [], itemPresets: null };
     /* 부품 단가 기본값 (config.js) */
     var defPP = CFG.partPrices || {};
     for (var pk in defPP) if (defPP.hasOwnProperty(pk)) o.partPrices[pk] = defPP[pk];
@@ -227,6 +228,7 @@
       }
     } catch (e) { }
     if (!o.partPrices || typeof o.partPrices !== "object") o.partPrices = {};
+    if (!o.moneyBtns || typeof o.moneyBtns !== "object") o.moneyBtns = {}; /* v79: 화면별 금액 버튼·할인율 (repair·sale) */
     /* v49: 부품 순서 — 저장된 partOrder 를 먼저 두고, 거기 없는 부품은 뒤에 붙인다.
        단가 객체의 키 순서도 같이 맞춰 두어 어디서 읽어도 같은 순서가 나오게 한다. */
     if (!Array.isArray(o.partOrder)) o.partOrder = [];
@@ -1272,7 +1274,8 @@
   function recalc(form) {
     if (!form) return;
     if (form.id === "formRepair") {
-      var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+      applyRepairDiscPct(); /* v79: % 칩이 켜져 있으면 정비 금액에 맞춰 할인 금액을 다시 맞춘다 */
+      var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
       var total = el("calcTotal"), rest = el("calcRest"), restL = el("calcRestLabel"), paid = el("calcPaid");
       if (total) total.textContent = K.won(t.total);
       if (paid) paid.textContent = K.won(t.paid);
@@ -1281,6 +1284,7 @@
         rest.textContent = K.won(t.change ? t.change : t.rest);
         rest.className = "c-value" + (t.change ? " warn" : (t.rest ? "" : " ok"));
       }
+      paintRepairPct();
     } else if (form.id === "formSale") {
       applySaleDiscPct(); /* % 칩이 켜져 있으면 판매가에 맞춰 할인 금액을 다시 맞춘다 */
       var s = K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") });
@@ -1304,6 +1308,7 @@
     t.value = d ? K.comma(d) : "";
     /* 판매 할인 — 손으로 적은 금액이 우선이라 % 칩을 해제한다 */
     if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }
+    if (t.id === "f_disc" && repairPctOn()) { UI.repairPct = null; paintRepairPct(); }
     recalc(t.form);
   });
   document.addEventListener("input", function (e) {
@@ -1330,6 +1335,67 @@
     if (amount === 0) target.value = "";
     else target.value = K.comma(K.num(target.value) + amount);
     recalc(target.form);
+  }
+
+  /* ---------------------------------------------------------- 4-2. v79: 금액 버튼 · 할인율 칩 설정 (정비·판매 화면별)
+     기본값은 K.MONEY_BTNS_DEFAULT. 화면에서 ⚙ 버튼 수정으로 바꾼 값은 SET.moneyBtns[kind] 에
+     이 기기에만 저장한다(정비접수·판매등록 따로). */
+  function moneyBtnsFor(kind) {
+    kind = kind === "sale" ? "sale" : "repair";
+    var def = K.MONEY_BTNS_DEFAULT || { step: [1000, 5000, 10000, 50000], quick: [300000, 500000, 700000, 1000000], pct: [0, 5, 10, 15, 20] };
+    var mb = (SET.moneyBtns && typeof SET.moneyBtns === "object") ? SET.moneyBtns[kind] : null;
+    return {
+      step: (mb && Array.isArray(mb.step)) ? K.moneyAmountList(mb.step) : def.step.slice(),
+      quick: (mb && Array.isArray(mb.quick)) ? K.moneyAmountList(mb.quick) : def.quick.slice(),
+      pct: (mb && Array.isArray(mb.pct)) ? K.moneyPctList(mb.pct) : def.pct.slice()
+    };
+  }
+  function moneyBtnsSummary(kind) {
+    var b = moneyBtnsFor(kind);
+    var ps = b.pct.map(function (p) { return p + "%"; }).join(" ");
+    return "위줄 " + (b.step.map(K.moneyBtnLabel).join(" ") || "없음") + " · 아래줄 " + (b.quick.map(K.moneyBtnLabel).join(" ") || "없음") + " · 할인율 " + (ps || "없음");
+  }
+  function moneyBtnHtml(targetId, amount, prefix) {
+    var lbl = K.moneyBtnLabel(amount);
+    var plain = lbl.replace(/^\+/, "");
+    return '<button type="button" data-act="addMoney" data-target="' + h(targetId) + '" data-add="' + amount + '" aria-label="' + h(prefix + "에 " + plain + "원 더하기") + '">' + h(lbl) + "</button>";
+  }
+  function moneyQuickInnerHtml(list, targetId, prefix, withClear) {
+    var out = (list || []).map(function (a) { return moneyBtnHtml(targetId, a, prefix); }).join("");
+    if (withClear) out += '<button type="button" data-act="addMoney" data-target="' + h(targetId) + '" data-add="0">초기화</button>';
+    return out;
+  }
+  function moneyQuickGroupHtml(list, targetId, id, cls, aria, prefix, withClear) {
+    return '<div class="quick ' + cls + '" id="' + id + '" role="group" aria-label="' + h(aria) + '">' +
+      moneyQuickInnerHtml(list, targetId, prefix, withClear) + "</div>";
+  }
+  function pctBtnListHtml(list, actName, kind) {
+    return (list || []).map(function (p) {
+      var on = kind === "sale" ? (salePctOn() && UI.salePct === p) : (repairPctOn() && UI.repairPct === p);
+      return '<button type="button" class="pill pct' + (on ? " on" : "") +
+        '" data-act="' + actName + '" data-v="' + p + '">' + p + "%</button>";
+    }).join("");
+  }
+  /* 금액 버튼·할인율 칩이 바뀌면 지금 화면(정비/판매 폼)의 버튼만 바로 다시 그린다 — 적어 둔 입력값은 그대로 */
+  function applyMoneySettingsToForm(kind) {
+    var b = moneyBtnsFor(kind);
+    if (kind === "sale") {
+      if (salePctOn() && b.pct.indexOf(UI.salePct) < 0) UI.salePct = null;
+      var s1 = el("salePriceStep"); if (s1) s1.innerHTML = moneyQuickInnerHtml(b.step, "s_price", "판매가", true);
+      var s2 = el("salePriceQuick"); if (s2) s2.innerHTML = moneyQuickInnerHtml(b.quick, "s_price", "판매가", false);
+      var p1 = el("salePaidStep"); if (p1) p1.innerHTML = moneyQuickInnerHtml(b.step, "s_paid", "입금액", true);
+      var p2 = el("salePaidQuick"); if (p2) p2.innerHTML = moneyQuickInnerHtml(b.quick, "s_paid", "입금액", false);
+      var pr = el("salePctRow"); if (pr) pr.innerHTML = pctBtnListHtml(b.pct, "salePct", "sale");
+      paintSalePct();
+    } else {
+      if (repairPctOn() && b.pct.indexOf(UI.repairPct) < 0) UI.repairPct = null;
+      var r1 = el("repairPriceStep"); if (r1) r1.innerHTML = moneyQuickInnerHtml(b.step, "f_price", "정비 금액", true);
+      var r2 = el("repairPriceQuick"); if (r2) r2.innerHTML = moneyQuickInnerHtml(b.quick, "f_price", "정비 금액", false);
+      var d1 = el("repairPaidStep"); if (d1) d1.innerHTML = moneyQuickInnerHtml(b.step, "f_paid", "선금", true);
+      var d2 = el("repairPaidQuick"); if (d2) d2.innerHTML = moneyQuickInnerHtml(b.quick, "f_paid", "선금", false);
+      var rp = el("repairPctRow"); if (rp) rp.innerHTML = pctBtnListHtml(b.pct, "repairPct", "repair");
+      paintRepairPct();
+    }
   }
 
   /* ---------------------------------------------------------- 5. 돈/날짜 표시 */
@@ -3290,7 +3356,7 @@
     var status = (el(isSale ? "s_status" : "f_status") || {}).value || "";
     var t = isSale
       ? K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") })
-      : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+      : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
     var rest = isSale ? (t.change ? -t.change : t.rest) : (t.change ? -t.change : t.rest);
     var money = t.total ? K.won(t.total) : "금액 없음";
     var restTxt = t.change ? "거스름돈 " + K.won(t.change) : (rest ? (isSale ? "잔금 " : "잔액 ") + K.won(rest) : "완납");
@@ -3750,6 +3816,33 @@
     var box = el("f_item_presets");
     if (box) box.innerHTML = itemPresetList().map(function (p) { return presetChipHtml("f_item", p); }).join("");
   }
+  /* v79: 정비 접수 할인율 칩 — 판매 등록과 같은 방식. 누르면 정비 금액 × % 로 할인 금액을 계산해 넣고,
+     정비 금액을 고치면 다시 맞춘다. 할인 칸에 직접 적으면 %는 해제된다. */
+  function repairPctOn() { return UI.repairPct !== null && UI.repairPct !== undefined; }
+  function repairPctChips() {
+    return '<div class="pct-wrap" id="repairPctWrap">' +
+      '<div class="pct-row" id="repairPctRow">' +
+      pctBtnListHtml(moneyBtnsFor("repair").pct, "repairPct", "repair") +
+      '</div>' +
+      '<span class="pct-hint" id="repairPctHint"></span></div>';
+  }
+  function applyRepairDiscPct() {
+    if (!repairPctOn()) return;
+    setMoney("f_disc", Math.round(numOf("f_price") * UI.repairPct / 100));
+  }
+  function paintRepairPct() {
+    var row = el("repairPctRow"), on = repairPctOn();
+    if (!row) return;
+    $$(".pill.pct", row).forEach(function (b) {
+      b.classList.toggle("on", on && String(UI.repairPct) === b.getAttribute("data-v"));
+    });
+    var hint = el("repairPctHint");
+    if (!hint) return;
+    hint.classList.toggle("on", on);
+    hint.textContent = on
+      ? UI.repairPct + "% = " + K.won(Math.round(numOf("f_price") * UI.repairPct / 100)) + " 할인"
+      : "";
+  }
   /* 아직 태그로 확정하지 않고 입력칸에 적어 둔 부품까지 합쳐 지금 부품 목록을 만든다.
      입력칸의 글은 콤마로 나눠(addTags 와 같은 규칙) 보고, 쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55). */
   function livePartTags() {
@@ -3916,6 +4009,7 @@
   function viewRepair() {
     var today = K.today();
     var itemChips = itemPresetList();
+    var mbR = moneyBtnsFor("repair"); /* v79: 정비접수 금액 버튼·할인율 칩 (기기에서 바꾼 값 반영) */
 
     var editing = !!(EDIT && EDIT.kind === "repair");
     /* v54: 정비 수정·고객 불러오기로 들어오면 폼은 반드시 펼쳐 둔다 */
@@ -3948,19 +4042,23 @@
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
 
+        /* v79: 판매 등록과 같은 3열 구조 — 정비 금액 | 할인 | 선금, 각 입력칸 아래에 그 칸의 버튼 */
         '<div class="money-block">' +
-          '<div class="money-grid">' +
-            field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-            field({ id: "f_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-            field({ id: "f_deposit", key: "deposit", label: "선금", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-          "</div>" +
-          '<div class="money-tools">' +
-            '<div class="quick">' +
-              '<button type="button" data-act="addMoney" data-add="1000">+1천</button>' +
-              '<button type="button" data-act="addMoney" data-add="5000">+5천</button>' +
-              '<button type="button" data-act="addMoney" data-add="10000">+1만</button>' +
-              '<button type="button" data-act="addMoney" data-add="50000">+5만</button>' +
-              '<button type="button" data-act="addMoney" data-add="0">초기화</button>' +
+          '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="repair" aria-label="정비접수 버튼 금액 수정">⚙ 버튼 수정</button>' +
+          '<div class="money-grid money-grid-repair">' +
+            '<div class="money-col money-col-price" data-col="price">' +
+              field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              moneyQuickGroupHtml(mbR.step, "f_price", "repairPriceStep", "quick-step", "정비 금액 조정", "정비 금액", true) +
+              moneyQuickGroupHtml(mbR.quick, "f_price", "repairPriceQuick", "quick-paid", "정비 금액 빠른 금액", "정비 금액", false) +
+            "</div>" +
+            '<div class="money-col money-col-disc" data-col="disc">' +
+              field({ id: "f_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              repairPctChips() +
+            "</div>" +
+            '<div class="money-col money-col-paid" data-col="paid">' +
+              field({ id: "f_paid", key: "deposit", label: "선금", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              moneyQuickGroupHtml(mbR.step, "f_paid", "repairPaidStep", "quick-step", "선금 조정", "선금", true) +
+              moneyQuickGroupHtml(mbR.quick, "f_paid", "repairPaidQuick", "quick-paid", "선금 빠른 금액", "선금", false) +
             "</div>" +
           "</div>" +
           '<div class="calc">' +
@@ -4281,6 +4379,7 @@
   function bindRepairForm() {
     var form = el("formRepair");
     if (!form) return;
+    UI.repairPct = null; /* v79: 새 화면은 % 칩 없이 시작 (수정 모드는 저장된 할인 금액 그대로) */
     var cust = el("f_cust"), phone = el("f_phone"), brand = el("f_brand"), model = el("f_model"),
       item = el("f_item"), part = el("f_part");
     suggest(cust, customerList, {
@@ -4321,7 +4420,7 @@
         var total0 = repairAmount(cur);
         setMoney("f_price", total0 + disc0);
         setMoney("f_disc", disc0);
-        setMoney("f_deposit", K.num(cur.선금));
+        setMoney("f_paid", K.num(cur.선금));
         PARTS_SUM = partsTotalNow(); /* 수정 시작 시 현재 합계를 기준점으로 */
         setSelectValue(el("f_status"), repStatus(cur));
         var noteRaw = String(cur.비고 || cur.메모 || "").trim();
@@ -4355,6 +4454,7 @@
     });
     form.addEventListener("reset", function () {
       setTimeout(function () {
+        UI.repairPct = null;
         recalc(form);
         UI.lastMoney = null;
         resetTags();
@@ -4386,7 +4486,7 @@
       f.item.focus();
       return;
     }
-    var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_deposit") });
+    var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
     if (EDIT && EDIT.kind === "repair") { saveRepairEdit(form, f, content, t); return; }
     var now = Date.now();
     var partText = partSheetValue(); /* v60: 이름만 있는 부품에도 단가를 붙여 "브레이크 케이블 8000" 으로 */
@@ -4484,13 +4584,11 @@
   var SALE_PCTS = [0, 5, 10, 15, 20];
   function salePctOn() { return UI.salePct !== null && UI.salePct !== undefined; }
   function salePctChips() {
-    /* v77: 할인 칸 바로 아래 — 칸 제목이 이미 '할인' 이라 라벨 없이 % 칩만 두고, 계산 힌트는 그 아래 줄에 보여 준다 */
+    /* v77: 할인 칸 바로 아래 — 칸 제목이 이미 '할인' 이라 라벨 없이 % 칩만 두고, 계산 힌트는 그 아래 줄에 보여 준다
+       v79: 칩 목록은 판매등록 버튼 수정(SET.moneyBtns.sale.pct)에서 바꿀 수 있다(기본값 SALE_PCTS) */
     return '<div class="pct-wrap" id="salePctWrap">' +
       '<div class="pct-row" id="salePctRow">' +
-      SALE_PCTS.map(function (p) {
-        return '<button type="button" class="pill pct' + (salePctOn() && UI.salePct === p ? " on" : "") +
-          '" data-act="salePct" data-v="' + p + '">' + p + "%</button>";
-      }).join("") +
+      pctBtnListHtml(moneyBtnsFor("sale").pct, "salePct", "sale") +
       '</div>' +
       '<span class="pct-hint" id="salePctHint"></span></div>';
   }
@@ -4515,6 +4613,7 @@
   function viewSale() {
     var today = K.today();
     var editingSale = !!(EDIT && EDIT.kind === "sale");
+    var mbS = moneyBtnsFor("sale"); /* v79: 판매등록 금액 버튼·할인율 칩 (기기에서 바꾼 값 반영) */
     VISIT.open = true;
     return '<div class="entry-layout">' +
       '<div class="entry-bars">' + (editingSale ? "" : consentQuickCard("sale")) + '</div>' +
@@ -4534,23 +4633,13 @@
 
         /* v77: 판매가 | 할인 | 입금액 세 열 각각의 입력칸 바로 아래에 그 칸의 버튼을 둔다 */
         '<div class="money-block">' +
+          '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="sale" aria-label="판매등록 버튼 금액 수정">⚙ 버튼 수정</button>' +
           '<div class="money-grid money-grid-sale">' +
             '<div class="money-col money-col-price" data-col="price">' +
               field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
-              /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) */
-              '<div class="quick quick-step" id="salePriceStep" role="group" aria-label="판매가 조정">' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000">+1천</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="5000">+5천</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="10000">+1만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="50000">+5만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="0">초기화</button>' +
-              "</div>" +
-              '<div class="quick quick-paid" id="salePriceQuick" role="group" aria-label="판매가 빠른 금액">' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="300000" aria-label="판매가에 30만원 더하기">+30만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="500000" aria-label="판매가에 50만원 더하기">+50만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="700000" aria-label="판매가에 70만원 더하기">+70만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_price" data-add="1000000" aria-label="판매가에 100만원 더하기">+100만</button>' +
-              "</div>" +
+              /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) — v79: 기기에서 바꾼 버튼 목록(mbS) */
+              moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "판매가 조정", "판매가", true) +
+              moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "판매가 빠른 금액", "판매가", false) +
             "</div>" +
             '<div class="money-col money-col-disc" data-col="disc">' +
               field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
@@ -4558,20 +4647,9 @@
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +
               field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
-              /* v78: 입금액도 판매가와 같은 2줄 구조 — 위 +1천~초기화, 아래 +30만~+100만 */
-              '<div class="quick quick-step" id="salePaidStep" role="group" aria-label="입금액 조정">' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="1000">+1천</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="5000">+5천</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="10000">+1만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="50000">+5만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="0">초기화</button>' +
-              "</div>" +
-              '<div class="quick quick-paid" id="salePaidQuick" role="group" aria-label="입금액 빠른 금액">' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="300000" aria-label="입금액에 30만원 더하기">+30만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="500000" aria-label="입금액에 50만원 더하기">+50만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="700000" aria-label="입금액에 70만원 더하기">+70만</button>' +
-                '<button type="button" data-act="addMoney" data-target="s_paid" data-add="1000000" aria-label="입금액에 100만원 더하기">+100만</button>' +
-              "</div>" +
+              /* v78: 입금액도 판매가와 같은 2줄 구조 — 위 +1천~초기화, 아래 +30만~+100만 — v79: mbS */
+              moneyQuickGroupHtml(mbS.step, "s_paid", "salePaidStep", "quick-step", "입금액 조정", "입금액", true) +
+              moneyQuickGroupHtml(mbS.quick, "s_paid", "salePaidQuick", "quick-paid", "입금액 빠른 금액", "입금액", false) +
             "</div>" +
           "</div>" +
           '<div class="calc">' +
@@ -4600,6 +4678,7 @@
           "</div>" +
         "</div>" +
       "</form>" +
+      saleInlineSplitHtml() + /* v79: 판매 내역 세로 높이 조절 핸들(데스크톱) */
       saleInlinePanelHtml() +
       "</div>" +
       entrySplitHtml("sale") +
@@ -4720,6 +4799,122 @@
         (list.length ? "<span> · 최근 " + K.comma(shown.length) + "건 표시</span>" : "") +
         (q ? ' · <span>“' + h(q) + '”</span>' : "");
     }
+  }
+
+  /* ---------------------------------------------------------- v79. 판매 등록 폼 ↔ 판매 내역 세로 높이 조절
+     #formSale 바로 아래 · #saleInline 위의 가로 핸들(#saleInlineSplit)을 위/아래로 끌면
+     #saleInline 의 --sale-inline-h(목록 높이)가 140 ~ 680px(기본 300px) 안에서 실시간으로 바뀐다.
+     놓는 순간 localStorage(ymbike.ops.saleInlineH.v1)에 저장 · 더블클릭/Enter/Home 이면 기본값. */
+  var SALE_INLINE_H_KEY = "ymbike.ops.saleInlineH.v1";
+  var SALE_INLINE_H_NOW = null;
+  function saleInlineEl() { return el("saleInline"); }
+  function storedSaleInlineH() {
+    try { return K.saleInlineStoredH(localStorage.getItem(SALE_INLINE_H_KEY)); } catch (e) { return null; }
+  }
+  function saleInlineSplitHtml() {
+    var def = K.SALE_INLINE_H_DEF || 300, mn = K.SALE_INLINE_H_MIN || 140, mx = K.SALE_INLINE_H_MAX || 680;
+    return '<div class="sale-inline-split" id="saleInlineSplit" role="separator" aria-orientation="horizontal" ' +
+      'aria-label="판매 등록 폼과 판매 내역 높이 조절" aria-valuemin="' + mn + '" aria-valuemax="' + mx + '" aria-valuenow="' + def + '" ' +
+      'tabindex="0" title="위아래 드래그로 판매 내역 높이 조절 · 더블클릭 기본값">' +
+      '<span class="sale-inline-split-grip" aria-hidden="true"></span></div>';
+  }
+  function paintSaleInlineSplitAria() {
+    var sp = el("saleInlineSplit");
+    if (!sp) return;
+    var v = SALE_INLINE_H_NOW != null ? SALE_INLINE_H_NOW : (storedSaleInlineH() != null ? storedSaleInlineH() : (K.SALE_INLINE_H_DEF || 300));
+    sp.setAttribute("aria-valuenow", String(v));
+    sp.setAttribute("aria-valuetext", "판매 내역 높이 " + v + "px");
+  }
+  function setSaleInlineH(h) {
+    var v = K.saleInlineClampH(h);
+    SALE_INLINE_H_NOW = v;
+    var box = saleInlineEl();
+    if (box) {
+      if (box.classList) box.classList.add("has-h");
+      if (box.style && box.style.setProperty) box.style.setProperty("--sale-inline-h", v + "px");
+    }
+    paintSaleInlineSplitAria();
+    return v;
+  }
+  function resetSaleInlineH() {
+    var box = saleInlineEl();
+    if (box) {
+      if (box.classList) box.classList.remove("has-h");
+      if (box.style && box.style.removeProperty) box.style.removeProperty("--sale-inline-h");
+    }
+    try { localStorage.removeItem(SALE_INLINE_H_KEY); } catch (e) { }
+    SALE_INLINE_H_NOW = K.SALE_INLINE_H_DEF || 300;
+    paintSaleInlineSplitAria();
+    return SALE_INLINE_H_NOW;
+  }
+  function applyStoredSaleInlineH() {
+    var saved = storedSaleInlineH();
+    if (saved == null) { SALE_INLINE_H_NOW = null; paintSaleInlineSplitAria(); return; }
+    setSaleInlineH(saved);
+  }
+  function bindSaleInlineSplit() {
+    var sp = el("saleInlineSplit"), box = saleInlineEl();
+    if (!sp || !box) return;
+    applyStoredSaleInlineH();
+    var drag = { on: false, id: null, y0: 0, h0: 0 };
+    function hNow() {
+      if (SALE_INLINE_H_NOW != null) return SALE_INLINE_H_NOW;
+      var list = el("saleInlineList");
+      if (list && list.getBoundingClientRect) {
+        var r = list.getBoundingClientRect();
+        if (r && r.height) return Math.round(r.height);
+      }
+      return K.SALE_INLINE_H_DEF || 300;
+    }
+    sp.addEventListener("pointerdown", function (e) {
+      if (e.button != null && e.button !== 0) return;
+      if (e.preventDefault) e.preventDefault();
+      drag.on = true;
+      drag.id = e.pointerId;
+      drag.y0 = e.clientY || 0;
+      drag.h0 = hNow();
+      try { if (sp.focus) sp.focus({ preventScroll: true }); } catch (err) { }
+      try { if (sp.setPointerCapture && e.pointerId != null) sp.setPointerCapture(e.pointerId); } catch (err) { }
+      if (sp.classList) sp.classList.add("dragging");
+      if (document.body && document.body.classList) document.body.classList.add("is-resizing-inline");
+    });
+    sp.addEventListener("pointermove", function (e) {
+      if (!drag.on) return;
+      if (drag.id != null && e.pointerId != null && e.pointerId !== drag.id) return;
+      if (e.preventDefault) e.preventDefault();
+      /* 아래로 끌면 판매 내역이 커지고, 위로 끌면 작아진다 — 140 ~ 680px 로 잠근다 */
+      setSaleInlineH(drag.h0 + ((e.clientY || 0) - drag.y0));
+    });
+    function endDrag(e) {
+      if (!drag.on) return;
+      drag.on = false;
+      if (sp.classList) sp.classList.remove("dragging");
+      if (document.body && document.body.classList) document.body.classList.remove("is-resizing-inline");
+      try {
+        if (e && e.pointerId != null && sp.releasePointerCapture && sp.hasPointerCapture && sp.hasPointerCapture(e.pointerId)) sp.releasePointerCapture(e.pointerId);
+      } catch (err) { }
+      drag.id = null;
+      var v = setSaleInlineH(hNow());
+      try { localStorage.setItem(SALE_INLINE_H_KEY, String(v)); } catch (err) { }
+      if (window.getSelection) { try { window.getSelection().removeAllRanges(); } catch (err) { } }
+    }
+    sp.addEventListener("pointerup", endDrag);
+    sp.addEventListener("pointercancel", endDrag);
+    sp.addEventListener("lostpointercapture", function (e) { if (drag.on) endDrag(e); });
+    sp.addEventListener("dblclick", function (e) {
+      if (e.preventDefault) e.preventDefault();
+      resetSaleInlineH();
+      toast("판매 내역 높이를 기본값으로 되돌렸습니다");
+    });
+    /* 키보드: ↑/↓ 24px 씩, Enter·Home 이면 기본값 */
+    sp.addEventListener("keydown", function (e) {
+      var k = e.key;
+      if (k !== "ArrowUp" && k !== "ArrowDown" && k !== "Home" && k !== "Enter") return;
+      if (e.preventDefault) e.preventDefault();
+      if (k === "Home" || k === "Enter") { resetSaleInlineH(); return; }
+      var v = setSaleInlineH(hNow() + (k === "ArrowDown" ? 24 : -24));
+      try { localStorage.setItem(SALE_INLINE_H_KEY, String(v)); } catch (err) { }
+    });
   }
 
   /* 주소 해시의 쿼리 — #/sale?brand=스마트&model=테트라&size=M&color=검정&price=350000
@@ -6241,6 +6436,13 @@
         '<div class="sheet-actions"><button class="btn sm block" type="button" data-act="itemPresets">⚙️ 접수 내용 목록 수정</button></div>' +
       "</div>" +
 
+      '<div class="set-block"><h3>금액 버튼 수정</h3><p>정비접수 · 판매등록 금액 버튼과 할인율 칩을 화면별로 따로 바꿉니다</p>' +
+        '<p class="hint">정비접수 — ' + h(moneyBtnsSummary("repair")) + "</p>" +
+        '<p class="hint">판매등록 — ' + h(moneyBtnsSummary("sale")) + "</p>" +
+        '<div class="sheet-actions"><button class="btn sm" type="button" data-act="moneyBtns" data-kind="repair">⚙ 정비접수 버튼 수정</button>' +
+        '<button class="btn sm" type="button" data-act="moneyBtns" data-kind="sale">⚙ 판매등록 버튼 수정</button></div>' +
+      "</div>" +
+
       fontBlock() +
       '<div class="set-block"><h3>사이드바 순서</h3><p>왼쪽 메뉴와 모바일 하단 메뉴의 순서를 바꿉니다</p>' +
         '<div class="sheet-actions"><button class="btn sm" type="button" data-act="openNavOrder">⇅ 메뉴 순서 편집</button></div>' +
@@ -6469,11 +6671,152 @@
     });
   }
 
+  /* ---------------------------------------------------------- 12-5. 금액 버튼 수정 (v79)
+     정비접수·판매등록 화면 금액 상자 위쪽 ⚙ 버튼 수정 — 위줄 금액 · 아래줄 큰 금액 · 할인율(%) 칩을
+     화면별로 따로 바꿔 이 기기에만 저장한다(SET.moneyBtns[kind]). 기본값은 K.MONEY_BTNS_DEFAULT. */
+  var MONEY_GROUP_DEF = [
+    { key: "step", listId: "mbStepList", title: "위줄 금액 버튼", opt: "잔돈 조정 · 원 단위", ph: "1000", pct: false },
+    { key: "quick", listId: "mbQuickList", title: "아래줄 큰 금액 버튼", opt: "큰 금액 · 원 단위", ph: "300000", pct: false },
+    { key: "pct", listId: "mbPctList", title: "할인율(%) 칩", opt: "0~100 정수", ph: "5", pct: true }
+  ];
+  function moneyBtnRowHtml(value, pct, ph) {
+    var v = (value === "" || value == null) ? "" : String(value);
+    var prev = "";
+    if (v !== "") prev = pct ? (K.digits(v) ? K.num(v) + "%" : "") : (K.moneyAmountParse(v) ? K.moneyBtnLabel(K.moneyAmountParse(v)) : "");
+    return '<div class="pp-row mb-row">' +
+      '<div class="pp-ord">' +
+        '<button type="button" class="pp-move pp-up" data-act="ppUp" aria-label="위로 옮기기" title="위로 옮기기">↑</button>' +
+        '<button type="button" class="pp-move pp-down" data-act="ppDown" aria-label="아래로 옮기기" title="아래로 옮기기">↓</button>' +
+      "</div>" +
+      '<input class="inp pp-name mb-num" inputmode="numeric" placeholder="' + h(ph || "") + '" value="' + h(v) + '" />' +
+      '<span class="mb-prev">' + h(prev) + "</span>" +
+      '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
+  }
+  function moneyBtnsModalHtml(kind) {
+    var b = moneyBtnsFor(kind);
+    var title = kind === "sale" ? "판매등록 버튼 금액 수정" : "정비접수 버튼 금액 수정";
+    var groups = MONEY_GROUP_DEF.map(function (g) {
+      var list = b[g.key] || [];
+      var rows = list.map(function (v) { return moneyBtnRowHtml(v, g.pct, g.ph); }).join("") + moneyBtnRowHtml("", g.pct, g.ph);
+      return '<div class="mb-group" data-group="' + g.key + '">' +
+        '<div class="mb-group-head"><b>' + h(g.title) + '</b><span>' + h(g.opt) + '</span></div>' +
+        '<div class="pp-scroll mb-list" id="' + g.listId + '">' + rows + "</div></div>";
+    }).join("");
+    return '<h2 class="sheet-title">' + h(title) + '</h2>' +
+      '<p class="sheet-sub">금액은 <b>원 단위 숫자</b>(1000 · 300000)로 적으면 <b>+1천 · +30만</b> 처럼 자동 표시됩니다 · ↑ ↓ 로 순서 · 빈 줄은 저장할 때 빠집니다</p>' +
+      '<div class="mb-groups" id="moneyBtnsGroups">' + groups + "</div>" +
+      '<p class="hint">정비접수·판매등록 따로 저장 · 이 기기에만 저장되며 구글 시트는 바뀌지 않습니다</p>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="saveMoneyBtns" data-kind="' + kind + '">저장</button>' +
+        '<button class="btn ghost" type="button" data-act="mbReset" data-kind="' + kind + '">기본값으로 되돌리기</button>' +
+        '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+      "</div>";
+  }
+  /* 줄마다 입력한 금액이 버튼에 어떻게 보이는지(+1천 · +30만 · 5%) 바로 옆에 보여 준다 */
+  function refreshMoneyBtnUi() {
+    MONEY_GROUP_DEF.forEach(function (g) {
+      var box = el(g.listId);
+      if (!box) return;
+      $$(".pp-row", box).forEach(function (row) {
+        var inp = $(".pp-name", row), prev = $(".mb-prev", row);
+        if (!inp || !prev) return;
+        var raw = String(inp.value || "").trim();
+        if (!raw) { prev.textContent = ""; return; }
+        prev.textContent = g.pct ? (K.digits(raw) ? K.num(raw) + "%" : "") : (K.moneyAmountParse(raw) ? K.moneyBtnLabel(K.moneyAmountParse(raw)) : "");
+      });
+      refreshPartPriceMoves(box);
+    });
+  }
+  function bindMoneyModal() {
+    var box = el("moneyBtnsGroups");
+    if (!box) return;
+    refreshMoneyBtnUi();
+    box.addEventListener("input", function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains("mb-num")) refreshMoneyBtnUi();
+    });
+  }
+  function openMoneyBtns(kind) {
+    kind = kind === "sale" ? "sale" : "repair";
+    openSheet(moneyBtnsModalHtml(kind), function () { bindMoneyModal(); });
+  }
+  function readMoneyRows(listId) {
+    var box = el(listId), vals = [];
+    if (!box) return vals;
+    $$(".pp-row", box).forEach(function (row) {
+      var n = $(".pp-name", row);
+      vals.push(n ? String(n.value || "").trim() : "");
+    });
+    return vals;
+  }
+  function moneyRowsInvalid(vals, pct) {
+    for (var i = 0; i < vals.length; i++) {
+      var s = vals[i];
+      if (!s) continue;
+      if (pct) {
+        var d = K.digits(s);
+        if (!d || K.num(d) > 100) return true;
+      } else if (!(K.moneyAmountParse(s) > 0)) return true;
+    }
+    return false;
+  }
+  function saveMoneyBtns(kind) {
+    kind = kind === "sale" ? "sale" : "repair";
+    var stepV = readMoneyRows("mbStepList"), quickV = readMoneyRows("mbQuickList"), pctV = readMoneyRows("mbPctList");
+    if (moneyRowsInvalid(stepV, false) || moneyRowsInvalid(quickV, false)) { toast("금액 버튼은 0보다 큰 숫자만 넣어 주세요", true); return; }
+    if (moneyRowsInvalid(pctV, true)) { toast("할인율은 0~100 사이 숫자만 넣어 주세요", true); return; }
+    var next = { step: K.moneyAmountList(stepV), quick: K.moneyAmountList(quickV), pct: K.moneyPctList(pctV) };
+    var old = moneyBtnsFor(kind);
+    var removed = [];
+    ["step", "quick", "pct"].forEach(function (g) {
+      old[g].forEach(function (v) { if (next[g].indexOf(v) < 0) removed.push(g === "pct" ? v + "%" : K.moneyBtnLabel(v)); });
+    });
+    var apply = function () {
+      SET.moneyBtns = (SET.moneyBtns && typeof SET.moneyBtns === "object") ? SET.moneyBtns : {};
+      SET.moneyBtns[kind] = next;
+      saveSettings();
+      closeSheet();
+      applyMoneySettingsToForm(kind);
+      toast((kind === "sale" ? "판매등록" : "정비접수") + " 버튼을 저장했습니다");
+    };
+    if (removed.length) {
+      var rmTxt = removed.slice(0, 4).join(", ") + (removed.length > 4 ? " 외 " + (removed.length - 4) + "개" : "");
+      confirmAction({
+        title: "버튼 항목 삭제",
+        summary: rmTxt,
+        message: "목록에서 뺀 항목을 저장하면 버튼에서 사라집니다.",
+        note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+        okText: "삭제하고 저장"
+      }).then(function (ok) { if (ok) apply(); });
+      return;
+    }
+    apply();
+  }
+  function resetMoneyBtns(kind) {
+    kind = kind === "sale" ? "sale" : "repair";
+    var nm = kind === "sale" ? "판매등록" : "정비접수";
+    confirmAction({
+      title: nm + " 버튼 되돌리기",
+      summary: "수정한 금액 버튼 · 할인율 칩",
+      message: nm + " 화면의 금액 버튼과 할인율 칩을 기본값으로 되돌립니다.",
+      note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+      okText: "되돌리기"
+    }).then(function (ok) {
+      if (!ok) return;
+      if (SET.moneyBtns && typeof SET.moneyBtns === "object") delete SET.moneyBtns[kind];
+      saveSettings();
+      openMoneyBtns(kind);
+      applyMoneySettingsToForm(kind);
+      toast(nm + " 버튼을 기본값으로 되돌렸습니다");
+    });
+  }
+
   /* 확인 뒤 실제로 입력칸을 비우는 함수 (정비·판매) */
   function clearRepairForm() {
     var form = el("formRepair");
     if (!form) return;
     try { form.reset(); } catch (e) { }
+    UI.repairPct = null;
     recalc(form);
     UI.lastMoney = null;
     resetTags();
@@ -7401,6 +7744,7 @@
     }
     if (BINDS[tab]) BINDS[tab]();
     bindEntrySplit(); /* v74: 폼·이력 2단 좌우 드래그 핸들(정비·판매 화면에만 있음) */
+    bindSaleInlineSplit(); /* v79: 판매 등록 폼 ↔ 판매 내역 세로 높이 조절 핸들(판매 화면에만 있음) */
     updateSync();
     paintRailConsent();
     paintConsentAlertUi(); /* v64: 동의서 화면 알림 바·소리 크기 표시를 현재 값으로 맞춘다 */
@@ -7801,6 +8145,15 @@
       paintSalePct();
       return;
     }
+    if (act === "repairPct") {
+      var repairForm = el("formRepair");
+      if (!repairForm) return;
+      var rpct = +btn.getAttribute("data-v");
+      UI.repairPct = (repairPctOn() && UI.repairPct === rpct) ? null : rpct;
+      recalc(repairForm);
+      paintRepairPct();
+      return;
+    }
     if (act === "chip") {
       var target = el(btn.getAttribute("data-target"));
       var val = btn.getAttribute("data-val");
@@ -7983,27 +8336,34 @@
     }
     if (act === "partPrices") { openPartPrices(); return; }
     if (act === "itemPresets") { openItemPresets(); return; }
+    if (act === "moneyBtns") { openMoneyBtns(btn.getAttribute("data-kind")); return; }
+    if (act === "saveMoneyBtns") { saveMoneyBtns(btn.getAttribute("data-kind")); return; }
+    if (act === "mbReset") { resetMoneyBtns(btn.getAttribute("data-kind")); return; }
     if (act === "ppDel") {
       var prow = btn.closest(".pp-row");
       var pbox = prow ? prow.parentNode : null;
       if (!prow || !pbox) return;
       var listId = pbox.id || "";
       var isItemRow = listId === "ipList";
+      var isMoneyPct = listId === "mbPctList";
+      var isMoneyRow = listId === "mbStepList" || listId === "mbQuickList" || isMoneyPct;
       var pNameEl = $(".pp-name", prow);
       var pPriceEl = $(".pp-price", prow);
       var pName = pNameEl ? String(pNameEl.value || "").trim() : "";
       if (!pName) { /* 빈 새 줄은 적은 내용이 없으므로 바로 뺀다 */ pbox.removeChild(prow); refreshPartPriceMoves(pbox); return; }
       var pPrice = pPriceEl ? String(pPriceEl.value || "").trim() : "";
+      var mSummary = pName + (isMoneyPct ? "%" : (K.moneyAmountParse(pName) ? " (" + K.moneyBtnLabel(K.moneyAmountParse(pName)) + ")" : ""));
       confirmAction({
-        title: isItemRow ? "접수 내용 줄 삭제" : "부품 단가 줄 삭제",
-        summary: pName + (pPrice ? " · " + pPrice + (pPrice.indexOf("원") >= 0 ? "" : "원") : ""),
-        message: isItemRow ? "이 항목을 접수 내용 목록에서 뺍니다." : "이 부품을 단가 목록에서 뺍니다.",
-        note: isItemRow ? "저장하지 않으면 반영되지 않습니다. '목록 저장'을 눌러야 적용됩니다." : "저장하지 않으면 반영되지 않습니다. '단가 저장'을 눌러야 적용됩니다.",
+        title: isMoneyRow ? (isMoneyPct ? "할인율 칩 줄 삭제" : "금액 버튼 줄 삭제") : (isItemRow ? "접수 내용 줄 삭제" : "부품 단가 줄 삭제"),
+        summary: isMoneyRow ? mSummary : pName + (pPrice ? " · " + pPrice + (pPrice.indexOf("원") >= 0 ? "" : "원") : ""),
+        message: isMoneyRow ? "이 항목을 버튼 목록에서 뺍니다." : (isItemRow ? "이 항목을 접수 내용 목록에서 뺍니다." : "이 부품을 단가 목록에서 뺍니다."),
+        note: isMoneyRow ? "저장하지 않으면 반영되지 않습니다. '저장'을 눌러야 적용됩니다." : (isItemRow ? "저장하지 않으면 반영되지 않습니다. '목록 저장'을 눌러야 적용됩니다." : "저장하지 않으면 반영되지 않습니다. '단가 저장'을 눌러야 적용됩니다."),
         okText: "삭제"
       }).then(function (ok) {
         if (!ok) return;
         if (!prow.parentNode || prow.parentNode === pbox) { try { pbox.removeChild(prow); } catch (e) { } }
         refreshPartPriceMoves(pbox);
+        if (isMoneyRow) refreshMoneyBtnUi();
       });
       return;
     }
@@ -8203,6 +8563,19 @@
         limits: K.splitSideLimits(b ? (b.clientWidth || 0) : 0)
       };
     },
+    /* v79: 화면별 금액 버튼 설정 · 판매 내역 세로 높이 조절 상태 (스모크 테스트용) */
+    moneyBtns: function (kind) { return moneyBtnsFor(kind === "sale" ? "sale" : "repair"); },
+    saleInlineSplitState: function () {
+      var b = saleInlineEl(), sp = el("saleInlineSplit");
+      return {
+        key: SALE_INLINE_H_KEY, saved: storedSaleInlineH(), now: SALE_INLINE_H_NOW,
+        min: K.SALE_INLINE_H_MIN, max: K.SALE_INLINE_H_MAX, def: K.SALE_INLINE_H_DEF,
+        has: !!(b && b.classList && b.classList.contains("has-h")),
+        dragging: !!(sp && sp.classList && sp.classList.contains("dragging")),
+        ariaNow: sp ? sp.getAttribute("aria-valuenow") : null
+      };
+    },
+    saleInlineSplitReset: resetSaleInlineH,
     autoSync: function () { autoSyncFromSheet(true); },
     syncedAt: function () { return autoSyncAt; },
     syncing: function () { return autoSyncBusy; },

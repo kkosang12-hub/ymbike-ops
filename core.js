@@ -773,6 +773,75 @@
     var t = list[i]; list[i] = list[j]; list[j] = t;
     return list;
   }
+  /* v79: 금액 버튼 라벨·파싱·정리와 판매 내역 높이 조절 범위 */
+  var MONEY_BTNS_DEFAULT = { step: [1000, 5000, 10000, 50000], quick: [300000, 500000, 700000, 1000000], pct: [0, 5, 10, 15, 20] };
+  /* 금액(원) → 버튼 라벨: 1000 → "+1천" · 50000 → "+5만" · 300000 → "+30만" · 25000 → "+2만5천" */
+  function moneyBtnLabel(amount) {
+    var n = Math.round(Number(amount) || 0);
+    if (!(n > 0)) return "";
+    var man = Math.floor(n / 10000), rest = n % 10000, out = "";
+    if (man) out += man + "만";
+    if (rest) out += (rest % 1000 === 0) ? (rest / 1000) + "천" : rest;
+    return "+" + out;
+  }
+  /* 금액 버튼 입력값 파싱 — "10000" · "10,000" · "1만" · "2만5천" · "5000원" → 숫자(원). 비었거나 읽을 수 없으면 0 */
+  function moneyAmountParse(v) {
+    if (typeof v === "number") return isFinite(v) ? Math.max(0, Math.round(v)) : 0;
+    var s = String(v == null ? "" : v).replace(/[,\s]/g, "").replace(/원/g, "");
+    if (!s || s.indexOf("-") >= 0) return 0; /* 음수는 금액 버튼으로 쓰지 않는다 */
+    var total = 0, hit = false;
+    var mm = /(\d+(?:\.\d+)?)만/.exec(s);
+    if (mm) { total += parseFloat(mm[1]) * 10000; s = s.replace(mm[0], ""); hit = true; }
+    var mt = /(\d+(?:\.\d+)?)천/.exec(s);
+    if (mt) { total += parseFloat(mt[1]) * 1000; s = s.replace(mt[0], ""); hit = true; }
+    if (hit) {
+      var ln = digits(s);
+      if (ln) total += parseInt(ln, 10);
+      return Math.round(total);
+    }
+    return num(s);
+  }
+  /* 금액 버튼 목록 정리 — 0보다 큰 정수만, 중복은 첫 번째만, 순서 유지 (최대 12개) */
+  function moneyAmountList(list) {
+    var out = [], seen = {};
+    (list || []).forEach(function (v) {
+      var n = typeof v === "number" ? Math.round(v) : moneyAmountParse(v);
+      if (!(n > 0) || seen[n] || out.length >= 12) return;
+      seen[n] = true; out.push(n);
+    });
+    return out;
+  }
+  /* 할인율(%) 칩 목록 정리 — 0~100 정수만, 중복은 첫 번째만, 순서 유지 (최대 12개) */
+  function moneyPctList(list) {
+    var out = [], seen = {};
+    (list || []).forEach(function (v) {
+      var s = String(v == null ? "" : v).replace(/%/g, "").trim();
+      if (!s) return;
+      var n = Number(s);
+      if (!isFinite(n)) return;
+      n = Math.round(n);
+      if (n < 0 || n > 100 || seen[n] || out.length >= 12) return;
+      seen[n] = true; out.push(n);
+    });
+    return out;
+  }
+  /* v79: 판매 등록 화면 '판매 내역' 패널 세로 높이 조절 범위 (140 ~ 680, 기본 300) */
+  var SALE_INLINE_H_MIN = 140, SALE_INLINE_H_MAX = 680, SALE_INLINE_H_DEF = 300;
+  function saleInlineClampH(h) {
+    var n = Number(h);
+    if (!isFinite(n)) return SALE_INLINE_H_DEF;
+    n = Math.round(n);
+    if (n < SALE_INLINE_H_MIN) n = SALE_INLINE_H_MIN;
+    if (n > SALE_INLINE_H_MAX) n = SALE_INLINE_H_MAX;
+    return n;
+  }
+  function saleInlineStoredH(raw) {
+    if (raw === null || raw === undefined || raw === "") return null;
+    var n = Number(raw);
+    if (!isFinite(n) || n <= 0) return null;
+    return saleInlineClampH(n);
+  }
+
   /* 앱 상태 → 시트에 실제로 들어가야 하는 표기.
      시트의 작업진행사항·구분 열에는 데이터 확인(드롭다운) 규칙이 있어 그 목록의 값만 들어간다. */
   function statusToSheet(type, status) {
@@ -1758,7 +1827,12 @@
     /* v62 사이드바 메뉴 순서 */
     navOrderParse: navOrderParse, navOrderMerge: navOrderMerge, navOrderMove: navOrderMove,
     /* v74 폼·이력 2단 좌우 드래그 */
-    SPLIT_GAP: SPLIT_GAP, splitSideLimits: splitSideLimits, splitClampSide: splitClampSide, splitStoredSide: splitStoredSide
+    SPLIT_GAP: SPLIT_GAP, splitSideLimits: splitSideLimits, splitClampSide: splitClampSide, splitStoredSide: splitStoredSide,
+    /* v79 금액 버튼 수정 · 판매 내역 높이 조절 */
+    MONEY_BTNS_DEFAULT: MONEY_BTNS_DEFAULT, moneyBtnLabel: moneyBtnLabel, moneyAmountParse: moneyAmountParse,
+    moneyAmountList: moneyAmountList, moneyPctList: moneyPctList,
+    SALE_INLINE_H_MIN: SALE_INLINE_H_MIN, SALE_INLINE_H_MAX: SALE_INLINE_H_MAX, SALE_INLINE_H_DEF: SALE_INLINE_H_DEF,
+    saleInlineClampH: saleInlineClampH, saleInlineStoredH: saleInlineStoredH
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

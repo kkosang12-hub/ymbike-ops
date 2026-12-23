@@ -248,7 +248,7 @@ function __click(act, attrs) {
     # ⑦ v55: 쓰는 부품 — 같은 부품을 두 번 눌러도 2개로 쌓이고 정비 금액에 합산
     try:
         js('window.__opsApp.go("repair")')
-        for f in ["f_price", "f_disc", "f_deposit", "f_part", "f_item"]:
+        for f in ["f_price", "f_disc", "f_paid", "f_part", "f_item"]:
             js('document.getElementById("%s").value = "";' % f)
         # 접수 화면을 다시 그리면 태그도 비워진다
         check("v55: 쓰는 부품 기본 단가(브레이크 케이블 8,000)", js('window.__opsApp.settings().partPrices["브레이크 케이블"]'), 8000)
@@ -1445,7 +1445,7 @@ function __click62(act, attrs) {
         html_r = js('document.getElementById("view").innerHTML')
         check("v63: 정비접수 금액 박스에 중복 제목(mb-title) 없음", 'class="mb-title"' in html_r, False)
         check("v63: 정비접수 첫 칸 라벨 '정비 금액' 한 번", html_r.count('<label for="f_price">정비 금액</label>'), 1)
-        check("v63: 정비접수 금액 칸·할인·선금 그대로", all('id="%s"' % i in html_r for i in ("f_price", "f_disc", "f_deposit")), True)
+        check("v63/v79: 정비접수 금액 칸·할인·선금 그대로(f_paid)", all('id="%s"' % i in html_r for i in ("f_price", "f_disc", "f_paid")), True)
         check("v63: 정비접수 합계 줄 그대로", 'id="calcTotal"' in html_r and 'id="calcPaid"' in html_r and 'id="calcRest"' in html_r, True)
         js('window.__opsApp.go("sale")')
         html_s = js('document.getElementById("view").innerHTML')
@@ -3933,6 +3933,250 @@ __setSel78("s_pay", "카드");
         check78("v78: 구간 오류 없음", js78("JSON.stringify(window.__opsErrors)"), "[]")
     except Exception as e:
         print("  ✗ v78 스모크 실패:", e)
+        return 1
+
+    # ㉙ v79: 사이드바 핵심 5개 메뉴 색상 강조 · 정비 3열 금액 버튼 · 금액 버튼 수정 · 판매 내역 세로 높이 조절
+    print()
+    print("v79: 사이드바 5개 메뉴 색상 · 정비 3열 금액 버튼 · 금액 버튼 수정 · 판매 내역 세로 높이 조절")
+    IDX79 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+    CSS79 = open(os.path.join(ROOT, "styles.css"), encoding="utf-8").read()
+    rail79 = IDX79[IDX79.index('<nav class="rail-nav"'):IDX79.index("</nav>", IDX79.index('<nav class="rail-nav"'))]
+    tab79 = IDX79[IDX79.index('<nav class="tabbar"'):IDX79.index("</nav>", IDX79.index('<nav class="tabbar"'))]
+    sidebar_css79 = CSS79[CSS79.index("v79 · 사이드바"):CSS79.index("v79 · 정비 접수 3열")]
+    for nav_id, label, href in [("repair", "정비접수", "#/repair"), ("repair-list", "정비내역", "#/repair-list"), ("sale", "판매등록", "#/sale"), ("sale-list", "판매내역", "#/sale-list"), ("customers", "통합조회", "#/customers")]:
+        check("v79: 사이드바 5개 중 %s (%s)" % (label, href), ('data-nav="%s" href="%s"' % (nav_id, href)) in rail79 and ("<span>%s</span>" % label) in rail79, True)
+        check("v79: %s 색 스타일 적용" % label, ('.rail-item[data-nav="%s"]' % nav_id) in sidebar_css79, True)
+    for nav_id in ["home", "stock", "suppliers", "task", "consent", "attendance", "hub"]:
+        check("v79: 나머지 메뉴 %s 미적용" % nav_id, ('[data-nav="%s"]' % nav_id) not in sidebar_css79, True)
+    for hexv in ["#FFF0E8", "#F6C3A8", "#9C441E", "#FFE3D4", "#F4B08B", "#FFF7E3", "#F1D38D", "#845A07", "#FFEDC2", "#E9BF5B", "#E6F7F7", "#8CD9DA", "#0D6B6D", "#CFEEEF", "#55CBCD", "#EAF4FD", "#9EC8EE", "#1A5A8C", "#D4E8FA", "#6CAEE6", "#F2EDFC", "#C6B4EA", "#52398A", "#E5DAFA", "#A288DC"]:
+        check("v79: 사이드바 색 %s" % hexv, hexv in sidebar_css79, True)
+    check("v79: 사이드바 활성(active) 5개 · bold", sidebar_css79.count(".active {") == 5 and sidebar_css79.count("font-weight: 700;") >= 5, True)
+    check("v79: 아이콘 currentColor · 라운드 10px · 줄바꿈 방지 · 간격 보정(4px 8px) · 호버", "color: currentColor;" in sidebar_css79 and "border-radius: 10px;" in sidebar_css79 and "white-space: nowrap;" in sidebar_css79 and "padding: 4px 8px;" in sidebar_css79 and ":hover {" in sidebar_css79, True)
+    check("v79: 사이드바 규칙에 그라데이션 없음", "gradient" not in sidebar_css79, True)
+    check("v79: 모바일 하단 탭바는 색 강조 없음 · 통합조회 탭 유지", ".tab[data-nav=" not in sidebar_css79 and 'data-nav="customers" href="#/customers"' in tab79, True)
+    check("v79: 탭바 항목에 색 클래스 추가 없음(index.html)", 'class="tab ' not in tab79, True)
+    v79css = CSS79[CSS79.index("v79 · 사이드바"):]
+    check("v79 css: 정비 3열 그리드 · ⚙ 버튼 수정 · 모달 · 세로 핸들 규칙", all(x in v79css for x in [".money-grid.money-grid-repair {", "@media (min-width: 760px)", ".money-edit-btn {", ".mb-groups {", ".mb-prev {", ".sale-inline-split {", "cursor: ns-resize;", "body.is-resizing-inline", "#saleInline .si-list { height: var(--sale-inline-h, 300px); max-height: none; }", ".sale-inline-split.dragging::before", "background: #55CBCD;"]), True)
+    check("v79 css: 세로 핸들은 기본 숨김 · 960px 이상에서만 표시", ".sale-inline-split { display: none; }" in v79css and ".sale-inline-split-grip { display: none; }" in v79css and "@media (min-width: 960px) {" in v79css, True)
+    check("v79 css: v79 규칙에도 그라데이션 없음", "gradient" not in v79css, True)
+
+    try:
+        ctx79 = quickjs.Context()
+        ctx79.eval(PRELUDE)
+        ctx79.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            ctx79.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        ctx79.eval(r"""
+function __click79(act, attrs) {
+  attrs = attrs || {};
+  var alias = { "data-key": attrs.key, "data-kind": attrs.kind, "data-v": attrs["data-v"], "data-target": attrs["data-target"], "data-add": attrs["data-add"] };
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (alias[k] != null) return String(alias[k]);
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __setMoneyRows79(id, values) {
+  var box = document.getElementById(id);
+  var rows = values.map(function (v) {
+    return { value: v, querySelector: function (sel) { return sel === ".pp-name" ? { value: v } : null; } };
+  });
+  box.querySelectorAll = function (sel) { return sel === ".pp-row" ? rows : []; };
+  return rows;
+}
+""")
+        ctx79.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        ctx79.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+
+        def js79(expr):
+            return ctx79.eval(expr)
+
+        def flush79():
+            while ctx79.execute_pending_job():
+                pass
+
+        js79('window.__opsApp.go("repair")')
+        h79 = js79('document.getElementById("view").innerHTML')
+        check("v79: 정비 화면 3열 금액 그리드(money-grid-repair)", 'class="money-grid money-grid-repair"' in h79, True)
+        check("v79: 정비 3열 순서 — 정비 금액 → 할인 → 선금", all(x in h79 for x in ['class="money-col money-col-price" data-col="price"', 'class="money-col money-col-disc" data-col="disc"', 'class="money-col money-col-paid" data-col="paid"']) and h79.index('data-col="price"') < h79.index('data-col="disc"') < h79.index('data-col="paid"'), True)
+        rp_price79 = h79[h79.index('data-col="price"'):h79.index('data-col="disc"')]
+        rp_disc79 = h79[h79.index('data-col="disc"'):h79.index('data-col="paid"')]
+        rp_paid79 = h79[h79.index('data-col="paid"'):h79.index('<div class="calc">')]
+        check("v79: 정비 금액 칸 — 입력칸 → repairPriceStep(위줄) → repairPriceQuick(아래줄)", 'id="f_price"' in rp_price79 and rp_price79.index('id="f_price"') < rp_price79.index('id="repairPriceStep"') < rp_price79.index('id="repairPriceQuick"'), True)
+        check("v79: 정비 금액 위줄 +1천/+5천/+1만/+5만/+초기화 · data-add 네 가지", all(('data-target="f_price" data-add="%s"' % a) in rp_price79 for a in ["1000", "5000", "10000", "50000", "0"]) and 'data-target="f_price" data-add="0">초기화</button>' in rp_price79 and all(('>%s</button>' % t) in rp_price79 for t in ["+1천", "+5천", "+1만", "+5만"]), True)
+        check("v79: 정비 금액 아래줄 +30만/+50만/+70만/+100만 · 모두 data-target=f_price", all(('data-target="f_price" data-add="%s"' % a) in rp_price79 for a in ["300000", "500000", "700000", "1000000"]) and all(('>%s</button>' % t) in rp_price79 for t in ["+30만", "+50만", "+70만", "+100만"]), True)
+        check("v79: 정비 금액 칸 버튼 9개 모두 data-target=f_price (선금 섞임 없음)", rp_price79.count('data-target="f_price"') == 9 and rp_price79.count('data-target="f_paid"') == 0, True)
+        check("v79: 할인 칸 — 입력칸 → repairPctRow(% 칩 5개) → repairPctHint · addMoney 없음", 'id="f_disc"' in rp_disc79 and rp_disc79.index('id="f_disc"') < rp_disc79.index('id="repairPctRow"') and rp_disc79.count('data-act="repairPct"') == 5 and 'id="repairPctHint"' in rp_disc79 and 'addMoney' not in rp_disc79, True)
+        check("v79: 할인 % 칩 기본 0·5·10·15·20%", all(('data-act="repairPct" data-v="%d">%d%%</button>' % (p, p)) in rp_disc79 for p in [0, 5, 10, 15, 20]), True)
+        check("v79: 선금 칸 — 입력칸(f_paid) → repairPaidStep → repairPaidQuick 대칭 구조 · data-target=f_paid 9개", 'id="f_paid"' in rp_paid79 and rp_paid79.index('id="f_paid"') < rp_paid79.index('id="repairPaidStep"') < rp_paid79.index('id="repairPaidQuick"') and rp_paid79.count('data-target="f_paid"') == 9 and rp_paid79.count('data-target="f_price"') == 0, True)
+        check("v79: 선금 버튼 라벨도 판매 등록과 동일(+1천~초기화 / +30만~+100만)", all(('>%s</button>' % t) in rp_paid79 for t in ["+1천", "+5천", "+1만", "+5만", "초기화", "+30만", "+50만", "+70만", "+100만"]), True)
+        check("v79: 정비 금액 상자 ⚙ 버튼 수정 버튼", 'data-act="moneyBtns" data-kind="repair"' in h79 and '⚙ 버튼 수정</button>' in h79, True)
+        check("v79: 정비 화면 합계 줄·하단 정비 내역 바 유지", 'id="calcTotal"' in h79 and 'id="calcPaid"' in h79 and 'id="calcRest"' in h79 and 'id="rpSheet"' in h79, True)
+
+        ctx79.eval(r"""
+var __fr79 = document.getElementById("formRepair");
+["f_price", "f_disc", "f_paid"].forEach(function (id) { var n = document.getElementById(id); n.form = __fr79; n.classList.add("money"); });
+document.body.contains = function (n) { return !!n; };
+function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ target: document.getElementById(id) }); }); }
+""")
+        js79('document.getElementById("f_price").value = "200,000"; __fireInput79("f_price");')
+        ctx79.eval('__click79("repairPct", { "data-v": "10" })')
+        check("v79: 정비 10% 칩 → 할인 20,000 · 결제예정총액 180,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent'), js79('document.getElementById("repairPctHint").textContent')), ("20,000", "180,000원", "10% = 20,000원 할인"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_price", "data-add": "300000" })')
+        check("v79: 정비 금액 +30만 → 500,000 · 할인 50,000(10% 연동) · 총액 450,000원", (js79('document.getElementById("f_price").value'), js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("500,000", "50,000", "450,000원"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_paid", "data-add": "500000" })')
+        check("v79: 선금 +50만 → 선금 칸에만 500,000 · 거스름돈 50,000원", (js79('document.getElementById("f_paid").value'), js79('document.getElementById("f_price").value'), js79('document.getElementById("calcPaid").textContent'), js79('document.getElementById("calcRestLabel").textContent'), js79('document.getElementById("calcRest").textContent')), ("500,000", "500,000", "500,000원", "거스름돈", "50,000원"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_price", "data-add": "0" })')
+        check("v79: 정비 금액 초기화 → 그 칸만 비우고 10% 할인도 0 · 선금은 그대로", (js79('document.getElementById("f_price").value'), js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent'), js79('document.getElementById("f_paid").value')), ("", "", "0원", "500,000"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_paid", "data-add": "0" })')
+        check("v79: 선금 초기화 → 선금 칸만 비움 · 잔액 표시 복귀", (js79('document.getElementById("f_paid").value'), js79('document.getElementById("calcPaid").textContent'), js79('document.getElementById("calcRestLabel").textContent')), ("", "0원", "잔액"))
+        js79('document.getElementById("f_price").value = "100,000"; __fireInput79("f_price");')
+        js79('document.getElementById("f_disc").value = "3,000"; __fireInput79("f_disc");')
+        check("v79: 할인 칸 직접 입력 → % 칩 해제(힌트 빈칸)", js79('document.getElementById("repairPctHint").textContent'), "")
+        js79('document.getElementById("f_price").value = "200,000"; __fireInput79("f_price");')
+        check("v79: % 해제 뒤에는 정비 금액을 고쳐도 수기 할인 유지", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("3,000", "197,000원"))
+
+        # ⚙ 버튼 수정 — 정비
+        ctx79.eval('__click79("moneyBtns", { "kind": "repair" })')
+        s79 = js79('document.getElementById("sheetContent").innerHTML')
+        check("v79: 정비 버튼 수정 모달 — 제목·그룹 3개", '정비접수 버튼 금액 수정' in s79 and 'id="mbStepList"' in s79 and 'id="mbQuickList"' in s79 and 'id="mbPctList"' in s79 and 'id="moneyBtnsGroups"' in s79, True)
+        check("v79: 모달 기본 줄 — 위줄 4+빈줄 · 아래줄 4+빈줄 · 할인율 5+빈줄", (s79[:s79.index('id="mbQuickList"')].count('class="pp-row mb-row"'), s79[s79.index('id="mbQuickList"'):s79.index('id="mbPctList"')].count('class="pp-row mb-row"'), s79[s79.index('id="mbPctList"'):].count('class="pp-row mb-row"')), (5, 5, 6))
+        check("v79: 모달 안내·버튼(저장·기본값으로 되돌리기·닫기)", '원 단위 숫자' in s79 and 'data-act="saveMoneyBtns" data-kind="repair">저장</button>' in s79 and 'data-act="mbReset" data-kind="repair">기본값으로 되돌리기</button>' in s79 and 'data-close="1">닫기</button>' in s79, True)
+        check("v79: 모달 줄 미리보기(+1천·+30만·5%)", '>+1천</span>' in s79 and '>+30만</span>' in s79 and '>5%</span>' in s79, True)
+        ctx79.eval('__setMoneyRows79("mbStepList", ["5000", "20000"]); __setMoneyRows79("mbQuickList", ["300000", "500000", "700000"]); __setMoneyRows79("mbPctList", ["0", "10", "20"]); __click79("saveMoneyBtns", { "kind": "repair" })')
+        st79 = json.loads(js79("JSON.stringify(window.__opsApp.confirmState())"))
+        check("v75/v79: 버튼 항목이 빠지면 저장 전 확인 모달(버튼 항목 삭제)", (st79.get("open"), st79.get("title"), "+1천" in st79.get("summary", ""), st79.get("okText")), (True, "버튼 항목 삭제", True, "삭제하고 저장"))
+        check("v79: 확인 전에는 저장 안 됨", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))")).get("step"), [1000, 5000, 10000, 50000])
+        js79("window.__opsApp.confirmAnswer(true)")
+        flush79()
+        mb_rep79 = json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))"))
+        check("v79: 정비 버튼 저장 — 순서 유지 · 빈 줄 제외 · 숫자로 정리", mb_rep79, {"step": [5000, 20000], "quick": [300000, 500000, 700000], "pct": [0, 10, 20]})
+        check("v79: 저장하면 모달이 닫힌다", js79('document.getElementById("sheet").hidden'), True)
+        step_html79 = js79('document.getElementById("repairPriceStep").innerHTML')
+        check("v79: 정비 금액 위줄 버튼 즉시 다시 그림 — +5천 · +2만 · 초기화 (기본 +1천 없음)", 'data-add="5000"' in step_html79 and '>+5천</button>' in step_html79 and 'data-add="20000"' in step_html79 and '>+2만</button>' in step_html79 and 'data-add="0">초기화</button>' in step_html79 and '>+1천</button>' not in step_html79, True)
+        paid_html79 = js79('document.getElementById("repairPaidStep").innerHTML')
+        check("v79: 선금 위줄 버튼도 같은 목록으로 즉시 갱신", 'data-add="20000"' in paid_html79 and 'data-add="5000"' in paid_html79 and '>+2만</button>' in paid_html79, True)
+        q_html79 = js79('document.getElementById("repairPriceQuick").innerHTML')
+        check("v79: 정비 금액 아래줄 — +100만 빠지고 3개만", q_html79.count('data-act="addMoney"') == 3 and 'data-add="1000000"' not in q_html79 and '>+70만</button>' in q_html79, True)
+        pct_html79 = js79('document.getElementById("repairPctRow").innerHTML')
+        check("v79: 정비 할인율 칩 — 0%·10%·20% 3개로 즉시 갱신", pct_html79.count('data-act="repairPct"') == 3 and 'data-v="10"' in pct_html79 and 'data-v="5"' not in pct_html79, True)
+        check("v79: localStorage 에 정비 버튼 저장", json.loads(js79('localStorage.getItem("ymbike.ops.settings.v1")')).get("moneyBtns", {}).get("repair"), mb_rep79)
+        check("v79: 판매등록 버튼은 기본값 그대로(화면별 따로 저장)", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('sale'))")), {"step": [1000, 5000, 10000, 50000], "quick": [300000, 500000, 700000, 1000000], "pct": [0, 5, 10, 15, 20]})
+
+        # ⚙ 버튼 수정 — 판매
+        js79('window.__opsApp.go("sale")')
+        ctx79.eval('__click79("moneyBtns", { "kind": "sale" })')
+        s79s = js79('document.getElementById("sheetContent").innerHTML')
+        check("v79: 판매등록 버튼 수정 모달 — 제목·기본값", '판매등록 버튼 금액 수정' in s79s and 'data-kind="sale">저장</button>' in s79s and 'value="300000"' in s79s, True)
+        ctx79.eval('__setMoneyRows79("mbStepList", ["10000", "20000"]); __setMoneyRows79("mbQuickList", ["1000000"]); __setMoneyRows79("mbPctList", ["0", "5", "10"]); __click79("saveMoneyBtns", { "kind": "sale" })')
+        js79("window.__opsApp.confirmAnswer(true)")
+        flush79()
+        mb_sale79 = json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('sale'))"))
+        check("v79: 판매 버튼 저장 — 정비와 따로 저장", mb_sale79, {"step": [10000, 20000], "quick": [1000000], "pct": [0, 5, 10]})
+        check("v79: 판매 화면 버튼 즉시 갱신 — +2만 · 아래줄 1개 · % 칩 3개", '>+2만</button>' in js79('document.getElementById("salePriceStep").innerHTML') and js79('document.getElementById("salePriceQuick").innerHTML').count('data-act="addMoney"') == 1 and js79('document.getElementById("salePctRow").innerHTML').count('data-act="salePct"') == 3, True)
+        check("v79: 정비 버튼은 그대로 유지", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))")), mb_rep79)
+        ls79_snap = js79('localStorage.getItem("ymbike.ops.settings.v1")')
+        check("v79: localStorage 판매 버튼 저장", json.loads(ls79_snap).get("moneyBtns", {}).get("sale"), mb_sale79)
+
+        # 검증 · 되돌리기
+        js79('window.__opsApp.go("repair")')
+        ctx79.eval('__click79("moneyBtns", { "kind": "repair" }); __setMoneyRows79("mbStepList", ["abc"]); __setMoneyRows79("mbQuickList", []); __setMoneyRows79("mbPctList", []); __click79("saveMoneyBtns", { "kind": "repair" })')
+        check("v79: 잘못된 금액이면 저장하지 않고 안내", (js79('document.getElementById("toast").textContent'), js79('document.getElementById("sheet").hidden')), ("금액 버튼은 0보다 큰 숫자만 넣어 주세요", False))
+        ctx79.eval('__setMoneyRows79("mbStepList", ["5000"]); __setMoneyRows79("mbPctList", ["150"]); __click79("saveMoneyBtns", { "kind": "repair" })')
+        check("v79: 잘못된 할인율(150%)이면 저장하지 않고 안내", (js79('document.getElementById("toast").textContent'), json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))"))), ("할인율은 0~100 사이 숫자만 넣어 주세요", mb_rep79))
+        ctx79.eval('__click79("mbReset", { "kind": "repair" })')
+        st79b = json.loads(js79("JSON.stringify(window.__opsApp.confirmState())"))
+        check("v75/v79: 정비 버튼 되돌리기 확인 모달", (st79b.get("open"), st79b.get("title"), st79b.get("okText")), (True, "정비접수 버튼 되돌리기", "되돌리기"))
+        js79("window.__opsApp.confirmAnswer(false)")
+        flush79()
+        check("v79: 되돌리기 취소 → 저장값 그대로", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))")), mb_rep79)
+        ctx79.eval('__click79("mbReset", { "kind": "repair" })')
+        js79("window.__opsApp.confirmAnswer(true)")
+        flush79()
+        check("v79: 되돌리기 확인 → 정비 버튼 기본값 복원", js79("window.__opsApp.settings().moneyBtns.repair == null && window.__opsApp.moneyBtns('repair').step.join(',') === '1000,5000,10000,50000'"), True)
+        check("v79: 기본값 복원 뒤 모달에 기본값 표시", ('정비접수 버튼 금액 수정' in js79('document.getElementById("sheetContent").innerHTML') and 'value="1000"' in js79('document.getElementById("sheetContent").innerHTML')), True)
+        check("v79: 기본값 복원 뒤 정비 화면 버튼도 +1천으로 되돌아옴", '>+1천</button>' in js79('document.getElementById("repairPriceStep").innerHTML'), True)
+        check("v79: 판매 버튼 설정은 그대로 유지(따로 저장)", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('sale'))")), mb_sale79)
+        check("v79: localStorage 에서 정비 버튼 설정 사라짐", json.loads(js79('localStorage.getItem("ymbike.ops.settings.v1")')).get("moneyBtns", {}).get("repair") is None, True)
+
+        # 새로 열어도 저장한 설정 유지
+        c79b = quickjs.Context()
+        c79b.eval(PRELUDE)
+        c79b.eval('location.hash = "#/repair";')
+        c79b.eval('localStorage.setItem("ymbike.ops.settings.v1", %s);' % json.dumps(ls79_snap))
+        for f in ["config.js", "data.js", "core.js"]:
+            c79b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c79b.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        h79b_rep = c79b.eval('document.getElementById("view").innerHTML')
+        check("v79: 새로 열어도 저장한 정비 버튼 유지(+5천/+2만 · % 0/10/20)", '>+5천</button>' in h79b_rep and '>+2만</button>' in h79b_rep and h79b_rep.count('data-act="repairPct"') == 3, True)
+        c79b.eval('window.__opsApp.go("sale")')
+        h79b_sale = c79b.eval('document.getElementById("view").innerHTML')
+        check("v79: 새로 열어도 저장한 판매 버튼 유지(+1만/+2만 · % 0/5/10)", '>+2만</button>' in h79b_sale and '>+1만</button>' in h79b_sale and '>+1천</button>' not in h79b_sale and h79b_sale.count('data-act="salePct"') == 3, True)
+
+        # 판매 등록 폼 ↔ 판매 내역 세로 높이 조절 핸들
+        c79c = quickjs.Context()
+        c79c.eval(PRELUDE)
+        c79c.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c79c.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c79c.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+
+        def js79c(expr):
+            return c79c.eval(expr)
+
+        def st79c():
+            return json.loads(js79c("JSON.stringify(window.__opsApp.saleInlineSplitState())"))
+
+        h79c = js79c('document.getElementById("view").innerHTML')
+        check("v79: 판매 화면에 세로 높이 조절 핸들(#saleInlineSplit)이 #formSale 과 #saleInline 사이", 'id="saleInlineSplit"' in h79c and h79c.index('</form>') < h79c.index('id="saleInlineSplit"') < h79c.index('id="saleInline"'), True)
+        check("v79: 핸들 접근성 — separator · horizontal · 140~680 · 기본 300", 'role="separator"' in h79c and 'aria-orientation="horizontal"' in h79c and 'aria-valuemin="140"' in h79c and 'aria-valuemax="680"' in h79c and 'aria-valuenow="300"' in h79c and 'title="위아래 드래그로 판매 내역 높이 조절' in h79c, True)
+        s0 = st79c()
+        check("v79: 기본 상태 — 저장 없음 · 기본 300 · 최소 140 · 최대 680", (s0.get("saved"), s0.get("now"), s0.get("min"), s0.get("max"), s0.get("def"), s0.get("has")), (None, None, 140, 680, 300, False))
+        c79c.eval(r'''
+var __sp79 = document.getElementById("saleInlineSplit");
+function __pd79(e) { (__sp79.__on.pointerdown || []).forEach(function (fn) { fn(e); }); }
+function __pm79(e) { (__sp79.__on.pointermove || []).forEach(function (fn) { fn(e); }); }
+function __pu79(e) { (__sp79.__on.pointerup || []).forEach(function (fn) { fn(e); }); }
+function __ev79(y) { return { button: 0, pointerId: 7, clientY: y, preventDefault: function () { } }; }
+''')
+        c79c.eval('__pd79(__ev79(100))')
+        check("v79: 드래그 시작 — 핸들 dragging · body.is-resizing-inline", (js79c('__sp79.classList.contains("dragging")'), js79c('document.body.classList.contains("is-resizing-inline")')), (True, True))
+        c79c.eval('__pm79(__ev79(150))')
+        check("v79: 아래로 50px 드래그 → --sale-inline-h 350 즉시 반영 · aria-valuenow 350", (st79c().get("now"), st79c().get("has"), st79c().get("ariaNow")), (350, True, "350"))
+        c79c.eval('__pm79(__ev79(2000))')
+        check("v79: 최대 680 클램핑", st79c().get("now"), 680)
+        c79c.eval('__pm79(__ev79(-2000))')
+        check("v79: 최소 140 클램핑", st79c().get("now"), 140)
+        c79c.eval('__pm79(__ev79(125)); __pu79(__ev79(125))')
+        s1 = st79c()
+        check("v79: 놓으면 localStorage(ymbike.ops.saleInlineH.v1)에 저장 · 325 · dragging 해제", (s1.get("now"), s1.get("saved"), s1.get("dragging"), js79c('document.body.classList.contains("is-resizing-inline")'), js79c('localStorage.getItem("ymbike.ops.saleInlineH.v1")')), (325, 325, False, False, "325"))
+        c79c.eval('(__sp79.__on.dblclick || []).forEach(function (fn) { fn({ preventDefault: function () { } }); })')
+        s2 = st79c()
+        check("v79: 더블클릭 → 기본 300 복원 · localStorage 삭제 · has-h 해제", (s2.get("now"), s2.get("saved"), s2.get("has"), js79c('localStorage.getItem("ymbike.ops.saleInlineH.v1")')), (300, None, False, None))
+        c79c.eval('(__sp79.__on.keydown || []).forEach(function (fn) { fn({ key: "ArrowDown", preventDefault: function () { } }); })')
+        check("v79: 키보드 ↓ → 324 저장", (st79c().get("now"), js79c('localStorage.getItem("ymbike.ops.saleInlineH.v1")')), (324, "324"))
+        c79c.eval('(__sp79.__on.keydown || []).forEach(function (fn) { fn({ key: "Enter", preventDefault: function () { } }); })')
+        check("v79: Enter → 기본값 300 복원", (st79c().get("now"), st79c().get("saved")), (300, None))
+        c79c.eval('(__sp79.__on.keydown || []).forEach(function (fn) { fn({ key: "ArrowUp", preventDefault: function () { } }); })')
+        check("v79: 키보드 ↑ → 276 저장", st79c().get("now"), 276)
+        c79c.eval('(__sp79.__on.keydown || []).forEach(function (fn) { fn({ key: "Home", preventDefault: function () { } }); })')
+        check("v79: Home → 기본값 300 복원", (st79c().get("now"), js79c('localStorage.getItem("ymbike.ops.saleInlineH.v1")')), (300, None))
+        c79c.eval('(__sp79.__on.keydown || []).forEach(function (fn) { fn({ key: "ArrowDown", preventDefault: function () { } }); })')
+        c79c.eval('window.__opsApp.go("sale")')
+        s3 = st79c()
+        check("v79: 다시 그려도 저장한 높이 324 적용 · has-h", (s3.get("now"), s3.get("saved"), s3.get("has")), (324, 324, True))
+        check("v79 core: 높이 클램핑 · 저장값 해석", js79c("[OpsCore.saleInlineClampH(0), OpsCore.saleInlineClampH(1000), OpsCore.saleInlineClampH('abc'), OpsCore.saleInlineStoredH(null), OpsCore.saleInlineStoredH('450'), OpsCore.saleInlineStoredH('x')].join('/')"), "140/680/300//450/")
+    except Exception as e:
+        import traceback
+        print("  ✗ v79 스모크 실패:", e)
+        traceback.print_exc()
         return 1
 
     print()
