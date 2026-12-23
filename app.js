@@ -67,25 +67,29 @@
     try { document.title = t + " · YMBike OPS"; } catch (e) { }
   }
   /* 레일·모바일 탭에서 켜 둘 탭 — v62: 정비내역·판매내역·업무리포트, v67: 정비동의서도 각자 탭이 되었다.
-     매출현황만 지금도 내역·업무(hub)를 통해 들어간다. */
+     v81: 사이드바 내역·업무(hub)를 매출현황(revenue)으로 교체해 매출현황도 자기 탭으로 켜진다. */
   function navKey(tab) {
-    if (tab === "revenue") return "hub";
     return tab;
   }
 
   /* v62: 사이드바·모바일 메뉴 순서 — 이 기기에만 저장한다 (localStorage)
      v67: 정비동의서를 업무리포트 다음·통합조회 앞에 추가 (12개)
-     기본 순서: 홈 · 정비접수 · 정비내역 · 판매등록 · 판매내역 · 재고조정 · 수입사·거래처 · 업무리포트 · 정비동의서 · 통합조회 · 출퇴근 · 내역·업무 */
+     v81: 사이드바 내역·업무(hub) → 매출현황(revenue) 교체 (12개)
+     기본 순서: 홈 · 정비접수 · 정비내역 · 판매등록 · 판매내역 · 재고조정 · 수입사·거래처 · 업무리포트 · 정비동의서 · 통합조회 · 출퇴근 · 매출현황 */
   var NAVORDER_KEY = "ymbike.ops.navOrder.v1";
-  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "hub"];
+  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "revenue"];
   var NAV_LABELS = {
     home: "홈", repair: "정비접수", "repair-list": "정비내역", sale: "판매등록", "sale-list": "판매내역",
-    stock: "재고조정", suppliers: "수입사·거래처", task: "업무리포트", consent: "정비동의서", customers: "통합조회", attendance: "출퇴근", hub: "내역·업무"
+    stock: "재고조정", suppliers: "수입사·거래처", task: "업무리포트", consent: "정비동의서", customers: "통합조회", attendance: "출퇴근", revenue: "매출현황", hub: "내역·업무"
   };
   function loadNavOrder() {
     var raw = null;
     try { raw = localStorage.getItem(NAVORDER_KEY); } catch (e) { }
     var saved = K.navOrderParse(raw);
+    /* v81: 예전 기기에 저장된 사이드바 순서의 hub 를 그 자리에서 revenue 로 바꾼다 */
+    if (saved.indexOf("revenue") < 0 && saved.indexOf("hub") >= 0) {
+      saved = saved.map(function (id) { return id === "hub" ? "revenue" : id; });
+    }
     var merged = K.navOrderMerge(saved, NAV_DEFAULTS);
     /* v67: 정비동의서 탭이 생기기 전에 저장해 둔 순서에는 consent 가 없다.
        기본 순서에서 바로 뒤 항목(통합조회) 앞에 끼워 넣어 기존 기기에서도 자연스럽게 보이게 한다. */
@@ -1951,7 +1955,7 @@
      큰 숫자는 수금액(판매 입금액 + 정비 선금) 기준, 매출 총액이 다르면 보조 줄에 함께 적는다.
      기간별 수정값은 이 기기 localStorage 에만 저장한다. */
   var PAY_ADJ_KEY = "ymbike.ops.paySettlementAdj.v1";
-  var PAY_FILTERS = [["all", "전체"], ["card", "카드"], ["cash", "현금"], ["transfer", "계좌이체"], ["unknown", "미분류"]];
+  var PAY_FILTERS = [["all", "전체"], ["card", "카드"], ["cash", "현금"], ["transfer", "계좌이체"], ["free", "무상"], ["unknown", "미분류"]];
   function payAdjRead() {
     try {
       var o = JSON.parse(localStorage.getItem(PAY_ADJ_KEY) || "{}");
@@ -1982,7 +1986,7 @@
   function payChipSelectHtml(kind, rec, key) {
     var cat = payCatOfRec(rec);
     var ck = K.payCatKey(cat);
-    var opts = ["카드", "현금", "계좌이체", "미분류"].map(function (c) {
+    var opts = ["카드", "현금", "계좌이체", "무상", "미분류"].map(function (c) {
       return '<option value="' + c + '"' + (c === cat ? " selected" : "") + ">" + c + "</option>";
     }).join("");
     return '<select class="pay-edit-sel pay-cat-' + ck + '" data-pay-kind="' + h(kind) + '" data-key="' + h(key) +
@@ -2045,9 +2049,9 @@
     }
     openSheet(
       '<h2 class="sheet-title">정산 금액 수정</h2>' +
-      '<p class="sheet-sub">' + h(range.label) + " · " + h(K.shortDate(range.start)) + " ~ " + h(K.shortDate(range.end)) + " 기간의 카드 · 현금 · 계좌이체 정산 금액을 직접 적습니다.</p>" +
+      '<p class="sheet-sub">' + h(range.label) + " · " + h(K.shortDate(range.start)) + " ~ " + h(K.shortDate(range.end)) + " 기간의 카드 · 현금 · 계좌이체 · 무상 정산 금액을 직접 적습니다.</p>" +
       '<div class="adj-form" id="payAdjForm">' +
-        fld("card", bd.card) + fld("cash", bd.cash) + fld("transfer", bd.transfer) +
+        fld("card", bd.card) + fld("cash", bd.cash) + fld("transfer", bd.transfer) + fld("free", bd.free) +
         '<label class="adj-field adj-memo" for="adj_memo"><span class="adj-label">메모</span>' +
           '<input class="inp" id="adj_memo" type="text" autocomplete="off" placeholder="예) 카드+현금 분할결제 보정 · 단말기 정산 기준" value="' + h(adj.memo || "") + '" /></label>' +
       "</div>" +
@@ -2063,7 +2067,7 @@
     var pkey = payAdjPeriodKey(range);
     var all = payAdjRead();
     var next = {};
-    ["card", "cash", "transfer"].forEach(function (key) {
+    ["card", "cash", "transfer", "free"].forEach(function (key) {
       var inp = el("adj_" + key);
       if (!inp) return;
       var raw = String(inp.value == null ? "" : inp.value).trim();
@@ -2089,7 +2093,7 @@
     confirmAction({
       title: "정산 수정 되돌리기",
       summary: range.label + " · " + K.shortDate(range.start) + " ~ " + K.shortDate(range.end),
-      message: "이 기간에 직접 적은 카드 · 현금 · 계좌이체 정산 금액과 메모를 지우고 자동 집계로 되돌립니다.",
+      message: "이 기간에 직접 적은 카드 · 현금 · 계좌이체 · 무상 정산 금액과 메모를 지우고 자동 집계로 되돌립니다.",
       note: "이 기기에만 저장된 정산 수정값이며 구글 시트는 바뀌지 않습니다.",
       okText: "되돌리기"
     }).then(function (ok) {
@@ -2109,7 +2113,7 @@
     var rec = findRecord(kind, key);
     if (!rec) return;
     newCat = String(newCat == null ? "" : newCat).trim();
-    if (["카드", "현금", "계좌이체", "미분류"].indexOf(newCat) < 0) return;
+    if (["카드", "현금", "계좌이체", "무상", "미분류"].indexOf(newCat) < 0) return;
     var oldNote = String(rec.비고 != null && rec.비고 !== "" ? rec.비고 : (rec.메모 || "")).trim();
     var sp = payMemoSplit(oldNote);
     var memo = sp.pay ? sp.memo : oldNote;
@@ -3724,7 +3728,7 @@
   /* ---------------------------------------------------------- v60: 결제수단 + 메모(비고) 한 칸 · 부품 단가 문자열
      시트의 결제수단 전용 열을 없애고 '비고' 한 칸에 "카드 · 헬멧 증정" 처럼 합쳐 적는다. */
   function payOptions() {
-    var list = ["현금", "카드", "계좌이체"];
+    var list = ["현금", "카드", "계좌이체", "무상"];
     (SUG.pay || []).forEach(function (v) { var t = String(v == null ? "" : v).trim(); if (t && list.indexOf(t) < 0) list.push(t); });
     var d = String(DEF.pay || "").trim();
     if (d && list.indexOf(d) < 0) list.push(d);

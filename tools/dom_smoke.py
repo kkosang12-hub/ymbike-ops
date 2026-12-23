@@ -1242,9 +1242,9 @@ function __click5(act, attrs) {
 
     # ⑮ v62: 사이드바 탭 개편(업무리포트·정비내역·판매내역) · 메뉴 순서 조정
     print("v62: 사이드바 탭 개편 · 메뉴 순서 이동·저장·초기화 · 활성 탭 하이라이트")
-    NAV67_DEFAULT = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "hub"]
+    NAV67_DEFAULT = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "revenue"]
     NAV62_DEFAULT = NAV67_DEFAULT
-    NAV62_OLD = ["home", "repair", "sale", "stock", "suppliers", "customers", "attendance", "hub", "repair-list", "sale-list", "task", "consent"]
+    NAV62_OLD = ["home", "repair", "sale", "stock", "suppliers", "customers", "attendance", "revenue", "repair-list", "sale-list", "task", "consent"]
 
     def make_ctx62(saved_order=None):
         c = quickjs.Context()
@@ -1340,7 +1340,7 @@ function __click62(act, attrs) {
         check6("v62: 업무리포트 화면이 그려진다", 'id="formTask"' in html and 'id="taskList"' in html, True)
         check6("v62: 업무리포트 화면에 '← 내역·업무' 없음", "← 내역·업무" not in html, True)
         check6("v62: 상단 바 제목 업무리포트", js6('document.getElementById("pageTitle").textContent'), "업무리포트")
-        check6("v62: 활성 탭 = 업무리포트", js6('__rail62.__items["task"].classList.contains("active") && !__rail62.__items["hub"].classList.contains("active")'), True)
+        check6("v62: 활성 탭 = 업무리포트", js6('__rail62.__items["task"].classList.contains("active") && !__rail62.__items["revenue"].classList.contains("active")'), True)
         check6("v62: 하단 탭 활성도 업무리포트", js6('__tabbar62.__items["task"].classList.contains("active")'), True)
 
         # 3) 정비내역·판매내역 탭 — 각자 활성 하이라이트
@@ -1353,13 +1353,13 @@ function __click62(act, attrs) {
         html = js6('document.getElementById("view").innerHTML')
         check6("v62: 판매내역 화면이 그려진다", 'id="saleQ"' in html, True)
         check6("v62: 판매내역 활성 — sale 이 아니라 sale-list", js6('__rail62.__items["sale-list"].classList.contains("active") && !__rail62.__items["sale"].classList.contains("active")'), True)
-        check6("v67: navKey — 매출현황만 hub · 정비동의서는 자기 탭", js6('window.__opsApp.navKey("revenue") + "," + window.__opsApp.navKey("consent")'), "hub,consent")
+        check6("v81: navKey — 매출현황도 자기 탭 · 정비동의서도 자기 탭", js6('window.__opsApp.navKey("revenue") + "," + window.__opsApp.navKey("consent")'), "revenue,consent")
         check6("v67: 레일·하단 탭에 정비동의서가 기본 자리에", js6('__domOrder62(__rail62)').index("task") < js6('__domOrder62(__rail62)').index("consent") < js6('__domOrder62(__rail62)').index("customers") and js6('__domOrder62(__tabbar62)').index("consent") >= 0, True)
         # v67: 정비동의서 독립 탭 — 활성 하이라이트가 consent 에 켜지고 hub 가 꺼진다
         js6('window.__opsApp.go("consent")')
         html_c = js6('document.getElementById("view").innerHTML')
         check6("v67: 정비동의서 화면이 탭으로 열린다", 'id="consentList"' in html_c and 'id="consentQ"' in html_c, True)
-        check6("v67: 정비동의서 활성 — hub 가 아니라 consent", js6('__rail62.__items["consent"].classList.contains("active") && !__rail62.__items["hub"].classList.contains("active")'), True)
+        check6("v67: 정비동의서 활성 — revenue 가 아니라 consent", js6('__rail62.__items["consent"].classList.contains("active") && !__rail62.__items["revenue"].classList.contains("active")'), True)
         check6("v67: 하단 탭 활성도 consent", js6('__tabbar62.__items["consent"].classList.contains("active")'), True)
         check6("v67: 상단 바 제목 정비동의서", js6('document.getElementById("pageTitle").textContent'), "정비동의서")
         check6("v67: 동의서 화면에 '← 내역·업무' 뒤로가기 없음", "← 내역·업무" not in html_c, True)
@@ -1367,16 +1367,23 @@ function __click62(act, attrs) {
         html_h = js6('document.getElementById("view").innerHTML')
         check6("v67: hub 에서 정비동의서 줄 제거", '#/consent' not in html_h and "QR 제출 동의 기록" not in html_h, True)
         check6("v67: hub 의 매출현황·판매내역 줄은 그대로", '#/revenue' in html_h and '#/sale-list' in html_h, True)
-        # v67: v62~v66 에 저장된 11개 순서(consent 없음) → consent 를 통합조회 앞에 자동 보정
+        # v67: v62~v66 에 저장된 11개 순서(consent 없음) → consent 를 통합조회 앞에 자동 보정 + v81 hub→revenue
         OLD67 = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "customers", "attendance", "hub"]
         ctx67old = make_ctx62(OLD67)
-        check6("v67: 옛 저장 순서에 정비동의서 자동 보정(통합조회 앞)", ctx67old.eval("window.__opsApp.navOrder().join(',')"), "home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance,hub")
+        check6("v67+v81: 옛 저장 순서에 정비동의서 자동 보정 · hub→revenue 자리 교체", ctx67old.eval("window.__opsApp.navOrder().join(',')"), "home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance,revenue")
 
         # 4) 내역·업무(hub) — 주기업무 줄은 빠지고 판매 내역 줄은 판매내역 탭으로
         js6('window.__opsApp.go("hub")')
         html = js6('document.getElementById("view").innerHTML')
         check6("v62: hub 에서 주기업무(업무리포트) 줄 제거", '#/task' not in html and "주기업무" not in html, True)
         check6("v62: hub 판매 내역 줄은 #/sale-list · data-nav sale-list", 'href="#/sale-list" data-nav="sale-list"' in html, True)
+        # v81: 매출현황 페이지는 사이드바 마지막 매출현황 항목이 active
+        js6('window.__opsApp.go("revenue")')
+        check6("v81: #/revenue 진입 → 사이드바 매출현황 active · 나머지 off", js6('__rail62.__items["revenue"].classList.contains("active") && !__rail62.__items["home"].classList.contains("active")'), True)
+        js6('window.__opsApp.go("hub")')
+        html_hub81 = js6('document.getElementById("view").innerHTML')
+        check6("v81: #/hub 라우트는 그대로 열리고 사이드바 매출현황은 off", js6('!__rail62.__items["revenue"].classList.contains("active")') and '#/revenue' in html_hub81, True)
+        js6('window.__opsApp.go("revenue")')
 
         # 5) 순서 편집 시트 — 열기 · 한 칸 이동 · 저장 · DOM 즉시 반영
         js6('__click62("openNavOrder")')
@@ -1400,7 +1407,7 @@ function __click62(act, attrs) {
         want2[0], want2[1] = want2[1], want2[0]
         check6("v62: 홈을 아래로 한 칸", js6("window.__opsApp.navOrder().join(',')"), ",".join(want2))
         check6("v62: 맨 위에서 위로는 그대로", (js6('__click62("navOrderUp", { id: "repair", __sheet: true })'), js6("window.__opsApp.navOrder().join(',')"))[1], ",".join(want2))
-        check6("v62: 순서를 바꿔도 마지막 화면(hub) 활성 표시는 그대로", js6('__rail62.__items["hub"].classList.contains("active") && !__rail62.__items["home"].classList.contains("active")'), True)
+        check6("v81: 순서를 바꿔도 마지막 화면(revenue) 활성 표시는 그대로", js6('__rail62.__items["revenue"].classList.contains("active") && !__rail62.__items["home"].classList.contains("active")'), True)
 
         # 6) 새로고침 시뮬레이션 — 저장된 순서로 시작
         ctx6b = make_ctx62(want2)
@@ -1408,7 +1415,7 @@ function __click62(act, attrs) {
         check6("v62: 새로고침 후 레일 DOM 도 저장된 순서", ctx6b.eval("__domOrder62(__rail62)"), ",".join(want2))
         # 모르는 항목·빠진 항목이 섞인 저장값도 기본 목록과 합쳐진다
         ctx6c = make_ctx62(["hub", "bogus", "hub", "home"])
-        check6("v62: 저장값에 모르는 항목·중복이 있으면 정리하고 나머지는 뒤에", ctx6c.eval("window.__opsApp.navOrder().join(',')"), "hub,home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance")
+        check6("v62+v81: 저장값에 모르는 항목·중복 정리 · hub→revenue 자리 교체", ctx6c.eval("window.__opsApp.navOrder().join(',')"), "revenue,home,repair,repair-list,sale,sale-list,stock,suppliers,task,consent,customers,attendance")
 
         # 7) 기본 순서로 되돌리기 (v75: 확인 모달 — 취소 시 그대로, 확인 시 기본 순서)
         js6('__click62("navOrderReset", { __sheet: true })')
@@ -3448,7 +3455,7 @@ var __clickSelStop76 = function () {
         html = js76('document.getElementById("view").innerHTML')
         check76("v76: 매출현황에 카드·현금 정산 카드(#payCard) · 정산 수정 버튼", 'id="payCard"' in html and "💳 카드 · 현금 정산" in html and 'id="payAdjOpen"' in html and 'data-act="payAdjOpen"' in html, True)
         check76("v76: 정산 카드가 KPI 3칸 바로 아래 · 탭 전환(seg) 위", html.index('class="kpis three"') < html.index('id="payCard"') < html.index('class="seg stat-seg"'), True)
-        check76("v76: 정산 칸 4개(카드·현금·계좌이체·미분류)", html.count('class="pay-cell pay-cat-') == 4 and all(x in html for x in ['pay-cat-card', 'pay-cat-cash', 'pay-cat-transfer', 'pay-cat-unknown']), True)
+        check76("v81: 정산 칸 5개(카드·현금·계좌이체·무상·미분류)", html.count('class="pay-cell pay-cat-') == 5 and all(x in html for x in ['pay-cat-card', 'pay-cat-cash', 'pay-cat-transfer', 'pay-cat-free', 'pay-cat-unknown']), True)
         check76("v76: 카드 칸 — 수금 515,000원 · 총액 다름 표시(565,000원)", 'class="pay-cell pay-cat-card' in html and "515,000" in html and "총액 565,000원" in html, True)
         check76("v76: 현금 칸 — 수금 325,000원 · 총액 345,000원(취소 포함 4건)", "325,000" in html and "총액 345,000원" in html, True)
         check76("v76: 계좌이체 칸 — 수금 0원 · 총액 300,000원", "총액 300,000원" in html and "계좌이체" in html, True)
@@ -3461,8 +3468,8 @@ var __clickSelStop76 = function () {
         js76('__click76("statView", { "data-v": "detail" })')
         html_d = js76('document.getElementById("view").innerHTML')
         check76("v76: 상세 탭에서도 정산 카드 유지 · 결제수단 필터 바 등장", 'id="payCard"' in html_d and 'id="payFilterBar"' in html_d, True)
-        check76("v76: 상세 필터 칩 5종(전체/카드/현금/계좌이체/미분류)",
-                all(('data-act="statPayFilter" data-v="' + v + '"') in html_d for v in ["all", "card", "cash", "transfer", "unknown"]), True)
+        check76("v81: 상세 필터 칩 6종(전체/카드/현금/계좌이체/무상/미분류)",
+                all(('data-act="statPayFilter" data-v="' + v + '"') in html_d for v in ["all", "card", "cash", "transfer", "free", "unknown"]), True)
 
         # 2) 정산 칸 클릭 → 상세 탭 + 결제수단 필터
         js76('__click76("payFilter", { "data-v": "card" })')
@@ -3946,7 +3953,7 @@ __setSel78("s_pay", "카드");
     for nav_id, label, href in [("repair", "정비접수", "#/repair"), ("repair-list", "정비내역", "#/repair-list"), ("sale", "판매등록", "#/sale"), ("sale-list", "판매내역", "#/sale-list"), ("customers", "통합조회", "#/customers")]:
         check("v79: 사이드바 5개 중 %s (%s)" % (label, href), ('data-nav="%s" href="%s"' % (nav_id, href)) in rail79 and ("<span>%s</span>" % label) in rail79, True)
         check("v79: %s 색 스타일 적용" % label, ('.rail-item[data-nav="%s"]' % nav_id) in sidebar_css79, True)
-    for nav_id in ["home", "stock", "suppliers", "task", "consent", "attendance", "hub"]:
+    for nav_id in ["home", "stock", "suppliers", "task", "consent", "attendance", "revenue"]:
         check("v79: 나머지 메뉴 %s 미적용" % nav_id, ('[data-nav="%s"]' % nav_id) not in sidebar_css79, True)
     for hexv in ["#FFF0E8", "#F6C3A8", "#9C441E", "#FFE3D4", "#F4B08B", "#FFF7E3", "#F1D38D", "#845A07", "#FFEDC2", "#E9BF5B", "#E6F7F7", "#8CD9DA", "#0D6B6D", "#CFEEEF", "#55CBCD", "#EAF4FD", "#9EC8EE", "#1A5A8C", "#D4E8FA", "#6CAEE6", "#F2EDFC", "#C6B4EA", "#52398A", "#E5DAFA", "#A288DC"]:
         check("v79: 사이드바 색 %s" % hexv, hexv in sidebar_css79, True)
@@ -4369,6 +4376,182 @@ __fs80.querySelectorAll = function (sel) { return sel === ".field.req" ? [__f80[
     except Exception as e:
         import traceback
         print("  ✗ v80 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ㉚ v81: 매출현황 정산 무상 별도 분리 + 사이드바 내역·업무 → 매출현황
+    print()
+    print("v81: 매출현황 정산 무상 분리 · 사이드바 내역·업무 → 매출현황")
+    IDX81 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+    CSS81 = open(os.path.join(ROOT, "styles.css"), encoding="utf-8").read()
+    rail81 = IDX81[IDX81.index('<nav class="rail-nav"'):IDX81.index("</nav>", IDX81.index('<nav class="rail-nav"'))]
+    tab81 = IDX81[IDX81.index('<nav class="tabbar"'):IDX81.index("</nav>", IDX81.index('<nav class="tabbar"'))]
+    check("v81: 사이드바에서 내역·업무 제거 · 매출현황(#/revenue · data-nav revenue) 배치",
+          'data-nav="hub"' not in rail81 and '<span>내역·업무</span>' not in rail81
+          and 'class="rail-item" data-nav="revenue" href="#/revenue"' in rail81 and '<span>매출현황</span>' in rail81, True)
+    check("v81: 사이드바 매출현황 아이콘(차트) · 기존 v79 5색 메뉴 그대로",
+          '<path d="M4 20h16"/>' in rail81 and all(('data-nav="%s"' % n) in rail81 for n in ["repair", "repair-list", "sale", "sale-list", "customers"]), True)
+    check("v81: 모바일 하단 탭은 내역·업무 그대로(사이드바에서만 교체)",
+          'class="tab" data-nav="hub" href="#/hub"' in tab81 and '<span>내역·업무</span>' in tab81, True)
+    check("v81 css: 무상 파스텔 라벤더 · 640px 이상 5열 · 모바일 마지막 칸 전체 폭 · 정산 모달 4열",
+          '.pay-cell.pay-cat-free { background: #E4DCF7; }' in CSS81 and '.pay-edit-sel.pay-cat-free { background: #E4DCF7; }' in CSS81
+          and '.pay-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }' in CSS81
+          and '@media (max-width: 639px) {\n  .pay-grid .pay-cell:last-child { grid-column: 1 / -1; }' in CSS81
+          and '.adj-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }' in CSS81, True)
+
+    ctx81 = quickjs.Context()
+    ctx81.eval(PRELUDE)
+    ctx81.eval('location.hash = "#/revenue";')
+    for f in ["config.js", "data.js", "core.js"]:
+        ctx81.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+    ctx81.eval(r"""
+function __mkNavBox81(ids) {
+  var box = __mk("nav");
+  box.__items = {};
+  box.appendChild = function (c) {
+    box.children = box.children.filter(function (x) { return x !== c; });
+    box.children.push(c); c.parentNode = box; return c;
+  };
+  box.querySelectorAll = function (sel) { return sel === "[data-nav]" ? box.children.slice() : []; };
+  ids.forEach(function (id) {
+    var a = __mk("a");
+    a.setAttribute("data-nav", id);
+    a.parentNode = box; box.children.push(a); box.__items[id] = a;
+  });
+  return box;
+}
+var __rail81 = __mkNavBox81(["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "revenue"]);
+var __tab81 = __mkNavBox81(["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "hub"]);
+document.querySelector = function (sel) {
+  if (sel === ".rail-nav") return __rail81;
+  if (sel === ".tabbar") return __tab81;
+  return null;
+};
+document.querySelectorAll = function (sel) {
+  if (sel === ".rail-nav") return [__rail81];
+  if (sel === ".tabbar") return [__tab81];
+  if (sel === "[data-nav]") return __rail81.children.concat(__tab81.children);
+  return [];
+};
+var __T81 = OpsCore.today();
+var __live81 = {
+  repair: [
+    { _row: 30, 고객명: "정비무상", 전화번호: "010-3333-0001", 수입사: "스마트", 모델명: "무상R30", 접수일: __T81,
+      접수내용: "점검", 견적: "", 작업진행사항: "7.출고/인수완료", 결제예정총액: 0, 선금: 0, 잔액: 0, 비고: "무상정비" },
+    { _row: 31, 고객명: "정비보증", 전화번호: "010-3333-0002", 수입사: "스마트", 모델명: "보증R31", 접수일: __T81,
+      접수내용: "점검", 견적: "", 작업진행사항: "7.출고/인수완료", 결제예정총액: 0, 선금: 0, 잔액: 0, 비고: "보증" },
+    { _row: 32, 고객명: "정비카드", 전화번호: "010-3333-0003", 수입사: "스마트", 모델명: "카드R32", 접수일: __T81,
+      접수내용: "점검", 견적: "", 작업진행사항: "7.출고/인수완료", 결제예정총액: 15000, 선금: 15000, 잔액: 0, 비고: "카드 · 헬멧 증정" },
+    { _row: 33, 고객명: "정비미분류", 전화번호: "010-3333-0004", 수입사: "스마트", 모델명: "미분R33", 접수일: __T81,
+      접수내용: "점검", 견적: "", 작업진행사항: "7.출고/인수완료", 결제예정총액: 20000, 선금: 0, 잔액: 20000, 비고: "번호키 증정" }
+  ],
+  sales: [
+    { _row: 40, 고객명: "판매현금", 전화번호: "010-3333-0005", 수입사: "스마트", 모델명: "현금S40", 계약일: __T81,
+      구분: "7.출고/인수완료", 진행메모: "출고완료", 결제총액: 500000, 입금액: 500000, 잔금: 0, 비고: "현금" },
+    { _row: 41, 고객명: "판매무상", 전화번호: "010-3333-0006", 수입사: "스마트", 모델명: "무상S41", 계약일: __T81,
+      구분: "7.출고/인수완료", 진행메모: "출고완료", 결제총액: 0, 입금액: 0, 잔금: 0, 비고: "무상" }
+  ]
+};
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: [], tasks: [], consent: [], consentFull: true,
+  repair: __live81.repair, sales: __live81.sales }));
+function __click81(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (attrs[k] != null) return String(attrs[k]);
+      return null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+    ctx81.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+    ctx81.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+
+    def js81(expr):
+        return ctx81.eval(expr)
+
+    def check81(name, got, want):
+        nonlocal ok
+        if got != want:
+            ok = False
+            print(f"  ✗ {name}  got={got!r} want={want!r}")
+        else:
+            print(f"  ✓ {name}")
+
+    try:
+        # 1) 사이드바 활성 전환 — #/revenue 에서 매출현황 active, #/hub 는 라우트 유지
+        js81('window.__opsApp.go("revenue")')
+        check81("v81: #/revenue 진입 → 사이드바 매출현황 active",
+                (js81('__rail81.__items["revenue"].classList.contains("active")'), js81('__tab81.__items["hub"].classList.contains("active")')), (True, False))
+        js81('window.__opsApp.go("hub")')
+        check81("v81: #/hub 라우트 그대로 · 매출현황 off · 하단 탭 hub active",
+                (js81('__rail81.__items["revenue"].classList.contains("active")'), js81('__tab81.__items["hub"].classList.contains("active")'), '#/revenue' in js81('document.getElementById("view").innerHTML')), (False, True, True))
+        js81('window.__opsApp.go("revenue")')
+
+        # 2) 정산 카드 5칸 · 무상 별도 집계
+        html = js81('document.getElementById("view").innerHTML')
+        check81("v81: 정산 카드 5칸(카드·현금·계좌이체·무상·미분류)",
+                html.count('class="pay-cell pay-cat-') == 5 and all(x in html for x in ['pay-cat-card', 'pay-cat-cash', 'pay-cat-transfer', 'pay-cat-free', 'pay-cat-unknown']), True)
+        def cell81(key):
+            a = html.index('class="pay-cell pay-cat-' + key)
+            s = html.rindex('<button', 0, a)
+            e = html.index('</button>', a)
+            return html[s:e]
+        cfree = cell81("free")
+        cunk = cell81("unknown")
+        ccard = cell81("card")
+        ck = cell81("cash")
+        check81("v81: 무상 칸 — 라벨 무상 · 0원 · 3건(판매 0 · 정비 0)", '<span class="pay-label">무상</span>' in cfree and '0<small>원</small>' in cfree and '판매 0 · 정비 0' in cfree and '3건' in cfree, True)
+        check81("v81: 미분류 칸 — 무상 빠지고 1건 · 총액 20,000원만", '1건' in cunk and '총액 20,000원' in cunk and '3건' not in cunk and ' >2건<' not in cunk, True)
+        check81("v81: 카드 칸 15,000원 1건 · 현금 칸 500,000원 1건", '15,000' in ccard and '1건' in ccard and '500,000' in ck and '1건' in ck, True)
+
+        # 3) 무상 칸 클릭 → 상세 탭 + 무상만 필터
+        js81('__click81("payFilter", { "data-v": "free" })')
+        st = json.loads(js81("JSON.stringify(window.__opsApp.statsState())"))
+        check81("v81: 무상 칸 클릭 → 상세 · payFilter=free", (st.get("view"), st.get("payFilter")), ("detail", "free"))
+        html = js81('document.getElementById("view").innerHTML')
+        check81("v81: 무상만 필터 — 정비무상·정비보증·판매무상 3건만",
+                "판매무상" in html and "정비무상" in html and "정비보증" in html and "정비카드" not in html and "정비미분류" not in html and "판매현금" not in html and "3건 · 무상만" in html, True)
+        check81("v81: 상세 필터 칩 6종(무상 포함) · 무상 칩 on",
+                all(('data-act="statPayFilter" data-v="' + v + '"') in html for v in ["all", "card", "cash", "transfer", "free", "unknown"])
+                and 'class="pill on" data-act="statPayFilter" data-v="free" aria-pressed="true"' in html, True)
+        check81("v81: 무상 행 결제수단 셀렉트 — pay-cat-free · 무상 선택됨 · 옵션에 무상",
+                'class="pay-edit-sel pay-cat-free" data-pay-kind="repair" data-key="br30"' in html
+                and '<option value="무상" selected>무상</option>' in html
+                and all(('<option value="%s"' % c) in html for c in ["카드", "현금", "계좌이체", "무상", "미분류"]), True)
+
+        # 4) 정산 수정 모달에 무상 입력칸 · 저장
+        js81('__click81("payAdjOpen")')
+        sh = js81('document.getElementById("sheetContent").innerHTML')
+        check81("v81: 정산 수정 모달 — 무상 입력칸(adj_free) · 자동 집계 0원 · 3건",
+                'id="adj_free"' in sh and '<span class="adj-label">무상</span>' in sh and '자동 집계 0원 · 3건' in sh
+                and all(x in sh for x in ['id="adj_card"', 'id="adj_cash"', 'id="adj_transfer"', 'adj_memo']), True)
+        js81('document.getElementById("adj_free").value = "0"; document.getElementById("adj_card").value = "160,000";')
+        js81('__click81("payAdjSave")')
+        rk = js81('(function(){var r=OpsCore.rangeOf("month", OpsCore.today()); return r.start + "_" + r.end;})()')
+        adj = json.loads(js81("JSON.stringify(window.__opsApp.payAdjState())"))
+        check81("v81: 정산 수정 저장 — free 0 · card 160,000 기간 키에 저장",
+                (adj.get(rk, {}).get("free"), "free" in adj.get(rk, {}), adj.get(rk, {}).get("card")), (0, True, 160000))
+        html = js81('document.getElementById("view").innerHTML')
+        check81("v81: 저장 후 무상 칸 수정됨 배지 · 카드 칸 160,000원", ("수정됨" in cell81("free")) and ("160,000" in cell81("card")), True)
+
+        # 5) 칸마다 상세 필터로 이어지는 무상 칸 data-act · data-v
+        check81("v81: 정산 카드 무상 칸 클릭 연결(data-act=payFilter · data-v=free)",
+                'data-act="payFilter" data-v="free"' in html, True)
+        check81("v81: 구간 오류 없음", js81("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v81 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

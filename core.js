@@ -565,7 +565,7 @@
   /* ---------------------------------------------------------- v60: 결제수단 + 메모(비고) 한 칸 규칙
      시트에는 결제수단 전용 열 없이 '비고' 한 칸에 "카드 · 헬멧 증정" 처럼 합쳐 적는다.
      수정 화면에서는 그 앞의 결제수단을 다시 꺼내 드롭다운에 넣고 나머지를 메모 칸으로 나눈다. */
-  var PAY_BASE = ["현금", "카드", "계좌이체"];
+  var PAY_BASE = ["현금", "카드", "계좌이체", "무상"];
   /* 결제수단 후보를 긴 이름부터 정렬한다 — '현금+카드'·'KB국민카드'가 '현금'·'카드'보다 먼저 맞도록 */
   function payTerms(pays) {
     var src = (pays && pays.length) ? pays : PAY_BASE;
@@ -1054,11 +1054,13 @@
   }
   /* ============================================================
      v76 · 결제수단 분류(카드 · 현금 · 계좌이체 · 미분류) · 정산 집계
+     v81 · 무상(서비스·보증)을 미분류에서 분리해 별도 정산 버킷으로
      ============================================================ */
   var PAY_CATS = [
     { key: "card", label: "카드" },
     { key: "cash", label: "현금" },
     { key: "transfer", label: "계좌이체" },
+    { key: "free", label: "무상" },
     { key: "unknown", label: "미분류" }
   ];
   function payCatKey(label) {
@@ -1066,23 +1068,28 @@
     if (s === "카드") return "card";
     if (s === "현금") return "cash";
     if (s === "계좌이체") return "transfer";
+    if (s === "무상") return "free";
     return "unknown";
   }
-  /* 결제수단 글 하나를 카드/현금/계좌이체로 본다.
+  /* 결제수단 글 하나를 카드/현금/계좌이체/무상으로 본다.
      "현금+카드"·"현금10만원 신한 58만원"처럼 여러 결제수단이 섞였거나
-     "현금이체"처럼 애매하면 미분류로 안전하게 둔다. 키워드가 없으면 "". */
+     "현금이체"처럼 애매하면 미분류로 안전하게 둔다. 키워드가 없으면 "".
+     v81: 비고·결제수단에 적은 무상교체·무상정비·무상 서비스(보증)·보증기간 같은
+     무상 표기는 "무상"으로 분류한다. 판매 메모의 "번호키 FREE" 같은 사은품 표기는
+     무상 결제가 아니므로 FREE 는 키워드로 쓰지 않는다. */
   function classifyPayText(v) {
     var t = String(v == null ? "" : v).trim();
     if (!t) return "";
     var card = /카드|비씨|온누리/.test(t) || /(^|[^A-Za-z0-9])(KB|NH|BC)(?![A-Za-z0-9])/i.test(t);
     var cash = /현금/.test(t);
     var transfer = /계좌|이체|무통장/.test(t);
-    var n = (card ? 1 : 0) + (cash ? 1 : 0) + (transfer ? 1 : 0);
+    var free = /무상|무료|보증/.test(t);
+    var n = (card ? 1 : 0) + (cash ? 1 : 0) + (transfer ? 1 : 0) + (free ? 1 : 0);
     if (n === 0) return "";
     if (n > 1) return "미분류";
-    return card ? "카드" : cash ? "현금" : "계좌이체";
+    return card ? "카드" : cash ? "현금" : transfer ? "계좌이체" : "무상";
   }
-  /* 기록 하나의 결제수단 분류 — "카드" | "현금" | "계좌이체" | "미분류"
+  /* 기록 하나의 결제수단 분류 — "카드" | "현금" | "계좌이체" | "무상" | "미분류"
      1) 옛 기기 기록의 rec.결제수단 → 2) 비고 앞의 결제수단(splitPayMemo)
      → 3) 비고 안의 결제 키워드 → 4) 판매 기록의 진행메모(보조) → 5) 미분류 */
   function payCategoryOf(rec, pays) {
@@ -1120,7 +1127,8 @@
   }
   /* 기간 매출의 결제수단별 정산 — 수금액(판매 입금액 + 정비 선금)과
      매출 총액(판매 결제총액 + 정비 결제예정총액)을 함께 집계한다.
-     반환: { card, cash, transfer, unknown, list } — 각 버킷은 revPayBucket 모양 */
+     반환: { card, cash, transfer, free, unknown, list } — 각 버킷은 revPayBucket 모양
+     v81: 무상은 미분류(unknown)가 아닌 별도 free 버킷으로 집계한다. */
   function revenuePayBreakdown(sales, repairs, opts) {
     opts = opts || {};
     var got = opts.rows || revenueRows(sales, repairs, opts);
