@@ -4983,19 +4983,22 @@
           '<div class="chip-row sx-chips">' + chips + "</div></div>" +
         '<div class="field sx-model"><label for="sx_model_' + id + '">모델명</label>' +
           '<div class="inp-wrap"><input class="inp" id="sx_model_' + id + '" type="text" placeholder="27.5 테트라" autocomplete="off"' + xa + ' data-extra-k="model" value="' + h(it.model || "") + '" /></div></div>' +
-        '<div class="field sx-size"><label for="sx_size_' + id + '">사이즈 · 규격</label>' +
-          '<div class="inp-wrap"><input class="inp" id="sx_size_' + id + '" type="text" placeholder="M · 27.5" autocomplete="off"' + xa + ' data-extra-k="size" value="' + h(it.size || "") + '" /></div>' +
-          '<div class="size-chips sx-size-chips" id="sx_size_chips_' + id + '" hidden></div></div>' +
-        '<div class="field sx-qty"><label for="sx_qty_' + id + '">수량</label>' +
-          '<div class="inp-wrap"><input class="inp" id="sx_qty_' + id + '" type="text" inputmode="numeric" placeholder="1" autocomplete="off"' + xa + ' data-extra-k="qty" value="' + h(qv) + '" /></div></div>' +
+        /* v86: 사이즈·규격 | 수량 | 출고 층 3칸을 한 줄에 나란히 */
+        '<div class="sx-three">' +
+          '<div class="field sx-size"><label for="sx_size_' + id + '">사이즈 · 규격</label>' +
+            '<div class="inp-wrap"><input class="inp" id="sx_size_' + id + '" type="text" placeholder="M · 27.5" autocomplete="off"' + xa + ' data-extra-k="size" value="' + h(it.size || "") + '" /></div></div>' +
+          '<div class="field sx-qty"><label for="sx_qty_' + id + '">수량</label>' +
+            '<div class="inp-wrap"><input class="inp" id="sx_qty_' + id + '" type="text" inputmode="numeric" placeholder="1" autocomplete="off"' + xa + ' data-extra-k="qty" value="' + h(qv) + '" /></div></div>' +
+          '<div class="field sx-loc"><label for="sx_loc_' + id + '">출고 층</label>' +
+            '<select class="inp sale-extra-loc" id="sx_loc_' + id + '" aria-label="' + n + '번 자전거 출고 층"' + xa + ' data-extra-k="loc">' + options(DEDUCT_LOCS, it.loc || NO_DEDUCT) + "</select></div>" +
+          '<div class="size-chips sx-size-chips sx-three-chips" id="sx_size_chips_' + id + '" hidden></div>' +
+        "</div>" +
         '<div class="field sx-price"><label for="sx_price_' + id + '">판매가</label>' +
           '<div class="inp-wrap"><input class="inp money" id="sx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="price" value="' + pv + '" /><span class="unit">원</span></div></div>' +
         '<div class="field sx-disc"><label for="sx_disc_' + id + '">할인</label>' +
           '<div class="inp-wrap"><input class="inp money" id="sx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="disc" value="' + dv + '" /><span class="unit">원</span></div></div>' +
       "</div>" +
       '<div class="sale-extra-foot">' +
-        '<label class="sale-extra-loc-label" for="sx_loc_' + id + '">출고 층</label>' +
-        '<select class="inp sale-extra-loc" id="sx_loc_' + id + '" aria-label="' + n + '번 자전거 출고 층"' + xa + ' data-extra-k="loc">' + options(DEDUCT_LOCS, it.loc || NO_DEDUCT) + "</select>" +
         '<span class="hint sale-extra-stock" id="sx_stock_' + id + '"></span>' +
       "</div></div>";
   }
@@ -5273,15 +5276,16 @@
           field({ id: "s_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
           brandField("s_brand", "수입사 · 브랜드", "스마트", true) +
           field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라", req: true }) +
-          field({ id: "s_size", key: "size", label: "사이즈 · 규격", opt: "선택", ph: "M · 27.5", after: '<div class="size-chips" id="s_size_chips" hidden></div>' }) +
-          field({ id: "s_qty", key: "qty", label: "수량", opt: "기본 1대", inputmode: "numeric", value: "1" }) +
+          /* v86: 사이즈·규격 | 수량 | 출고 층 3칸을 오른쪽 절반에 한 줄로 (재고 있는 모델을 고르면 1층→복층→2층조립 순 자동 선택, 없으면 차감 안 함) */
+          '<div class="sale-three">' +
+            field({ id: "s_size", key: "size", label: "사이즈 · 규격", opt: "선택", ph: "M · 27.5" }) +
+            field({ id: "s_qty", key: "qty", label: "수량", opt: "기본 1대", inputmode: "numeric", value: "1" }) +
+            '<div class="field sale-loc-field"><label for="s_deductLoc">출고 층</label>' +
+              '<select class="inp" id="s_deductLoc">' + options(DEDUCT_LOCS, NO_DEDUCT) + '</select></div>' +
+            '<div class="size-chips sale-three-chips" id="s_size_chips" hidden></div>' +
+          "</div>" +
         "</div>" +
-        /* v85: 1번 자전거 출고 층 — 재고 있는 모델을 고르면 1층→복층→2층조립 순으로 자동 선택, 없으면 차감 안 함 */
-        '<div class="sale-loc-row">' +
-          '<div class="field sale-loc-field"><label for="s_deductLoc">출고 층</label>' +
-            '<select class="inp" id="s_deductLoc">' + options(DEDUCT_LOCS, NO_DEDUCT) + '</select></div>' +
-          '<p class="hint" id="saleStockHint"></p>' +
-        "</div>" +
+        '<p class="hint sale-stock-hint" id="saleStockHint"></p>' +
         /* v84: 한 고객이 여러 대를 살 때 — 추가 자전거 칸을 아래에 붙인다 (수정 모드는 단일 행이라 버튼 숨김) */
         (editingSale ? "" : '<div class="sale-extra-tools">' +
           '<button type="button" class="btn sm sale-add-btn" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button>' +

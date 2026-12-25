@@ -3306,24 +3306,27 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .sale-extra-grid .inp { height: calc(34px * var(--ctl)); padding: 0 9px; font-size: 0.8125rem; }
 .sale-extra-grid .inp.money { padding-right: 24px; }
 .sale-extra-grid .unit { right: 8px; font-size: 0.625rem; }
+/* v86: 추가 자전거 카드도 사이즈·규격 | 수량 | 출고 층 3칸을 한 줄에 나란히 */
+.sx-three { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.55fr) minmax(0, 0.8fr); gap: 4px 6px; align-items: start; min-width: 0; }
+.sx-three .field { min-width: 0; }
+.sale-extra-grid .sx-loc .sale-extra-loc { width: 100%; padding: 0 20px 0 8px; background-position: right 4px center; background-size: 14px; }
+.sale-extra-grid .sx-three-chips { grid-column: 1 / -1; margin-top: 0; }
 .sx-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .sx-chips .chip { height: 20px; padding: 0 7px; font-size: 0.625rem; border-radius: 999px; }
-.sale-extra-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin-top: 6px; min-width: 0; }
-.sale-extra-foot .sale-extra-loc {
-  width: auto; min-width: 72px; height: calc(28px * var(--ctl)); padding: 0 24px 0 8px; font-size: 0.71875rem;
-}
+.sale-extra-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin-top: 4px; min-width: 0; }
 .sale-extra-foot .chk-label { height: auto; }
 .sale-extra-stock { flex: 1 1 100%; min-width: 0; margin: 0; font-size: 0.625rem; color: var(--muted); line-height: 1.3; }
 .sale-extra-stock:empty { display: none; }
 @media (min-width: 760px) {
-  .sale-extra-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px 8px; }
-  .sale-extra-grid .sx-brand, .sale-extra-grid .sx-model { grid-column: span 2; }
-  .sale-extra-grid .sx-price, .sale-extra-grid .sx-disc { grid-column: span 2; }
+  .sale-extra-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px 8px; }
+  .sale-extra-grid .sx-brand, .sale-extra-grid .sx-model { grid-column: span 3; }
+  .sale-extra-grid .sx-three { grid-column: span 6; }
+  .sale-extra-grid .sx-price, .sale-extra-grid .sx-disc { grid-column: span 4; }
   .sale-extra-foot .sale-extra-stock { flex: 1 1 auto; text-align: right; }
 }
 @media (max-width: 759px) {
   .sale-extra-grid .inp { height: 38px; font-size: 0.84375rem; }
-  .sale-extra-foot .sale-extra-loc { height: 34px; }
+  .sale-extra-grid .sx-loc .sale-extra-loc { padding: 0 20px 0 8px; font-size: 0.8125rem; }
   .sale-add-btn { height: 36px; font-size: 0.8125rem; }
   .sale-extra-del { height: 30px; }
 }
@@ -3342,11 +3345,18 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   #formSale .form-grid-bottom .field { min-width: 0; }
 }
 
-/* --- v85: 판매등록 사이즈·규격 선택 칩 · 1번 자전거 출고 층 줄 --- */
-.sale-loc-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; min-width: 0; }
-.sale-loc-row .sale-loc-field { flex: 0 0 118px; min-width: 108px; }
-.sale-loc-row .sale-loc-field select.inp { height: calc(36px * var(--ctl)); padding: 0 26px 0 9px; font-size: 0.8125rem; }
-.sale-loc-row #saleStockHint { flex: 1 1 200px; min-width: 0; margin: 0 0 7px; }
+/* --- v85 사이즈 선택 칩 · v86 1번 자전거 사이즈·규격 | 수량 | 출고 층 3칸 한 줄 --- */
+.sale-three {
+  grid-column: 1 / -1; display: grid; align-items: start; min-width: 0;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.55fr) minmax(0, 0.8fr); gap: 4px 6px;
+}
+.sale-three .field { min-width: 0; }
+@media (min-width: 1000px) {
+  .sale-three { grid-column: span 2; gap: 4px 8px; }
+}
+.sale-three-chips { grid-column: 1 / -1; margin-top: 0; }
+.sale-three .sale-loc-field select.inp { width: 100%; }
+.sale-stock-hint { margin: 6px 2px 0; min-width: 0; }
 .size-chips {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; min-width: 0;
 }
