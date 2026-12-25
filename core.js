@@ -226,6 +226,94 @@
     return "총 " + items.length + "종 · " + units + "대 합산";
   }
 
+  /* ---------------------------------------------------------- v85: 판매등록 사이즈·규격 선택
+     같은 모델명에 인치수·프레임 사이즈만 다른 재고 행들을 사이즈별로 묶는다.
+     모델명(과 입력된 수입사·브랜드)으로 재고관리표 행을 찾고, 사이즈마다 대표 가격·층별 재고를 계산한다. */
+  function saleSizeNorm(v) {
+    return String(v == null ? "" : v).replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  /* 모델명(+브랜드 우선)에 맞는 재고 행 — 브랜드가 있으면 그 제조사 행을 먼저, 없으면 모델명만으로 */
+  function saleModelRows(rows, model, brand) {
+    var mk = saleSizeNorm(model);
+    if (!mk) return [];
+    var all = rows || [], list = [], i;
+    for (i = 0; i < all.length; i++) {
+      var r = all[i] || {};
+      if (saleSizeNorm(r.모델명) === mk) list.push(r);
+    }
+    var bk = String(brand == null ? "" : brand).replace(/\s+/g, "").toLowerCase();
+    if (bk && list.length) {
+      var byBrand = list.filter(function (r) {
+        var rb = String(r.제조사 == null ? "" : r.제조사).replace(/\s+/g, "").toLowerCase();
+        return !!rb && (rb === bk || rb.indexOf(bk) >= 0 || bk.indexOf(rb) >= 0);
+      });
+      if (byBrand.length) return byBrand;
+    }
+    return list;
+  }
+  /* 사이즈별 묶음 —
+     [{ size, key, price(대표 권장가), total, byLoc:{1층…}, row(대표 행), rows:[…] }] 를 재고표 순서대로.
+     대표 행은 '재고 있고 가격 있는 행 → 가격 있는 행 → 재고 있는 행 → 첫 행' 순서로 고른다. */
+  function saleSizeVariants(rows, deltas, model, brand) {
+    var list = saleModelRows(rows, model, brand);
+    var map = {}, order = [], i, li;
+    for (i = 0; i < list.length; i++) {
+      var r = list[i];
+      var sz = String(r.사이즈 == null ? "" : r.사이즈).replace(/\s+/g, " ").trim();
+      if (!sz) continue;
+      var key = saleSizeNorm(sz);
+      if (!map[key]) { map[key] = { size: sz, key: key, rows: [], total: 0, byLoc: {}, price: 0, row: null }; order.push(key); }
+      var v = map[key];
+      v.rows.push(r);
+      var s = stockOf(r, deltas && deltas[String(r.__key != null ? r.__key : "")]);
+      v.total += s.총재고;
+      for (li = 0; li < LOCS.length; li++) { var l = LOCS[li]; v.byLoc[l] = (v.byLoc[l] || 0) + s[l]; }
+    }
+    var out = [];
+    for (var oi = 0; oi < order.length; oi++) {
+      var vv = map[order[oi]];
+      var rep = null, repWithStock = null, repPrice = null, repPriceStock = null;
+      for (i = 0; i < vv.rows.length; i++) {
+        var rr = vv.rows[i];
+        var rs = stockOf(rr, deltas && deltas[String(rr.__key != null ? rr.__key : "")]);
+        var pr = num(rr.권장소비자가격);
+        if (!rep) rep = rr;
+        if (rs.총재고 > 0 && !repWithStock) repWithStock = rr;
+        if (pr > 0 && !repPrice) repPrice = rr;
+        if (pr > 0 && rs.총재고 > 0 && !repPriceStock) repPriceStock = rr;
+      }
+      vv.row = repPriceStock || repPrice || repWithStock || rep;
+      vv.price = vv.row ? num(vv.row.권장소비자가격) : 0;
+      out.push(vv);
+    }
+    return out;
+  }
+  /* 입력한 사이즈·규격 글자에 맞는 사이즈 묶음 — 정확히 같은 것 먼저, 없으면 '사이즈 + 색상'처럼 사이즈로 시작하는 것 */
+  function saleSizeMatch(rows, deltas, model, brand, size) {
+    var sk = saleSizeNorm(size);
+    if (!sk) return null;
+    var vs = saleSizeVariants(rows, deltas, model, brand), i;
+    for (i = 0; i < vs.length; i++) if (vs[i].key === sk) return vs[i];
+    for (i = 0; i < vs.length; i++) if (sk.indexOf(vs[i].key + " ") === 0) return vs[i];
+    return null;
+  }
+  /* 사이즈 묶음 안에서 실제로 차감할 행 — 고른 위치에 재고 있는 행 → 재고 있는 행 → 첫 행 */
+  function saleVariantRow(v, deltas, loc) {
+    if (!v || !v.rows.length) return null;
+    var i, r, s;
+    if (loc) {
+      for (i = 0; i < v.rows.length; i++) {
+        r = v.rows[i]; s = stockOf(r, deltas && deltas[String(r.__key != null ? r.__key : "")]);
+        if (s[loc] > 0) return r;
+      }
+    }
+    for (i = 0; i < v.rows.length; i++) {
+      r = v.rows[i]; s = stockOf(r, deltas && deltas[String(r.__key != null ? r.__key : "")]);
+      if (s.총재고 > 0) return r;
+    }
+    return v.rows[0];
+  }
+
   /* ---------------------------------------------------------- 검색·정렬 */
   function hay(o, fields) {
     var out = "";
@@ -1849,6 +1937,9 @@
     /* v84 판매 다건 등록 */
     saleQtyNorm: saleQtyNorm, saleLineNet: saleLineNet, saleBatchPlan: saleBatchPlan,
     saleGroupMemo: saleGroupMemo, saleBatchNote: saleBatchNote,
+    /* v85 판매등록 사이즈·규격 선택 */
+    saleSizeNorm: saleSizeNorm, saleModelRows: saleModelRows, saleSizeVariants: saleSizeVariants,
+    saleSizeMatch: saleSizeMatch, saleVariantRow: saleVariantRow,
     search: search, sortList: sortList, cmpText: cmpText,
     taskSortDate: taskSortDate, sortDoneTasks: sortDoneTasks,
     stockOf: stockOf, stockSummary: stockSummary,

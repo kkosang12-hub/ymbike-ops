@@ -3333,14 +3333,43 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 .calc-note[hidden] { display: none; }
 
-/* --- v84: #/sale 하단 줄 — 상태·결제수단·재고 차감은 절반 폭, 증정·메모가 남는 폭 전부 --- */
+/* --- v84/v85: #/sale 하단 줄 — 상태·결제수단은 절반 폭, 증정·메모가 남는 폭 전부 --- */
 @media (min-width: 761px) and (max-width: 959px), (min-width: 1280px) {
   #formSale .form-grid-bottom {
-    grid-template-columns: minmax(105px, 1fr) minmax(105px, 1fr) minmax(118px, 1fr) minmax(240px, 5fr);
+    grid-template-columns: minmax(105px, 1fr) minmax(105px, 1fr) minmax(260px, 6fr);
   }
   #formSale .form-grid-bottom select.inp { padding: 0 22px 0 8px; font-size: 0.875rem; background-position: right 6px center; }
   #formSale .form-grid-bottom .field { min-width: 0; }
 }
+
+/* --- v85: 판매등록 사이즈·규격 선택 칩 · 1번 자전거 출고 층 줄 --- */
+.sale-loc-row { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; min-width: 0; }
+.sale-loc-row .sale-loc-field { flex: 0 0 118px; min-width: 108px; }
+.sale-loc-row .sale-loc-field select.inp { height: calc(36px * var(--ctl)); padding: 0 26px 0 9px; font-size: 0.8125rem; }
+.sale-loc-row #saleStockHint { flex: 1 1 200px; min-width: 0; margin: 0 0 7px; }
+.size-chips {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; min-width: 0;
+}
+.size-chips[hidden] { display: none; }
+.size-chips-head {
+  flex: none; font-size: 0.625rem; font-weight: 800; color: var(--brand-text); white-space: nowrap;
+}
+.size-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2);
+  font-size: 0.65625rem; font-weight: 700; white-space: nowrap; line-height: 1;
+}
+.size-chip b { font-size: 0.71875rem; font-weight: 800; color: var(--ink); }
+.size-chip span { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.size-chip em { font-style: normal; font-size: 0.59375rem; font-weight: 700; color: var(--muted); }
+.size-chip.on { background: var(--brand-soft); border-color: rgba(58, 176, 178, 0.55); color: var(--brand-text); }
+.size-chip.on b, .size-chip.on em { color: var(--brand-text); }
+.size-chip:active { transform: translateY(1px); }
+.size-count, .size-missing { font-weight: 700; color: var(--brand-text); }
+.sx-size-chips { gap: 3px; margin-top: 3px; }
+.sx-size-chips .size-chip { height: 22px; padding: 0 7px; font-size: 0.59375rem; }
+.sx-size-chips .size-chips-head { font-size: 0.5625rem; }
+.sale-extra-loc-label { font-size: 0.625rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
 
 /* --- v84: 시트 연결 상태 문구 — 연결 중… / ✓ 연결됨 · HH:MM / 연결 실패 --- */
 .sync-chip.busy, .rail-sync.busy { cursor: progress; opacity: .85; }

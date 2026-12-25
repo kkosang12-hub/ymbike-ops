@@ -739,17 +739,20 @@
       confirmAction({
         title: title,
         summary: summary,
-        message: "이 기기에 저장된 기록을 삭제합니다.",
+        message: kind === "sale" ? "이 기기에 저장된 판매 기록을 삭제합니다. 차감된 재고는 원래 층으로 자동 복구됩니다." : "이 기기에 저장된 기록을 삭제합니다.",
         note: "아직 구글 시트에 올라가지 않은 기록입니다. 구글 시트는 바뀌지 않습니다.",
         okText: "삭제"
       }).then(function (ok) {
         if (!ok) return;
         var cur = findRecord(kind, key);
         if (!cur) { toast("삭제할 기록을 찾지 못했습니다", true); return; }
+        var restoreNote = kind === "sale" ? restoreSaleStock(cur, "판매 삭제 복구") : "";
         removeRecord(kind, cur, null);
+        saveData();
         closeSheet();
         refreshAfterRecordDelete();
-        toast("삭제했습니다");
+        toast("삭제했습니다" + (restoreNote ? " · " + restoreNote : ""));
+        if (restoreNote) autoPushPending("판매 삭제 · 재고 복구");
       });
       return;
     }
@@ -766,7 +769,7 @@
     confirmAction({
       title: title,
       summary: summary,
-      message: "이 기록을 삭제합니다.",
+      message: kind === "sale" ? "이 판매 기록을 삭제합니다. 차감된 재고는 원래 층으로 자동 복구됩니다." : "이 기록을 삭제합니다.",
       sheet: true,
       okText: "삭제"
     }).then(function (ok) {
@@ -813,13 +816,17 @@
           }
           return;
         }
+        /* v85: 차감된 판매를 지우면 기록된 층으로 재고를 한 번만 복구 */
+        var delRestore = kind === "sale" ? restoreSaleStock(rec, "판매 삭제 복구") : "";
+        if (delRestore) saveData();
         removeRecord(kind, rec, row);
         SET.lastSync = new Date().toTimeString().slice(0, 5);
         saveSettings();
         closeSheet();
         refreshAfterRecordDelete();
         updateSync();
-        toast("삭제했습니다 · 시트에서도 지웠습니다");
+        toast("삭제했습니다 · 시트에서도 지웠습니다" + (delRestore ? " · " + delRestore : ""));
+        if (delRestore) autoPushPending("판매 삭제 · 재고 복구");
         /* 지운 행 아래가 하나씩 올라왔다 → 전체를 다시 받아 행 번호를 확실히 맞춘다 */
         return pullSheet(conn, true).then(function () {
           dropSynced();
@@ -1008,11 +1015,21 @@
     if (!rec) return;
     var field = K.statusField(kind, v);
     var orig = snapshotRecord(rec);
+    var prevSt = kind === "sale" ? saleStatus(rec) : "";
     var data = { 상태: v };
     data[field.key] = field.value;
     var local = isLocalRecord(kind, rec);
     rec.상태 = v;
     rec[field.key] = field.value;
+    /* v85: 판매 상태를 '취소'로 바꾸면 차감된 재고를 기록된 층으로 한 번만 복구한다 (진행메모에 복구 표시) */
+    var restoreNote = "";
+    if (kind === "sale" && v === "취소" && prevSt !== "취소") {
+      restoreNote = restoreSaleStock(rec, "판매 취소 복구");
+      if (restoreNote) {
+        rec.진행메모 = [String(rec.진행메모 || "").trim(), restoreNote].filter(Boolean).join(" · ");
+        data.진행메모 = rec.진행메모;
+      }
+    }
     var queued = false;
     if (K.rowOf(rec) !== null) {
       delete S.status[key]; /* 필드 값·시트가 기준이 되게 예전 로컬 덮어쓰기는 지운다 */
@@ -1024,7 +1041,7 @@
     }
     saveData();
     updateSync();
-    var msg = "상태 변경 · " + v;
+    var msg = "상태 변경 · " + v + (restoreNote ? " · " + restoreNote : "");
     if (queued || pendingCount() > 0) autoPushPending(msg);
     else toast(msg);
   }
@@ -1240,19 +1257,22 @@
     return starts.concat(has).slice(0, 8);
   }
 
-  /* 인벤토리 모델 사전 (판매등록용) */
-  var INV_BY_MODEL = (function () {
+  /* 인벤토리 모델 사전 (판매등록용) — BASE.inventory 가 시트에서 새로 받아와지면 다시 만든다 (v85) */
+  var _INV_MAP = null, _INV_MAP_SRC = null;
+  function invMap() {
+    if (_INV_MAP && _INV_MAP_SRC === BASE.inventory) return _INV_MAP;
     var map = {};
     BASE.inventory.forEach(function (r) {
       if (!r.모델명) return;
-      var k = String(r.모델명);
+      var k = String(r.모델명).trim();
       if (!map[k]) map[k] = { rows: [], stock: 0 };
       map[k].rows.push(r);
     });
+    _INV_MAP = map; _INV_MAP_SRC = BASE.inventory;
     return map;
-  })();
+  }
   function invStockOf(model) {
-    var g = INV_BY_MODEL[model];
+    var g = invMap()[String(model == null ? "" : model).trim()];
     if (!g) return null;
     var total = 0, byLoc = {}, top = null;
     g.rows.forEach(function (r) {
@@ -1264,11 +1284,20 @@
     return { total: total, byLoc: byLoc, row: top, rows: g.rows };
   }
   function invModelList(q) {
-    var keys = Object.keys(INV_BY_MODEL);
+    var map = invMap();
+    var keys = Object.keys(map);
     return K.rank(keys, q, 8).map(function (m) {
-      var g = INV_BY_MODEL[m];
+      var g = map[m];
       var st = invStockOf(m);
-      return { label: m, sub: (g.rows[0].제조사 || "") + (st ? " · " + st.total + "대" : "") };
+      var vs = K.saleSizeVariants(BASE.inventory, S.stock, m, "");
+      var sub = (g.rows[0].제조사 || "");
+      /* v85: 같은 모델명에 사이즈가 2종 이상이면 사이즈 목록을 함께 보여 준다 (18 / 24 / 26) */
+      if (vs.length >= 2) {
+        var szTxt = vs.slice(0, 4).map(function (v) { return v.size; }).join(" / ") + (vs.length > 4 ? " 외" : "");
+        sub += (sub ? " · " : "") + "사이즈 " + vs.length + "종 (" + szTxt + ")";
+      }
+      if (st) sub += (sub ? " · " : "") + st.total + "대";
+      return { label: m, sub: sub };
     });
   }
 
@@ -3455,7 +3484,7 @@
     if (g.tel || g.phone) p.value = K.phone(g.tel || g.phone);
     if (g.brand && !b.value) b.value = g.brand;
     if (g.model && !m.value) m.value = g.model;
-    if (isSale && m.value) paintSaleStock(m.value.trim());
+    if (isSale && m.value) { if (invMap()[m.value.trim()]) saleSyncMainState(); paintSaleStock(m.value.trim()); }
     closeSheet();
     recalc(el(isSale ? "formSale" : "formRepair"));
     paintQuickCheck(el(isSale ? "formSale" : "formRepair"));
@@ -3658,6 +3687,7 @@
     if (isSale) {
       var sz = el("s_size");
       if (size && sz && !sz.value.trim()) sz.value = size;
+      saleSyncMainState();
       if (model) paintSaleStock(model.trim());
     }
     var form = el(isSale ? "formSale" : "formRepair");
@@ -3709,7 +3739,7 @@
       attrs += ' placeholder="' + h(cfg.ph || "") + '" autocomplete="off" data-key="' + (cfg.key || "") + '"';
       body = '<div class="inp-wrap"><input ' + attrs + " />" + (cfg.unit ? '<span class="unit">' + h(cfg.unit) + "</span>" : "") + "</div>";
     }
-    return '<div class="' + cls + '">' + label + body + (cfg.hint ? '<p class="hint" id="' + (cfg.hintId || "") + '">' + h(cfg.hint) + "</p>" : "") + "</div>";
+    return '<div class="' + cls + '">' + label + body + (cfg.after || "") + (cfg.hint ? '<p class="hint" id="' + (cfg.hintId || "") + '">' + h(cfg.hint) + "</p>" : "") + "</div>";
   }
   function options(list, selected, first) {
     var out = first != null ? '<option value="">' + h(first) + "</option>" : "";
@@ -4651,6 +4681,153 @@
   var SALE_EXTRA = [];
   var SALE_EXTRA_SEQ = 0;
   var SALE_EXTRA_BRANDS = ["삼천리", "엘파마", "스마트"];
+  /* v85: 출고 층 선택 — 4층박스는 박스만 있어 자동 선택하지 않는다. 손으로 골랐을 때만 차감 */
+  var NO_DEDUCT = "차감 안 함";
+  var DEDUCT_LOCS = LOCS.concat([NO_DEDUCT]);
+  var AUTO_DEDUCT_LOCS = ["1층", "복층", "2층조립"];
+  var SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
+
+  function saleLocActive(loc) { return !!loc && loc !== NO_DEDUCT; }
+  function saleSizeVariantsFor(model, brand) { return K.saleSizeVariants(BASE.inventory, S.stock, model || "", brand || ""); }
+  function saleSizeMatchFor(model, brand, size) { return K.saleSizeMatch(BASE.inventory, S.stock, model || "", brand || "", size || ""); }
+  /* 자동 출고 층 — 1층 → 복층 → 2층조립 중 수량 > 0 인 첫 곳. 없으면 '차감 안 함' (4층박스는 자동 선택 안 함)
+     사이즈를 직접 적었는데 재고 목록의 사이즈와 맞지 않으면 null(층을 건드리지 않음) */
+  function saleAutoLocFor(model, brand, size) {
+    model = String(model || "").trim();
+    if (!model || !invMap()[model]) return NO_DEDUCT;
+    var byLoc = null;
+    var sz = String(size == null ? "" : size).trim();
+    var v = sz ? saleSizeMatchFor(model, brand, sz) : null;
+    if (v) byLoc = v.byLoc;
+    else if (sz) return null;
+    else {
+      var rows = K.saleModelRows(BASE.inventory, model, brand);
+      if (rows.length) {
+        byLoc = {};
+        rows.forEach(function (r) {
+          var s = K.stockOf(r, S.stock[r.__key]);
+          LOCS.forEach(function (l) { byLoc[l] = (byLoc[l] || 0) + s[l]; });
+        });
+      }
+    }
+    if (!byLoc) return NO_DEDUCT;
+    for (var i = 0; i < AUTO_DEDUCT_LOCS.length; i++) if (byLoc[AUTO_DEDUCT_LOCS[i]] > 0) return AUTO_DEDUCT_LOCS[i];
+    return NO_DEDUCT;
+  }
+  function saleDefaultVariant(vs) {
+    if (!vs || !vs.length) return null;
+    for (var i = 0; i < vs.length; i++) if (vs[i].total > 0) return vs[i];
+    return vs[0];
+  }
+  function saleSizeChipHtml(v, active, scope, id) {
+    var priceTxt = v.price ? K.comma(v.price) + "원" : "가격 미입력";
+    var stockTxt = v.total ? v.total + "대" : "품절";
+    return '<button type="button" class="size-chip' + (active ? " on" : "") + '" data-act="pickSaleSize" data-scope="' + h(scope) + '"' +
+      (id ? ' data-id="' + h(id) + '"' : '') + ' data-size="' + h(v.size) + '" aria-pressed="' + (active ? "true" : "false") +
+      '" title="' + h(v.size + " · " + priceTxt + " · " + stockTxt) + '"><b>' + h(v.size) + '</b><span>' + h(priceTxt) + '</span><em>' + h(stockTxt) + "</em></button>";
+  }
+  function paintSaleSizeChips(scope, id, model, brand, size) {
+    var box = el(scope === "main" ? "s_size_chips" : ("sx_size_chips_" + id));
+    if (!box) return;
+    var vs = saleSizeVariantsFor(model, brand);
+    if (vs.length < 2) { box.hidden = true; box.innerHTML = ""; return; }
+    var cur = saleSizeMatchFor(model, brand, size);
+    box.hidden = false;
+    box.innerHTML = '<span class="size-chips-head">사이즈 선택 (' + vs.length + '종)</span>' + vs.map(function (v) {
+      return saleSizeChipHtml(v, !!(cur && cur.key === v.key), scope, id);
+    }).join("");
+  }
+  function saleSizeSuggestList(model, brand, q) {
+    var vs = saleSizeVariantsFor(model, brand);
+    var qq = K.saleSizeNorm(q);
+    return vs.filter(function (v) { return !qq || v.key.indexOf(qq) >= 0; }).map(function (v) {
+      return { label: v.size, sub: (v.price ? K.comma(v.price) + "원" : "가격 미입력") + " · " + (v.total ? v.total + "대" : "품절") };
+    });
+  }
+  function saleAutoLocMain(model, brand, size) {
+    if (EDIT && EDIT.kind === "sale") return;
+    if (SALE_MAIN_SIZE.manualLoc) return;
+    var loc = saleAutoLocFor(model, brand, size);
+    if (loc === null) return;
+    var locEl = el("s_deductLoc");
+    if (locEl) locEl.value = loc;
+  }
+  function saleApplyModelMain(model, opts) {
+    opts = opts || {};
+    var form = el("formSale");
+    if (!form) return;
+    var brandEl = el("s_brand"), sizeEl = el("s_size");
+    model = String(model == null ? ((el("s_model") || {}).value || "") : model).trim();
+    var g = invMap()[model];
+    if (!g) {
+      if (SALE_MAIN_SIZE.modelKey) {
+        setMoney("s_price", 0);
+        SALE_MAIN_SIZE.manualLoc = false;
+        if (el("s_deductLoc")) el("s_deductLoc").value = NO_DEDUCT;
+      }
+      SALE_MAIN_SIZE.modelKey = ""; SALE_MAIN_SIZE.rowKey = "";
+      paintSaleStock(model);
+      recalc(form);
+      return;
+    }
+    var mk = K.saleSizeNorm(model);
+    var changed = SALE_MAIN_SIZE.modelKey !== mk || !!opts.force;
+    if (changed) {
+      SALE_MAIN_SIZE.modelKey = mk;
+      if (brandEl && !String(brandEl.value || "").trim() && g.rows[0].제조사) brandEl.value = g.rows[0].제조사;
+      var brand = brandEl ? brandEl.value : "";
+      var vs = saleSizeVariantsFor(model, brand);
+      var v = saleDefaultVariant(vs);
+      var row = v ? v.row : g.rows[0];
+      if (sizeEl && row) sizeEl.value = [row.사이즈, row.색상].filter(Boolean).join(" ").trim();
+      var price = v ? v.price : K.num(row && row.권장소비자가격);
+      /* v85: 모델이 바뀌면 이전 모델 금액을 그대로 두지 않고 새 모델(사이즈) 가격으로 덮어쓴다. 가격이 없으면 빈 값 */
+      if (price > 0) setMoney("s_price", price); else setMoney("s_price", 0);
+      SALE_MAIN_SIZE.rowKey = row ? String(row.__key) : "";
+      SALE_MAIN_SIZE.manualLoc = false;
+      saleAutoLocMain(model, brand, sizeEl ? sizeEl.value : "");
+    } else if (opts.recheck) {
+      var brand2 = brandEl ? brandEl.value : "";
+      var v2 = saleSizeMatchFor(model, brand2, sizeEl ? sizeEl.value : "");
+      if (v2 && String(v2.row.__key) !== SALE_MAIN_SIZE.rowKey) {
+        SALE_MAIN_SIZE.rowKey = String(v2.row.__key);
+        if (v2.price > 0) setMoney("s_price", v2.price); else setMoney("s_price", 0);
+        SALE_MAIN_SIZE.manualLoc = false;
+        saleAutoLocMain(model, brand2, sizeEl ? sizeEl.value : "");
+      }
+    }
+    paintSaleStock(model);
+    recalc(form);
+  }
+  function saleApplySizeMain(sizeText, opts) {
+    opts = opts || {};
+    var form = el("formSale");
+    if (!form) return false;
+    var model = ((el("s_model") || {}).value || "").trim();
+    var brand = ((el("s_brand") || {}).value || "").trim();
+    var v = saleSizeMatchFor(model, brand, sizeText);
+    if (v) {
+      if (String(v.row.__key) !== SALE_MAIN_SIZE.rowKey || opts.force) {
+        if (v.price > 0) setMoney("s_price", v.price); else setMoney("s_price", 0);
+        SALE_MAIN_SIZE.rowKey = String(v.row.__key);
+      }
+      SALE_MAIN_SIZE.manualLoc = false;
+      saleAutoLocMain(model, brand, sizeText);
+    } else {
+      SALE_MAIN_SIZE.rowKey = "";
+    }
+    paintSaleStock(model);
+    recalc(form);
+    return !!v;
+  }
+  function saleSyncMainState() {
+    var model = ((el("s_model") || {}).value || "").trim();
+    var brand = ((el("s_brand") || {}).value || "").trim();
+    var size = ((el("s_size") || {}).value || "").trim();
+    SALE_MAIN_SIZE.modelKey = invMap()[model] ? K.saleSizeNorm(model) : "";
+    var v = saleSizeMatchFor(model, brand, size);
+    SALE_MAIN_SIZE.rowKey = v ? String(v.row.__key) : "";
+  }
 
   function saleQtyOf(v) {
     return K.saleQtyNorm ? K.saleQtyNorm(v) : Math.max(1, Math.floor(K.num(v) || 1));
@@ -4663,23 +4840,116 @@
     if (!it) return true;
     var q = String(it.qty == null ? "" : it.qty).trim();
     return !String(it.brand || "").trim() && !String(it.model || "").trim() && !String(it.size || "").trim() &&
-      !K.digits(it.price) && !K.digits(it.disc) && !it.deduct && (!q || K.num(q) <= 1);
+      !K.digits(it.price) && !K.digits(it.disc) && !saleLocActive(it.loc) && (!q || K.num(q) <= 1);
   }
   function saleExtraNewItem() {
     SALE_EXTRA_SEQ += 1;
-    return { id: "sx" + SALE_EXTRA_SEQ, brand: "", model: "", size: "", qty: "1", price: "", disc: "", deduct: false, loc: DEF.location || "1층" };
+    return { id: "sx" + SALE_EXTRA_SEQ, brand: "", model: "", size: "", qty: "1", price: "", disc: "", deduct: false, loc: NO_DEDUCT, _modelKey: "", _rowKey: "", _manualLoc: false };
   }
   function saleExtraStockText(it) {
     var model = String(it && it.model || "").trim();
     if (!model) return "모델을 고르면 재고 표시";
+    var brand = String(it && it.brand || "").trim();
     var st = invStockOf(model);
     if (!st) return "재고 목록에 없는 모델 — 차감 없이 기록";
+    var vs = saleSizeVariantsFor(model, brand);
+    var m = saleSizeMatchFor(model, brand, it.size);
+    if (m) {
+      var mp = LOCS.filter(function (l) { return m.byLoc[l]; }).map(function (l) { return l + " " + m.byLoc[l]; });
+      return "사이즈 " + m.size + " · 보유 " + m.total + "대" + (mp.length ? " · " + mp.join(" · ") : " · 재고 없음") + (m.price ? " · 권장가 " + K.won(m.price) : " · 가격 미입력");
+    }
     var parts = LOCS.filter(function (l) { return st.byLoc[l]; }).map(function (l) { return l + " " + st.byLoc[l]; });
-    return "보유 " + st.total + "대" + (parts.length ? " · " + parts.join(" · ") : " · 재고 없음");
+    return "보유 " + st.total + "대" + (parts.length ? " · " + parts.join(" · ") : " · 재고 없음") + (vs.length >= 2 ? " · 사이즈 선택 (" + vs.length + "종)" : "");
   }
   function paintSaleExtraStock(it) {
     var hEl = el("sx_stock_" + (it && it.id));
     if (hEl) hEl.textContent = saleExtraStockText(it);
+  }
+  function paintSaleExtraSizes(it) {
+    if (!it) return;
+    paintSaleSizeChips("extra", it.id, it.model, it.brand, it.size);
+  }
+  function saleAutoLocExtra(it) {
+    if (!it || it._manualLoc) return;
+    var loc = saleAutoLocFor(it.model, it.brand, it.size);
+    if (loc === null) return;
+    it.loc = loc;
+    var lIn = el("sx_loc_" + it.id);
+    if (lIn) lIn.value = loc;
+  }
+  function saleApplyModelExtra(id, model, opts) {
+    opts = opts || {};
+    var it = saleExtraById(id);
+    if (!it) return;
+    var bIn = el("sx_brand_" + id), sIn = el("sx_size_" + id), pIn = el("sx_price_" + id);
+    model = String(model == null ? it.model : model).trim();
+    it.model = model;
+    var g = invMap()[model];
+    if (!g) {
+      if (it._modelKey) {
+        it.price = "";
+        if (pIn) pIn.value = "";
+        if (!it._manualLoc) { it.loc = NO_DEDUCT; var lIn0 = el("sx_loc_" + id); if (lIn0) lIn0.value = NO_DEDUCT; }
+      }
+      it._modelKey = ""; it._rowKey = "";
+      paintSaleExtraStock(it); paintSaleExtraSizes(it);
+      var f0 = el("formSale"); if (f0) recalc(f0);
+      return;
+    }
+    var mk = K.saleSizeNorm(model);
+    var changed = it._modelKey !== mk || !!opts.force;
+    if (changed) {
+      it._modelKey = mk;
+      if (!String(it.brand || "").trim() && g.rows[0].제조사) { it.brand = g.rows[0].제조사; if (bIn) bIn.value = it.brand; }
+      var vs = saleSizeVariantsFor(model, it.brand || "");
+      var v = saleDefaultVariant(vs);
+      var row = v ? v.row : g.rows[0];
+      if (row) {
+        var sz = [row.사이즈, row.색상].filter(Boolean).join(" ").trim();
+        it.size = sz; if (sIn) sIn.value = sz;
+      }
+      var price = v ? v.price : K.num(row && row.권장소비자가격);
+      /* v85: 모델이 바뀌면 추가 자전거 카드도 이전 금액을 새 모델(사이즈) 금액으로 덮어쓴다 */
+      it.price = price > 0 ? K.digits(price) : "";
+      if (pIn) pIn.value = price > 0 ? K.comma(price) : "";
+      it._rowKey = row ? String(row.__key) : "";
+      it._manualLoc = false;
+      saleAutoLocExtra(it);
+    } else if (opts.recheck) {
+      var v2 = saleSizeMatchFor(model, it.brand || "", it.size || "");
+      if (v2 && String(v2.row.__key) !== it._rowKey) {
+        it._rowKey = String(v2.row.__key);
+        it.price = v2.price > 0 ? K.digits(v2.price) : "";
+        if (pIn) pIn.value = v2.price > 0 ? K.comma(v2.price) : "";
+        it._manualLoc = false;
+        saleAutoLocExtra(it);
+      }
+    }
+    paintSaleExtraStock(it); paintSaleExtraSizes(it);
+    var form = el("formSale"); if (form) recalc(form);
+  }
+  function saleApplySizeExtra(id, sizeText, opts) {
+    opts = opts || {};
+    var it = saleExtraById(id);
+    if (!it) return false;
+    var sIn = el("sx_size_" + id), pIn = el("sx_price_" + id);
+    var size = String(sizeText == null ? (sIn ? sIn.value : it.size) : sizeText);
+    it.size = size;
+    var v = saleSizeMatchFor(it.model, it.brand, size);
+    if (v) {
+      if (String(v.row.__key) !== it._rowKey || opts.force) {
+        it.price = v.price > 0 ? K.digits(v.price) : "";
+        if (pIn) pIn.value = v.price > 0 ? K.comma(v.price) : "";
+        it._rowKey = String(v.row.__key);
+      }
+      it._manualLoc = false;
+      saleAutoLocExtra(it);
+    } else {
+      it._rowKey = "";
+    }
+    paintSaleExtraStock(it); paintSaleExtraSizes(it);
+    var form = el("formSale"); if (form) recalc(form);
+    return !!v;
   }
   function saleExtraCardHtml(it, idx) {
     var n = idx + 2, id = h(it.id);
@@ -4704,7 +4974,8 @@
         '<div class="field sx-model"><label for="sx_model_' + id + '">모델명</label>' +
           '<div class="inp-wrap"><input class="inp" id="sx_model_' + id + '" type="text" placeholder="27.5 테트라" autocomplete="off"' + xa + ' data-extra-k="model" value="' + h(it.model || "") + '" /></div></div>' +
         '<div class="field sx-size"><label for="sx_size_' + id + '">사이즈 · 규격</label>' +
-          '<div class="inp-wrap"><input class="inp" id="sx_size_' + id + '" type="text" placeholder="M · 27.5" autocomplete="off"' + xa + ' data-extra-k="size" value="' + h(it.size || "") + '" /></div></div>' +
+          '<div class="inp-wrap"><input class="inp" id="sx_size_' + id + '" type="text" placeholder="M · 27.5" autocomplete="off"' + xa + ' data-extra-k="size" value="' + h(it.size || "") + '" /></div>' +
+          '<div class="size-chips sx-size-chips" id="sx_size_chips_' + id + '" hidden></div></div>' +
         '<div class="field sx-qty"><label for="sx_qty_' + id + '">수량</label>' +
           '<div class="inp-wrap"><input class="inp" id="sx_qty_' + id + '" type="text" inputmode="numeric" placeholder="1" autocomplete="off"' + xa + ' data-extra-k="qty" value="' + h(qv) + '" /></div></div>' +
         '<div class="field sx-price"><label for="sx_price_' + id + '">판매가</label>' +
@@ -4713,38 +4984,52 @@
           '<div class="inp-wrap"><input class="inp money" id="sx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="disc" value="' + dv + '" /><span class="unit">원</span></div></div>' +
       "</div>" +
       '<div class="sale-extra-foot">' +
-        '<label class="chk-label"><input type="checkbox" id="sx_deduct_' + id + '"' + xa + ' data-extra-k="deduct"' + (it.deduct ? " checked" : "") + ' /> 재고에서 차감</label>' +
-        '<select class="inp sale-extra-loc" id="sx_loc_' + id + '" aria-label="' + n + '번 자전거 재고 차감 위치"' + xa + ' data-extra-k="loc">' + options(LOCS, it.loc || DEF.location || "1층") + "</select>" +
+        '<label class="sale-extra-loc-label" for="sx_loc_' + id + '">출고 층</label>' +
+        '<select class="inp sale-extra-loc" id="sx_loc_' + id + '" aria-label="' + n + '번 자전거 출고 층"' + xa + ' data-extra-k="loc">' + options(DEDUCT_LOCS, it.loc || NO_DEDUCT) + "</select>" +
         '<span class="hint sale-extra-stock" id="sx_stock_' + id + '"></span>' +
       "</div></div>";
   }
   function bindSaleExtraInputs() {
     SALE_EXTRA.forEach(function (it) {
-      var bIn = el("sx_brand_" + it.id), mIn = el("sx_model_" + it.id);
-      if (bIn) suggest(bIn, brandList);
-      if (mIn) suggest(mIn, invModelList, {
-        onPick: function (label) {
-          var g = INV_BY_MODEL[label];
-          if (!g) return;
-          var row = g.rows[0];
-          it.model = label;
-          if (!String(it.brand || "").trim() && row.제조사) {
-            it.brand = row.제조사;
-            var bi = el("sx_brand_" + it.id); if (bi) bi.value = row.제조사;
-          }
-          if (!String(it.size || "").trim()) {
-            var sz = [row.사이즈, row.색상].filter(Boolean).join(" ");
-            it.size = sz;
-            var si = el("sx_size_" + it.id); if (si) si.value = sz;
-          }
-          if (!K.digits(it.price) && K.num(row.권장소비자가격)) {
-            it.price = K.digits(row.권장소비자가격);
-            var pi = el("sx_price_" + it.id); if (pi) pi.value = K.comma(K.num(row.권장소비자가격));
-          }
-          paintSaleExtraStock(it);
-          var form = el("formSale"); if (form) recalc(form);
-        }
-      });
+      var bIn = el("sx_brand_" + it.id), mIn = el("sx_model_" + it.id), sIn = el("sx_size_" + it.id), lIn = el("sx_loc_" + it.id);
+      if (bIn) {
+        suggest(bIn, brandList);
+        bIn.addEventListener("change", function () {
+          var cur = saleExtraById(it.id); if (!cur) return;
+          cur.brand = String(bIn.value || "").trim();
+          if (cur.model) saleApplyModelExtra(it.id, cur.model, { recheck: true });
+        });
+      }
+      if (mIn) {
+        suggest(mIn, invModelList, {
+          onPick: function (label) { saleApplyModelExtra(it.id, label, { force: true }); }
+        });
+        mIn.addEventListener("change", function () {
+          var cur = saleExtraById(it.id); if (!cur) return;
+          cur.model = String(mIn.value || "").trim();
+          saleApplyModelExtra(it.id, cur.model, {});
+        });
+      }
+      if (sIn) {
+        suggest(sIn, function (q) {
+          var cur = saleExtraById(it.id) || it;
+          return saleSizeSuggestList(cur.model, cur.brand, q);
+        }, {
+          onPick: function (item, label) { sIn.value = label; saleApplySizeExtra(it.id, label, {}); }
+        });
+        sIn.addEventListener("change", function () {
+          var cur = saleExtraById(it.id); if (!cur) return;
+          saleApplySizeExtra(it.id, sIn.value, {});
+        });
+      }
+      if (lIn) {
+        lIn.addEventListener("change", function () {
+          var cur = saleExtraById(it.id); if (!cur) return;
+          cur.loc = String(lIn.value || NO_DEDUCT);
+          cur._manualLoc = true;
+          paintSaleExtraStock(cur);
+        });
+      }
     });
   }
   function paintSaleExtra() {
@@ -4752,7 +5037,7 @@
     if (box) box.innerHTML = SALE_EXTRA.map(saleExtraCardHtml).join("");
     var cnt = el("saleExtraCount");
     if (cnt) cnt.textContent = SALE_EXTRA.length ? "총 " + (SALE_EXTRA.length + 1) + "대 입력 중" : "";
-    SALE_EXTRA.forEach(function (it) { paintSaleExtraStock(it); });
+    SALE_EXTRA.forEach(function (it) { paintSaleExtraStock(it); paintSaleExtraSizes(it); });
     bindSaleExtraInputs();
   }
   function paintSaleExtraCalc(plan) {
@@ -4779,12 +5064,28 @@
     var it = saleExtraById(id);
     if (!it) return false;
     if (k === "deduct") it.deduct = !!t.checked;
-    else if (k === "loc") it.loc = String(t.value == null ? "" : t.value);
+    else if (k === "loc") { it.loc = String(t.value == null ? "" : t.value); it._manualLoc = true; }
     else if (k === "price" || k === "disc") it[k] = K.digits(t.value);
     else if (k === "qty") it.qty = String(t.value == null ? "" : t.value).replace(/[^\d]/g, "");
     else if (k === "brand" || k === "model" || k === "size") it[k] = String(t.value == null ? "" : t.value);
     else return false;
-    if (k === "model" || k === "deduct" || k === "loc") paintSaleExtraStock(it);
+    /* v85: 모델·사이즈·출고 층이 바뀌면 가격·칩·재고 힌트를 바로 갱신 */
+    if (k === "model") {
+      var mv = String(it.model || "").trim();
+      if (invMap()[mv]) saleApplyModelExtra(id, mv, {});
+      else {
+        if (it._modelKey) {
+          it.price = "";
+          var pIn0 = el("sx_price_" + id); if (pIn0) pIn0.value = "";
+          if (!it._manualLoc) { it.loc = NO_DEDUCT; var lIn0 = el("sx_loc_" + id); if (lIn0) lIn0.value = NO_DEDUCT; }
+        }
+        it._modelKey = ""; it._rowKey = "";
+        paintSaleExtraStock(it); paintSaleExtraSizes(it);
+      }
+      return true;
+    }
+    if (k === "size") { saleApplySizeExtra(id, it.size, {}); return true; }
+    if (k === "loc" || k === "deduct" || k === "brand") { paintSaleExtraStock(it); paintSaleExtraSizes(it); }
     return true;
   }
   function saleExtraAdd() {
@@ -4829,11 +5130,14 @@
     var bi = el("sx_brand_" + id);
     if (bi) bi.value = it.brand;
     paintSaleExtra();
+    var cur = saleExtraById(id);
+    if (cur && cur.model) saleApplyModelExtra(id, cur.model, { recheck: true });
     var form = el("formSale");
     if (form) recalc(form);
   }
   /* 폼에 지금 적힌 자전거 목록 — [0]=1번 자전거, 나머지=추가 행 */
   function saleFormItems() {
+    var mainLoc = (el("s_deductLoc") || {}).value || NO_DEDUCT;
     var items = [{
       key: "main",
       brand: (el("s_brand") || {}).value || "",
@@ -4842,8 +5146,8 @@
       qty: saleQtyOf((el("s_qty") || {}).value),
       price: numOf("s_price"),
       disc: numOf("s_disc"),
-      deduct: !!(el("s_deduct") && el("s_deduct").checked),
-      loc: (el("s_deductLoc") || {}).value || ""
+      deduct: saleLocActive(mainLoc),
+      loc: mainLoc
     }];
     SALE_EXTRA.forEach(function (it) {
       items.push({
@@ -4854,8 +5158,8 @@
         qty: saleQtyOf(it.qty),
         price: K.num(it.price),
         disc: K.num(it.disc),
-        deduct: !!it.deduct,
-        loc: it.loc || ""
+        deduct: saleLocActive(it.loc),
+        loc: it.loc || NO_DEDUCT
       });
     });
     return items;
@@ -4868,30 +5172,79 @@
     var p = saleFormPlan();
     return { total: p.total, paid: p.paid, rest: p.rest, change: p.change };
   }
-  /* 판매 저장 시 자전거 한 대의 재고를 고른 위치에서 1대 뺀다 (기존 단일 저장 로직을 함수로 뺌) */
-  function deductSaleStock(model, loc, custName, label) {
-    var st = invStockOf(model);
-    if (!st || !(st.total > 0)) {
+  /* 판매 저장 시 자전거 한 대의 재고를 고른 위치에서 수량만큼 뺀다 (v85: 사이즈 일치 행 우선) */
+  function deductSaleStock(model, loc, custName, label, brand, size, qty) {
+    var n = Math.max(1, K.num(qty) || 1);
+    var rows = K.saleModelRows(BASE.inventory, model, brand);
+    var mv = size ? K.saleSizeMatch(BASE.inventory, S.stock, model, brand, size) : null;
+    if (mv) rows = mv.rows;
+    if (!rows.length) {
       toast((label ? label + " · " : "") + "해당 모델 재고가 없어 차감하지 않았습니다", true);
       return "";
     }
-    var target = null;
-    for (var i = 0; i < st.rows.length; i++) {
-      var s = K.stockOf(st.rows[i], S.stock[st.rows[i].__key]);
-      if (s[loc] > 0) { target = st.rows[i]; break; }
+    var target = mv ? K.saleVariantRow(mv, S.stock, loc) : null;
+    if (!target) {
+      for (var i = 0; i < rows.length; i++) {
+        var s = K.stockOf(rows[i], S.stock[rows[i].__key]);
+        if (s[loc] > 0) { target = rows[i]; break; }
+      }
     }
-    if (!target) target = st.rows[0];
+    if (!target) target = rows[0];
     var cur = K.stockOf(target, S.stock[target.__key]);
     var beforeQty = cur[loc];
-    var afterQty = Math.max(0, beforeQty - 1);
-    var delta = cur[loc] - 1 - K.num(target[loc]);
+    var afterQty = Math.max(0, beforeQty - n);
+    var delta = cur[loc] - n - K.num(target[loc]);
     S.stock[target.__key] = S.stock[target.__key] || {};
     if (delta === 0) delete S.stock[target.__key][loc];
     else S.stock[target.__key][loc] = delta;
     if (!Object.keys(S.stock[target.__key]).length) delete S.stock[target.__key];
     markStockPending(target.__key);
     if (afterQty !== beforeQty) stockLogRecord(target, loc, beforeQty, afterQty, "판매 차감" + (custName ? " · " + custName : ""));
-    return "재고 -1 (" + loc + ")";
+    return "재고 -" + n + " (" + loc + ")";
+  }
+  /* v85: 판매 취소·삭제 시 차감된 재고를 기록된 층으로 되돌린다.
+     진행메모/비고의 '재고 -N (층)' 표시를 근거로 하고, 이미 '재고 +N 복구 (층)'가 있으면 다시 복구하지 않는다. */
+  function saleDeductTokens(text) {
+    var out = [], re = /재고\s*[-−]\s*(\d+)\s*\(([^()]+)\)/g, m;
+    while ((m = re.exec(String(text || "")))) out.push({ n: Math.max(1, parseInt(m[1], 10) || 1), loc: m[2].trim() });
+    return out;
+  }
+  function saleAlreadyRestored(rec) {
+    return /재고\s*\+\s*\d+\s*복구/.test(String((rec && rec.진행메모) || "") + " " + String((rec && rec.비고) || ""));
+  }
+  function restoreSaleStock(rec, reason) {
+    if (!rec || saleAlreadyRestored(rec)) return "";
+    var toks = saleDeductTokens(String(rec.진행메모 || "") + " " + String(rec.비고 || ""));
+    if (!toks.length) return "";
+    var model = String(rec.모델명 || "").trim();
+    var size = String(rec.사이즈 || "").trim();
+    if (size && model.slice(-(size.length + 1)) === " " + size) model = model.slice(0, -(size.length + 1));
+    var brand = String(rec.수입사 || "").trim();
+    var done = [];
+    toks.forEach(function (tk) {
+      var v = size ? K.saleSizeMatch(BASE.inventory, S.stock, model, brand, size) : null;
+      var rows = v ? v.rows : K.saleModelRows(BASE.inventory, model, brand);
+      if (!rows.length) return;
+      var target = null, i;
+      for (i = 0; i < rows.length; i++) {
+        var dl = S.stock[rows[i].__key];
+        if (dl && dl[tk.loc] < 0) { target = rows[i]; break; }
+      }
+      if (!target) target = rows[0];
+      var cur = K.stockOf(target, S.stock[target.__key]);
+      var beforeQty = cur[tk.loc];
+      var afterQty = beforeQty + tk.n;
+      var delta = cur[tk.loc] + tk.n - K.num(target[tk.loc]);
+      S.stock[target.__key] = S.stock[target.__key] || {};
+      if (delta === 0) delete S.stock[target.__key][tk.loc];
+      else S.stock[target.__key][tk.loc] = delta;
+      if (!Object.keys(S.stock[target.__key]).length) delete S.stock[target.__key];
+      markStockPending(target.__key);
+      stockLogRecord(target, tk.loc, beforeQty, afterQty, reason || "판매 취소 복구");
+      done.push({ n: tk.n, loc: tk.loc });
+    });
+    if (!done.length) return "";
+    return done.map(function (d) { return "재고 +" + d.n + " 복구 (" + d.loc + ")"; }).join(" · ");
   }
 
   function viewSale() {
@@ -4910,10 +5263,15 @@
           field({ id: "s_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
           brandField("s_brand", "수입사 · 브랜드", "스마트", true) +
           field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라", req: true }) +
-          field({ id: "s_size", key: "size", label: "사이즈 · 규격", opt: "선택", ph: "M · 27.5" }) +
+          field({ id: "s_size", key: "size", label: "사이즈 · 규격", opt: "선택", ph: "M · 27.5", after: '<div class="size-chips" id="s_size_chips" hidden></div>' }) +
           field({ id: "s_qty", key: "qty", label: "수량", opt: "기본 1대", inputmode: "numeric", value: "1" }) +
         "</div>" +
-        '<p class="hint" id="saleStockHint"></p>' +
+        /* v85: 1번 자전거 출고 층 — 재고 있는 모델을 고르면 1층→복층→2층조립 순으로 자동 선택, 없으면 차감 안 함 */
+        '<div class="sale-loc-row">' +
+          '<div class="field sale-loc-field"><label for="s_deductLoc">출고 층</label>' +
+            '<select class="inp" id="s_deductLoc">' + options(DEDUCT_LOCS, NO_DEDUCT) + '</select></div>' +
+          '<p class="hint" id="saleStockHint"></p>' +
+        "</div>" +
         /* v84: 한 고객이 여러 대를 살 때 — 추가 자전거 칸을 아래에 붙인다 (수정 모드는 단일 행이라 버튼 숨김) */
         (editingSale ? "" : '<div class="sale-extra-tools">' +
           '<button type="button" class="btn sm sale-add-btn" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button>' +
@@ -4955,11 +5313,6 @@
           /* v78: 상태·결제수단도 필수 — 새 등록은 '선택'(빈 값)에서 시작(빨강), 고르면 초록. 비어 있어도 저장은 막지 않는다 */
           field({ id: "s_status", key: "status", label: "상태", type: "select", req: true, options: options(SALE_STATUS, "", "선택") }) +
           field({ id: "s_pay", key: "pay", label: "결제수단", type: "select", req: true, options: options(SUG.pay || ["현금", "카드", "계좌이체"], "", "선택") }) +
-          '<div class="field s-deduct-field">' +
-            '<label class="chk-label"><input type="checkbox" id="s_deduct" /> 재고에서 차감</label>' +
-            '<select class="inp" id="s_deductLoc">' + options(LOCS, DEF.location || "1층") + '</select>' +
-            '<span class="hint s-deduct-hint" id="s_deductHint">모델을 고르면 표시</span>' +
-          '</div>' +
           field({ id: "s_memo", key: "memo", label: "증정 · 메모", opt: "선택", type: "textarea", ph: "번호키 · 자전거끈 증정" }) +
         "</div>" +
         '<div class="form-foot">' +
@@ -5237,12 +5590,16 @@
     var price = K.num(q.price);
     if (price) { setMoney("s_price", price); got = true; }
     else if (q.model) {
+      var mv = saleSizeMatchFor(q.model, brand ? brand.value : "", size ? size.value : "");
       var st = invStockOf(q.model);
-      if (st && st.row) {
+      if (mv && mv.price > 0) { if (!numOf("s_price")) setMoney("s_price", mv.price); }
+      else if (st && st.row) {
         if (!brand.value) brand.value = st.row.제조사 || "";
         if (!numOf("s_price") && K.num(st.row.권장소비자가격)) setMoney("s_price", st.row.권장소비자가격);
       }
     }
+    saleSyncMainState();
+    if (q.model && invMap()[q.model]) saleAutoLocMain(q.model, brand ? brand.value : "", size ? size.value : "");
     paintSaleStock((q.model || "").trim());
     recalc(form);
     paintQuickCheck(form);
@@ -5257,26 +5614,59 @@
     if (!form) return;
     UI.salePct = null; /* 새 화면은 % 칩 없이 시작 (수정 모드는 저장된 할인 금액 그대로) */
     SALE_EXTRA = []; /* v84: 새 화면은 1번 자전거 한 대로 시작 (수정 모드에도 추가 행 없음) */
+    SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
+    if (!(EDIT && EDIT.kind === "sale") && el("s_deductLoc")) el("s_deductLoc").value = NO_DEDUCT;
     paintSaleExtra();
     var cust = el("s_cust"), phone = el("s_phone"), brand = el("s_brand"), model = el("s_model"), size = el("s_size");
     suggest(cust, customerList, { onPick: function (it) { if (it && it.phone) phone.value = it.phone; } });
     suggest(brand, brandList);
     suggest(model, invModelList, {
-      onPick: function (it, label) {
-        var g = INV_BY_MODEL[label];
-        if (!g) return;
-        var row = g.rows[0];
-        if (!brand.value) brand.value = row.제조사 || "";
-        if (!size.value) size.value = [row.사이즈, row.색상].filter(Boolean).join(" ");
-        if (!numOf("s_price") && K.num(row.권장소비자가격)) setMoney("s_price", row.권장소비자가격);
-        paintSaleStock(label);
+      onPick: function (it, label) { saleApplyModelMain(label, { force: true }); }
+    });
+    /* v85: 사이즈·규격 드롭다운 — 같은 모델의 사이즈와 가격·재고를 보여 주고 고르면 그 사이즈 가격·층별 재고로 갱신 */
+    suggest(size, function (q) {
+      var bv = brand ? brand.value : "";
+      return saleSizeSuggestList(model.value.trim(), bv, q);
+    }, {
+      onPick: function (item, label) { size.value = label; saleApplySizeMain(label, {}); }
+    });
+    phone.addEventListener("input", function () { phone.value = K.phone(phone.value); });
+    model.addEventListener("input", function () {
+      var val = model.value.trim();
+      if (invMap()[val]) saleApplyModelMain(val, {});
+      else {
+        /* 재고 목록에 없는 모델로 바뀌면 앞 모델의 금액이 남지 않게 비우고, 출고 층은 차감 안 함으로 */
+        if (SALE_MAIN_SIZE.modelKey) {
+          setMoney("s_price", 0);
+          SALE_MAIN_SIZE.manualLoc = false;
+          if (el("s_deductLoc")) el("s_deductLoc").value = NO_DEDUCT;
+        }
+        SALE_MAIN_SIZE.modelKey = ""; SALE_MAIN_SIZE.rowKey = "";
+        paintSaleStock(val);
         recalc(form);
       }
     });
-    phone.addEventListener("input", function () { phone.value = K.phone(phone.value); });
-    model.addEventListener("input", function () { paintSaleStock(model.value.trim()); });
+    model.addEventListener("change", function () {
+      var val = model.value.trim();
+      if (invMap()[val]) saleApplyModelMain(val, {});
+    });
+    brand.addEventListener("change", function () {
+      var val = model.value.trim();
+      if (invMap()[val]) saleApplyModelMain(val, { recheck: true });
+    });
+    size.addEventListener("input", function () {
+      var mval = model.value.trim();
+      if (saleSizeMatchFor(mval, brand.value, size.value)) saleApplySizeMain(size.value, {});
+      else { SALE_MAIN_SIZE.rowKey = ""; paintSaleStock(mval); }
+    });
+    size.addEventListener("change", function () {
+      if (model.value.trim()) saleApplySizeMain(size.value, {});
+    });
     bindEnterKeyGuard(form, []);
-    el("s_deduct").addEventListener("change", function () { paintSaleStock(model.value.trim()); });
+    if (el("s_deductLoc")) el("s_deductLoc").addEventListener("change", function () {
+      SALE_MAIN_SIZE.manualLoc = true;
+      paintSaleStock(model.value.trim());
+    });
     if (!(EDIT && EDIT.kind === "sale")) {
       paintConsentChips("sale");
       var cc = sheetConn();
@@ -5289,6 +5679,7 @@
     form.addEventListener("reset", function () {
       setTimeout(function () {
         UI.salePct = null;
+        SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
         recalc(form);
         UI.lastMoney = null;
         paintSaleStock("");
@@ -5321,11 +5712,10 @@
         setSelectValue(el("s_pay"), sPm.pay || cur.결제수단 || DEF.pay || "현금");
         var sMemoRaw = String(cur.진행메모 || "").trim();
         el("s_memo").value = sPm.pay ? (sMemoRaw || sPm.memo || "") : (sMemoRaw || sNoteRaw || "");
-        var dchk = el("s_deduct");
-        if (dchk) {
-          dchk.checked = false;
-          var dfield = dchk.closest(".field"); if (dfield) dfield.style.display = "none";
-        }
+        var locField = el("s_deductLoc") && el("s_deductLoc").closest ? el("s_deductLoc").closest(".sale-loc-field") : null;
+        if (locField) locField.style.display = "none";
+        saleSyncMainState();
+        paintSaleStock(md);
         recalc(form);
         setPageTitle("판매 수정");
         var ss = $('button[type="submit"]', form); if (ss) ss.textContent = "수정 저장";
@@ -5348,6 +5738,8 @@
       if (st) {
         brand.value = (st.row && st.row.제조사) || "";
         if (!numOf("s_price") && st.row && K.num(st.row.권장소비자가격)) setMoney("s_price", st.row.권장소비자가격);
+        saleSyncMainState();
+        saleAutoLocMain(pm, brand.value, size.value);
         recalc(form);
       }
       paintSaleStock(pm);
@@ -5385,23 +5777,36 @@
   }
 
   function paintSaleStock(label) {
-    var hint = el("saleStockHint"), dh = el("s_deductHint");
+    var hint = el("saleStockHint");
     if (!hint) return;
+    var brandVal = (el("s_brand") || {}).value || "";
+    var sizeVal = (el("s_size") || {}).value || "";
     if (!label) {
       hint.textContent = "";
-      if (dh) dh.textContent = "모델을 고르면 차감할 재고가 표시됩니다";
+      paintSaleSizeChips("main", "", "", "", "");
       return;
     }
     var st = invStockOf(label);
+    var variants = saleSizeVariantsFor(label, brandVal);
+    paintSaleSizeChips("main", "", label, brandVal, sizeVal);
     if (!st) {
       hint.innerHTML = '<span class="muted">재고 목록에 없는 모델입니다 — 재고 차감 없이 판매만 기록됩니다.</span>';
-      if (dh) dh.textContent = "재고 미보유 모델";
+      return;
+    }
+    var m = saleSizeMatchFor(label, brandVal, sizeVal);
+    var multi = variants.length >= 2;
+    if (m) {
+      var mp = LOCS.filter(function (l) { return m.byLoc[l]; }).map(function (l) { return l + " " + m.byLoc[l]; });
+      hint.innerHTML = "사이즈 <b class='lime'>" + h(m.size) + "</b> · 보유 <b class='lime'>" + m.total + "대</b> " +
+        (mp.length ? "· " + mp.join(" · ") : "· 재고 없음") +
+        (m.price ? " · 권장가 " + K.won(m.price) : ' · <span class="size-missing">가격 미입력</span>') +
+        (multi ? ' · <span class="size-count">사이즈 선택 (' + variants.length + '종)</span>' : "");
       return;
     }
     var parts = LOCS.filter(function (l) { return st.byLoc[l]; }).map(function (l) { return l + " " + st.byLoc[l]; });
     hint.innerHTML = "보유 <b class='lime'>" + st.total + "대</b> " + (parts.length ? "· " + parts.join(" · ") : "· 재고 없음") +
-      (st.row && st.row.권장소비자가격 ? " · 권장가 " + K.won(st.row.권장소비자가격) : "");
-    if (dh) dh.textContent = "선택 위치에서 1대를 뺍니다";
+      (st.row && st.row.권장소비자가격 ? " · 권장가 " + K.won(st.row.권장소비자가격) : "") +
+      (multi ? ' · <span class="size-count">사이즈 선택 (' + variants.length + '종) — 위에서 고르세요</span>' : "");
   }
 
   function saveSale(form, f) {
@@ -5440,17 +5845,18 @@
     }
 
     /* 공통 정보 + 자전거별 금액 — 1번 자전거(기본 칸) 뒤에 추가 행을 순서대로 */
+    var mainLoc = (el("s_deductLoc") || {}).value || NO_DEDUCT;
     var items = [{
       key: "main", brand: f.brand.value.trim(), model: model, size: f.size.value.trim(),
       qty: qty, price: K.num(el("s_price").value), disc: K.num(el("s_disc").value),
-      deduct: el("s_deduct").checked, loc: el("s_deductLoc").value, num: 1
+      deduct: saleLocActive(mainLoc), loc: mainLoc, num: 1
     }];
     extras.forEach(function (x) {
       items.push({
         key: x.it.id, id: x.it.id, num: x.n,
         brand: String(x.it.brand || "").trim(), model: String(x.it.model || "").trim(), size: String(x.it.size || "").trim(),
         qty: saleQtyOf(x.it.qty), price: K.num(x.it.price), disc: K.num(x.it.disc),
-        deduct: !!x.it.deduct, loc: x.it.loc || ""
+        deduct: saleLocActive(x.it.loc), loc: x.it.loc || NO_DEDUCT
       });
     });
     var n = items.length;
@@ -5494,9 +5900,9 @@
       rec.__key = rec.id;
       /* v84: 2건 이상 묶음 저장이면 각 행 메모 끝에 [묶음 i/N] — 같은 주문임을 시트에서 알아보게 */
       if (n > 1) rec.비고 = payMemoText(salePay, K.saleGroupMemo(saleMemo, i, n));
-      /* 재고 차감 — 행마다 고른 위치에서 1대씩 개별 차감 */
+      /* v85: 출고 층이 '차감 안 함'이 아니면 그 층에서 수량만큼 차감 (사이즈 일치 행 우선) */
       var note = "";
-      if (it.deduct) note = deductSaleStock(it.model, it.loc, saleCust, n > 1 ? it.num + "번 자전거" : "");
+      if (it.deduct) note = deductSaleStock(it.model, it.loc, saleCust, n > 1 ? it.num + "번 자전거" : "", it.brand, it.size, it.qty);
       if (note) {
         rec.진행메모 = (rec.진행메모 ? rec.진행메모 + " · " : "") + note;
         if (stockNotes.indexOf(note) < 0) stockNotes.push(note);
@@ -5508,6 +5914,7 @@
     saveData();
     form.reset();
     SALE_EXTRA = [];
+    SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
     paintSaleExtra();
     recalc(form);
     UI.lastMoney = null;
@@ -5534,6 +5941,11 @@
     var orig = EDIT.orig || rec;
     var origMemo = String(orig.진행메모 || "").trim();
     var origNote = String(orig.비고 || "").trim();
+    /* v85: 수정 저장에서 상태를 '취소'로 바꿀 때 차감된 재고를 원래 층으로 한 번만 복구 */
+    if (status === "취소" && saleStatus(orig) !== "취소") {
+      var restoreNote = restoreSaleStock(orig, "판매 취소 복구");
+      if (restoreNote) memo = [memo, restoreNote].filter(Boolean).join(" · ");
+    }
     /* v60: 시트의 진행메모와 비고가 서로 달랐던 옛 기록(비고에 따로 적어 둔 메모·결제 정보)은
        그 내용을 lost 하지 않게 덧붙이되, 비고에는 새로 고른 결제수단 + 메모를 항상 합쳐 쓴다.
        비고에 결제수단이 이미 합쳐져 있던(v60) 기록의 메모 부분은 메모 칸 값을 그대로 쓴다. */
@@ -7163,6 +7575,8 @@
     try { form.reset(); } catch (e) { }
     UI.salePct = null;
     SALE_EXTRA = []; /* v84: 추가 자전거 행도 모두 지우고 1대 기본 상태로 */
+    SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
+    if (el("s_deductLoc")) el("s_deductLoc").value = NO_DEDUCT;
     paintSaleExtra();
     recalc(form);
     UI.lastMoney = null;
@@ -8501,6 +8915,20 @@
     if (act === "addSaleItem") { saleExtraAdd(); return; }
     if (act === "delSaleItem") { saleExtraAskDelete(btn.getAttribute("data-id")); return; }
     if (act === "extraBrand") { saleExtraSetBrand(btn.getAttribute("data-id"), btn.getAttribute("data-val")); return; }
+    /* v85: 사이즈·규격 칩 클릭 — 해당 사이즈로 가격·재고 힌트·출고 층을 바로 갱신 */
+    if (act === "pickSaleSize") {
+      var pScope = btn.getAttribute("data-scope") || "main";
+      var pSize = btn.getAttribute("data-size") || "";
+      if (pScope === "main") {
+        var mSizeEl = el("s_size"); if (mSizeEl) mSizeEl.value = pSize;
+        saleApplySizeMain(pSize, {});
+      } else {
+        var pId = btn.getAttribute("data-id") || "";
+        var eSizeEl = el("sx_size_" + pId); if (eSizeEl) eSizeEl.value = pSize;
+        saleApplySizeExtra(pId, pSize, {});
+      }
+      return;
+    }
     /* v80: 결제예정총액·결제총액 바로 옆 '선금 반영 →'·'입금 반영 →' — 총액 전액을 선금·입금액 칸에 채운다 */
     if (act === "fillPaid") { fillPaidFromTotal(btn.getAttribute("data-target")); return; }
     /* v78: 판매 내역 패널 더 보기 */
@@ -8890,6 +9318,17 @@
     },
     /* v84: 판매 등록 추가 자전거 행 (스모크 테스트용) */
     saleExtra: function () { return SALE_EXTRA.map(function (x) { return { id: x.id, brand: x.brand, model: x.model, size: x.size, qty: x.qty, price: x.price, disc: x.disc, deduct: !!x.deduct, loc: x.loc }; }); },
+    /* v85: 판매등록 사이즈·규격 · 출고 층 상태 (스모크 테스트용) */
+    saleSizeState: function () {
+      return { modelKey: SALE_MAIN_SIZE.modelKey, rowKey: SALE_MAIN_SIZE.rowKey, manualLoc: !!SALE_MAIN_SIZE.manualLoc, loc: (el("s_deductLoc") || {}).value || "" };
+    },
+    saleSizeOptions: function (model, brand) {
+      return saleSizeVariantsFor(model, brand).map(function (v) { return { size: v.size, price: v.price, total: v.total, byLoc: v.byLoc }; });
+    },
+    findSale: function (key) {
+      var r = findRecord("sale", key);
+      return r ? { key: r.__key, 상태: saleStatus(r), 진행메모: r.진행메모 || "", 비고: r.비고 || "", 모델명: r.모델명 || "" } : null;
+    },
     go: go,
     /* v75: 삭제 확인 모달 상태·답변 (스모크 테스트용) */
     confirmState: function () {

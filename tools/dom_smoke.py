@@ -4706,10 +4706,10 @@ function __submit84() { var hs = __fs84.__on.submit || []; hs[hs.length - 1]({ p
         check84("v84: 묶음 메모 — 각 행 비고 '카드 · 헬멧 증정 · [묶음 i/3]'",
                 [r.get("비고") for r in adds84],
                 ["카드 · 헬멧 증정 · [묶음 1/3]", "카드 · 헬멧 증정 · [묶음 2/3]", "카드 · 헬멧 증정 · [묶음 3/3]"])
-        check84("v84: 재고 차감은 고른 행만(2번 테트라) 1층 2→1 · 진행메모에 재고 -1 (1층)",
-                (adds84[0].get("진행메모"), adds84[1].get("진행메모"), adds84[2].get("진행메모")), ("헬멧 증정", "헬멧 증정 · 재고 -1 (1층)", "헬멧 증정"))
-        check84("v84: 재고 조정 전송(action=stock) 1건 · 1층 1대",
-                [p.get("locations", {}).get("1층") for p in json.loads(js84('JSON.stringify(__posts84.filter(function (b) { return b.action === "stock"; }))'))], [1])
+        check84("v84: 재고 차감은 고른 행만(2번 테트라) 1층 2→1 · 3번은 v85 자동 출고 층으로 1층 1→0",
+                (adds84[0].get("진행메모"), adds84[1].get("진행메모"), adds84[2].get("진행메모")), ("헬멧 증정", "헬멧 증정 · 재고 -1 (1층)", "헬멧 증정 · 재고 -1 (1층)"))
+        check84("v84: 재고 조정 전송(action=stock) — 2번 테트라 1층 1대 · 3번 클라라 1층 0대",
+                [p.get("locations", {}).get("1층") for p in json.loads(js84('JSON.stringify(__posts84.filter(function (b) { return b.action === "stock"; }))'))], [1, 0])
         check84("v84: 저장 토스트 '3건 판매 저장 완료 · 1,000,000원 (잔금 200,000원)'",
                 '3건 판매 저장 완료 · 1,000,000원 (잔금 200,000원)' in js84('document.getElementById("toast").textContent'), True)
         check84("v84: 저장 뒤 추가 행·판매내역으로 — 다시 판매등록을 열면 1대 기본", (js84('window.__opsApp.saleExtra().length'), js84('window.__opsApp.go("sale") || window.__opsApp.saleExtra().length')), (0, 0))
@@ -4780,6 +4780,244 @@ function __submit84() { var hs = __fs84.__on.submit || []; hs[hs.length - 1]({ p
     except Exception as e:
         import traceback
         print("  ✗ v84 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    print()
+    print("v85: 판매등록 사이즈·규격 선택 · 모델 변경 금액 교체 · 자동 출고 층 · 취소/삭제 재고 복구")
+    try:
+        ctx85 = quickjs.Context()
+        ctx85.eval(PRELUDE)
+        ctx85.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            ctx85.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        ctx85.eval(r"""
+var __inv85 = [
+  { 제조사: "스마트", 모델명: "클라라", 색상: "화이트", 사이즈: "24", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 385000, _row: 5 },
+  { 제조사: "스마트", 모델명: "클라라", 색상: "블루", 사이즈: "26", "1층": 0, "복층": 1, "2층조립": 0, "4층박스": 0, 권장소비자가격: 395000, _row: 6 },
+  { 제조사: "스마트", 모델명: "클라라", 색상: "블랙", 사이즈: "22", "1층": 0, "복층": 0, "2층조립": 0, "4층박스": 3, 권장소비자가격: 285000, _row: 7 },
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 8 },
+  { 제조사: "스마트", 모델명: "노프라이스", 색상: "블랙", 사이즈: "M", "1층": 1, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: "", _row: 9 },
+  { 제조사: "스마트", 모델명: "박스온리", 색상: "블랙", 사이즈: "L", "1층": 0, "복층": 0, "2층조립": 0, "4층박스": 5, 권장소비자가격: 500000, _row: 10 },
+  { 제조사: "스마트", 모델명: "조립바이크", 색상: "블랙", 사이즈: "M", "1층": 0, "복층": 0, "2층조립": 1, "4층박스": 0, 권장소비자가격: 385000, _row: 11 }
+];
+var __sales85 = [
+  { _row: 41, 계약일: "2026-12-24", 예정일: "2026-12-24", 고객명: "취소고객", 전화번호: "010-0000-0041", 수입사: "스마트", 모델명: "테트라 27.5", 사이즈: "27.5", 수량: 1, 판매가: 450000, 할인: 0, 결제총액: 450000, 입금액: 450000, 잔금: 0, 구분: "7.출고/인수완료", 진행메모: "재고 -1 (1층)", 비고: "현금" },
+  { _row: 42, 계약일: "2026-12-24", 예정일: "2026-12-24", 고객명: "삭제고객", 전화번호: "010-0000-0042", 수입사: "스마트", 모델명: "박스온리 L", 사이즈: "L", 수량: 1, 판매가: 500000, 할인: 0, 결제총액: 500000, 입금액: 500000, 잔금: 0, 구분: "7.출고/인수완료", 진행메모: "재고 -1 (4층박스)", 비고: "현금" }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv85, sales: __sales85, tasks: [], consent: [], consentFull: true, repair: [] }));
+var __posts85 = [];
+function __then85(v, err) {
+  return {
+    then: function (f) { if (err) return __then85(v, err); try { var r = f(v); return (r && r.then) ? r : __then85(r, null); } catch (e) { return __then85(null, e); } },
+    catch: function (f) { if (err) { try { return __then85(f(err), null); } catch (e) { return __then85(null, e); } } return __then85(v, null); }
+  };
+}
+function __resp85(obj) { var s = JSON.stringify(obj); return { text: function () { return __then85(s); }, json: function () { return __then85(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts85.push(b);
+    return __then85(__resp85({ ok: true, row: 30 + __posts85.length, updated: 1, logged: (b.logs || []).length, record: b.record }), null);
+  }
+  return __then85(__resp85({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click85(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        ctx85.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        ctx85.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        ctx85.eval(r"""
+var __fs85 = document.getElementById("formSale");
+function __e85(id) { return document.getElementById(id); }
+function __att85(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs85; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set85(id, v, eid, k, type) {
+  var t = __e85(id);
+  __att85(t, eid, k);
+  if (v !== undefined) t.value = v;
+  type = type || "input";
+  (t.__on[type] || []).forEach(function (fn) { fn({ target: t }); });
+  (__docOn[type] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att85(__e85(id), null, null); });
+var __mainIds85 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo"];
+__fs85.reset = function () { __mainIds85.forEach(function (id) { __e85(id).value = ""; }); };
+function __submit85() { var hs = __fs85.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+""")
+
+        def js85(expr):
+            return ctx85.eval(expr)
+
+        def flush85():
+            while ctx85.execute_pending_job():
+                pass
+
+        def check85(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js85('window.__opsApp.go("sale")')
+        h85 = js85('document.getElementById("view").innerHTML')
+        check85("v85: 화면에 1번 자전거 출고 층(#s_deductLoc·차감 안 함 옵션) · 사이즈 칩 자리(#s_size_chips) · 재고에서 차감 체크박스 없음",
+                ('id="s_deductLoc"' in h85, 'id="s_size_chips"' in h85, 'id="s_deduct"' in h85, '차감 안 함' in h85), (True, True, False, True))
+        check85("v85: 하단 줄은 상태·결제수단·증정·메모 3칸만 (재고 차감 칸 제거)",
+                ('class="field s-deduct-field"' in h85, 'id="s_memo"' in h85, 'id="s_status"' in h85 and 'id="s_pay"' in h85), (False, True, True))
+        check85("v85: 처음 출고 층은 차감 안 함", js85('document.getElementById("s_deductLoc").value'), "차감 안 함")
+
+        # 1) 1번 자전거 — 같은 모델명 다른 사이즈: 클라라 24(385,000·1층 2) / 26(395,000·복층 1) / 22(285,000·4층박스 3)
+        js85('__set85("s_model", "클라라");')
+        check85("v85: 모델 입력 → 첫 사이즈(24) 판매가 385,000·사이즈 24 화이트·합계 385,000원",
+                (js85('document.getElementById("s_price").value'), js85('document.getElementById("s_size").value'), js85('document.getElementById("saleTotal").textContent')),
+                ("385,000", "24 화이트", "385,000원"))
+        chips85 = js85('document.getElementById("s_size_chips").innerHTML')
+        check85("v85: 사이즈 3종 칩 즉시 표시 — '사이즈 선택 (3종)' · 26·395,000원·1대 · 22·285,000원·3대",
+                ('사이즈 선택 (3종)' in chips85 and 'data-act="pickSaleSize"' in chips85 and '395,000원' in chips85
+                 and '285,000원' in chips85 and 'data-scope="main"' in chips85, js85('document.getElementById("s_size_chips").hidden')), (True, False))
+        check85("v85: 모델 입력 → 출고 층 자동 선택 1층 · 재고 힌트에 사이즈 24 보유 2대·권장가",
+                (js85('document.getElementById("s_deductLoc").value'), '보유' in js85('document.getElementById("saleStockHint").innerHTML') and '385,000원' in js85('document.getElementById("saleStockHint").innerHTML')),
+                ("1층", True))
+
+        # 2) 사이즈 칩 26 → 판매가·층·힌트 갱신
+        js85('__click85("pickSaleSize", { "data-scope": "main", "data-size": "26" });')
+        check85("v85: 사이즈 26 칩 → 판매가 395,000 · 사이즈 26 · 출고 층 복층 · 합계 395,000원",
+                (js85('document.getElementById("s_price").value'), js85('document.getElementById("s_size").value'), js85('document.getElementById("s_deductLoc").value'), js85('document.getElementById("saleTotal").textContent')),
+                ("395,000", "26", "복층", "395,000원"))
+        check85("v85: 사이즈 26 재고 힌트 — 보유 1대 · 복층 1",
+                ('보유' in js85('document.getElementById("saleStockHint").innerHTML') and '복층 1' in js85('document.getElementById("saleStockHint").innerHTML')), True)
+
+        # 3) 판매가를 손으로 고친 뒤 모델을 바꾸면 새 모델 가격으로 덮어쓴다
+        js85('__set85("s_price", "399000");')
+        check85("v85: 판매가 수동 입력은 그대로 유지 (399,000원)", js85('document.getElementById("saleTotal").textContent'), "399,000원")
+        js85('__set85("s_model", "테트라");')
+        check85("v85: 모델 클라라→테트라 변경 → 이전 금액 399,000 대신 450,000으로 덮어씀 · 사이즈 27.5 · 출고 층 1층 · 칩 숨김",
+                (js85('document.getElementById("s_price").value'), js85('document.getElementById("s_size").value'), js85('document.getElementById("s_deductLoc").value'), js85('document.getElementById("s_size_chips").hidden'), js85('document.getElementById("saleTotal").textContent')),
+                ("450,000", "27.5 블랙", "1층", True, "450,000원"))
+        js85('__set85("s_model", "노프라이스");')
+        check85("v85: 가격 없는 모델로 변경 → 판매가 비움("") · 힌트에 '가격 미입력' · 합계 0원",
+                (js85('document.getElementById("s_price").value'), '가격 미입력' in js85('document.getElementById("saleStockHint").innerHTML'), js85('document.getElementById("saleTotal").textContent')),
+                ("", True, "0원"))
+        js85('__set85("s_model", "박스온리");')
+        check85("v85: 4층박스에만 재고 있는 모델 → 판매가 500,000 · 출고 층은 자동 선택하지 않고 '차감 안 함'",
+                (js85('document.getElementById("s_price").value'), js85('document.getElementById("s_deductLoc").value')), ("500,000", "차감 안 함"))
+        js85('__set85("s_model", "조립바이크");')
+        check85("v85: 1층·복층 0, 2층조립 1 → 출고 층 자동 2층조립", js85('document.getElementById("s_deductLoc").value'), "2층조립")
+
+        # 4) 출고 층 수동 변경은 유지, 사이즈를 바꾸면 다시 자동 선택
+        js85('__set85("s_model", "클라라");')
+        check85("v85: 다시 클라라 → 출고 층 자동 1층", js85('document.getElementById("s_deductLoc").value'), "1층")
+        js85('__set85("s_deductLoc", "차감 안 함", null, null, "change");')
+        check85("v85: 출고 층 수동 '차감 안 함' → manualLoc 기록", (js85('document.getElementById("s_deductLoc").value'), js85('window.__opsApp.saleSizeState().manualLoc')), ("차감 안 함", True))
+        js85('__click85("pickSaleSize", { "data-scope": "main", "data-size": "26" });')
+        check85("v85: 사이즈를 바꾸면 자동 선택 재개 → 26 사이즈는 복층", (js85('document.getElementById("s_price").value'), js85('document.getElementById("s_deductLoc").value')), ("395,000", "복층"))
+
+        # 5) 추가 자전거 카드 — 모델 입력 시 금액 자동 · 모델 변경 시 금액 교체 · 사이즈 칩
+        js85('__click85("addSaleItem");')
+        e85 = js85('window.__opsApp.saleExtra()[0].id')
+        js85('__set85("sx_model_%s", "클라라", "%s", "model");' % (e85, e85))
+        check85("v85: 추가 카드 모델 입력 → 판매가 385,000 자동 · 사이즈 24 화이트 · 소계 385,000원",
+                (js85('document.getElementById("sx_price_%s").value' % e85), js85('document.getElementById("sx_size_%s").value' % e85), js85('document.getElementById("sx_sub_%s").textContent' % e85)),
+                ("385,000", "24 화이트", "385,000원"))
+        check85("v85: 추가 카드 결제총액 합산 395,000 + 385,000 = 780,000원 · 재고 힌트 · 출고 층 1층",
+                (js85('document.getElementById("saleTotal").textContent'), '사이즈 24' in js85('document.getElementById("sx_stock_%s").textContent' % e85), js85('document.getElementById("sx_loc_%s").value' % e85)),
+                ("780,000원", True, "1층"))
+        chips85e = js85('document.getElementById("sx_size_chips_%s").innerHTML' % e85)
+        check85("v85: 추가 카드에도 사이즈 선택 (3종) 칩 · 26 · 395,000원",
+                ('사이즈 선택 (3종)' in chips85e and 'data-act="pickSaleSize"' in chips85e and 'data-scope="extra"' in chips85e and '395,000원' in chips85e), True)
+        js85('__set85("sx_price_%s", "111111", "%s", "price");' % (e85, e85))
+        check85("v85: 추가 카드 판매가 수동 입력 → 소계 111,111원 · 합계 506,111원",
+                (js85('document.getElementById("sx_sub_%s").textContent' % e85), js85('document.getElementById("saleTotal").textContent')), ("111,111원", "506,111원"))
+        js85('__set85("sx_model_%s", "테트라", "%s", "model");' % (e85, e85))
+        check85("v85: 추가 카드 모델 클라라→테트라 변경 → 111,111 대신 450,000으로 덮어씀 · 소계 450,000원 · 출고 층 1층 · 칩 숨김",
+                (js85('document.getElementById("sx_price_%s").value' % e85), js85('document.getElementById("sx_sub_%s").textContent' % e85), js85('document.getElementById("sx_loc_%s").value' % e85), js85('document.getElementById("sx_size_chips_%s").hidden' % e85)),
+                ("450,000", "450,000원", "1층", True))
+        js85('__set85("sx_model_%s", "노프라이스", "%s", "model");' % (e85, e85))
+        check85("v85: 추가 카드 가격 없는 모델 → 판매가 비움 · 소계 0원 · 힌트 '가격 미입력'",
+                (js85('document.getElementById("sx_price_%s").value' % e85), js85('document.getElementById("sx_sub_%s").textContent' % e85), '가격 미입력' in js85('document.getElementById("sx_stock_%s").textContent' % e85)),
+                ("", "0원", True))
+        js85('__set85("sx_model_%s", "박스온리", "%s", "model");' % (e85, e85))
+        check85("v85: 추가 카드 4층박스만 있는 모델 → 출고 층 '차감 안 함'", js85('document.getElementById("sx_loc_%s").value' % e85), "차감 안 함")
+        js85('__set85("sx_model_%s", "클라라", "%s", "model");' % (e85, e85))
+        js85('__click85("pickSaleSize", { "data-scope": "extra", "data-id": "%s", "data-size": "26" });' % e85)
+        check85("v85: 추가 카드 사이즈 26 칩 → 판매가 395,000 · 소계 395,000원 · 출고 층 복층 · 합계 790,000원",
+                (js85('document.getElementById("sx_price_%s").value' % e85), js85('document.getElementById("sx_sub_%s").textContent' % e85), js85('document.getElementById("sx_loc_%s").value' % e85), js85('document.getElementById("saleTotal").textContent')),
+                ("395,000", "395,000원", "복층", "790,000원"))
+
+        # 6) 자동 출고 층 차감 — 체크박스 없이 저장하면 클라라 26(복층) · 테트라(1층)가 각각 차감
+        js85('__set85("sx_model_%s", "테트라", "%s", "model");' % (e85, e85))
+        check85("v85: 저장 전 합계 395,000 + 450,000 = 845,000원", js85('document.getElementById("saleTotal").textContent'), "845,000원")
+        js85('__set85("s_cust", "사이즈고객"); __set85("s_phone", "010-3333-4444"); __set85("s_status", "계약완료"); __set85("s_pay", "카드");')
+        js85('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        js85('__submit85();')
+        flush85()
+        adds85 = json.loads(js85('JSON.stringify(__posts85.filter(function (b) { return b.action === "add" && b.type === "sale"; }).map(function (b) { return b.record; }))'))
+        check85("v85: 저장 2건 — 클라라 26(복층 -1) · 테트라 27.5(1층 -1) 진행메모",
+                [(r.get("모델명"), r.get("진행메모")) for r in adds85], [("클라라 26", "재고 -1 (복층)"), ("테트라 27.5 블랙", "재고 -1 (1층)")])
+        inv85now = json.loads(js85('JSON.stringify(window.__opsApp.inventory())'))
+        row6 = [r for r in inv85now if r.get("_row") == 6][0]
+        row8 = [r for r in inv85now if r.get("_row") == 8][0]
+        check85("v85: 자동 차감 전송 후 재고 — 클라라 26 행(_row 6) 복층 1→0 · 테트라 행(_row 8) 1층 2→1",
+                (row6.get("복층"), row8.get("1층")), (0, 1))
+        check85("v85: 재고 조정 POST에 복층 0 · 1층 1 전송",
+                [p.get("locations") for p in json.loads(js85('JSON.stringify(__posts85.filter(function (b) { return b.action === "stock"; }))'))],
+                [{"1층": 0, "복층": 0, "2층조립": 0, "4층박스": 0}, {"1층": 1, "복층": 0, "2층조립": 0, "4층박스": 0}])
+
+        # 7) 판매 취소 → 차감된 재고 +1 복구 · 다시 저장해도 중복 복구 없음
+        js85('window.__opsApp.settings().sheetToken = ""; window.__opsApp.settings().sheetUrl = "";')
+        js85('__click85("setStatus", { "data-kind": "sale", "data-key": "br41", "data-v": "취소" });')
+        check85("v85: 판매 취소 → 토스트에 '재고 +1 복구 (1층)' · 재고 복구 로그 · 테트라 1층 delta +1 (1→2대)",
+                ('재고 +1 복구 (1층)' in js85('document.getElementById("toast").textContent'),
+                 json.loads(js85('JSON.stringify(window.__opsApp.state().stockLog[0])')).get("비고"),
+                 json.loads(js85('JSON.stringify(window.__opsApp.state().stock)')).get("br8", {}).get("1층")),
+                (True, "판매 취소 복구", 1))
+        check85("v85: 취소된 판매 기록 진행메모에 '재고 +1 복구 (1층)' 추가 · 상태 취소",
+                (json.loads(js85('JSON.stringify(window.__opsApp.findSale("br41"))')).get("진행메모"), json.loads(js85('JSON.stringify(window.__opsApp.findSale("br41"))')).get("상태")),
+                ("재고 -1 (1층) · 재고 +1 복구 (1층)", "취소"))
+        js85('__click85("setStatus", { "data-kind": "sale", "data-key": "br41", "data-v": "계약완료" }); __click85("setStatus", { "data-kind": "sale", "data-key": "br41", "data-v": "취소" });')
+        check85("v85: 취소→다시 취소(재저장) → 중복 복구 없음 (delta +1 유지 · 복구 로그 1건만 · 토스트에 복구 없음)",
+                (json.loads(js85('JSON.stringify(window.__opsApp.state().stock)')).get("br8", {}).get("1층"),
+                 len([l for l in json.loads(js85('JSON.stringify(window.__opsApp.state().stockLog)')) if l.get("비고") == "판매 취소 복구"]),
+                 js85('document.getElementById("toast").textContent')),
+                (1, 1, "상태 변경 · 취소"))
+
+        # 8) 판매 삭제 → 차감된 재고 +1 복구 (박스온리 L · 4층박스 5→6)
+        js85('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        cnt_before = js85('window.__opsApp.counts().sales')
+        js85('__click85("delRecord", { "data-kind": "sale", "data-key": "br42" });')
+        check85("v85: 삭제 확인 모달 — 차감된 재고 자동 복구 안내 포함",
+                (js85('document.getElementById("cf").hidden'), '자동 복구' in js85('document.getElementById("cfMsg").textContent')), (False, True))
+        js85('window.__opsApp.confirmAnswer(true);')
+        flush85()
+        inv85del = json.loads(js85('JSON.stringify(window.__opsApp.inventory())'))
+        row10 = [r for r in inv85del if r.get("_row") == 10][0]
+        check85("v85: 판매 삭제 → 재고 +1 복구 (4층박스 5→6) · 삭제 복구 로그 · 판매 건수 -1",
+                (row10.get("4층박스"),
+                 json.loads(js85('JSON.stringify(window.__opsApp.state().stockLog[0])')).get("비고"),
+                 cnt_before - js85('window.__opsApp.counts().sales')),
+                (6, "판매 삭제 복구", 1))
+        js85('__click85("delRecord", { "data-kind": "sale", "data-key": "br41" }); window.__opsApp.confirmAnswer(true);')
+        flush85()
+        check85("v85: 이미 복구된 취소 건을 삭제해도 중복 복구 없음",
+                len([l for l in json.loads(js85('JSON.stringify(window.__opsApp.state().stockLog)')) if l.get("비고") == "판매 삭제 복구" and l.get("모델명") == "테트라"]), 0)
+        check85("v85: 구간 오류 없음", js85("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v85 스모크 실패:", e)
         traceback.print_exc()
         return 1
 
