@@ -4730,8 +4730,18 @@
     var box = el(scope === "main" ? "s_size_chips" : ("sx_size_chips_" + id));
     if (!box) return;
     var vs = saleSizeVariantsFor(model, brand);
-    if (vs.length < 2) { box.hidden = true; box.innerHTML = ""; return; }
+    if (vs.length < 2) {
+      if (box.__sizeChipSig === "none") return;
+      box.__sizeChipSig = "none";
+      box.hidden = true; box.innerHTML = "";
+      return;
+    }
     var cur = saleSizeMatchFor(model, brand, size);
+    /* 같은 내용이면 DOM을 갈아끼우지 않는다 — 모델 칸 blur(change) 때 칩이 다시 그려져
+       누르던 칩이 사라지며 클릭이 무산되는 것을 막는다 */
+    var sig = vs.map(function (v) { return v.key + ":" + v.price + ":" + v.total + (cur && cur.key === v.key ? "*" : ""); }).join("|");
+    if (box.__sizeChipSig === sig) return;
+    box.__sizeChipSig = sig;
     box.hidden = false;
     box.innerHTML = '<span class="size-chips-head">사이즈 선택 (' + vs.length + '종)</span>' + vs.map(function (v) {
       return saleSizeChipHtml(v, !!(cur && cur.key === v.key), scope, id);
