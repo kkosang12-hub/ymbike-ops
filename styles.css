@@ -3428,22 +3428,37 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .stock-group .stock-tr .stc-var { color: var(--ink); font-weight: 700; }
 }
 
-/* --- 정비 접수 다건: 추가 자전거 카드(.repair-extra-card) — 판매등록과 같은 민트 카드 --- */
+/* --- 정비 접수 다건: 추가 자전거 카드(.repair-extra-card) — 판매등록과 같은 민트 카드 ---
+   v88: 접수 내용·처리결과 태그 칸(선택 태그 · 입력칸 + 추가 · 프리셋 칩)을 1번 폼과 같은 모양으로 넣는다 */
 .repair-extra-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin-top: 6px; }
 .repair-extra-grid .field { min-width: 0; gap: 2px; }
-.repair-extra-grid .field > label { font-size: 0.625rem; }
+.repair-extra-grid .field > label, .repair-extra-grid .field-head label { font-size: 0.625rem; }
 .repair-extra-grid .rx-brand, .repair-extra-grid .rx-model,
 .repair-extra-grid .rx-item, .repair-extra-grid .rx-part { grid-column: span 2; }
+.repair-extra-grid .rx-brand, .repair-extra-grid .rx-model { grid-column: span 1; }
 .repair-extra-grid .rx-price, .repair-extra-grid .rx-disc { grid-column: span 1; }
 .repair-extra-grid .inp { height: calc(34px * var(--ctl)); padding: 0 9px; font-size: 0.8125rem; }
 .repair-extra-grid .inp.money { padding-right: 24px; }
 .repair-extra-grid .unit { right: 8px; font-size: 0.625rem; }
+.repair-extra-grid .tag-box { min-height: 0; padding: 5px 6px; gap: 4px; border-radius: 10px; }
+.repair-extra-grid .tag-box:not(.has) { padding: 0 2px 2px; }
+.repair-extra-grid .tag { height: calc(26px * var(--ctl)); padding: 0 4px 0 9px; font-size: 0.75rem; }
+.repair-extra-grid .tag button { width: 20px; height: 20px; font-size: 0.9375rem; }
+.repair-extra-grid .tag-price { font-size: 0.625rem; }
+.repair-extra-grid .tag-empty { font-size: 0.6875rem; line-height: 1.5; }
+.repair-extra-grid .tag-input .inp { padding-right: 68px; }
+.repair-extra-grid .tag-add { height: calc(26px * var(--ctl)); padding: 0 8px; font-size: 0.65625rem; right: 4px; }
+.repair-extra-grid .chip-row { gap: 4px; }
+.repair-extra-grid .chip { height: calc(26px * var(--ctl)); padding: 0 8px; font-size: 0.65625rem; gap: 3px; }
+.repair-extra-grid .rx-brand .chip-row { margin-top: 0; }
 @media (min-width: 760px) {
   .repair-extra-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px 8px; }
   .repair-extra-grid .rx-brand, .repair-extra-grid .rx-model,
-  .repair-extra-grid .rx-item, .repair-extra-grid .rx-part { grid-column: span 3; }
-  .repair-extra-grid .rx-price, .repair-extra-grid .rx-disc { grid-column: span 4; }
+  .repair-extra-grid .rx-price, .repair-extra-grid .rx-disc { grid-column: span 3; }
+  .repair-extra-grid .rx-item { grid-column: span 6; }
+  .repair-extra-grid .rx-part { grid-column: span 6; }
 }
 @media (max-width: 759px) {
   .repair-extra-grid .inp { height: 38px; font-size: 0.84375rem; }
+  .repair-extra-grid .rx-item, .repair-extra-grid .rx-part { grid-column: span 2; }
 }

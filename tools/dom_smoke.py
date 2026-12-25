@@ -5316,6 +5316,370 @@ function __submit87() { var hs = __fr87.__on.submit || []; hs[hs.length - 1]({ p
         traceback.print_exc()
         return 1
 
+    # ============================================================
+    # v88 · 정비 접수 추가 자전거 카드 — 접수 내용·처리결과 태그 · 프리셋 칩 · 수기 금액 자동 합산
+    # ============================================================
+    print("v88: 정비 추가 카드 — 태그 추가/삭제 · 프리셋 칩 · 수기 금액('타이어 25000') 자동 합산 · 할인 · 단가 변경 반영 · 시트 포맷")
+    try:
+        c88 = quickjs.Context()
+        c88.eval(PRELUDE)
+        c88.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c88.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c88.eval(r"""
+var __inv88 = [
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 5 },
+  { 제조사: "스마트", 모델명: "클라라", 색상: "화이트", 사이즈: "24", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 385000, _row: 6 }
+];
+var __rep88 = [{ _row: 50, 접수일: "2026-12-20", 완료예정일: "2026-12-20", 고객명: "기존고객", 전화번호: "010-0000-0050", 수입사: "스마트", 모델명: "테트라", 접수내용: "기본점검", 견적: "", 결제예정총액: 15000, 선금: 0, 잔액: 15000, 작업진행사항: "접수중", 비고: "현금" }];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv88, repair: __rep88, sales: [], tasks: [], consent: [], consentFull: true }));
+var __posts88 = [];
+function __then88(v, err) {
+  return {
+    then: function (f) { if (err) return __then88(v, err); try { var r = f(v); return (r && r.then) ? r : __then88(r, null); } catch (e) { return __then88(null, e); } },
+    catch: function (f) { if (err) { try { return __then88(f(err), null); } catch (e) { return __then88(null, e); } } return __then88(v, null); }
+  };
+}
+function __resp88(obj) { var s = JSON.stringify(obj); return { text: function () { return __then88(s); }, json: function () { return __then88(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts88.push(b);
+    return __then88(__resp88({ ok: true, row: 100 + __posts88.length, record: b.record }), null);
+  }
+  return __then88(__resp88({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click88(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c88.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c88.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c88.eval(r"""
+var __fr88 = document.getElementById("formRepair");
+function __e88(id) { return document.getElementById(id); }
+function __att88(t, rxid, rxk) {
+  if (rxid) { t.setAttribute("data-rx-id", rxid); t.setAttribute("data-rx-k", rxk); }
+  t.form = __fr88;
+  if (rxk === "price" || rxk === "disc" || ["f_price", "f_disc", "f_paid"].indexOf(t.id) >= 0) t.classList.add("money");
+}
+function __set88(id, v, rxid, rxk, type) {
+  var t = __e88(id);
+  __att88(t, rxid, rxk);
+  if (v !== undefined) t.value = v;
+  type = type || "input";
+  (t.__on[type] || []).forEach(function (fn) { fn({ target: t }); });
+  (__docOn[type] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["f_price", "f_disc", "f_paid"].forEach(function (id) { __att88(__e88(id), null, null); });
+var __mainIds88 = ["f_date", "f_due", "f_cust", "f_phone", "f_brand", "f_model", "f_item", "f_part", "f_price", "f_disc", "f_paid", "f_status", "f_pay", "f_memo"];
+__fr88.reset = function () { __mainIds88.forEach(function (id) { __e88(id).value = ""; }); };
+function __submit88() { var hs = __fr88.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+""")
+
+        def js88(expr):
+            return c88.eval(expr)
+
+        def flush88():
+            while c88.execute_pending_job():
+                pass
+
+        def check88(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        def ui88(eid):
+            return [js88('document.getElementById("rx_price_%s").value' % eid), js88('document.getElementById("rx_sub_%s").textContent' % eid),
+                    js88('document.getElementById("calcTotal").textContent'), js88('document.getElementById("calcRest").textContent')]
+
+        js88('window.__opsApp.go("repair")')
+        # 1번 자전거 입력: 기본점검 · 정비 금액 30,000 · 할인 5,000 → 25,000
+        js88('__click88("tagAdd", { "data-target": "f_item", "data-val": "기본점검" });')
+        js88('__set88("f_date", "2026-12-25"); __set88("f_due", "2026-12-26"); __set88("f_cust", "태그고객"); __set88("f_phone", "010-2222-3333"); __set88("f_brand", "스마트"); __set88("f_model", "테트라");')
+        js88('__set88("f_price", "30000"); __set88("f_disc", "5000"); __set88("f_status", "접수중"); __set88("f_pay", "현금"); __set88("f_memo", "추가카드 태그");')
+        check88("v88: 1번만 있을 때 결제예정총액 25,000원 · 잔액 25,000원",
+                (js88('document.getElementById("calcTotal").textContent'), js88('document.getElementById("calcRest").textContent')), ("25,000원", "25,000원"))
+
+        # 2번 자전거 카드 추가
+        js88('__click88("addRepairItem");')
+        e1 = js88('window.__opsApp.repairExtra()[0].id')
+        ex88 = js88('document.getElementById("repairExtraList").innerHTML')
+        check88("v88: 추가 카드에 접수 내용·처리결과 태그 칸(태그박스 rx_item_*_tags · rx_part_*_tags · + 추가 버튼 · data-act=tagAdd)",
+                (('id="rx_item_%s_tags"' % e1) in ex88 and ('id="rx_part_%s_tags"' % e1) in ex88
+                 and ('data-act="tagAdd" data-target="rx_item_%s">+ 추가</button>' % e1) in ex88
+                 and ('data-act="tagAdd" data-target="rx_part_%s">+ 추가</button>' % e1) in ex88
+                 and '접수 내용' in ex88 and '처리결과' in ex88 and '여러 개 가능' in ex88 and '이름 25000도 금액 합산' in ex88), True)
+        check88("v88: 추가 카드에 1번과 같은 접수 내용 프리셋 칩(기본점검·튜브교환) + 처리결과 부품·단가 프리셋 칩(튜브 · 15,000 · 체인 · 35,000)",
+                (('data-target="rx_item_%s" data-val="기본점검">+ 기본점검</button>' % e1) in ex88
+                 and ('data-target="rx_item_%s" data-val="튜브교환">+ 튜브교환</button>' % e1) in ex88
+                 and ('data-target="rx_part_%s" data-val="튜브">+ 튜브 · 15,000</button>' % e1) in ex88
+                 and ('data-target="rx_part_%s" data-val="체인">+ 체인 · 35,000</button>' % e1) in ex88
+                 and ('id="rx_item_%s_presets"' % e1) in ex88 and ('id="rx_part_%s_presets"' % e1) in ex88), True)
+        check88("v88: 추가 카드에 브랜드 빠른 칩(삼천리·엘파마·스마트) · 정비 금액·할인 입력칸 유지",
+                ('data-act="chip" data-target="rx_brand_%s" data-val="스마트"' % e1) in ex88 and ('id="rx_price_%s"' % e1) in ex88 and ('id="rx_disc_%s"' % e1) in ex88, True)
+        check88("v88: 새 카드의 태그 상자는 비어 있음 안내", js88('document.getElementById("rx_item_%s_tags").innerHTML' % e1), '<span class="tag-empty">없음 · 고르거나 적고 Enter</span>')
+        js88('__set88("rx_brand_%s", "스마트", "%s", "brand"); __set88("rx_model_%s", "클라라", "%s", "model");' % (e1, e1, e1, e1))
+
+        # ① 처리결과 프리셋 칩 클릭 → 그 카드 정비 금액에 자동 합산
+        js88('__click88("tagAdd", { "data-target": "rx_part_%s", "data-val": "튜브" });' % e1)
+        check88("v88: 2번 카드 '튜브' 칩 → 정비 금액 15,000 자동 합산 · 소계 15,000원 · 합산 40,000원",
+                ui88(e1), ["15,000", "15,000원", "40,000원", "40,000원"])
+        check88("v88: 2번 카드 상태 — partsSum 15000 · 태그 ['튜브'] · 선택 태그에 단가 배지 15,000과 × 버튼",
+                (js88('window.__opsApp.repairExtra()[0].partsSum'), js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").part)' % e1),
+                 'data-act="tagDel" data-target="rx_part_%s" data-val="튜브"' % e1 in js88('document.getElementById("rx_part_%s_tags").innerHTML' % e1),
+                 '<span class="tag-price">15,000</span>' in js88('document.getElementById("rx_part_%s_tags").innerHTML' % e1)),
+                (15000, '["튜브"]', True, True))
+        check88("v88: 2번 카드 정비 금액 칸 표시값 = 내부 상태 (15,000)",
+                (js88('document.getElementById("rx_price_%s").value' % e1), js88('window.__opsApp.repairExtra()[0].price')), ("15,000", "15000"))
+
+        # ② 접수 내용 프리셋 칩 클릭 → 금액 변화 없음
+        js88('__click88("tagAdd", { "data-target": "rx_item_%s", "data-val": "튜브교환" });' % e1)
+        check88("v88: 2번 카드 '튜브교환' 접수 내용 칩 → 태그 추가·금액 그대로 40,000원",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").item)' % e1), ui88(e1)), ('["튜브교환"]', ["15,000", "15,000원", "40,000원", "40,000원"]))
+
+        # ③ 처리결과 입력칸에 수기 금액 '타이어 25000' 입력 중 바로 합산
+        js88('__set88("rx_part_%s", "타이어 25000", "%s", "part");' % (e1, e1))
+        check88("v88: '타이어 25000' 입력 즉시 → 정비 금액 15,000+25,000=40,000 · 소계 40,000원 · 합산 65,000원",
+                ui88(e1), ["40,000", "40,000원", "65,000원", "65,000원"])
+
+        # ④ '+ 추가' 버튼 → 태그로 확정, 입력칸 비움, 금액 중복 합산 없음
+        js88('__click88("tagAdd", { "data-target": "rx_part_%s" });' % e1)
+        check88("v88: '+ 추가' → 태그 ['튜브','타이어 25000'] · 입력칸 비움 · 정비 금액 그대로 40,000 (이중 합산 없음)",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").part)' % e1), js88('document.getElementById("rx_part_%s").value' % e1),
+                 js88('window.__opsApp.repairExtra()[0].part'), js88('document.getElementById("rx_price_%s").value' % e1)),
+                ('["튜브","타이어 25000"]', "", "", "40,000"))
+        check88("v88: '타이어 25000' 태그에 단가 배지 25,000", '<span class="tag-price">25,000</span>' in js88('document.getElementById("rx_part_%s_tags").innerHTML' % e1), True)
+
+        # ⑤ 같은 부품 중복 선택 허용 (1번 f_part 와 같은 규칙)
+        js88('__click88("tagAdd", { "data-target": "rx_part_%s", "data-val": "튜브" });' % e1)
+        check88("v88: '튜브' 한 번 더 → 태그 3개(중복 허용) · 정비 금액 55,000 · 합산 80,000원",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").part)' % e1), ui88(e1)),
+                ('["튜브","타이어 25000","튜브"]', ["55,000", "55,000원", "80,000원", "80,000원"]))
+
+        # ⑥ 태그 × 삭제 → 차감
+        js88('__click88("tagDel", { "data-target": "rx_part_%s", "data-val": "튜브", "data-idx": "0" });' % e1)
+        check88("v88: 첫 '튜브' 태그 × 삭제 → 태그 ['타이어 25000','튜브'] · 정비 금액 40,000 · 합산 65,000원",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").part)' % e1), ui88(e1)),
+                ('["타이어 25000","튜브"]', ["40,000", "40,000원", "65,000원", "65,000원"]))
+
+        # ⑦ 수동 금액은 그대로 유지되고, 태그 변화만 차이로 반영
+        js88('__set88("rx_price_%s", "50000", "%s", "price");' % (e1, e1))
+        check88("v88: 정비 금액 수동 50,000 → 소계 50,000원 · 합산 75,000원", ui88(e1), ["50,000", "50,000원", "75,000원", "75,000원"])
+        js88('__click88("tagAdd", { "data-target": "rx_part_%s", "data-val": "체인" });' % e1)
+        check88("v88: 수동 50,000 유지 + '체인' 35,000 추가 → 85,000 · 합산 110,000원", ui88(e1), ["85,000", "85,000원", "110,000원", "110,000원"])
+        js88('__click88("tagDel", { "data-target": "rx_part_%s", "data-val": "체인", "data-idx": "2" });' % e1)
+        check88("v88: '체인' 삭제 → 50,000 복귀 · 합산 75,000원 · 태그 ['타이어 25000','튜브']",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").part)' % e1), ui88(e1)),
+                ('["타이어 25000","튜브"]', ["50,000", "50,000원", "75,000원", "75,000원"]))
+
+        # ⑧ 할인 → 소계·결제예정총액·잔액 즉시 반영
+        js88('__set88("rx_disc_%s", "5000", "%s", "disc");' % (e1, e1))
+        check88("v88: 2번 카드 할인 5,000 → 소계 45,000원 · 합산 70,000원 · 잔액 70,000원", ui88(e1), ["50,000", "45,000원", "70,000원", "70,000원"])
+        js88('__set88("f_paid", "30000");')
+        check88("v88: 선금 30,000 → 1번 25,000·2번 5,000 순차 배분 · 잔액 40,000원",
+                (js88('document.getElementById("calcPaid").textContent'), js88('document.getElementById("calcRest").textContent'), ui88(e1)[1]),
+                ("30,000원", "40,000원", "45,000원"))
+
+        # ⑨ 접수 내용 태그 × 삭제 → 저장 검증 차단, 수기 접수 내용 '+ 추가'로 통과
+        js88('__click88("tagDel", { "data-target": "rx_item_%s", "data-val": "튜브교환", "data-idx": "0" });' % e1)
+        check88("v88: 접수 내용 태그 삭제 → 태그 0개 · 정비 금액·합계는 그대로 70,000원",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").item)' % e1), ui88(e1)[2]), ('[]', "70,000원"))
+        before88 = js88('window.__opsApp.counts().repairs')
+        js88('__submit88();')
+        check88("v88: 2번 접수 내용 비면 저장 차단 · '2번 자전거 접수 내용을 넣어 주세요'",
+                ('2번 자전거 접수 내용을 넣어 주세요' in js88('document.getElementById("toast").textContent'), js88('window.__opsApp.counts().repairs') == before88), (True, True))
+        js88('__set88("rx_item_%s", "뒷 펑크", "%s", "item");' % (e1, e1))
+        js88('__click88("tagAdd", { "data-target": "rx_item_%s" });' % e1)
+        check88("v88: 접수 내용 수기 '뒷 펑크' + 추가 → 태그 ['뒷 펑크'] · 입력칸 비움",
+                (js88('JSON.stringify(window.__opsApp.repairExtraTags("%s").item)' % e1), js88('document.getElementById("rx_item_%s").value' % e1)), ('["뒷 펑크"]', ""))
+
+        # ⑩ 프리셋 공유 — 1번 '목록 수정' 저장 뒤 추가 카드 칩도 같은 목록으로 갱신
+        js88('window.__opsApp.settings().itemPresets = ["점검특화", "세팅"]; window.__opsApp.refreshPresets();')
+        check88("v88: 접수 내용 프리셋을 바꾸면 1번·추가 카드 칩이 같은 목록으로 갱신 (점검특화·세팅)",
+                ('data-target="rx_item_%s" data-val="점검특화">+ 점검특화</button>' % e1 in js88('document.getElementById("rx_item_%s_presets").innerHTML' % e1)
+                 and '튜브교환' not in js88('document.getElementById("rx_item_%s_presets").innerHTML' % e1)
+                 and 'data-val="점검특화">+ 점검특화</button>' in js88('document.getElementById("f_item_presets").innerHTML')), True)
+        js88('delete window.__opsApp.settings().itemPresets; window.__opsApp.refreshPresets();')
+
+        # ⑪ 부품 단가 변경 → 추가 카드 태그 금액·정비 금액·소계·총액 함께 반영
+        js88('var __oldP88 = JSON.stringify(window.__opsApp.settings().partPrices); window.__opsApp.settings().partPrices["튜브"] = 20000; window.__opsApp.applyPartSettingsToRepair(JSON.parse(__oldP88));')
+        check88("v88: '튜브' 단가 15,000→20,000 → 2번 카드 정비 금액 50,000→55,000 · 소계 50,000원 · 합산 75,000원 · 잔액 40,000→45,000원",
+                ui88(e1), ["55,000", "50,000원", "75,000원", "45,000원"])
+        check88("v88: 바뀜 단가가 2번 카드 처리결과 칩에도 표시 (튜브 · 20,000)",
+                'data-target="rx_part_%s" data-val="튜브">+ 튜브 · 20,000</button>' % e1 in js88('document.getElementById("rx_part_%s_presets").innerHTML' % e1), True)
+        js88('var __oldP88b = JSON.stringify(window.__opsApp.settings().partPrices); window.__opsApp.settings().partPrices["튜브"] = 15000; window.__opsApp.applyPartSettingsToRepair(JSON.parse(__oldP88b));')
+        check88("v88: 단가 되돌리면 55,000 → 50,000 복귀 · 합산 70,000원", ui88(e1), ["50,000", "45,000원", "70,000원", "40,000원"])
+
+        # ⑪b 브랜드 빠른 칩 → 상태 동기화
+        js88('__set88("rx_brand_%s", "", "%s", "brand"); __click88("chip", { "data-target": "rx_brand_%s", "data-val": "삼천리" });' % (e1, e1, e1))
+        check88("v88: 2번 카드 브랜드 빠른 칩 '삼천리' → 입력칸·상태 모두 '삼천리' (칩 클릭도 상태에 동기화)",
+                (js88('document.getElementById("rx_brand_%s").value' % e1), js88('window.__opsApp.repairExtra()[0].brand')), ("삼천리", "삼천리"))
+        js88('__set88("rx_brand_%s", "스마트", "%s", "brand");' % (e1, e1))
+
+        # ⑫ 저장 → 2행 순차 전송 · 태그 문자열 포맷
+        js88('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        js88('__submit88();')
+        flush88()
+        adds88 = json.loads(js88('JSON.stringify(__posts88.filter(function (b) { return b.action === "add" && b.type === "repair"; }).map(function (b) { return b.record; }))'))
+        check88("v88: 저장 → 정비 2행 (1번 테트라 · 2번 클라라)", [r.get("모델명") for r in adds88], ["테트라", "클라라"])
+        check88("v88: 2번 행 — 접수내용 '뒷 펑크' · 견적 '타이어 25000, 튜브 15000' (1번과 같은 문자열 포맷)",
+                [(r.get("접수내용"), r.get("견적")) for r in adds88], [("기본점검", ""), ("뒷 펑크", "타이어 25000, 튜브 15000")])
+        check88("v88: 2번 행 금액 — (정비금액−할인) 45,000 · 할인 5,000 · 결제예정총액 45,000 · 선금 5,000 · 잔액 40,000 (1번 선금 25,000/잔액 0)",
+                [(r.get("정비금액"), r.get("할인"), r.get("결제예정총액"), r.get("선금"), r.get("잔액")) for r in adds88],
+                [(25000, 5000, 25000, 25000, 0), (45000, 5000, 45000, 5000, 40000)])
+        check88("v88: 2번 행 비고에 [묶음 2/2] · 저장 뒤 추가 카드 비움 · 오류 없음",
+                (adds88[1].get("비고"), js88('window.__opsApp.repairExtra().length'), js88("JSON.stringify(window.__opsErrors)")),
+                ("현금 · 추가카드 태그 · [묶음 2/2]", 0, "[]"))
+    except Exception as e:
+        import traceback
+        print("  ✗ v88 정비 추가 카드 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # v88 · 판매 추가 자전거 카드 — 모델·사이즈 변경 시 판매가 입력칸 표시값과 결제총액 동시 갱신
+    # ============================================================
+    print("v88: 판매 추가 카드 — 모델 A→B 변경 · 사이즈 칩/입력 · change 경로에서 sx_price_*.value 와 결제총액이 함께 바뀌는지")
+    try:
+        c88s = quickjs.Context()
+        c88s.eval(PRELUDE)
+        c88s.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c88s.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c88s.eval(r"""
+var __inv88s = [
+  { 제조사: "스마트", 모델명: "클라라", 색상: "화이트", 사이즈: "24", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 385000, _row: 5 },
+  { 제조사: "스마트", 모델명: "클라라", 색상: "블루", 사이즈: "26", "1층": 0, "복층": 1, "2층조립": 0, "4층박스": 0, 권장소비자가격: 395000, _row: 6 },
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 8 },
+  { 제조사: "삼천리", 모델명: "빅마운틴", 색상: "그레이", 사이즈: "26", "1층": 1, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 300000, _row: 9 }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv88s, sales: [], tasks: [], consent: [], consentFull: true, repair: [] }));
+var __posts88s = [];
+function __then88s(v, err) {
+  return {
+    then: function (f) { if (err) return __then88s(v, err); try { var r = f(v); return (r && r.then) ? r : __then88s(r, null); } catch (e) { return __then88s(null, e); } },
+    catch: function (f) { if (err) { try { return __then88s(f(err), null); } catch (e) { return __then88s(null, e); } } return __then88s(v, null); }
+  };
+}
+function __resp88s(obj) { var s = JSON.stringify(obj); return { text: function () { return __then88s(s); }, json: function () { return __then88s(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts88s.push(b);
+    return __then88s(__resp88s({ ok: true, row: 30 + __posts88s.length, updated: 1, logged: (b.logs || []).length, record: b.record }), null);
+  }
+  return __then88s(__resp88s({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click88s(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c88s.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c88s.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c88s.eval(r"""
+var __fs88s = document.getElementById("formSale");
+function __e88s(id) { return document.getElementById(id); }
+function __att88s(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs88s; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set88s(id, v, eid, k, type) {
+  var t = __e88s(id);
+  __att88s(t, eid, k);
+  if (v !== undefined) t.value = v;
+  type = type || "input";
+  (t.__on[type] || []).forEach(function (fn) { fn({ target: t }); });
+  (__docOn[type] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att88s(__e88s(id), null, null); });
+var __mainIds88s = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo"];
+__fs88s.reset = function () { __mainIds88s.forEach(function (id) { __e88s(id).value = ""; }); };
+""")
+
+        def js88s(expr):
+            return c88s.eval(expr)
+
+        def check88s(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js88s('window.__opsApp.go("sale")')
+        js88s('__click88s("addSaleItem");')
+        es = js88s('window.__opsApp.saleExtra()[0].id')
+
+        # A) 모델 A를 input 이벤트로 입력 → 판매가 표시값·총액 동시
+        js88s('__set88s("sx_model_%s", "클라라", "%s", "model");' % (es, es))
+        check88s("v88s: 2번 카드 모델 A '클라라' → 판매가 입력칸 385,000 · 결제총액 385,000원",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("385,000", "385,000원"))
+
+        # B) 모델 B '테트라'로 변경 (input 이벤트) → 판매가 입력칸·총액 둘 다 새 금액
+        js88s('__set88s("sx_model_%s", "테트라", "%s", "model");' % (es, es))
+        check88s("v88s: 모델 A→B '테트라' 변경 → 판매가 입력칸 450,000 · 결제총액 450,000원 (표시값·총액 일치)",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent'), js88s('window.__opsApp.saleExtra()[0].price')),
+                ("450,000", "450,000원", "450000"))
+
+        # C) change 이벤트 경로로 모델 변경 (blur 확정 등) → 함께 갱신
+        js88s('__set88s("sx_model_%s", "클라라", "%s", "model", "change");' % (es, es))
+        check88s("v88s: change 경로로 모델 '클라라' 변경 → 판매가 입력칸 385,000 · 결제총액 385,000원",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("385,000", "385,000원"))
+
+        # D) 사이즈 칩 클릭 → 판매가 입력칸·총액 함께
+        js88s('__click88s("pickSaleSize", { "data-scope": "extra", "data-id": "%s", "data-size": "26" });' % es)
+        check88s("v88s: 사이즈 칩 26 → 판매가 입력칸 395,000 · 결제총액 395,000원",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("395,000", "395,000원"))
+
+        # E) 다른 브랜드 모델로 변경 (자동 수입사가 이미 스마트여도) → 새 금액
+        js88s('__set88s("sx_model_%s", "빅마운틴", "%s", "model");' % (es, es))
+        check88s("v88s: 모델 '빅마운틴'(삼천리) → 판매가 입력칸 300,000 · 결제총액 300,000원",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("300,000", "300,000원"))
+
+        # F) 수동 판매가 입력 → 모델을 바꾸면 새 모델 금액으로 덮어쓴다 (v85 규칙 유지)
+        js88s('__set88s("sx_price_%s", "111111", "%s", "price");' % (es, es))
+        check88s("v88s: 판매가 수동 111,111 → 결제총액 111,111원 (수동값 유지)",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("111,111", "111,111원"))
+        js88s('__set88s("sx_model_%s", "테트라", "%s", "model");' % (es, es))
+        check88s("v88s: 수동 입력 뒤 모델 '테트라' 변경 → 판매가 입력칸 450,000 · 결제총액 450,000원으로 덮어씀",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("450,000", "450,000원"))
+
+        # G) 모델명이 재고에 없는 이름으로 바뀌면 판매가 입력칸도 비움
+        js88s('__set88s("sx_model_%s", "없는모델", "%s", "model");' % (es, es))
+        check88s("v88s: 재고 없는 모델명 → 판매가 입력칸 빈 값 · 결제총액 0원",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent')), ("", "0원"))
+        js88s('__set88s("sx_model_%s", "클라라", "%s", "model");' % (es, es))
+        check88s("v88s: 다시 '클라라' → 판매가 입력칸 385,000 · 결제총액 385,000원 · 오류 없음",
+                (js88s('document.getElementById("sx_price_%s").value' % es), js88s('document.getElementById("saleTotal").textContent'), js88s("JSON.stringify(window.__opsErrors)")),
+                ("385,000", "385,000원", "[]"))
+    except Exception as e:
+        import traceback
+        print("  ✗ v88 판매 추가 카드 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")
