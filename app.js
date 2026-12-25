@@ -1356,7 +1356,12 @@
     var t = e.target;
     if (!t || !t.form) return;
     if (t.form.id === "formRepair" || t.form.id === "formSale") {
-      if (t.form.id === "formSale" && saleExtraSyncField(t)) recalc(t.form);
+      if (t.form.id === "formSale") {
+        saleExtraSyncField(t);
+        /* v89: 1번 자전거 수량(s_qty)처럼 money 가 아닌 칸이 바뀌어도 결제총액·잔금을 다시 계산.
+           v88 까지는 saleExtraSyncField 가 true 일 때만 recalc 해서, 수량을 2로 바꿔도 결제총액이 그대로였다 */
+        if (!(t.classList && t.classList.contains("money"))) recalc(t.form);
+      }
       if (t.form.id === "formRepair" && repairExtraSyncField(t)) {
         /* v88: 추가 자전거 카드의 처리결과 입력 중에도 그 카드 정비 금액에 바로 합산 */
         if (t.getAttribute && t.getAttribute("data-rx-k") === "part") onRepairExtraPartsChanged(t.getAttribute("data-rx-id"));
@@ -1369,7 +1374,11 @@
     var t = e.target;
     if (!t || !t.form) return;
     if (t.form.id === "formRepair" || t.form.id === "formSale") {
-      if (t.form.id === "formSale" && saleExtraSyncField(t)) recalc(t.form);
+      if (t.form.id === "formSale") {
+        saleExtraSyncField(t);
+        /* v89: 수량 변경(change)도 즉시 결제총액에 반영 */
+        if (!(t.classList && t.classList.contains("money"))) recalc(t.form);
+      }
       if (t.form.id === "formRepair" && repairExtraSyncField(t)) {
         if (t.getAttribute && t.getAttribute("data-rx-k") === "part") onRepairExtraPartsChanged(t.getAttribute("data-rx-id"));
         recalc(t.form);
@@ -3735,7 +3744,8 @@
   function field(cfg) {
     var cls = "field" + (cfg.wide ? " wide" : "") + (cfg.cls ? " " + cfg.cls : "") + (cfg.req ? " req need" : "");
     var id = cfg.id;
-    var label = '<label for="' + id + '">' + h(cfg.label) + (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + (cfg.req ? reqMarks() : "") + "</label>";
+    /* v89: labelExtra — 라벨 안에 동적으로 켜고 끄는 표시(예: '· 1번 자전거')를 넣을 때 */
+    var label = '<label for="' + id + '">' + h(cfg.label) + (cfg.labelExtra || "") + (cfg.opt ? ' <span class="opt">' + h(cfg.opt) + "</span>" : "") + (cfg.req ? reqMarks() : "") + "</label>";
     var body;
     if (cfg.type === "select") {
       body = '<select class="inp" id="' + id + '" data-key="' + (cfg.key || "") + '">' + cfg.options + "</select>";
@@ -5382,6 +5392,8 @@
     if (cnt) cnt.textContent = SALE_EXTRA.length ? "총 " + (SALE_EXTRA.length + 1) + "대 입력 중" : "";
     SALE_EXTRA.forEach(function (it) { paintSaleExtraStock(it); paintSaleExtraSizes(it); });
     bindSaleExtraInputs();
+    /* v89: 카드 목록을 다시 그릴 때도 합산 식·'1번 자전거' 표식·카드 소계를 함께 맞춘다 */
+    paintSaleExtraCalc(saleFormPlan());
   }
   function paintSaleExtraCalc(plan) {
     var lines = (plan && plan.lines) || [];
@@ -5390,9 +5402,30 @@
       var sub = el("sx_sub_" + it.id);
       if (sub) sub.textContent = K.won(lines[i + 1] ? lines[i + 1].total : 0);
     });
+    var multi = SALE_EXTRA.length > 0;
+    /* v89: 추가 자전거가 있으면 1번 판매가·할인 칸에 '1번 자전거' 표시를 붙이고,
+       결제총액 아래에 '1번 335,000원 + 2번 940,000원 = 1,275,000원' 합산 식을 한눈에 보여 준다.
+       (1번 판매가 칸은 1번 자전거 금액만 담는다 — 합산 금액이 아님을 라벨로 분명히) */
+    var tagP = el("sPriceMainTag"), tagD = el("sDiscMainTag");
+    if (tagP) tagP.hidden = !multi;
+    if (tagD) tagD.hidden = !multi;
+    var sumLine = el("saleSumLine");
+    if (sumLine) {
+      if (multi) {
+        var sitems = saleFormItems();
+        sumLine.textContent = sitems.map(function (x, i) {
+          var q = saleQtyOf(x.qty);
+          return (i + 1) + "번 " + K.won(lines[i] ? lines[i].total : 0) + (q > 1 ? " (" + K.comma(x.price) + "×" + q + ")" : "");
+        }).join(" + ") + " = " + K.won(plan ? plan.total : 0);
+        sumLine.hidden = false;
+      } else {
+        sumLine.textContent = "";
+        sumLine.hidden = true;
+      }
+    }
     var note = el("saleTotalNote");
     if (!note) return;
-    if (SALE_EXTRA.length) {
+    if (multi) {
       var items = saleFormItems();
       note.textContent = K.saleBatchNote ? K.saleBatchNote(items.map(function (x) { return { 수량: x.qty }; })) : "";
       note.hidden = false;
@@ -5628,13 +5661,13 @@
           '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="sale" aria-label="판매등록 버튼 금액 수정">⚙ 버튼 수정</button>' +
           '<div class="money-grid money-grid-sale">' +
             '<div class="money-col money-col-price" data-col="price">' +
-              field({ id: "s_price", key: "price", label: "판매가", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
+              field({ id: "s_price", key: "price", label: "판매가", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
               /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) — v79: 기기에서 바꾼 버튼 목록(mbS) */
               moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "판매가 조정", "판매가", true) +
               moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "판매가 빠른 금액", "판매가", false) +
             "</div>" +
             '<div class="money-col money-col-disc" data-col="disc">' +
-              field({ id: "s_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              field({ id: "s_disc", key: "disc", label: "할인", labelExtra: '<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
               salePctChips() +
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +
@@ -5650,6 +5683,8 @@
             '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
             '<span class="calc-i"><span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span></span>' +
           "</div>" +
+          /* v89: 추가 자전거가 있으면 '1번 N원 + 2번 M원 = 합계' 를 결제총액 아래에 바로 보여 준다 */
+          '<p class="calc-note sale-sum-line" id="saleSumLine" hidden></p>' +
           '<p class="calc-note" id="saleTotalNote" hidden></p>' +
         "</div>" +
 

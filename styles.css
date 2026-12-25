@@ -3335,6 +3335,17 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   color: var(--brand-text); line-height: 1.3;
 }
 .calc-note[hidden] { display: none; }
+/* --- v89: 판매 추가 자전거 합산 안내 — 1번 판매가·할인 라벨 표시 + 결제총액 아래 합산 식 --- */
+.sale-main-tag { font-size: 0.625rem; font-weight: 800; color: var(--brand-text); white-space: nowrap; }
+.sale-main-tag[hidden] { display: none; }
+.sale-sum-line {
+  font-family: var(--font-num); font-size: 0.75rem; font-weight: 800; color: var(--ink);
+  letter-spacing: -0.2px; font-variant-numeric: tabular-nums;
+}
+.sale-sum-line[hidden] { display: none; }
+@media (max-width: 759px) {
+  .sale-sum-line { font-size: 0.6875rem; }
+}
 
 /* --- v84/v85: #/sale 하단 줄 — 상태·결제수단은 절반 폭, 증정·메모가 남는 폭 전부 --- */
 @media (min-width: 761px) and (max-width: 959px), (min-width: 1280px) {

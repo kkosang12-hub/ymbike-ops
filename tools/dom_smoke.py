@@ -5680,6 +5680,159 @@ __fs88s.reset = function () { __mainIds88s.forEach(function (id) { __e88s(id).va
         traceback.print_exc()
         return 1
 
+    # ============================================================
+    # v89 · 판매 등록 1번 + 2번 자전거 합산 회귀 — 1번 수량(s_qty) 변경 recalc · 합산 식(#saleSumLine) ·
+    #       '1번 자전거' 라벨 표식(#sPriceMainTag/#sDiscMainTag) · 2번 판매가 수동 입력/모델 변경/수량 2
+    # ============================================================
+    print("v89: 판매 1번+2번 합산 — 1번 수량 변경 recalc · 합산 식 · 1번 자전거 라벨 표식 · 3번 자전거")
+    try:
+        c89 = quickjs.Context()
+        c89.eval(PRELUDE)
+        c89.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c89.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c89.eval(r"""
+var __inv89 = [
+  { 제조사: "스마트", 모델명: "클라라", 색상: "화이트", 사이즈: "24", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 385000, _row: 5 },
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 8 },
+  { 제조사: "삼천리", 모델명: "빅마운틴", 색상: "그레이", 사이즈: "26", "1층": 1, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 300000, _row: 9 }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv89, sales: [], tasks: [], consent: [], consentFull: true, repair: [] }));
+function __then89(v, err) {
+  return {
+    then: function (f) { if (err) return __then89(v, err); try { var r = f(v); return (r && r.then) ? r : __then89(r, null); } catch (e) { return __then89(null, e); } },
+    catch: function (f) { if (err) { try { return __then89(f(err), null); } catch (e) { return __then89(null, e); } } return __then89(v, null); }
+  };
+}
+function __resp89(obj) { var s = JSON.stringify(obj); return { text: function () { return __then89(s); }, json: function () { return __then89(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") return __then89(__resp89({ ok: true, row: 30, updated: 1 }), null);
+  return __then89(__resp89({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click89(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c89.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c89.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c89.eval(r"""
+var __fs89 = document.getElementById("formSale");
+function __e89(id) { return document.getElementById(id); }
+function __att89(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs89; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set89(id, v, eid, k, type) {
+  var t = __e89(id);
+  __att89(t, eid, k);
+  if (v !== undefined) t.value = v;
+  type = type || "input";
+  (t.__on[type] || []).forEach(function (fn) { fn({ target: t }); });
+  (__docOn[type] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att89(__e89(id), null, null); });
+var __mainIds89 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo"];
+__fs89.reset = function () { __mainIds89.forEach(function (id) { __e89(id).value = ""; }); };
+""")
+
+        def js89(expr):
+            return c89.eval(expr)
+
+        def check89(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js89('window.__opsApp.go("sale")')
+        check89("v89: 1번만 있을 때 '1번 자전거' 표식·합산 식 숨김",
+                (js89('document.getElementById("sPriceMainTag").hidden'), js89('document.getElementById("saleSumLine").hidden')), (True, True))
+
+        # A) 1번 모델 테트라 → 450,000 (추가 자전거 없음)
+        js89('__set89("s_model", "테트라", null, null, "input");')
+        check89("v89: 1번 테트라 → 판매가 450,000 · 결제총액 450,000원 · 합산 식은 숨김",
+                (js89('document.getElementById("s_price").value'), js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("saleSumLine").hidden'), js89('document.getElementById("sPriceMainTag").hidden')),
+                ("450,000", "450,000원", True, True))
+
+        # B) + 자전거 추가 → 2번 모델 클라라 → 1번 + 2번 = 835,000
+        js89('__click89("addSaleItem");')
+        e1 = js89('window.__opsApp.saleExtra()[0].id')
+        js89('__set89("sx_model_%s", "클라라", "%s", "model", "input");' % (e1, e1))
+        check89("v89: 1번 450,000 + 2번 385,000 → 결제총액 835,000원 · 2번 소계 385,000원 · 1번 판매가 칸은 450,000 그대로",
+                (js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("sx_sub_%s").textContent' % e1), js89('document.getElementById("s_price").value')),
+                ("835,000원", "385,000원", "450,000"))
+        check89("v89: 합산 식 — '1번 450,000원 + 2번 385,000원 = 835,000원' · '1번 자전거' 표식 켜짐 · '총 2종 · 2대 합산'",
+                (js89('document.getElementById("saleSumLine").textContent'), js89('document.getElementById("saleSumLine").hidden'),
+                 js89('document.getElementById("sPriceMainTag").hidden'), js89('document.getElementById("sDiscMainTag").hidden'),
+                 js89('document.getElementById("saleTotalNote").textContent')),
+                ("1번 450,000원 + 2번 385,000원 = 835,000원", False, False, False, "총 2종 · 2대 합산"))
+
+        # C) 2번 모델을 다른 모델(테트라 450,000)로 변경 (change 경로) → 판매가 칸·합산 식 함께 갱신
+        js89('__set89("sx_model_%s", "테트라", "%s", "model", "change");' % (e1, e1))
+        check89("v89: 2번 모델 변경(테트라) → 2번 판매가 450,000 · 결제총액 900,000원 · 합산 식도 900,000",
+                (js89('document.getElementById("sx_price_%s").value' % e1), js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("saleSumLine").textContent')),
+                ("450,000", "900,000원", "1번 450,000원 + 2번 450,000원 = 900,000원"))
+
+        # D) 2번 수량 2 → 900,000 (450,000×2) + 450,000 = 1,350,000 · 합산 식에 (450,000×2) 표시
+        js89('__set89("sx_qty_%s", "2", "%s", "qty", "input");' % (e1, e1))
+        check89("v89: 2번 수량 2 → 소계 900,000원 · 결제총액 1,350,000원 · 합산 식 '1번 450,000원 + 2번 900,000원 (450,000×2) = 1,350,000원'",
+                (js89('document.getElementById("sx_sub_%s").textContent' % e1), js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("saleSumLine").textContent')),
+                ("900,000원", "1,350,000원", "1번 450,000원 + 2번 900,000원 (450,000×2) = 1,350,000원"))
+
+        # E) v84 누락 버그 — 1번 수량(s_qty) input 변경이 결제총액·잔금에 즉시 반영
+        js89('__set89("s_qty", "2", null, null, "input");')
+        check89("v89: 1번 수량 2 (input) → 결제총액 1,800,000원 · 잔금 1,800,000원 · 합산 식 1번 (450,000×2)",
+                (js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("saleRest").textContent'), js89('document.getElementById("saleSumLine").textContent')),
+                ("1,800,000원", "1,800,000원", "1번 900,000원 (450,000×2) + 2번 900,000원 (450,000×2) = 1,800,000원"))
+        js89('__set89("s_qty", "1", null, null, "change");')
+        check89("v89: 1번 수량 1 (change) → 결제총액 1,350,000원 복귀",
+                js89('document.getElementById("saleTotal").textContent'), "1,350,000원")
+
+        # F) 2번 판매가 직접 수동 입력 → 합산에 바로 반영
+        js89('__set89("sx_price_%s", "111111", "%s", "price", "input");' % (e1, e1))
+        check89("v89: 2번 판매가 수동 111,111×2 → 결제총액 672,222원 (450,000 + 222,222) · 합산 식 갱신",
+                (js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("saleSumLine").textContent')),
+                ("672,222원", "1번 450,000원 + 2번 222,222원 (111,111×2) = 672,222원"))
+
+        # G) 3번 자전거 추가 — 빅마운틴 300,000 → 972,222원 · 합산 식 3줄
+        js89('__click89("addSaleItem");')
+        e2 = js89('window.__opsApp.saleExtra()[1].id')
+        js89('__set89("sx_model_%s", "빅마운틴", "%s", "model", "input");' % (e2, e2))
+        check89("v89: 3번 빅마운틴 300,000 → 결제총액 972,222원 · 합산 식에 3번 포함 · '총 3종 · 4대 합산'",
+                (js89('document.getElementById("saleTotal").textContent'), js89('document.getElementById("saleSumLine").textContent'), js89('document.getElementById("saleTotalNote").textContent')),
+                ("972,222원", "1번 450,000원 + 2번 222,222원 (111,111×2) + 3번 300,000원 = 972,222원", "총 3종 · 4대 합산"))
+
+        # H) 입금액 500,000 → 순차 배분(1번 450,000 · 2번 50,000) · 잔금 472,222원
+        js89('__set89("s_paid", "500000", null, null, "input");')
+        check89("v89: 입금액 500,000 → 잔금 472,222원 (합산 총액 기준)",
+                (js89('document.getElementById("salePaid").textContent'), js89('document.getElementById("saleRest").textContent')),
+                ("500,000원", "472,222원"))
+
+        # I) 빈 3번 카드 추가 → 4번 배지 · 삭제(빈 칸은 즉시) → 합산 식 원복
+        js89('__click89("addSaleItem");')
+        e3 = js89('window.__opsApp.saleExtra()[2].id')
+        check89("v89: 빈 카드 추가만으로는 합산 식 그대로 (4번 0원 표시)",
+                js89('document.getElementById("saleSumLine").textContent'),
+                "1번 450,000원 + 2번 222,222원 (111,111×2) + 3번 300,000원 + 4번 0원 = 972,222원")
+        js89('__click89("delSaleItem", { "data-id": "%s" });' % e3)
+        check89("v89: 빈 카드 삭제 → 합산 식 3줄 복귀 · 오류 없음",
+                (js89('document.getElementById("saleSumLine").textContent'), js89('JSON.stringify(window.__opsErrors)')),
+                ("1번 450,000원 + 2번 222,222원 (111,111×2) + 3번 300,000원 = 972,222원", "[]"))
+    except Exception as e:
+        import traceback
+        print("  ✗ v89 판매 합산 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")
