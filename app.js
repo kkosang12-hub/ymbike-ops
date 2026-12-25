@@ -1291,7 +1291,9 @@
       paintRepairPct();
     } else if (form.id === "formSale") {
       applySaleDiscPct(); /* % 칩이 켜져 있으면 판매가에 맞춰 할인 금액을 다시 맞춘다 */
-      var s = K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") });
+      /* v84: 1번 자전거 + 추가 자전거 행을 모두 합산한 결제총액·잔금 */
+      var plan = saleFormPlan();
+      var s = { total: plan.total, paid: plan.paid, rest: plan.rest, change: plan.change };
       var st = el("saleTotal"), sr = el("saleRest"), srl = el("saleRestLabel"), sp = el("salePaid");
       if (st) st.textContent = K.won(s.total);
       if (sp) sp.textContent = K.won(s.paid);
@@ -1301,6 +1303,7 @@
         sr.className = "c-value" + (s.change ? " warn" : (s.rest ? "" : " ok"));
       }
       paintSalePct();
+      paintSaleExtraCalc(plan); /* v84: 행별 소계 · '총 N종 · M대 합산' 안내 */
     }
     paintQuickCheck(form);
     paintRequired(form);
@@ -1313,17 +1316,24 @@
     /* 판매 할인 — 손으로 적은 금액이 우선이라 % 칩을 해제한다 */
     if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }
     if (t.id === "f_disc" && repairPctOn()) { UI.repairPct = null; paintRepairPct(); }
+    saleExtraSyncField(t); /* v84: 추가 자전거 행 판매가·할인 */
     recalc(t.form);
   });
   document.addEventListener("input", function (e) {
     var t = e.target;
     if (!t || !t.form) return;
-    if (t.form.id === "formRepair" || t.form.id === "formSale") { paintQuickCheck(t.form); paintRequired(t.form); }
+    if (t.form.id === "formRepair" || t.form.id === "formSale") {
+      if (t.form.id === "formSale" && saleExtraSyncField(t)) recalc(t.form);
+      paintQuickCheck(t.form); paintRequired(t.form);
+    }
   });
   document.addEventListener("change", function (e) {
     var t = e.target;
     if (!t || !t.form) return;
-    if (t.form.id === "formRepair" || t.form.id === "formSale") { paintQuickCheck(t.form); paintRequired(t.form); }
+    if (t.form.id === "formRepair" || t.form.id === "formSale") {
+      if (t.form.id === "formSale" && saleExtraSyncField(t)) recalc(t.form);
+      paintQuickCheck(t.form); paintRequired(t.form);
+    }
   });
   document.addEventListener("focusin", function (e) {
     var t = e.target;
@@ -1347,8 +1357,9 @@
     var isSale = targetId === "s_paid";
     var form = el(isSale ? "formSale" : "formRepair") || target.form;
     if (!form) return;
+    /* v84: 판매는 추가 자전거 행까지 합산한 결제총액을 채운다 */
     var t = isSale
-      ? K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") })
+      ? saleFormTotals()
       : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
     if (!t.total) {
       toast(isSale ? "결제총액이 0원이라 입금액에 반영할 금액이 없습니다" : "결제예정총액이 0원이라 선금에 반영할 금액이 없습니다");
@@ -3378,7 +3389,7 @@
     var model = (el(isSale ? "s_model" : "f_model") || {}).value || "";
     var status = (el(isSale ? "s_status" : "f_status") || {}).value || "";
     var t = isSale
-      ? K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") })
+      ? saleFormTotals()
       : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
     var rest = isSale ? (t.change ? -t.change : t.rest) : (t.change ? -t.change : t.rest);
     var money = t.total ? K.won(t.total) : "금액 없음";
@@ -4629,6 +4640,260 @@
       : "";
   }
 
+  /* ============================================================ v84 · 판매 다건 등록
+     한 고객이 두 대·세 대를 사는 경우를 위해 1번 자전거(기존 기본 칸) 아래에
+     '+ 자전거 추가' 로 추가 자전거 칸(2번, 3번…)을 붙인다. 한 화면에서 합산해 저장하면
+     시트('자전거판매 현황표')에는 자전거별 1행씩 기존 열 구조 그대로 저장된다.
+     - 추가 행 입력값은 SALE_EXTRA(메모리)에 두고 입력마다 바로 동기화한다.
+     - 결제총액 = 1번 자전거(판매가×수량−할인) + 추가 행들의 합.
+     - 입금액은 저장할 때 1번 자전거부터 순차 배분한다(K.saleBatchPlan).
+     - 수정 모드(EDIT.kind === "sale")는 단일 행 수정이라 추가 버튼을 숨긴다. */
+  var SALE_EXTRA = [];
+  var SALE_EXTRA_SEQ = 0;
+  var SALE_EXTRA_BRANDS = ["삼천리", "엘파마", "스마트"];
+
+  function saleQtyOf(v) {
+    return K.saleQtyNorm ? K.saleQtyNorm(v) : Math.max(1, Math.floor(K.num(v) || 1));
+  }
+  function saleExtraById(id) {
+    for (var i = 0; i < SALE_EXTRA.length; i++) if (SALE_EXTRA[i].id === id) return SALE_EXTRA[i];
+    return null;
+  }
+  function saleExtraIsEmpty(it) {
+    if (!it) return true;
+    var q = String(it.qty == null ? "" : it.qty).trim();
+    return !String(it.brand || "").trim() && !String(it.model || "").trim() && !String(it.size || "").trim() &&
+      !K.digits(it.price) && !K.digits(it.disc) && !it.deduct && (!q || K.num(q) <= 1);
+  }
+  function saleExtraNewItem() {
+    SALE_EXTRA_SEQ += 1;
+    return { id: "sx" + SALE_EXTRA_SEQ, brand: "", model: "", size: "", qty: "1", price: "", disc: "", deduct: false, loc: DEF.location || "1층" };
+  }
+  function saleExtraStockText(it) {
+    var model = String(it && it.model || "").trim();
+    if (!model) return "모델을 고르면 재고 표시";
+    var st = invStockOf(model);
+    if (!st) return "재고 목록에 없는 모델 — 차감 없이 기록";
+    var parts = LOCS.filter(function (l) { return st.byLoc[l]; }).map(function (l) { return l + " " + st.byLoc[l]; });
+    return "보유 " + st.total + "대" + (parts.length ? " · " + parts.join(" · ") : " · 재고 없음");
+  }
+  function paintSaleExtraStock(it) {
+    var hEl = el("sx_stock_" + (it && it.id));
+    if (hEl) hEl.textContent = saleExtraStockText(it);
+  }
+  function saleExtraCardHtml(it, idx) {
+    var n = idx + 2, id = h(it.id);
+    var chips = SALE_EXTRA_BRANDS.map(function (b) {
+      return '<button type="button" class="chip tap' + (String(it.brand || "").trim() === b ? " on" : "") +
+        '" data-act="extraBrand" data-id="' + id + '" data-val="' + h(b) + '">' + h(b) + "</button>";
+    }).join("");
+    var qv = String(it.qty == null || it.qty === "" ? "1" : it.qty);
+    var pv = K.digits(it.price) ? K.comma(K.num(it.price)) : "";
+    var dv = K.digits(it.disc) ? K.comma(K.num(it.disc)) : "";
+    var xa = ' data-extra-id="' + id + '"';
+    return '<div class="sale-extra-card" id="saleExtraCard_' + id + '" data-extra-card="' + id + '">' +
+      '<div class="sale-extra-head">' +
+        '<span class="sale-extra-badge">' + n + "번 자전거</span>" +
+        '<span class="sale-extra-sub">소계 <b class="num" id="sx_sub_' + id + '">0원</b></span>' +
+        '<button type="button" class="sale-extra-del" data-act="delSaleItem" data-id="' + id + '" aria-label="' + n + '번 자전거 삭제">삭제</button>' +
+      "</div>" +
+      '<div class="sale-extra-grid">' +
+        '<div class="field sx-brand"><label for="sx_brand_' + id + '">수입사 · 브랜드</label>' +
+          '<div class="inp-wrap"><input class="inp" id="sx_brand_' + id + '" type="text" placeholder="삼천리" autocomplete="off"' + xa + ' data-extra-k="brand" value="' + h(it.brand || "") + '" /></div>' +
+          '<div class="chip-row sx-chips">' + chips + "</div></div>" +
+        '<div class="field sx-model"><label for="sx_model_' + id + '">모델명</label>' +
+          '<div class="inp-wrap"><input class="inp" id="sx_model_' + id + '" type="text" placeholder="27.5 테트라" autocomplete="off"' + xa + ' data-extra-k="model" value="' + h(it.model || "") + '" /></div></div>' +
+        '<div class="field sx-size"><label for="sx_size_' + id + '">사이즈 · 규격</label>' +
+          '<div class="inp-wrap"><input class="inp" id="sx_size_' + id + '" type="text" placeholder="M · 27.5" autocomplete="off"' + xa + ' data-extra-k="size" value="' + h(it.size || "") + '" /></div></div>' +
+        '<div class="field sx-qty"><label for="sx_qty_' + id + '">수량</label>' +
+          '<div class="inp-wrap"><input class="inp" id="sx_qty_' + id + '" type="text" inputmode="numeric" placeholder="1" autocomplete="off"' + xa + ' data-extra-k="qty" value="' + h(qv) + '" /></div></div>' +
+        '<div class="field sx-price"><label for="sx_price_' + id + '">판매가</label>' +
+          '<div class="inp-wrap"><input class="inp money" id="sx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="price" value="' + pv + '" /><span class="unit">원</span></div></div>' +
+        '<div class="field sx-disc"><label for="sx_disc_' + id + '">할인</label>' +
+          '<div class="inp-wrap"><input class="inp money" id="sx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="disc" value="' + dv + '" /><span class="unit">원</span></div></div>' +
+      "</div>" +
+      '<div class="sale-extra-foot">' +
+        '<label class="chk-label"><input type="checkbox" id="sx_deduct_' + id + '"' + xa + ' data-extra-k="deduct"' + (it.deduct ? " checked" : "") + ' /> 재고에서 차감</label>' +
+        '<select class="inp sale-extra-loc" id="sx_loc_' + id + '" aria-label="' + n + '번 자전거 재고 차감 위치"' + xa + ' data-extra-k="loc">' + options(LOCS, it.loc || DEF.location || "1층") + "</select>" +
+        '<span class="hint sale-extra-stock" id="sx_stock_' + id + '"></span>' +
+      "</div></div>";
+  }
+  function bindSaleExtraInputs() {
+    SALE_EXTRA.forEach(function (it) {
+      var bIn = el("sx_brand_" + it.id), mIn = el("sx_model_" + it.id);
+      if (bIn) suggest(bIn, brandList);
+      if (mIn) suggest(mIn, invModelList, {
+        onPick: function (label) {
+          var g = INV_BY_MODEL[label];
+          if (!g) return;
+          var row = g.rows[0];
+          it.model = label;
+          if (!String(it.brand || "").trim() && row.제조사) {
+            it.brand = row.제조사;
+            var bi = el("sx_brand_" + it.id); if (bi) bi.value = row.제조사;
+          }
+          if (!String(it.size || "").trim()) {
+            var sz = [row.사이즈, row.색상].filter(Boolean).join(" ");
+            it.size = sz;
+            var si = el("sx_size_" + it.id); if (si) si.value = sz;
+          }
+          if (!K.digits(it.price) && K.num(row.권장소비자가격)) {
+            it.price = K.digits(row.권장소비자가격);
+            var pi = el("sx_price_" + it.id); if (pi) pi.value = K.comma(K.num(row.권장소비자가격));
+          }
+          paintSaleExtraStock(it);
+          var form = el("formSale"); if (form) recalc(form);
+        }
+      });
+    });
+  }
+  function paintSaleExtra() {
+    var box = el("saleExtraList");
+    if (box) box.innerHTML = SALE_EXTRA.map(saleExtraCardHtml).join("");
+    var cnt = el("saleExtraCount");
+    if (cnt) cnt.textContent = SALE_EXTRA.length ? "총 " + (SALE_EXTRA.length + 1) + "대 입력 중" : "";
+    SALE_EXTRA.forEach(function (it) { paintSaleExtraStock(it); });
+    bindSaleExtraInputs();
+  }
+  function paintSaleExtraCalc(plan) {
+    var lines = (plan && plan.lines) || [];
+    SALE_EXTRA.forEach(function (it, i) {
+      var sub = el("sx_sub_" + it.id);
+      if (sub) sub.textContent = K.won(lines[i + 1] ? lines[i + 1].total : 0);
+    });
+    var note = el("saleTotalNote");
+    if (!note) return;
+    if (SALE_EXTRA.length) {
+      var items = saleFormItems();
+      note.textContent = K.saleBatchNote ? K.saleBatchNote(items.map(function (x) { return { 수량: x.qty }; })) : "";
+      note.hidden = false;
+    } else {
+      note.textContent = "";
+      note.hidden = true;
+    }
+  }
+  function saleExtraSyncField(t) {
+    if (!t || !t.getAttribute) return false;
+    var id = t.getAttribute("data-extra-id"), k = t.getAttribute("data-extra-k");
+    if (!id || !k) return false;
+    var it = saleExtraById(id);
+    if (!it) return false;
+    if (k === "deduct") it.deduct = !!t.checked;
+    else if (k === "loc") it.loc = String(t.value == null ? "" : t.value);
+    else if (k === "price" || k === "disc") it[k] = K.digits(t.value);
+    else if (k === "qty") it.qty = String(t.value == null ? "" : t.value).replace(/[^\d]/g, "");
+    else if (k === "brand" || k === "model" || k === "size") it[k] = String(t.value == null ? "" : t.value);
+    else return false;
+    if (k === "model" || k === "deduct" || k === "loc") paintSaleExtraStock(it);
+    return true;
+  }
+  function saleExtraAdd() {
+    if (EDIT && EDIT.kind === "sale") return;
+    var it = saleExtraNewItem();
+    SALE_EXTRA.push(it);
+    paintSaleExtra();
+    var form = el("formSale");
+    if (form) recalc(form);
+    var mi = el("sx_model_" + it.id);
+    if (mi && mi.focus) { try { mi.focus(); } catch (e) { } }
+    toast((SALE_EXTRA.length + 1) + "번 자전거 칸을 추가했습니다");
+  }
+  function saleExtraRemove(id) {
+    var it = saleExtraById(id);
+    if (!it) return;
+    var n = SALE_EXTRA.indexOf(it) + 2;
+    SALE_EXTRA = SALE_EXTRA.filter(function (x) { return x.id !== id; });
+    paintSaleExtra();
+    var form = el("formSale");
+    if (form) recalc(form);
+    toast(n + "번 자전거를 뺐습니다");
+  }
+  function saleExtraAskDelete(id) {
+    var it = saleExtraById(id);
+    if (!it) return;
+    var n = SALE_EXTRA.indexOf(it) + 2;
+    /* v75 원칙 — 빈 칸이면 바로 빼고, 값이 들어 있으면 한 번 더 묻는다 */
+    if (saleExtraIsEmpty(it)) { saleExtraRemove(id); return; }
+    confirmAction({
+      title: n + "번 자전거 빼기",
+      summary: [String(it.brand || "").trim(), String(it.model || "").trim()].filter(Boolean).join(" ") || (n + "번 자전거 입력칸"),
+      message: "입력 중인 " + n + "번 자전거 칸을 비웁니다.",
+      note: "아직 저장하지 않은 입력이며 구글 시트는 바뀌지 않습니다.",
+      okText: "빼기"
+    }).then(function (ok) { if (ok) saleExtraRemove(id); });
+  }
+  function saleExtraSetBrand(id, brand) {
+    var it = saleExtraById(id);
+    if (!it) return;
+    it.brand = String(brand || "");
+    var bi = el("sx_brand_" + id);
+    if (bi) bi.value = it.brand;
+    paintSaleExtra();
+    var form = el("formSale");
+    if (form) recalc(form);
+  }
+  /* 폼에 지금 적힌 자전거 목록 — [0]=1번 자전거, 나머지=추가 행 */
+  function saleFormItems() {
+    var items = [{
+      key: "main",
+      brand: (el("s_brand") || {}).value || "",
+      model: (el("s_model") || {}).value || "",
+      size: (el("s_size") || {}).value || "",
+      qty: saleQtyOf((el("s_qty") || {}).value),
+      price: numOf("s_price"),
+      disc: numOf("s_disc"),
+      deduct: !!(el("s_deduct") && el("s_deduct").checked),
+      loc: (el("s_deductLoc") || {}).value || ""
+    }];
+    SALE_EXTRA.forEach(function (it) {
+      items.push({
+        key: it.id, id: it.id,
+        brand: String(it.brand || "").trim(),
+        model: String(it.model || "").trim(),
+        size: String(it.size || "").trim(),
+        qty: saleQtyOf(it.qty),
+        price: K.num(it.price),
+        disc: K.num(it.disc),
+        deduct: !!it.deduct,
+        loc: it.loc || ""
+      });
+    });
+    return items;
+  }
+  function saleFormPlan() {
+    var items = saleFormItems().map(function (it) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc }; });
+    return K.saleBatchPlan(items, numOf("s_paid"));
+  }
+  function saleFormTotals() {
+    var p = saleFormPlan();
+    return { total: p.total, paid: p.paid, rest: p.rest, change: p.change };
+  }
+  /* 판매 저장 시 자전거 한 대의 재고를 고른 위치에서 1대 뺀다 (기존 단일 저장 로직을 함수로 뺌) */
+  function deductSaleStock(model, loc, custName, label) {
+    var st = invStockOf(model);
+    if (!st || !(st.total > 0)) {
+      toast((label ? label + " · " : "") + "해당 모델 재고가 없어 차감하지 않았습니다", true);
+      return "";
+    }
+    var target = null;
+    for (var i = 0; i < st.rows.length; i++) {
+      var s = K.stockOf(st.rows[i], S.stock[st.rows[i].__key]);
+      if (s[loc] > 0) { target = st.rows[i]; break; }
+    }
+    if (!target) target = st.rows[0];
+    var cur = K.stockOf(target, S.stock[target.__key]);
+    var beforeQty = cur[loc];
+    var afterQty = Math.max(0, beforeQty - 1);
+    var delta = cur[loc] - 1 - K.num(target[loc]);
+    S.stock[target.__key] = S.stock[target.__key] || {};
+    if (delta === 0) delete S.stock[target.__key][loc];
+    else S.stock[target.__key][loc] = delta;
+    if (!Object.keys(S.stock[target.__key]).length) delete S.stock[target.__key];
+    markStockPending(target.__key);
+    if (afterQty !== beforeQty) stockLogRecord(target, loc, beforeQty, afterQty, "판매 차감" + (custName ? " · " + custName : ""));
+    return "재고 -1 (" + loc + ")";
+  }
+
   function viewSale() {
     var today = K.today();
     var editingSale = !!(EDIT && EDIT.kind === "sale");
@@ -4649,6 +4914,12 @@
           field({ id: "s_qty", key: "qty", label: "수량", opt: "기본 1대", inputmode: "numeric", value: "1" }) +
         "</div>" +
         '<p class="hint" id="saleStockHint"></p>' +
+        /* v84: 한 고객이 여러 대를 살 때 — 추가 자전거 칸을 아래에 붙인다 (수정 모드는 단일 행이라 버튼 숨김) */
+        (editingSale ? "" : '<div class="sale-extra-tools">' +
+          '<button type="button" class="btn sm sale-add-btn" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button>' +
+          '<span class="sale-extra-count" id="saleExtraCount"></span>' +
+        "</div>") +
+        '<div class="sale-extra-list" id="saleExtraList"></div>' +
 
         /* v77: 판매가 | 할인 | 입금액 세 열 각각의 입력칸 바로 아래에 그 칸의 버튼을 둔다 */
         '<div class="money-block">' +
@@ -4677,6 +4948,7 @@
             '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
             '<span class="calc-i"><span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span></span>' +
           "</div>" +
+          '<p class="calc-note" id="saleTotalNote" hidden></p>' +
         "</div>" +
 
         '<div class="form-grid form-grid-bottom">' +
@@ -4984,6 +5256,8 @@
     var form = el("formSale");
     if (!form) return;
     UI.salePct = null; /* 새 화면은 % 칩 없이 시작 (수정 모드는 저장된 할인 금액 그대로) */
+    SALE_EXTRA = []; /* v84: 새 화면은 1번 자전거 한 대로 시작 (수정 모드에도 추가 행 없음) */
+    paintSaleExtra();
     var cust = el("s_cust"), phone = el("s_phone"), brand = el("s_brand"), model = el("s_model"), size = el("s_size");
     suggest(cust, customerList, { onPick: function (it) { if (it && it.phone) phone.value = it.phone; } });
     suggest(brand, brandList);
@@ -5140,68 +5414,101 @@
     var t = K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") });
     var qty = Math.max(1, K.num(el("s_qty").value) || 1);
     if (EDIT && EDIT.kind === "sale") { saveSaleEdit(form, f, model, t, qty); return; }
+
+    /* v84: 추가 자전거 행 검사 — 값이 있는 행만 저장 대상. 빠진 필수값이 있으면 몇 번 자전거인지 알려 주고 막는다 */
+    var extras = [];
+    for (var ei = 0; ei < SALE_EXTRA.length; ei++) {
+      var xit = SALE_EXTRA[ei];
+      if (saleExtraIsEmpty(xit)) continue;
+      var xnum = ei + 2;
+      if (!String(xit.model || "").trim()) {
+        toast(xnum + "번 자전거 모델명을 넣어 주세요", true);
+        var xm = el("sx_model_" + xit.id); if (xm && xm.focus) { try { xm.focus(); } catch (e) { } }
+        return;
+      }
+      if (!String(xit.brand || "").trim()) {
+        toast(xnum + "번 자전거 수입사·브랜드를 넣어 주세요", true);
+        var xb = el("sx_brand_" + xit.id); if (xb && xb.focus) { try { xb.focus(); } catch (e) { } }
+        return;
+      }
+      if (!K.digits(xit.price)) {
+        toast(xnum + "번 자전거 판매가를 넣어 주세요", true);
+        var xp = el("sx_price_" + xit.id); if (xp && xp.focus) { try { xp.focus(); } catch (e) { } }
+        return;
+      }
+      extras.push({ it: xit, n: xnum });
+    }
+
+    /* 공통 정보 + 자전거별 금액 — 1번 자전거(기본 칸) 뒤에 추가 행을 순서대로 */
+    var items = [{
+      key: "main", brand: f.brand.value.trim(), model: model, size: f.size.value.trim(),
+      qty: qty, price: K.num(el("s_price").value), disc: K.num(el("s_disc").value),
+      deduct: el("s_deduct").checked, loc: el("s_deductLoc").value, num: 1
+    }];
+    extras.forEach(function (x) {
+      items.push({
+        key: x.it.id, id: x.it.id, num: x.n,
+        brand: String(x.it.brand || "").trim(), model: String(x.it.model || "").trim(), size: String(x.it.size || "").trim(),
+        qty: saleQtyOf(x.it.qty), price: K.num(x.it.price), disc: K.num(x.it.disc),
+        deduct: !!x.it.deduct, loc: x.it.loc || ""
+      });
+    });
+    var n = items.length;
+    var paidTotal = numOf("s_paid");
+    var plan = K.saleBatchPlan(items.map(function (it) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc }; }), paidTotal);
     var now = Date.now();
     var saleMemo = el("s_memo").value.trim();
     var salePay = el("s_pay").value;
     var saleStatusVal = el("s_status").value || DEF.saleStatus || "계약완료"; /* v78: 상태 미선택(빈 값)이면 기본 상태로 저장 */
-    var rec = {
-      id: uid("s"),
-      _ts: now,
-      계약일: el("s_date").value || K.today(),
-      예정일: el("s_due").value || K.today(),
-      구분: K.statusToSheet("sale", saleStatusVal),
-      수입사: f.brand.value.trim(),
-      내용: "판매",
-      모델명: model + (f.size.value.trim() ? " " + f.size.value.trim() : ""),
-      사이즈: f.size.value.trim(),
-      수량: qty,
-      진행메모: saleMemo,
-      고객명: f.cust.value.trim(),
-      전화번호: f.phone.value.trim(),
-      판매가: K.num(el("s_price").value),
-      할인: t.discount,
-      결제총액: t.total,
-      입금액: t.paid,
-      잔금: t.rest,
-      상태: saleStatusVal,
-      결제수단: salePay,
-      비고: payMemoText(salePay, saleMemo), /* v60: 결제수단 + 메모를 비고 한 칸에 */
-      synced: false
-    };
-    rec.__key = rec.id;
-
-    var deduct = el("s_deduct").checked;
-    var note = "";
-    if (deduct) {
-      var st = invStockOf(model);
-      if (st && st.total > 0) {
-        var loc = el("s_deductLoc").value;
-        var target = null;
-        for (var i = 0; i < st.rows.length; i++) {
-          var s = K.stockOf(st.rows[i], S.stock[st.rows[i].__key]);
-          if (s[loc] > 0) { target = st.rows[i]; break; }
-        }
-        if (!target) target = st.rows[0];
-        var cur = K.stockOf(target, S.stock[target.__key]);
-        var beforeQty = cur[loc];
-        var afterQty = Math.max(0, beforeQty - 1);
-        var delta = cur[loc] - 1 - K.num(target[loc]);
-        S.stock[target.__key] = S.stock[target.__key] || {};
-        if (delta === 0) delete S.stock[target.__key][loc];
-        else S.stock[target.__key][loc] = delta;
-        if (!Object.keys(S.stock[target.__key]).length) delete S.stock[target.__key];
-        markStockPending(target.__key);
-        if (afterQty !== beforeQty) stockLogRecord(target, loc, beforeQty, afterQty, "판매 차감" + (rec.고객명 ? " · " + rec.고객명 : ""));
-        note = "재고 -1 (" + loc + ")";
-      } else {
-        toast("해당 모델 재고가 없어 차감하지 않았습니다", true);
+    var saleDate = el("s_date").value || K.today();
+    var saleDue = el("s_due").value || K.today();
+    var saleCust = f.cust.value.trim();
+    var salePhone = f.phone.value.trim();
+    var recs = [], stockNotes = [];
+    for (var i = 0; i < n; i++) {
+      var it = items[i], ln = plan.lines[i];
+      var rec = {
+        id: uid("s"),
+        _ts: now - i, /* 1번 자전거가 목록 맨 위(가장 최근) */
+        계약일: saleDate,
+        예정일: saleDue,
+        구분: K.statusToSheet("sale", saleStatusVal),
+        수입사: it.brand,
+        내용: "판매",
+        모델명: it.model + (it.size ? " " + it.size : ""),
+        사이즈: it.size,
+        수량: it.qty,
+        진행메모: saleMemo,
+        고객명: saleCust,
+        전화번호: salePhone,
+        판매가: it.price,
+        할인: ln.discount,
+        결제총액: ln.total,
+        입금액: ln.paid,
+        잔금: ln.rest,
+        상태: saleStatusVal,
+        결제수단: salePay,
+        비고: payMemoText(salePay, saleMemo), /* v60: 결제수단 + 메모를 비고 한 칸에 */
+        synced: false
+      };
+      rec.__key = rec.id;
+      /* v84: 2건 이상 묶음 저장이면 각 행 메모 끝에 [묶음 i/N] — 같은 주문임을 시트에서 알아보게 */
+      if (n > 1) rec.비고 = payMemoText(salePay, K.saleGroupMemo(saleMemo, i, n));
+      /* 재고 차감 — 행마다 고른 위치에서 1대씩 개별 차감 */
+      var note = "";
+      if (it.deduct) note = deductSaleStock(it.model, it.loc, saleCust, n > 1 ? it.num + "번 자전거" : "");
+      if (note) {
+        rec.진행메모 = (rec.진행메모 ? rec.진행메모 + " · " : "") + note;
+        if (stockNotes.indexOf(note) < 0) stockNotes.push(note);
       }
+      recs.push(rec);
     }
-    if (note) rec.진행메모 = (rec.진행메모 ? rec.진행메모 + " · " : "") + note;
-
-    S.sales.unshift(rec);
+    /* 1번 자전거가 앞에 오도록 거꾸로 unshift — 시트에도 1번 → N번 순으로 붙는다 */
+    for (var ri = recs.length - 1; ri >= 0; ri--) S.sales.unshift(recs[ri]);
     saveData();
     form.reset();
+    SALE_EXTRA = [];
+    paintSaleExtra();
     recalc(form);
     UI.lastMoney = null;
     paintSaleStock("");
@@ -5209,7 +5516,11 @@
     updateSync();
     UI.sale.q = ""; UI.sale.status = ""; UI.sale.brand = ""; UI.sale.page = 1;
     go("sale-list"); /* 저장하면 바로 판매 내역으로 */
-    autoPushPending("판매 저장 · " + K.won(rec.결제총액) + (rec.잔금 ? " (잔금 " + K.won(rec.잔금) + ")" : "") + (note ? " · " + note : ""));
+    var noteTxt = stockNotes.length ? " · " + stockNotes.join(", ") : "";
+    var saveMsg = n > 1
+      ? n + "건 판매 저장 완료 · " + K.won(plan.total) + (plan.rest ? " (잔금 " + K.won(plan.rest) + ")" : "") + noteTxt
+      : "1건 판매 저장 완료 · " + K.won(recs[0].결제총액) + (recs[0].잔금 ? " (잔금 " + K.won(recs[0].잔금) + ")" : "") + noteTxt;
+    autoPushPending(saveMsg);
   }
 
   function saveSaleEdit(form, f, model, t, qty) {
@@ -6431,8 +6742,9 @@
         "<p style=\"margin-top:6px\">잠금 토큰 " + (conn.token ? '<b class="lime">저장됨</b> · ' + h(maskToken(conn.token)) : "<b>없음</b> · 주소만으로는 시트가 열리지 않습니다") + "</p>" +
         '<div class="sheet-actions"><button class="btn sm lime" type="button" data-act="saveUrl">주소·토큰 저장</button>' +
         '<button class="btn sm" type="button" data-act="syncNow">지금 동기화</button>' +
+        '<button class="btn sm" type="button" data-act="connCheck">연결 확인</button>' +
         (conn.token ? '<button class="btn sm ghost" type="button" data-act="clearToken">토큰 지우기</button>' : "") + "</div>" +
-        '<p id="setSyncState" style="margin-top:8px">' + h(syncText()) + "</p>" +
+        '<p id="setSyncState" style="margin-top:8px">' + h(SYNC_UI.note || syncText()) + "</p>" +
         '<div id="pendListBox">' + pendingInnerHtml() + "</div>" +
       "</div>" +
 
@@ -6850,6 +7162,8 @@
     if (!form) return;
     try { form.reset(); } catch (e) { }
     UI.salePct = null;
+    SALE_EXTRA = []; /* v84: 추가 자전거 행도 모두 지우고 1대 기본 상태로 */
+    paintSaleExtra();
     recalc(form);
     UI.lastMoney = null;
     paintSaleStock("");
@@ -7014,20 +7328,38 @@
     if (pend) return "연결됨 · 보낼 기록 " + pend + "건" + (SET.lastSync ? " · 최근 " + SET.lastSync : "");
     return "연결됨" + (SET.lastSync ? " · 최근 동기화 " + SET.lastSync : " · 아직 동기화 전");
   }
+  /* v84: 시트 연결 버튼(헤더 칩·사이드바·설정)을 누를 때 화면에 남는 상태 문구
+     — 연결 중… → ✓ 연결됨 · HH:MM / 연결 실패 · 사유. 통신 방식·주소·토큰은 그대로다. */
+  var SYNC_UI = { busy: false, note: "", kind: "", timer: null };
+  function setSyncNote(note, kind, holdMs) {
+    if (SYNC_UI.timer) { clearTimeout(SYNC_UI.timer); SYNC_UI.timer = null; }
+    SYNC_UI.note = note || "";
+    SYNC_UI.kind = kind || "";
+    if (holdMs) SYNC_UI.timer = setTimeout(function () {
+      SYNC_UI.timer = null; SYNC_UI.note = ""; SYNC_UI.kind = "";
+      updateSync();
+    }, holdMs);
+  }
   function updateSync() {
     var conn = sheetConn();
     var linked = !!conn.url && !!conn.token;
     var pend = pendingCount();
     var cls = linked ? (pend ? "warn" : "on") : (conn.url ? "warn" : "");
     var txt = linked ? (pend ? "동기화 " + pend + "건" : "시트 연결") : (conn.url ? "토큰 필요" : "시트 미연결");
+    var busy = !!SYNC_UI.busy;
+    if (busy) { txt = "연결 중…"; cls = "warn"; }
+    else if (SYNC_UI.note) { txt = SYNC_UI.note; cls = SYNC_UI.kind === "fail" ? "warn" : "on"; }
     [
       { chip: el("syncChip"), label: el("syncChipTxt") },
       { chip: el("railSync"), label: el("railSyncTxt") }
     ].forEach(function (pair) {
       if (!pair.chip) return;
-      pair.chip.classList.remove("on", "warn");
+      pair.chip.classList.remove("on", "warn", "busy");
+      if (busy) pair.chip.classList.add("busy");
       if (cls) pair.chip.classList.add(cls);
       if (pair.label) pair.label.textContent = txt;
+      if (pair.chip.setAttribute) pair.chip.setAttribute("aria-busy", busy ? "true" : "false");
+      if (String(pair.chip.tagName || "") === "BUTTON") pair.chip.disabled = busy;
     });
     var meta = el("railMeta");
     if (meta) meta.textContent = "v" + (CFG.version || "1.0") + " · 데이터 " + ((D.meta && D.meta.generated) || "—");
@@ -7190,20 +7522,36 @@
 
   function syncNow(btn) {
     var conn = sheetConn();
+    if (SYNC_UI.busy) return; /* v84: 연결 중… 에는 다시 누르지 않는다 */
     if (!conn.url) {
+      /* v84: 실패도 화면에 문구로 남긴다 — 연결 실패 · 사유 */
+      setSyncNote("연결 실패 · 시트 주소 없음", "fail", 6000);
+      var stNoUrl = el("setSyncState"); if (stNoUrl) stNoUrl.textContent = "연결 실패 · 시트 주소가 없습니다";
+      updateSync();
       toast("설정에서 시트 주소를 먼저 넣어 주세요", true);
       return;
     }
     if (!conn.token) {
+      setSyncNote("연결 실패 · 잠금 토큰 없음", "fail", 6000);
+      var stNoTok = el("setSyncState"); if (stNoTok) stNoTok.textContent = "연결 실패 · 잠금 토큰이 없습니다";
+      updateSync();
       toast("잠금 토큰이 없습니다 · 주소 뒤 ?token=… 까지 붙여 주세요", true);
       return;
     }
-    if (btn) { btn.disabled = true; btn.textContent = "동기화 중…"; }
+    var btnLabel = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "연결 중…"; }
+    SYNC_UI.busy = true;
+    updateSync(); /* 헤더·사이드바 시트 연결 버튼에도 '연결 중…' + disabled */
+    var stBusy = el("setSyncState"); if (stBusy) stBusy.textContent = "연결 중… · 구글 시트에 연결하고 있습니다";
     autoSyncAt = Date.now(); /* 수동으로 맞춘 직후 자동 반영이 또 돌지 않게 */
-    var finish = function (msg, err) {
-      if (btn) { btn.disabled = false; btn.textContent = "지금 동기화"; }
+    var finish = function (msg, err, noteTxt, noteKind) {
+      SYNC_UI.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = btnLabel || "지금 동기화"; }
+      var stamp = new Date().toTimeString().slice(0, 5);
+      var note = noteTxt || (err ? "연결 실패" : "✓ 연결됨 · " + stamp);
+      setSyncNote(note, noteKind || (err ? "fail" : "ok"), err ? 12000 : 8000);
       var st = el("setSyncState");
-      if (st) st.textContent = syncText();
+      if (st) st.textContent = note;
       updateSync();
       paintPendingList();
       toast(msg, err);
@@ -7224,13 +7572,14 @@
         render();
         if (failed > 0) {
           /* 받기는 됐지만 못 올린 기록이 남았다 — 맞췄다고 하지 않고 몇 건이 실패했는지 알린다 (v42) */
-          finish("시트 수신 완료 · 전송 실패 " + failed + "건 (설정에서 확인/비우기)" + (pushed ? " · " + pushed + "건 전송" : ""), true);
+          finish("시트 수신 완료 · 전송 실패 " + failed + "건 (설정에서 확인/비우기)" + (pushed ? " · " + pushed + "건 전송" : ""), true, "연결됨 · 전송 실패 " + failed + "건", "fail");
         } else {
-          finish("시트와 맞췄습니다" + (pushed ? " · " + pushed + "건 전송" : "") + (dropped ? " · 이 기기 기록 " + dropped + "건 정리" : ""));
+          finish("시트와 맞췄습니다 · ✓ 연결됨" + (pushed ? " · " + pushed + "건 전송" : "") + (dropped ? " · 이 기기 기록 " + dropped + "건 정리" : ""));
         }
       })
       .catch(function (err) {
-        finish("동기화 실패 · " + (err && err.message ? err.message : "주소와 배포 설정을 확인하세요"), true);
+        var reason = (err && err.message) ? String(err.message).slice(0, 40) : "주소와 배포 설정을 확인하세요";
+        finish("연결 실패 · " + reason, true, "연결 실패 · " + reason, "fail");
       });
   }
 
@@ -8148,6 +8497,10 @@
       return;
     }
     if (act === "addMoney") { addMoney(+btn.getAttribute("data-add"), btn.getAttribute("data-target")); return; }
+    /* v84: 판매 등록 — 한 고객 여러 대: 추가 자전거 행 추가·삭제·브랜드 빠른 칩 */
+    if (act === "addSaleItem") { saleExtraAdd(); return; }
+    if (act === "delSaleItem") { saleExtraAskDelete(btn.getAttribute("data-id")); return; }
+    if (act === "extraBrand") { saleExtraSetBrand(btn.getAttribute("data-id"), btn.getAttribute("data-val")); return; }
     /* v80: 결제예정총액·결제총액 바로 옆 '선금 반영 →'·'입금 반영 →' — 총액 전액을 선금·입금액 칸에 채운다 */
     if (act === "fillPaid") { fillPaidFromTotal(btn.getAttribute("data-target")); return; }
     /* v78: 판매 내역 패널 더 보기 */
@@ -8321,6 +8674,8 @@
       return;
     }
     if (act === "syncNow") { syncNow(btn); return; }
+    /* v84: 설정의 '연결 확인' — 지금 동기화와 같은 연결 확인에 연결 중… / 연결됨 / 연결 실패 문구를 보여 준다 */
+    if (act === "connCheck") { syncNow(btn); return; }
     if (act === "clearPending") { clearPending(); return; }
     if (act === "saveStaff") {
       SET.staff = (el("setStaff").value || "").trim() || "고상일";
@@ -8533,6 +8888,8 @@
     repairTags: function () {
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
     },
+    /* v84: 판매 등록 추가 자전거 행 (스모크 테스트용) */
+    saleExtra: function () { return SALE_EXTRA.map(function (x) { return { id: x.id, brand: x.brand, model: x.model, size: x.size, qty: x.qty, price: x.price, disc: x.disc, deduct: !!x.deduct, loc: x.loc }; }); },
     go: go,
     /* v75: 삭제 확인 모달 상태·답변 (스모크 테스트용) */
     confirmState: function () {

@@ -4560,6 +4560,230 @@ function __click81(act, attrs) {
         return 1
 
     print()
+    print("v84: 판매 다건 등록(+ 자전거 추가) · 연결 상태 문구")
+    try:
+        ctx84 = quickjs.Context()
+        ctx84.eval(PRELUDE)
+        ctx84.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            ctx84.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        ctx84.eval(r"""
+var __inv84 = [
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 2, "복층": 1, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 5 },
+  { 제조사: "삼천리", 모델명: "클라라", 색상: "화이트", 사이즈: "26", "1층": 1, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 300000, _row: 6 }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv84, tasks: [], consent: [], consentFull: true, repair: [], sales: [] }));
+var __posts84 = [];
+function __then84(v, err) {
+  return {
+    then: function (f) { if (err) return __then84(v, err); try { var r = f(v); return (r && r.then) ? r : __then84(r, null); } catch (e) { return __then84(null, e); } },
+    catch: function (f) { if (err) { try { return __then84(f(err), null); } catch (e) { return __then84(null, e); } } return __then84(v, null); }
+  };
+}
+function __resp84(obj) { var s = JSON.stringify(obj); return { text: function () { return __then84(s); }, json: function () { return __then84(obj); } }; }
+var __fail84 = false;
+globalThis.fetch = function (url, opts) {
+  if (__fail84) return __then84(null, new Error("네트워크 오류"));
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts84.push(b);
+    return __then84(__resp84({ ok: true, row: 30 + __posts84.length, record: b.record }), null);
+  }
+  return __then84(__resp84({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click84(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        ctx84.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        ctx84.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        ctx84.eval(r"""
+var __fs84 = document.getElementById("formSale");
+function __e84(id) { return document.getElementById(id); }
+function __att84(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs84; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set84(id, v, eid, k, type, checked) {
+  var t = __e84(id);
+  __att84(t, eid, k);
+  if (checked !== undefined) t.checked = checked;
+  if (v !== undefined) t.value = v;
+  (__docOn[type || (k === "deduct" || k === "loc" ? "change" : "input")] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att84(__e84(id), null, null); });
+var __mainIds84 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo"];
+__fs84.reset = function () {
+  __mainIds84.forEach(function (id) { __e84(id).value = ""; });
+  __e84("s_deduct").checked = false;
+};
+function __submit84() { var hs = __fs84.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+""")
+
+        def js84(expr):
+            return ctx84.eval(expr)
+
+        def flush84():
+            while ctx84.execute_pending_job():
+                pass
+
+        def check84(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # 1) 기본 1대 화면 + '+ 자전거 추가' 버튼
+        js84('window.__opsApp.go("sale")')
+        h84 = js84('document.getElementById("view").innerHTML')
+        check84("v84: 판매 등록 화면에 '+ 자전거 추가'(data-act=addSaleItem) · saleExtraList · saleTotalNote",
+                'data-act="addSaleItem"' in h84 and 'id="saleExtraList"' in h84 and 'id="saleTotalNote"' in h84 and '+ 자전거 추가</button>' in h84, True)
+        check84("v84: 화면을 열면 추가 자전거 0개(1대 기본)", js84('window.__opsApp.saleExtra().length'), 0)
+
+        # 2) 두 대 추가 → 2번·3번 카드
+        js84('__click84("addSaleItem"); __click84("addSaleItem");')
+        check84("v84: '+ 자전거 추가' 두 번 → 추가 행 2개", js84('window.__opsApp.saleExtra().length'), 2)
+        html_ex = js84('document.getElementById("saleExtraList").innerHTML')
+        check84("v84: 2번·3번 자전거 배지 · 삭제 버튼 · 브랜드 칩(삼천리·엘파마·스마트) · 소계 자리",
+                html_ex.count('class="sale-extra-card"') == 2 and '2번 자전거' in html_ex and '3번 자전거' in html_ex
+                and html_ex.count('data-act="delSaleItem"') == 2 and html_ex.count('data-act="extraBrand"') == 6
+                and '삼천리' in html_ex and '엘파마' in html_ex and '스마트' in html_ex and 'id="sx_sub_' in html_ex, True)
+        eids = json.loads(js84('JSON.stringify(window.__opsApp.saleExtra().map(function (x) { return x.id; }))'))
+        e1, e2 = eids[0], eids[1]
+
+        # 3) 1번 자전거 550,000 − 50,000 / 2번 300,000 / 3번 200,000 → 합계 1,000,000
+        js84('__set84("s_qty", "1"); __set84("s_brand", "스마트"); __set84("s_model", "테트라");')
+        js84('__set84("s_price", "550000"); __set84("s_disc", "50000");')
+        js84('__set84("sx_brand_%s", "스마트", "%s", "brand"); __set84("sx_model_%s", "테트라", "%s", "model"); __set84("sx_qty_%s", "1", "%s", "qty"); __set84("sx_price_%s", "300000", "%s", "price");' % (e1, e1, e1, e1, e1, e1, e1, e1))
+        js84('__set84("sx_brand_%s", "삼천리", "%s", "brand"); __set84("sx_model_%s", "클라라", "%s", "model"); __set84("sx_price_%s", "200000", "%s", "price"); __set84("sx_disc_%s", "0", "%s", "disc");' % (e2, e2, e2, e2, e2, e2, e2, e2))
+        check84("v84: 결제총액 = 1번(550,000−50,000) + 2번 300,000 + 3번 200,000 = 1,000,000원",
+                js84('document.getElementById("saleTotal").textContent'), "1,000,000원")
+        check84("v84: 보조 안내 '총 3종 · 3대 합산' · 행 소계 300,000원 / 200,000원",
+                (js84('document.getElementById("saleTotalNote").textContent'), js84('document.getElementById("sx_sub_%s").textContent' % e1), js84('document.getElementById("sx_sub_%s").textContent' % e2)),
+                ("총 3종 · 3대 합산", "300,000원", "200,000원"))
+        check84("v84: 추가 행 모델 입력 → 재고 힌트(보유 3대 …)", '보유 3대' in js84('document.getElementById("sx_stock_%s").textContent' % e1), True)
+
+        # 4) 입금 반영 → 합산 총액 전액
+        js84('__click84("fillPaid", { "data-target": "s_paid" })')
+        check84("v84: '입금 반영 →' → s_paid 에 합산 결제총액 1,000,000 · 잔금 0원",
+                (js84('document.getElementById("s_paid").value'), js84('document.getElementById("saleRest").textContent')), ("1,000,000", "0원"))
+        js84('__set84("s_paid", "800000");')
+        check84("v84: 입금 800,000 → 잔금 200,000원", js84('document.getElementById("saleRest").textContent'), "200,000원")
+
+        # 5) 빠진 값 검사 — 3번 자전거 모델명·판매가
+        js84('__set84("sx_model_%s", "", "%s", "model");' % (e2, e2))
+        js84('__submit84();')
+        check84("v84: 3번 자전거 모델명이 비면 저장 막고 안내", (js84('document.getElementById("toast").textContent'), js84('__posts84.length')), ("3번 자전거 모델명을 넣어 주세요", 0))
+        js84('__set84("sx_model_%s", "클라라", "%s", "model"); __set84("sx_price_%s", "", "%s", "price");' % (e2, e2, e2, e2))
+        js84('__submit84();')
+        check84("v84: 3번 자전거 판매가가 비면 저장 막고 안내", (js84('document.getElementById("toast").textContent'), js84('__posts84.length')), ("3번 자전거 판매가를 넣어 주세요", 0))
+        js84('__set84("sx_price_%s", "200000", "%s", "price");' % (e2, e2))
+        js84('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+
+        # 6) 저장 — 공통정보 + 입금 순차 배분 + 묶음 메모 + 개별 재고 차감
+        js84('__set84("s_cust", "다건고객"); __set84("s_phone", "010-1111-2222"); __set84("s_status", "계약완료"); __set84("s_pay", "카드"); __set84("s_memo", "헬멧 증정");')
+        js84('__set84("sx_deduct_%s", undefined, "%s", "deduct", "change", true); __set84("sx_loc_%s", "1층", "%s", "loc", "change");' % (e1, e1, e1, e1))
+        js84('__submit84();')
+        flush84()
+        adds84 = json.loads(js84('JSON.stringify(__posts84.filter(function (b) { return b.action === "add" && b.type === "sale"; }).map(function (b) { return b.record; }))'))
+        check84("v84: 한 번 저장 → 시트에 자전거별 1행씩 3건(add sale POST 3개)", len(adds84), 3)
+        check84("v84: 1·2·3번 순서 · 공통정보(계약일·예정일·고객명·전화번호·상태·결제수단) 모두 동일",
+                [(r.get("고객명"), r.get("전화번호"), r.get("상태"), r.get("결제수단")) for r in adds84],
+                [("다건고객", "010-1111-2222", "계약완료", "카드")] * 3)
+        check84("v84: 입금액 순차 배분 — 800,000 → 500,000/300,000/0, 잔금 0/0/200,000, 결제총액 500,000/300,000/200,000",
+                [(r.get("결제총액"), r.get("입금액"), r.get("잔금")) for r in adds84],
+                [(500000, 500000, 0), (300000, 300000, 0), (200000, 0, 200000)])
+        check84("v84: 묶음 메모 — 각 행 비고 '카드 · 헬멧 증정 · [묶음 i/3]'",
+                [r.get("비고") for r in adds84],
+                ["카드 · 헬멧 증정 · [묶음 1/3]", "카드 · 헬멧 증정 · [묶음 2/3]", "카드 · 헬멧 증정 · [묶음 3/3]"])
+        check84("v84: 재고 차감은 고른 행만(2번 테트라) 1층 2→1 · 진행메모에 재고 -1 (1층)",
+                (adds84[0].get("진행메모"), adds84[1].get("진행메모"), adds84[2].get("진행메모")), ("헬멧 증정", "헬멧 증정 · 재고 -1 (1층)", "헬멧 증정"))
+        check84("v84: 재고 조정 전송(action=stock) 1건 · 1층 1대",
+                [p.get("locations", {}).get("1층") for p in json.loads(js84('JSON.stringify(__posts84.filter(function (b) { return b.action === "stock"; }))'))], [1])
+        check84("v84: 저장 토스트 '3건 판매 저장 완료 · 1,000,000원 (잔금 200,000원)'",
+                '3건 판매 저장 완료 · 1,000,000원 (잔금 200,000원)' in js84('document.getElementById("toast").textContent'), True)
+        check84("v84: 저장 뒤 추가 행·판매내역으로 — 다시 판매등록을 열면 1대 기본", (js84('window.__opsApp.saleExtra().length'), js84('window.__opsApp.go("sale") || window.__opsApp.saleExtra().length')), (0, 0))
+
+        # 7) 빈 추가 행 삭제는 바로 · 값 있는 행은 확인 모달
+        js84('__click84("addSaleItem");')
+        js84('__click84("delSaleItem", { "data-id": window.__opsApp.saleExtra()[0].id });')
+        check84("v84: 빈 추가 행 삭제 → 확인 없이 바로 0개", js84('window.__opsApp.saleExtra().length'), 0)
+        js84('__click84("addSaleItem");')
+        ee = json.loads(js84('JSON.stringify(window.__opsApp.saleExtra().map(function (x) { return x.id; }))'))[0]
+        js84('__set84("sx_model_%s", "테트라", "%s", "model");' % (ee, ee))
+        js84('__click84("delSaleItem", { "data-id": "%s" });' % ee)
+        check84("v84: 값이 있는 추가 행 삭제 → 확인 모달(#cf) 열림 · 아직 1개", (js84('document.getElementById("cf").hidden'), js84('window.__opsApp.saleExtra().length')), (False, 1))
+        js84('window.__opsApp.confirmAnswer(true);')
+        flush84()
+        check84("v84: 확인 모달에서 빼기 → 0개", js84('window.__opsApp.saleExtra().length'), 0)
+
+        # 8) 다건 입력 중 '비우기' → 추가 행도 모두 제거
+        js84('__click84("addSaleItem");')
+        js84('__click84("resetSale");')
+        check84("v84: 추가 행이 있는 채로 '비우기' → v75 확인 모달 열림", js84('document.getElementById("cf").hidden'), False)
+        js84('window.__opsApp.confirmAnswer(true);')
+        flush84()
+        check84("v84: 비우기 확인 → 추가 행 0개 · 기본 1대", js84('window.__opsApp.saleExtra().length'), 0)
+
+        # 9) 단일 판매는 기존 그대로 — 1건 저장 · [묶음] 없음
+        js84('__set84("s_cust", "단일고객"); __set84("s_brand", "스마트"); __set84("s_model", "테트라"); __set84("s_price", "500000"); __set84("s_paid", "200000"); __set84("s_memo", "번호키");')
+        js84('__submit84();')
+        flush84()
+        last84 = json.loads(js84('JSON.stringify(__posts84.filter(function (b) { return b.action === "add" && b.type === "sale"; }).slice(-1)[0].record)'))
+        check84("v84: 단일 판매 저장 — 1건 · 비고 '번호키'(결제수단 빈 값) · 잔금 300,000 · [묶음 없음]",
+                (last84.get("비고"), last84.get("결제총액"), last84.get("입금액"), last84.get("잔금")), ("번호키", 500000, 200000, 300000))
+        check84("v84: 단일 저장 토스트 '1건 판매 저장 완료'", '1건 판매 저장 완료' in js84('document.getElementById("toast").textContent'), True)
+
+        # 10) 수정 모드 — '+ 자전거 추가' 버튼 숨김
+        js84('var st84 = window.__opsApp.state(); st84.sales.push({ id: "ed84", __key: "ed84", _ts: Date.now(), 계약일: OpsCore.today(), 고객명: "수정고객", 전화번호: "010-2222-3333", 수입사: "스마트", 모델명: "테트라", 상태: "계약완료", 결제총액: 500000, 입금액: 500000, synced: false }); window.__opsApp.go("sale-list");')
+        js84('__click84("editRecord", { "kind": "sale", "key": "ed84" });')
+        h84e = js84('document.getElementById("view").innerHTML')
+        check84("v84: 수정 모드 화면에는 '+ 자전거 추가' 버튼 없음 · 추가 행 0개", ('data-act="addSaleItem"' not in h84e, js84('window.__opsApp.saleExtra().length')), (True, 0))
+        js84('__click84("cancelEdit");')
+
+        # 11) 시트 연결 상태 문구 — 연결 중… → ✓ 연결됨 · HH:MM / 연결 실패 · 사유
+        js84('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        js84('__postCountBefore84 = __posts84.length;')
+        js84('__btn84 = __click84("connCheck", { "__text": "연결 확인" });')
+        check84("v84: '연결 확인' 클릭 직후 — 버튼 '연결 중…'·disabled · 헤더/사이드바 칩 '연결 중…' · 설정 상태 '연결 중… · 구글 시트에 연결하고 있습니다'",
+                (js84('__btn84.disabled'), js84('__btn84.textContent'), js84('document.getElementById("syncChipTxt").textContent'), js84('document.getElementById("railSyncTxt").textContent'), js84('document.getElementById("setSyncState").textContent')),
+                (True, "연결 중…", "연결 중…", "연결 중…", "연결 중… · 구글 시트에 연결하고 있습니다"))
+        check84("v84: '연결 중…' 상태에서 다시 누르면 중복 실행 안 함",
+                js84('__click84("connCheck"); __btn84.disabled === true'), True)
+        flush84()
+        check84("v84: 연결 성공 → '✓ 연결됨 · HH:MM' 문구가 헤더·사이드바·설정에 남고 버튼 복구 · 토스트",
+                (js84('document.getElementById("syncChipTxt").textContent').startswith("✓ 연결됨 · "),
+                 js84('document.getElementById("railSyncTxt").textContent').startswith("✓ 연결됨 · "),
+                 js84('document.getElementById("setSyncState").textContent').startswith("✓ 연결됨 · "),
+                 js84('__btn84.disabled'), js84('__btn84.textContent'),
+                 '시트와 맞췄습니다 · ✓ 연결됨' in js84('document.getElementById("toast").textContent')), (True, True, True, False, "연결 확인", True))
+        js84('window.__opsApp.settings().sheetToken = "";')
+        js84('__btn84b = __click84("connCheck", { "__text": "연결 확인" });')
+        check84("v84: 연결 실패(토큰 없음) → '연결 실패 · 잠금 토큰 없음' 문구 + 사유 + 오류 토스트 · 버튼 복구",
+                (js84('document.getElementById("syncChipTxt").textContent'), js84('document.getElementById("railSyncTxt").textContent'),
+                 js84('document.getElementById("setSyncState").textContent'), js84('document.getElementById("toast").textContent'),
+                 js84('__btn84b.disabled'), js84('__btn84b.textContent')),
+                ("연결 실패 · 잠금 토큰 없음", "연결 실패 · 잠금 토큰 없음", "연결 실패 · 잠금 토큰이 없습니다",
+                 "잠금 토큰이 없습니다 · 주소 뒤 ?token=… 까지 붙여 주세요", False, "연결 확인"))
+        js84('window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        check84("v84: 구간 오류 없음", js84("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v84 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    print()
     if not ok:
         print("스모크 테스트 실패")
         return 1

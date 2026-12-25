@@ -169,6 +169,63 @@
     };
   }
 
+  /* ---------------------------------------------------------- v84: 판매 다건(한 고객 여러 대)
+     한 사람이 두 대·세 대를 사면 판매 등록 화면에서 자전거별로 금액을 넣고 한 번에 저장한다.
+     시트에는 자전거별 1행씩 저장하므로 행별 순액·입금 배분을 여기서 계산한다. */
+  /* 수량 정규화 — 1대 이상 정수 (빈 값·0·음수는 1대) */
+  function saleQtyNorm(v) {
+    var n = num(v);
+    if (!isFinite(n) || n < 1) return 1;
+    return Math.floor(n);
+  }
+  /* 자전거 한 대의 순액 = 판매가 × 수량 − 할인 (할인은 순액을 넘지 않는다) */
+  function saleLineNet(o) {
+    o = o || {};
+    var base = Math.max(0, num(o.판매가)) * saleQtyNorm(o.수량);
+    var disc = Math.min(Math.max(0, num(o.할인)), base);
+    return { base: base, discount: disc, total: base - disc };
+  }
+  /* 다건 합계 + 입금액 순차 배분 — 사용자가 넣은 총 입금액을 앞 행(1번 자전거)부터 채우고
+     남은 금액을 다음 행에 넘긴다. 줄마다 { base, discount, total(순액), paid(배분된 입금), rest(잔금) }.
+     합계 paid·rest 는 각 줄의 합과 항상 같고, 입금이 총액보다 크면 change(거스름돈)가 남는다. */
+  function saleBatchPlan(items, paidTotal) {
+    items = items || [];
+    var lines = [], total = 0, i, ln;
+    for (i = 0; i < items.length; i++) {
+      ln = saleLineNet(items[i]);
+      total += ln.total;
+      lines.push({ base: ln.base, discount: ln.discount, total: ln.total, paid: 0, rest: ln.total });
+    }
+    var paid = Math.max(0, num(paidTotal));
+    var left = paid, restSum = 0;
+    for (i = 0; i < lines.length; i++) {
+      var alloc = Math.min(lines[i].total, left);
+      left -= alloc;
+      lines[i].paid = alloc;
+      lines[i].rest = lines[i].total - alloc;
+      restSum += lines[i].rest;
+    }
+    return {
+      lines: lines, count: lines.length,
+      total: total, paid: paid, rest: restSum,
+      change: Math.max(0, paid - total)
+    };
+  }
+  /* 묶음 저장 메모 — 2건 이상을 한 번에 저장할 때만 각 행 메모 끝에 [묶음 1/N] 을 붙인다 */
+  function saleGroupMemo(memo, idx, count) {
+    var t = String(memo == null ? "" : memo).trim();
+    if (!count || count < 2) return t;
+    var tag = "[묶음 " + (idx + 1) + "/" + count + "]";
+    return t ? t + " · " + tag : tag;
+  }
+  /* 다건 합계 보조 안내 — '총 N종 · M대 합산' */
+  function saleBatchNote(items) {
+    items = items || [];
+    var units = 0;
+    for (var i = 0; i < items.length; i++) units += saleQtyNorm(items[i] && items[i].수량);
+    return "총 " + items.length + "종 · " + units + "대 합산";
+  }
+
   /* ---------------------------------------------------------- 검색·정렬 */
   function hay(o, fields) {
     var out = "";
@@ -1789,6 +1846,9 @@
     weekday: weekday, dateText: dateText, shortDate: shortDate, parseStamp: parseStamp, isAgreed: isAgreed,
     digits: digits, num: num, comma: comma, won: won, wonOrDash: wonOrDash, man: man, phone: phone,
     repairTotals: repairTotals, saleTotals: saleTotals,
+    /* v84 판매 다건 등록 */
+    saleQtyNorm: saleQtyNorm, saleLineNet: saleLineNet, saleBatchPlan: saleBatchPlan,
+    saleGroupMemo: saleGroupMemo, saleBatchNote: saleBatchNote,
     search: search, sortList: sortList, cmpText: cmpText,
     taskSortDate: taskSortDate, sortDoneTasks: sortDoneTasks,
     stockOf: stockOf, stockSummary: stockSummary,
