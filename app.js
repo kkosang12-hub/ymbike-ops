@@ -1308,7 +1308,9 @@
     if (!form) return;
     if (form.id === "formRepair") {
       applyRepairDiscPct(); /* v79: % 칩이 켜져 있으면 정비 금액에 맞춰 할인 금액을 다시 맞춘다 */
-      var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
+      /* v87: 1번 자전거 + 추가 자전거 카드를 모두 합산한 결제예정총액·잔액 */
+      var rp = repairFormPlan();
+      var t = { total: rp.total, paid: rp.paid, rest: rp.rest, change: rp.change };
       var total = el("calcTotal"), rest = el("calcRest"), restL = el("calcRestLabel"), paid = el("calcPaid");
       if (total) total.textContent = K.won(t.total);
       if (paid) paid.textContent = K.won(t.paid);
@@ -1318,6 +1320,7 @@
         rest.className = "c-value" + (t.change ? " warn" : (t.rest ? "" : " ok"));
       }
       paintRepairPct();
+      paintRepairExtraCalc(rp); /* v87: 추가 카드 행별 소계 · '총 N대 합산' 안내 */
     } else if (form.id === "formSale") {
       applySaleDiscPct(); /* % 칩이 켜져 있으면 판매가에 맞춰 할인 금액을 다시 맞춘다 */
       /* v84: 1번 자전거 + 추가 자전거 행을 모두 합산한 결제총액·잔금 */
@@ -1346,6 +1349,7 @@
     if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }
     if (t.id === "f_disc" && repairPctOn()) { UI.repairPct = null; paintRepairPct(); }
     saleExtraSyncField(t); /* v84: 추가 자전거 행 판매가·할인 */
+    repairExtraSyncField(t); /* v87: 추가 정비 카드 정비 금액·할인 */
     recalc(t.form);
   });
   document.addEventListener("input", function (e) {
@@ -1353,6 +1357,7 @@
     if (!t || !t.form) return;
     if (t.form.id === "formRepair" || t.form.id === "formSale") {
       if (t.form.id === "formSale" && saleExtraSyncField(t)) recalc(t.form);
+      if (t.form.id === "formRepair" && repairExtraSyncField(t)) recalc(t.form);
       paintQuickCheck(t.form); paintRequired(t.form);
     }
   });
@@ -1361,6 +1366,7 @@
     if (!t || !t.form) return;
     if (t.form.id === "formRepair" || t.form.id === "formSale") {
       if (t.form.id === "formSale" && saleExtraSyncField(t)) recalc(t.form);
+      if (t.form.id === "formRepair" && repairExtraSyncField(t)) recalc(t.form);
       paintQuickCheck(t.form); paintRequired(t.form);
     }
   });
@@ -1386,10 +1392,8 @@
     var isSale = targetId === "s_paid";
     var form = el(isSale ? "formSale" : "formRepair") || target.form;
     if (!form) return;
-    /* v84: 판매는 추가 자전거 행까지 합산한 결제총액을 채운다 */
-    var t = isSale
-      ? saleFormTotals()
-      : K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
+    /* v84/v87: 판매·정비 모두 추가 자전거 행까지 합산한 결제(예정)총액을 채운다 */
+    var t = isSale ? saleFormTotals() : repairFormTotals();
     if (!t.total) {
       toast(isSale ? "결제총액이 0원이라 입금액에 반영할 금액이 없습니다" : "결제예정총액이 0원이라 선금에 반영할 금액이 없습니다");
       return;
@@ -4107,6 +4111,13 @@
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
         "</div>" +
 
+        /* v87: 한 고객이 여러 대를 맡길 때 — 판매등록과 같은 자리의 추가 자전거 칸 (수정 모드는 단일 행이라 버튼 숨김) */
+        (editing ? "" : '<div class="sale-extra-tools repair-extra-tools">' +
+          '<button type="button" class="btn sm sale-add-btn" data-act="addRepairItem" aria-label="자전거 추가">+ 자전거 추가</button>' +
+          '<span class="sale-extra-count" id="repairExtraCount"></span>' +
+        "</div>" +
+        '<div class="sale-extra-list repair-extra-list" id="repairExtraList"></div>') +
+
         /* v79: 판매 등록과 같은 3열 구조 — 정비 금액 | 할인 | 선금, 각 입력칸 아래에 그 칸의 버튼 */
         '<div class="money-block">' +
           '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="repair" aria-label="정비접수 버튼 금액 수정">⚙ 버튼 수정</button>' +
@@ -4132,6 +4143,7 @@
             '<span class="calc-i"><span class="c-label">선금</span><span class="c-value ok" id="calcPaid">0원</span></span>' +
             '<span class="calc-i"><span class="c-label" id="calcRestLabel">잔액</span><span class="c-value ok" id="calcRest">0원</span></span>' +
           "</div>" +
+          '<p class="calc-note" id="repairTotalNote" hidden></p>' +
         "</div>" +
 
         '<div class="form-grid form-grid-bottom">' +
@@ -4436,10 +4448,168 @@
     });
   }
 
+  /* ============================================================ v87 · 정비 다건 등록
+     한 고객이 두 대·세 대를 맡기면 1번 정비 폼(기존 그대로) 아래 '+ 자전거 추가'로
+     2번·3번… 추가 정비 카드(.repair-extra-card)를 붙인다. 추가 카드 입력값은 REPAIR_EXTRA(메모리)에
+     두고 입력마다 바로 동기화하며, 결제예정총액 = 1번 (정비 금액 − 할인) + 추가 카드들의 합.
+     시트('정비진행관리')에는 자전거별 1행씩 기존 열 구조 그대로 저장한다. */
+  var REPAIR_EXTRA = [];
+  var REPAIR_EXTRA_SEQ = 0;
+  function repairExtraById(id) {
+    for (var i = 0; i < REPAIR_EXTRA.length; i++) if (REPAIR_EXTRA[i].id === id) return REPAIR_EXTRA[i];
+    return null;
+  }
+  function repairExtraNewItem() {
+    REPAIR_EXTRA_SEQ += 1;
+    return { id: "rx" + REPAIR_EXTRA_SEQ, brand: "", model: "", item: "", part: "", price: "", disc: "" };
+  }
+  function repairExtraIsEmpty(it) {
+    if (!it) return true;
+    return !String(it.brand || "").trim() && !String(it.model || "").trim() && !String(it.item || "").trim() &&
+      !String(it.part || "").trim() && !K.digits(it.price) && !K.digits(it.disc);
+  }
+  function repairExtraCardHtml(it, idx) {
+    var n = idx + 2, id = h(it.id);
+    var pv = K.digits(it.price) ? K.comma(K.num(it.price)) : "";
+    var dv = K.digits(it.disc) ? K.comma(K.num(it.disc)) : "";
+    var xa = ' data-rx-id="' + id + '"';
+    return '<div class="repair-extra-card sale-extra-card" id="repairExtraCard_' + id + '" data-rx-card="' + id + '">' +
+      '<div class="sale-extra-head">' +
+        '<span class="sale-extra-badge">' + n + "번 자전거</span>" +
+        '<span class="sale-extra-sub">소계 <b class="num" id="rx_sub_' + id + '">0원</b></span>' +
+        '<button type="button" class="sale-extra-del" data-act="delRepairItem" data-id="' + id + '" aria-label="' + n + '번 자전거 삭제">삭제</button>' +
+      "</div>" +
+      '<div class="repair-extra-grid">' +
+        '<div class="field rx-brand"><label for="rx_brand_' + id + '">수입사 · 브랜드</label>' +
+          '<div class="inp-wrap"><input class="inp" id="rx_brand_' + id + '" type="text" placeholder="삼천리" autocomplete="off"' + xa + ' data-rx-k="brand" value="' + h(it.brand || "") + '" /></div></div>' +
+        '<div class="field rx-model"><label for="rx_model_' + id + '">모델명</label>' +
+          '<div class="inp-wrap"><input class="inp" id="rx_model_' + id + '" type="text" placeholder="라방 27.5" autocomplete="off"' + xa + ' data-rx-k="model" value="' + h(it.model || "") + '" /></div></div>' +
+        '<div class="field rx-item"><label for="rx_item_' + id + '">접수 내용 <span class="opt">증상</span></label>' +
+          '<div class="inp-wrap"><input class="inp" id="rx_item_' + id + '" type="text" placeholder="뒷 펑크" autocomplete="off"' + xa + ' data-rx-k="item" value="' + h(it.item || "") + '" /></div></div>' +
+        '<div class="field rx-part"><label for="rx_part_' + id + '">처리결과 <span class="opt">쓰는 부품 · 메모</span></label>' +
+          '<div class="inp-wrap"><input class="inp" id="rx_part_' + id + '" type="text" placeholder="내부튜브 27.5 · 타이어 25000" autocomplete="off"' + xa + ' data-rx-k="part" value="' + h(it.part || "") + '" /></div></div>' +
+        '<div class="field rx-price"><label for="rx_price_' + id + '">정비 금액</label>' +
+          '<div class="inp-wrap"><input class="inp money" id="rx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-rx-k="price" value="' + pv + '" /><span class="unit">원</span></div></div>' +
+        '<div class="field rx-disc"><label for="rx_disc_' + id + '">할인</label>' +
+          '<div class="inp-wrap"><input class="inp money" id="rx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-rx-k="disc" value="' + dv + '" /><span class="unit">원</span></div></div>' +
+      "</div></div>";
+  }
+  function bindRepairExtraInputs() {
+    REPAIR_EXTRA.forEach(function (it) {
+      var bIn = el("rx_brand_" + it.id), mIn = el("rx_model_" + it.id);
+      if (bIn) suggest(bIn, brandList);
+      if (mIn) suggest(mIn, modelList);
+    });
+  }
+  function paintRepairExtra() {
+    var box = el("repairExtraList");
+    if (box) box.innerHTML = REPAIR_EXTRA.map(repairExtraCardHtml).join("");
+    var cnt = el("repairExtraCount");
+    if (cnt) cnt.textContent = REPAIR_EXTRA.length ? "총 " + (REPAIR_EXTRA.length + 1) + "대 입력 중" : "";
+    bindRepairExtraInputs();
+    paintRepairExtraCalc(repairFormPlan());
+  }
+  function paintRepairExtraCalc(plan) {
+    var lines = (plan && plan.lines) || [];
+    REPAIR_EXTRA.forEach(function (it, i) {
+      var sub = el("rx_sub_" + it.id);
+      if (sub) sub.textContent = K.won(lines[i + 1] ? lines[i + 1].total : 0);
+    });
+    var note = el("repairTotalNote");
+    if (!note) return;
+    if (REPAIR_EXTRA.length) {
+      note.textContent = K.repairBatchNote(repairFormItems());
+      note.hidden = false;
+    } else {
+      note.textContent = "";
+      note.hidden = true;
+    }
+  }
+  function repairExtraSyncField(t) {
+    if (!t || !t.getAttribute) return false;
+    var id = t.getAttribute("data-rx-id"), k = t.getAttribute("data-rx-k");
+    if (!id || !k) return false;
+    var it = repairExtraById(id);
+    if (!it) return false;
+    if (k === "price" || k === "disc") it[k] = K.digits(t.value);
+    else if (k === "brand" || k === "model" || k === "item" || k === "part") it[k] = String(t.value == null ? "" : t.value);
+    else return false;
+    return true;
+  }
+  function repairExtraAdd() {
+    if (EDIT && EDIT.kind === "repair") return;
+    var it = repairExtraNewItem();
+    REPAIR_EXTRA.push(it);
+    paintRepairExtra();
+    var form = el("formRepair");
+    if (form) recalc(form);
+    var mi = el("rx_model_" + it.id);
+    if (mi && mi.focus) { try { mi.focus(); } catch (e) { } }
+    toast((REPAIR_EXTRA.length + 1) + "번 자전거 칸을 추가했습니다");
+  }
+  function repairExtraRemove(id) {
+    var it = repairExtraById(id);
+    if (!it) return;
+    var n = REPAIR_EXTRA.indexOf(it) + 2;
+    REPAIR_EXTRA = REPAIR_EXTRA.filter(function (x) { return x.id !== id; });
+    paintRepairExtra();
+    var form = el("formRepair");
+    if (form) recalc(form);
+    toast(n + "번 자전거를 뺐습니다");
+  }
+  function repairExtraAskDelete(id) {
+    var it = repairExtraById(id);
+    if (!it) return;
+    var n = REPAIR_EXTRA.indexOf(it) + 2;
+    /* v75 원칙 — 빈 칸이면 바로 빼고, 값이 들어 있으면 한 번 더 묻는다 */
+    if (repairExtraIsEmpty(it)) { repairExtraRemove(id); return; }
+    confirmAction({
+      title: n + "번 자전거 빼기",
+      summary: [String(it.brand || "").trim(), String(it.model || "").trim()].filter(Boolean).join(" ") || (n + "번 자전거 입력칸"),
+      message: "입력 중인 " + n + "번 자전거 칸을 비웁니다.",
+      note: "아직 저장하지 않은 입력이며 구글 시트는 바뀌지 않습니다.",
+      okText: "빼기"
+    }).then(function (ok) { if (ok) repairExtraRemove(id); });
+  }
+  /* 1번 정비(기본 폼) + 추가 카드들 — 저장·합계 계산에 쓰는 목록 */
+  function repairFormItems() {
+    var items = [{
+      key: "main", num: 1,
+      brand: (el("f_brand") || {}).value || "",
+      model: (el("f_model") || {}).value || "",
+      item: tagValue("f_item"),
+      part: partSheetValue(),
+      price: numOf("f_price"),
+      disc: numOf("f_disc")
+    }];
+    REPAIR_EXTRA.forEach(function (it) {
+      items.push({
+        key: it.id, id: it.id, num: REPAIR_EXTRA.indexOf(it) + 2,
+        brand: String(it.brand || "").trim(),
+        model: String(it.model || "").trim(),
+        item: String(it.item || "").trim(),
+        part: String(it.part || "").trim(),
+        price: K.num(it.price),
+        disc: K.num(it.disc)
+      });
+    });
+    return items;
+  }
+  function repairFormPlan() {
+    var items = repairFormItems().map(function (it) { return { 정비금액: it.price, 할인: it.disc }; });
+    return K.repairBatchPlan(items, numOf("f_paid"));
+  }
+  function repairFormTotals() {
+    var p = repairFormPlan();
+    return { total: p.total, paid: p.paid, rest: p.rest, change: p.change };
+  }
+
   function bindRepairForm() {
     var form = el("formRepair");
     if (!form) return;
     UI.repairPct = null; /* v79: 새 화면은 % 칩 없이 시작 (수정 모드는 저장된 할인 금액 그대로) */
+    REPAIR_EXTRA = []; /* v87: 새 화면은 1번 자전거 한 대로 시작 (수정 모드에도 추가 행 없음) */
+    paintRepairExtra();
     var cust = el("f_cust"), phone = el("f_phone"), brand = el("f_brand"), model = el("f_model"),
       item = el("f_item"), part = el("f_part");
     suggest(cust, customerList, {
@@ -4515,6 +4685,8 @@
     form.addEventListener("reset", function () {
       setTimeout(function () {
         UI.repairPct = null;
+        REPAIR_EXTRA = []; /* v87: 비우기·저장 뒤 추가 카드도 모두 제거 */
+        paintRepairExtra();
         recalc(form);
         UI.lastMoney = null;
         resetTags();
@@ -4548,10 +4720,34 @@
     }
     var t = K.repairTotals({ 공임: numOf("f_price"), 할인: numOf("f_disc"), 선금: numOf("f_paid") });
     if (EDIT && EDIT.kind === "repair") { saveRepairEdit(form, f, content, t); return; }
+    /* v87: 추가 자전거 카드 검사 — 값이 있는 행만 저장 대상. 빠진 필수값은 몇 번 자전거인지 알려 주고 막는다 */
+    var extras = [];
+    for (var ei = 0; ei < REPAIR_EXTRA.length; ei++) {
+      var xit = REPAIR_EXTRA[ei];
+      if (repairExtraIsEmpty(xit)) continue;
+      var xnum = ei + 2;
+      if (!String(xit.model || "").trim()) {
+        toast(xnum + "번 자전거 모델명을 넣어 주세요", true);
+        var xm = el("rx_model_" + xit.id); if (xm && xm.focus) { try { xm.focus(); } catch (e) { } }
+        return;
+      }
+      if (!String(xit.item || "").trim()) {
+        toast(xnum + "번 자전거 접수 내용을 넣어 주세요", true);
+        var xi = el("rx_item_" + xit.id); if (xi && xi.focus) { try { xi.focus(); } catch (e) { } }
+        return;
+      }
+      if (!K.digits(xit.price)) {
+        toast(xnum + "번 자전거 정비 금액을 넣어 주세요", true);
+        var xp = el("rx_price_" + xit.id); if (xp && xp.focus) { try { xp.focus(); } catch (e) { } }
+        return;
+      }
+      extras.push({ it: xit, n: xnum });
+    }
     var now = Date.now();
     var partText = partSheetValue(); /* v60: 이름만 있는 부품에도 단가를 붙여 "브레이크 케이블 8000" 으로 */
     var statusVal = el("f_status").value || DEF.repairStatus || "접수중"; /* v72: 미선택("")이면 기본 상태로 저장 */
     var pay = el("f_pay").value;
+    var memo = el("f_memo").value.trim();
     var rec = {
       id: uid("r"),
       _ts: now,
@@ -4576,17 +4772,57 @@
       synced: false
     };
     rec.__key = rec.id;
-    S.repairs.unshift(rec);
+    /* v87: 1번 자전거(기본 폼) + 추가 카드 — 대수별 1행씩, 공통 정보는 모든 행에 동일하게 */
+    var items = [{
+      key: "main", num: 1, brand: f.brand.value.trim(), model: f.model.value.trim(), item: content, part: partText,
+      price: numOf("f_price"), disc: numOf("f_disc")
+    }];
+    extras.forEach(function (x) {
+      items.push({
+        key: x.it.id, id: x.it.id, num: x.n,
+        brand: String(x.it.brand || "").trim(), model: String(x.it.model || "").trim(),
+        item: String(x.it.item || "").trim(), part: String(x.it.part || "").trim(),
+        price: K.num(x.it.price), disc: K.num(x.it.disc)
+      });
+    });
+    var n = items.length;
+    var plan = K.repairBatchPlan(items.map(function (it) { return { 정비금액: it.price, 할인: it.disc }; }), numOf("f_paid"));
+    var recs = [rec];
+    for (var ri = 1; ri < n; ri++) {
+      var it = items[ri], ln = plan.lines[ri];
+      var xr = {};
+      for (var k in rec) if (Object.prototype.hasOwnProperty.call(rec, k)) xr[k] = rec[k];
+      xr.id = uid("r"); xr.__key = xr.id; xr._ts = now - ri;
+      xr.수입사 = it.brand; xr.모델명 = it.model; xr.접수내용 = it.item;
+      xr.정비금액 = ln.total; xr.할인 = ln.discount;
+      xr.결제예정총액 = ln.total; xr.선금 = ln.paid; xr.잔액 = ln.rest;
+      xr.견적 = it.part;
+      xr.synced = false;
+      recs.push(xr);
+    }
+    /* v87: 다건이면 선금을 1번부터 순차 배분하고 각 행 비고 끝에 [묶음 i/N] */
+    if (n > 1) {
+      for (var ni = 0; ni < n; ni++) {
+        var rr = recs[ni], ln2 = plan.lines[ni];
+        rr.정비금액 = ln2.total; rr.할인 = ln2.discount;
+        rr.결제예정총액 = ln2.total; rr.선금 = ln2.paid; rr.잔액 = ln2.rest;
+        rr.비고 = payMemoText(pay, K.saleGroupMemo(memo, ni, n));
+      }
+    }
+    for (var ui = recs.length - 1; ui >= 0; ui--) S.repairs.unshift(recs[ui]);
     saveData();
     form.reset();
     resetTags();
+    REPAIR_EXTRA = [];
+    paintRepairExtra();
     recalc(form);
     UI.lastMoney = null;
     setCnt("repair", repairs().length);
     updateSync();
     UI.repair.q = ""; UI.repair.status = ""; UI.repair.brand = ""; UI.repair.page = 1;
     go("repair-list"); /* 저장하면 바로 정비 내역으로 — 뒤로가기를 누를 필요 없이 */
-    autoPushPending("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
+    if (n > 1) autoPushPending(n + "건 정비 접수 저장 완료 · " + K.won(plan.total) + (plan.rest ? " (잔액 " + K.won(plan.rest) + ")" : ""));
+    else autoPushPending("접수 저장 · " + K.won(rec.결제예정총액) + (rec.선금 ? " (잔액 " + K.won(rec.잔액) + ")" : ""));
   }
 
   function saveRepairEdit(form, f, content, t) {
@@ -6145,6 +6381,23 @@
       '<span class="stc-qty num' + (s.총재고 ? "" : " z") + '">' + s.총재고 + '</span>' +
       '<span class="stc-price num">' + (price ? K.won(price) : "–") + '</span></button>';
   }
+  /* v87: 같은 브랜드·모델명 묶음 머리줄 — 브랜드 · 모델명 · 총 N대 · M종(2종 이상) · 층별 요약(0인 층 생략) */
+  function stockGroupHeadHtml(g) {
+    var locTxt = K.stockGroupLocText(g.byLoc);
+    var kinds = g.sizeCount >= 2 ? '<span class="sg-badge sg-kinds">' + g.sizeCount + "종</span>" : "";
+    return '<div class="stock-ghead" data-group-head="' + h(g.key) + '">' +
+      '<div class="sg-title"><b class="sg-name">' + (g.brand ? '<span class="sg-brand">' + h(g.brand) + " · </span>" : "") + h(g.model || "이름 없음") + '</b>' +
+        '<span class="sg-badge sg-total">총 <b class="num">' + K.comma(g.total) + "</b>대</span>" + kinds + "</div>" +
+      (locTxt ? '<div class="sg-locs">' + h(locTxt) + "</div>" : "") +
+      "</div>";
+  }
+  /* v87: 그룹 카드 — 같은 브랜드·모델명이 2행 이상일 때만 머리줄을 달고 묶는다. 1행짜리는 기존 한 줄 그대로 */
+  function stockGroupHtml(g, rowFn) {
+    if (!g.rows.length) return "";
+    if (g.rows.length === 1) return rowFn(g.rows[0]);
+    return '<section class="stock-group" data-group="' + h(g.key) + '">' + stockGroupHeadHtml(g) +
+      g.rows.map(function (r) { return rowFn(r); }).join("") + "</section>";
+  }
   /* 오른쪽 상세 패널 — 선택 상품 금액·사양·층별 재고 조정·최근 입출고 이력 (v50) */
   /* 선택한 상품(한 행)의 이력만 — 이 기기 기록은 행 키로, 시트 기록은 모델명+색상+사이즈가
      모두 같은 줄만 돌려준다. 같은 모델명의 다른 색상·사이즈 이력은 섞지 않는다. */
@@ -6270,10 +6523,12 @@
       ? '<div class="more-row"><button type="button" data-act="more" data-scope="stock">' + K.comma(list.length - shown.length) + "종 더 보기</button></div>"
       : "";
     var emptyHtml = '<div class="empty"><b>조건에 맞는 재고가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>';
+    /* v87: 같은 브랜드·모델명끼리 묶어서 — 그룹 순서·그룹 안 행 순서는 정렬 결과 그대로 */
+    var groups = K.stockGroups(shown, S.stock);
     var box = el("stockList");
-    if (box) box.innerHTML = shown.length ? shown.map(stockTableRowHtml).join("") + moreHtml : emptyHtml;
+    if (box) box.innerHTML = shown.length ? groups.map(function (g) { return stockGroupHtml(g, stockTableRowHtml); }).join("") + moreHtml : emptyHtml;
     var boxM = el("stockListM");
-    if (boxM) boxM.innerHTML = shown.length ? shown.map(function (r, i) { return stockRowHtml(r, i); }).join("") + moreHtml : emptyHtml;
+    if (boxM) boxM.innerHTML = shown.length ? groups.map(function (g) { return stockGroupHtml(g, function (r) { return stockRowHtml(r); }); }).join("") + moreHtml : emptyHtml;
     var cnt = el("stockCount");
     if (cnt) cnt.textContent = K.comma(list.length) + "종" +
       (UI.stock.loc ? " · " + UI.stock.loc + "만" : "") +
@@ -7575,6 +7830,8 @@
     if (!form) return;
     try { form.reset(); } catch (e) { }
     UI.repairPct = null;
+    REPAIR_EXTRA = []; /* v87: 추가 자전거 카드도 모두 지우고 1대 기본 상태로 */
+    paintRepairExtra();
     recalc(form);
     UI.lastMoney = null;
     resetTags();
@@ -8929,6 +9186,9 @@
     if (act === "addSaleItem") { saleExtraAdd(); return; }
     if (act === "delSaleItem") { saleExtraAskDelete(btn.getAttribute("data-id")); return; }
     if (act === "extraBrand") { saleExtraSetBrand(btn.getAttribute("data-id"), btn.getAttribute("data-val")); return; }
+    /* v87: 정비 접수 — 한 고객 여러 대: 추가 자전거 카드 추가·삭제 */
+    if (act === "addRepairItem") { repairExtraAdd(); return; }
+    if (act === "delRepairItem") { repairExtraAskDelete(btn.getAttribute("data-id")); return; }
     /* v85: 사이즈·규격 칩 클릭 — 해당 사이즈로 가격·재고 힌트·출고 층을 바로 갱신 */
     if (act === "pickSaleSize") {
       var pScope = btn.getAttribute("data-scope") || "main";
@@ -9332,6 +9592,8 @@
     },
     /* v84: 판매 등록 추가 자전거 행 (스모크 테스트용) */
     saleExtra: function () { return SALE_EXTRA.map(function (x) { return { id: x.id, brand: x.brand, model: x.model, size: x.size, qty: x.qty, price: x.price, disc: x.disc, deduct: !!x.deduct, loc: x.loc }; }); },
+    /* v87: 정비 접수 추가 자전거 카드 (스모크 테스트용) */
+    repairExtra: function () { return REPAIR_EXTRA.map(function (x) { return { id: x.id, brand: x.brand, model: x.model, item: x.item, part: x.part, price: x.price, disc: x.disc }; }); },
     /* v85: 판매등록 사이즈·규격 · 출고 층 상태 (스모크 테스트용) */
     saleSizeState: function () {
       return { modelKey: SALE_MAIN_SIZE.modelKey, rowKey: SALE_MAIN_SIZE.rowKey, manualLoc: !!SALE_MAIN_SIZE.manualLoc, loc: (el("s_deductLoc") || {}).value || "" };

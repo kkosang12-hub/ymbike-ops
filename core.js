@@ -225,6 +225,42 @@
     for (var i = 0; i < items.length; i++) units += saleQtyNorm(items[i] && items[i].수량);
     return "총 " + items.length + "종 · " + units + "대 합산";
   }
+  /* ---------------------------------------------------------- v87: 정비 다건(한 고객 여러 대)
+     판매 다건(saleBatchPlan)과 같은 방식 — 자전거 한 대의 순액 = 정비 금액 − 할인,
+     선금은 1번 자전거부터 순차 배분한다. */
+  function repairLineNet(o) {
+    o = o || {};
+    var base = Math.max(0, num(o.정비금액 != null ? o.정비금액 : o.공임));
+    var disc = Math.min(Math.max(0, num(o.할인)), base);
+    return { base: base, discount: disc, total: base - disc };
+  }
+  function repairBatchPlan(items, paidTotal) {
+    items = items || [];
+    var lines = [], total = 0, i, ln;
+    for (i = 0; i < items.length; i++) {
+      ln = repairLineNet(items[i]);
+      total += ln.total;
+      lines.push({ base: ln.base, discount: ln.discount, total: ln.total, paid: 0, rest: ln.total });
+    }
+    var paid = Math.max(0, num(paidTotal));
+    var left = paid, restSum = 0;
+    for (i = 0; i < lines.length; i++) {
+      var alloc = Math.min(lines[i].total, left);
+      left -= alloc;
+      lines[i].paid = alloc;
+      lines[i].rest = lines[i].total - alloc;
+      restSum += lines[i].rest;
+    }
+    return {
+      lines: lines, count: lines.length,
+      total: total, paid: paid, rest: restSum,
+      change: Math.max(0, paid - total)
+    };
+  }
+  /* 정비 다건 합계 보조 안내 — '총 N대 합산' */
+  function repairBatchNote(items) {
+    return "총 " + ((items || []).length) + "대 합산";
+  }
 
   /* ---------------------------------------------------------- v85: 판매등록 사이즈·규격 선택
      같은 모델명에 인치수·프레임 사이즈만 다른 재고 행들을 사이즈별로 묶는다.
@@ -641,6 +677,52 @@
       acc[w].units += s.총재고;
     }
     return sortInchKeys(Object.keys(acc)).map(function (x) { return acc[x]; });
+  }
+
+  /* ---------------------------------------------------------- v87: 재고조정 같은 브랜드·모델명 그룹화
+     재고 목록(정렬된 순서)을 같은 제조사(수입사·브랜드) + 모델명끼리 한 묶음으로 모은다.
+     — 대소문자·앞뒤 공백·연속 공백을 정규화해 비교한다('테트라 HD' = '테트라  hd').
+     — 그룹 순서는 정렬 목록에서 처음 나온 자리, 그룹 안 행 순서는 원래 정렬 순서 그대로.
+     — 각 그룹: 총 N대(total) · 층별 합산(byLoc) · 사이즈·규격 종류(sizes, sizeCount). */
+  function stockGroupNorm(v) {
+    return String(v == null ? "" : v).replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  function stockGroupKey(r) {
+    return stockGroupNorm(r && r.제조사) + "|" + stockGroupNorm(r && r.모델명);
+  }
+  function stockGroups(list, deltas) {
+    var rows = list || [], out = [], map = {}, i, li;
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var k = (r.__key != null) ? String(r.__key) : String(i);
+      var gk = stockGroupKey(r);
+      var g = map[gk];
+      if (!g) {
+        g = {
+          key: gk, brand: stockTxt(r.제조사).replace(/\s+/g, " "), model: stockTxt(r.모델명).replace(/\s+/g, " "), rows: [],
+          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0
+        };
+        for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] = 0;
+        map[gk] = g; out.push(g);
+      }
+      g.rows.push(r);
+      var s = stockOf(r, deltas && deltas[k]);
+      g.total += s.총재고;
+      for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] += s[LOCS[li]];
+      var sz = stockTxt(r.사이즈), sk = stockGroupNorm(sz);
+      if (sk && g.sizeKeys.indexOf(sk) < 0) { g.sizeKeys.push(sk); g.sizes.push(sz); }
+    }
+    for (i = 0; i < out.length; i++) out[i].sizeCount = out[i].sizes.length || (out[i].rows.length ? 1 : 0);
+    return out;
+  }
+  /* 그룹 머리줄 층별 요약 — 0인 층은 뺀다: '1층 3 · 복층 1 · 2층조립 2' */
+  function stockGroupLocText(byLoc) {
+    var parts = [];
+    for (var i = 0; i < LOCS.length; i++) {
+      var l = LOCS[i], n = num(byLoc && byLoc[l]);
+      if (n) parts.push(l + " " + comma(n));
+    }
+    return parts.join(" · ");
   }
 
   /* ---------------------------------------------------------- 집계 */
@@ -1937,6 +2019,8 @@
     /* v84 판매 다건 등록 */
     saleQtyNorm: saleQtyNorm, saleLineNet: saleLineNet, saleBatchPlan: saleBatchPlan,
     saleGroupMemo: saleGroupMemo, saleBatchNote: saleBatchNote,
+    /* v87 정비 다건 등록 */
+    repairLineNet: repairLineNet, repairBatchPlan: repairBatchPlan, repairBatchNote: repairBatchNote,
     /* v85 판매등록 사이즈·규격 선택 */
     saleSizeNorm: saleSizeNorm, saleModelRows: saleModelRows, saleSizeVariants: saleSizeVariants,
     saleSizeMatch: saleSizeMatch, saleVariantRow: saleVariantRow,
@@ -1949,6 +2033,8 @@
     WHEEL_ORDER: WHEEL_ORDER, wheelFromSize: wheelFromSize, wheelFromModel: wheelFromModel, wheelDefault: wheelDefault,
     wheelInch: wheelInch, wheelKey: wheelKey, stockWheelMap: stockWheelMap, wheelRank: wheelRank,
     sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
+    /* v87 재고조정 같은 브랜드·모델명 그룹화 */
+    stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,

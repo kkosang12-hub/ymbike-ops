@@ -2850,8 +2850,8 @@ function __click73(act, attrs) {
         check("v73: 20인치만 2종 · 건수에 '20인치만'",
               c73.eval('document.getElementById("stockCount").textContent'), "2종 · 20인치만")
         l73 = c73.eval('document.getElementById("stockList").innerHTML')
-        check("v73: 20인치 목록에 코디악 T20 두 행만(로드A 빠짐)",
-              ('코디악 T20' in l73 and '로드A' not in l73 and l73.count('코디악 T20') == 2), True)
+        check("v73: 20인치 목록에 코디악 T20 두 행만(로드A 빠짐) — v87 같은 모델 그룹 머리줄 1 + 행 2",
+              ('코디악 T20' in l73 and '로드A' not in l73 and l73.count('class="stock-tr') == 2 and l73.count('class="stock-ghead"') == 1), True)
         chips73b = c73.eval('document.getElementById("stockInchHost").innerHTML')
         check("v73: 20인치 칩이 활성(.chip on · aria-pressed=true) · 전체는 해제",
               ('class="chip on" data-act="stockInchFilter" data-inch="20" aria-pressed="true"' in chips73b
@@ -2881,8 +2881,8 @@ function __click73(act, attrs) {
         c73.eval('document.getElementById("stockQ").value = ""; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
         c73.eval('globalThis.setTimeout = __st73;')
         l73c = c73.eval('document.getElementById("stockList").innerHTML')
-        check("v73: 검색어를 지우면 700C만 3종(로드A 두 행 + 픽시D)",
-              (c73.eval('document.getElementById("stockCount").textContent'), l73c.count('로드A') == 2 and '픽시D' in l73c and '코디악 T20' not in l73c), ("3종 · 700C만", True))
+        check("v73: 검색어를 지우면 700C만 3종(로드A 두 행 + 픽시D) — v87 로드A 두 행은 그룹 머리줄 아래 묶임",
+              (c73.eval('document.getElementById("stockCount").textContent'), l73c.count('class="stock-tr') == 3 and l73c.count('로드A') == 3 and l73c.count('class="stock-ghead"') == 1 and '픽시D' in l73c and '코디악 T20' not in l73c), ("3종 · 700C만", True))
         # 전체 칩을 누르면 해제
         c73.eval('__click73("stockInchFilter", { "data-inch": "" })')
         check("v73: 전체 칩 클릭 → 인치 필터 해제",
@@ -5018,6 +5018,301 @@ function __submit85() { var hs = __fs85.__on.submit || []; hs[hs.length - 1]({ p
     except Exception as e:
         import traceback
         print("  ✗ v85 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # v87 · 재고조정 같은 브랜드·모델명 그룹화
+    # ============================================================
+    print("v87: 재고조정 같은 브랜드·모델명 그룹화 — 그룹 머리줄·총 N대·M종·층별 요약·1행 그대로·검색/인치 필터")
+    try:
+        icols87 = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "1층", "복층", "2층조립", "4층박스", "총재고", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"]
+
+        def irow87(row, model, cat, brand, color, size, l1, l2, l3, l4, price):
+            d = {c: "" for c in icols87}
+            d.update({"카테고리": cat, "제조사": brand, "연식": "2026", "모델명": model, "색상": color, "사이즈": size,
+                      "1층": l1, "복층": l2, "2층조립": l3, "4층박스": l4, "총재고": l1 + l2 + l3 + l4,
+                      "권장소비자가격": price, "_row": row, "__i": row})
+            return d
+
+        inv87 = [
+            irow87(2, "테트라 HD", "MTB", "스마트", "블랙", "27.5", 2, 0, 1, 0, 450000),
+            irow87(3, "테트라 HD", "MTB", "스마트", "화이트", "24", 0, 1, 0, 0, 385000),
+            irow87(4, "빅마운틴", "MTB", "삼천리", "그레이", "26", 1, 0, 0, 0, 300000),
+            irow87(5, "빅마운틴", "MTB", "삼천리", "블랙", "26", 0, 0, 2, 0, 300000),
+            irow87(6, "솔로", "MTB", "엘파마", "블랙", "27.5", 1, 0, 0, 0, 550000),
+            irow87(7, "테트라  HD", "MTB", " 스마트 ", "실버", "27.5", 0, 0, 0, 1, 450000),
+        ]
+        seed87 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": inv87, "repair": [], "sales": [], "consent": [], "tasks": []}
+        c87s = quickjs.Context()
+        c87s.eval(PRELUDE)
+        c87s.eval('location.hash = "#/stock";')
+        c87s.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed87, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c87s.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c87s.eval(r"""
+function __click87s(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function (k, v) { this.__attrs[k] = String(v); },
+    getAttribute: function (k) { if (k === "data-act") return act; return attrs[k] != null ? String(attrs[k]) : null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { }
+  };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c87s.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c87s.eval('window.__opsApp.go("stock")')
+
+        l87 = c87s.eval('document.getElementById("stockList").innerHTML')
+        l87m = c87s.eval('document.getElementById("stockListM").innerHTML')
+        check("v87: 2행 이상 그룹만 머리줄(.stock-ghead) — 빅마운틴·테트라 HD 두 그룹(솔로 1행은 머리줄 없음)", l87.count('class="stock-ghead"'), 2)
+        check("v87: 테트라 HD 그룹 머리줄 — '스마트 · 테트라 HD' 굵게 · 총 5대 · 2종(공백·대소문자 다른 행도 같은 그룹)", ('<span class="sg-brand">스마트 · </span>테트라 HD</b>' in l87 and '총 <b class="num">5</b>대' in l87 and '>2종</span>' in l87), True)
+        check("v87: 테트라 HD 층별 요약 — 1층 2 · 복층 1 · 2층조립 1 · 4층박스 1 (0인 층 생략)", '1층 2 · 복층 1 · 2층조립 1 · 4층박스 1' in l87, True)
+        check("v87: 빅마운틴 그룹 — 26 사이즈 2색 → 1종 배지 없음 · 총 3대 · 1층 1 · 2층조립 2", ('총 <b class="num">3</b>대' in l87 and '1층 1 · 2층조립 2' in l87 and l87.count('sg-kinds') == 1), True)
+        check("v87: 1행짜리 솔로는 머리줄 없이 기존 한 줄 그대로(그룹 카드 아님)", ('data-group="엘파마|솔로"' not in l87 and l87.count('솔로') == 1 and l87.count('class="stock-tr') == 6), True)
+        check("v87: 모바일 목록도 같은 그룹 머리줄 — stock-ghead 2개 · stock-row 6개", (l87m.count('class="stock-ghead"') == 2 and l87m.count('class="stock-row') == 6), True)
+        check("v87: 기존 행 정보 그대로 — 색상/사이즈·총재고·소비자가·data-row·data-act=openStock", ('class="stc-model"' in l87 and 'class="stc-price num"' in l87 and l87.count('data-act="openStock"') == 6 and 'data-row="br2"' in l87), True)
+
+        # 검색어 '테트라' → 같은 모델 3행만 한 그룹으로
+        c87s.eval('var __st87 = globalThis.setTimeout; globalThis.setTimeout = function (fn) { fn(); return 0; };')
+        c87s.eval('document.getElementById("stockQ").value = "테트라"; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+        l87q = c87s.eval('document.getElementById("stockList").innerHTML')
+        check("v87: 검색 '테트라' → 3종 · 테트라 HD 그룹 하나(머리줄 1 · 행 3)만 · 빅마운틴·솔로 빠짐",
+              (c87s.eval('document.getElementById("stockCount").textContent'), l87q.count('class="stock-ghead"') == 1 and l87q.count('class="stock-tr') == 3 and '테트라 HD' in l87q and '빅마운틴' not in l87q and '솔로' not in l87q),
+              ("3종", True))
+        check("v87: 검색 중에도 그룹 머리줄 유지 — 총 5대 · 2종 · 층별 요약",
+              ('총 <b class="num">5</b>대' in l87q and '>2종</span>' in l87q and '2층조립 1' in l87q), True)
+
+        # 검색 지우고 인치 칩 27.5 → 테트라 HD 그룹(27.5 2행·4대) + 솔로 1행
+        c87s.eval('document.getElementById("stockQ").value = ""; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+        check("v87: 검색어 지우면 전체 6종", c87s.eval('document.getElementById("stockCount").textContent'), "6종")
+        c87s.eval('__click87s("stockInchFilter", { "data-inch": "27.5" })')
+        l87i = c87s.eval('document.getElementById("stockList").innerHTML')
+        check("v87: 인치 27.5 칩 + 그룹 — 3종 · 27.5인치만 · 테트라 그룹은 27.5 두 행만 4대·복층 없음(24 빠짐)",
+              (c87s.eval('document.getElementById("stockCount").textContent'),
+               l87i.count('class="stock-ghead"') == 1 and l87i.count('class="stock-tr') == 3 and '총 <b class="num">4</b>대' in l87i and '복층' not in l87i and '화이트' not in l87i),
+              ("3종 · 27.5인치만", True))
+        c87s.eval('globalThis.setTimeout = __st87;')
+        c87s.eval('__click87s("stockInchFilter", { "data-inch": "27.5" })')
+        check("v87: 인치 칩 해제 → 전체 6종 복귀", c87s.eval('document.getElementById("stockCount").textContent'), "6종")
+
+        # 검색어 + 인치 조합
+        c87s.eval('var __st87b = globalThis.setTimeout; globalThis.setTimeout = function (fn) { fn(); return 0; };')
+        c87s.eval('document.getElementById("stockQ").value = "빅마운틴"; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+        check("v87: 검색 '빅마운틴' → 2종 그룹 머리줄 1 · 행 2 · 총 3대", (c87s.eval('document.getElementById("stockCount").textContent'),
+              'class="stock-ghead"' in c87s.eval('document.getElementById("stockList").innerHTML') and c87s.eval('document.getElementById("stockList").innerHTML').count('class="stock-tr') == 2), ("2종", True))
+        c87s.eval('globalThis.setTimeout = __st87b;')
+        check("v87: 구간 오류 없음", c87s.eval("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v87 재고 그룹 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # v87 · 정비 접수 다건 등록 (+ 자전거 추가)
+    # ============================================================
+    print("v87: 정비 접수 다건 등록 — 추가 카드·합산·선금 순차 배분·[묶음 i/N]·삭제/비우기·수정 모드 숨김")
+    try:
+        c87r = quickjs.Context()
+        c87r.eval(PRELUDE)
+        c87r.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c87r.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c87r.eval(r"""
+var __inv87r = [
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 5 }
+];
+var __rep87r = [{ _row: 50, 접수일: "2026-12-20", 완료예정일: "2026-12-20", 고객명: "기존고객", 전화번호: "010-0000-0050", 수입사: "스마트", 모델명: "테트라", 접수내용: "기본점검", 견적: "", 결제예정총액: 15000, 선금: 0, 잔액: 15000, 작업진행사항: "접수중", 비고: "현금" }];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv87r, repair: __rep87r, sales: [], tasks: [], consent: [], consentFull: true }));
+var __posts87r = [];
+function __then87r(v, err) {
+  return {
+    then: function (f) { if (err) return __then87r(v, err); try { var r = f(v); return (r && r.then) ? r : __then87r(r, null); } catch (e) { return __then87r(null, e); } },
+    catch: function (f) { if (err) { try { return __then87r(f(err), null); } catch (e) { return __then87r(null, e); } } return __then87r(v, null); }
+  };
+}
+function __resp87r(obj) { var s = JSON.stringify(obj); return { text: function () { return __then87r(s); }, json: function () { return __then87r(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts87r.push(b);
+    return __then87r(__resp87r({ ok: true, row: 100 + __posts87r.length, record: b.record }), null);
+  }
+  return __then87r(__resp87r({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click87r(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    hasAttrs: attrs,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c87r.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c87r.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c87r.eval(r"""
+var __fr87 = document.getElementById("formRepair");
+function __e87(id) { return document.getElementById(id); }
+function __att87(t, rxid, rxk) {
+  if (rxid) { t.setAttribute("data-rx-id", rxid); t.setAttribute("data-rx-k", rxk); }
+  t.form = __fr87;
+  if (rxk === "price" || rxk === "disc" || ["f_price", "f_disc", "f_paid"].indexOf(t.id) >= 0) t.classList.add("money");
+}
+function __set87(id, v, rxid, rxk, type) {
+  var t = __e87(id);
+  __att87(t, rxid, rxk);
+  if (v !== undefined) t.value = v;
+  type = type || "input";
+  (t.__on[type] || []).forEach(function (fn) { fn({ target: t }); });
+  (__docOn[type] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["f_price", "f_disc", "f_paid"].forEach(function (id) { __att87(__e87(id), null, null); });
+var __mainIds87 = ["f_date", "f_due", "f_cust", "f_phone", "f_brand", "f_model", "f_item", "f_part", "f_price", "f_disc", "f_paid", "f_status", "f_pay", "f_memo"];
+__fr87.reset = function () { __mainIds87.forEach(function (id) { __e87(id).value = ""; }); };
+function __submit87() { var hs = __fr87.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+""")
+
+        def js87(expr):
+            return c87r.eval(expr)
+
+        def flush87():
+            while c87r.execute_pending_job():
+                pass
+
+        def check87(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js87('window.__opsApp.go("repair")')
+        h87 = js87('document.getElementById("view").innerHTML')
+        check87("v87: 정비 접수 화면에 '+ 자전거 추가'(data-act=addRepairItem · 민트 sale-add-btn) · #repairExtraList · #repairTotalNote",
+                ('data-act="addRepairItem"' in h87 and '+ 자전거 추가</button>' in h87 and 'sale-add-btn' in h87
+                 and 'id="repairExtraList"' in h87 and 'id="repairTotalNote"' in h87 and 'id="repairExtraCount"' in h87), True)
+        check87("v87: 기본 폼은 그대로 — 정비 금액 3열·f_item/f_part 태그칸·하단 정비 내역 바(#rpSheet)", ('id="f_price"' in h87 and 'id="f_item"' in h87 and 'id="f_part"' in h87 and 'id="rpSheet"' in h87 and 'id="calcTotal"' in h87), True)
+        check87("v87: 화면을 열면 추가 자전거 0개(1대 기본)", js87('window.__opsApp.repairExtra().length'), 0)
+
+        # 수정 모드에서는 '+ 자전거 추가' 숨김 (기존 정비 기록 br50 수정)
+        js87('__click87r("editRecord", { "data-kind": "repair", "data-key": "br50" });')
+        h87e = js87('document.getElementById("view").innerHTML')
+        check87("v87: 수정 모드(EDIT.kind=repair)에서는 '+ 자전거 추가' 버튼·#repairExtraList 없음 · '등록된 기록을 고치는 중' 표시",
+                ('data-act="addRepairItem"' not in h87e and 'id="repairExtraList"' not in h87e and '등록된 기록을 고치는 중' in h87e), True)
+        js87('__click87r("cancelEdit"); window.__opsApp.go("repair");')
+
+        # 1번 자전거 입력
+        js87('__click87r("tagAdd", { "data-target": "f_item", "data-val": "기본점검" });')
+        js87('__set87("f_date", "2026-12-25"); __set87("f_due", "2026-12-26"); __set87("f_cust", "다건고객"); __set87("f_phone", "010-1111-2222"); __set87("f_brand", "스마트"); __set87("f_model", "테트라");')
+        js87('__set87("f_price", "30000"); __set87("f_disc", "5000"); __set87("f_status", "접수중"); __set87("f_pay", "현금"); __set87("f_memo", "첫 자전거");')
+        check87("v87: 1번 자전거 (30,000 − 5,000) → 결제예정총액 25,000원 · 소계 문구 숨김",
+                (js87('document.getElementById("calcTotal").textContent'), js87('document.getElementById("repairTotalNote").hidden')), ("25,000원", True))
+
+        # 2번 자전거 카드 추가
+        js87('__click87r("addRepairItem");')
+        check87("v87: '+ 자전거 추가' → 추가 카드 1개 · 토스트 '2번 자전거 칸을 추가했습니다'",
+                (js87('window.__opsApp.repairExtra().length'), '2번 자전거 칸을 추가했습니다' in js87('document.getElementById("toast").textContent')), (1, True))
+        ex87 = js87('document.getElementById("repairExtraList").innerHTML')
+        check87("v87: 2번 자전거 카드(.repair-extra-card) — 배지·삭제(delRepairItem)·브랜드·모델·접수 내용·처리결과·정비 금액·할인·소계 자리",
+                (ex87.count('class="repair-extra-card sale-extra-card"') == 1 and '2번 자전거' in ex87 and 'data-act="delRepairItem"' in ex87
+                 and all(x in ex87 for x in ['id="rx_brand_', 'id="rx_model_', 'id="rx_item_', 'id="rx_part_', 'id="rx_price_', 'id="rx_disc_', 'id="rx_sub_'])
+                 and all(('data-rx-k="%s"' % k) in ex87 for k in ["brand", "model", "item", "part", "price", "disc"])), True)
+        e1 = js87('window.__opsApp.repairExtra()[0].id')
+        js87('__set87("rx_brand_%s", "스마트", "%s", "brand"); __set87("rx_model_%s", "클라라", "%s", "model");' % (e1, e1, e1, e1))
+        js87('__set87("rx_item_%s", "뒷 펑크", "%s", "item"); __set87("rx_part_%s", "내부튜브 8000", "%s", "part");' % (e1, e1, e1, e1))
+        js87('__set87("rx_price_%s", "20000", "%s", "price");' % (e1, e1))
+        check87("v87: 2번 카드 정비 금액 20,000 입력 → 금액 칸 '20,000' · 소계 20,000원 · 합산 45,000원 · '총 2대 합산'",
+                (js87('document.getElementById("rx_price_%s").value' % e1), js87('document.getElementById("rx_sub_%s").textContent' % e1),
+                 js87('document.getElementById("calcTotal").textContent'), js87('document.getElementById("repairTotalNote").textContent'),
+                 js87('document.getElementById("repairTotalNote").hidden')),
+                ("20,000", "20,000원", "45,000원", "총 2대 합산", False))
+        js87('__set87("rx_disc_%s", "2000", "%s", "disc");' % (e1, e1))
+        check87("v87: 2번 카드 할인 2,000 → 소계 18,000원 · 합산 43,000원", (js87('document.getElementById("rx_sub_%s").textContent' % e1), js87('document.getElementById("calcTotal").textContent')), ("18,000원", "43,000원"))
+        js87('__set87("rx_disc_%s", "", "%s", "disc");' % (e1, e1))
+
+        # 3번 자전거 추가 → 값 채운 뒤 삭제(확인 모달) → 빈 카드 즉시 삭제
+        js87('__click87r("addRepairItem");')
+        e2 = js87('window.__opsApp.repairExtra()[1].id')
+        js87('__set87("rx_model_%s", "빅마운틴", "%s", "model"); __set87("rx_item_%s", "변속세팅", "%s", "item"); __set87("rx_price_%s", "10000", "%s", "price");' % (e2, e2, e2, e2, e2, e2))
+        check87("v87: 3대 입력 중 → '총 3대 합산' · 합산 55,000원 · 3번 소계 10,000원",
+                (js87('document.getElementById("repairTotalNote").textContent'), js87('document.getElementById("calcTotal").textContent'), js87('document.getElementById("rx_sub_%s").textContent' % e2)),
+                ("총 3대 합산", "55,000원", "10,000원"))
+        js87('__click87r("delRepairItem", { "data-id": "%s" });' % e2)
+        check87("v87: 값이 있는 3번 삭제 → v75 확인 모달(#cf) · 아직 남아 있음",
+                (js87('document.getElementById("cf").hidden'), js87('window.__opsApp.repairExtra().length')), (False, 2))
+        js87('window.__opsApp.confirmAnswer(true);')
+        flush87()
+        check87("v87: 확인 → 3번 제거 · 합산 45,000원 · '총 2대 합산'",
+                (js87('window.__opsApp.repairExtra().length'), js87('document.getElementById("calcTotal").textContent'), js87('document.getElementById("repairTotalNote").textContent')),
+                (1, "45,000원", "총 2대 합산"))
+        js87('__click87r("addRepairItem");')
+        e3 = js87('window.__opsApp.repairExtra()[1].id')
+        js87('__click87r("delRepairItem", { "data-id": "%s" });' % e3)
+        check87("v87: 빈 3번 카드는 확인 없이 바로 삭제 (모달 안 뜸) · 추가 1개 유지",
+                (js87('document.getElementById("cf").hidden'), js87('window.__opsApp.repairExtra().length')), (True, 1))
+        js87('__click87r("addRepairItem");')
+        e3 = js87('window.__opsApp.repairExtra()[1].id')
+        js87('__set87("rx_brand_%s", "스마트", "%s", "brand"); __set87("rx_model_%s", "빅맥", "%s", "model"); __set87("rx_item_%s", "기본점검", "%s", "item"); __set87("rx_price_%s", "10000", "%s", "price");' % (e3, e3, e3, e3, e3, e3, e3, e3))
+
+        # 선금 반영 → 합산 결제예정총액 전액
+        js87('__click87r("fillPaid", { "data-target": "f_paid" });')
+        check87("v87: '선금 반영 →' → 추가 카드까지 합산한 55,000원 전액이 f_paid 에 · 잔액 0원",
+                (js87('document.getElementById("f_paid").value'), js87('document.getElementById("calcPaid").textContent'), js87('document.getElementById("calcRest").textContent')),
+                ("55,000", "55,000원", "0원"))
+
+        # 선금 40,000 → 순차 배분 1번 25,000/0 · 2번 15,000/5,000 · 3번 0/10,000
+        js87('__set87("f_paid", "40000");')
+        check87("v87: 선금 40,000 → 잔액 15,000원 (1번 25,000/0 · 2번 15,000/5,000 · 3번 0/10,000)",
+                (js87('document.getElementById("calcPaid").textContent'), js87('document.getElementById("calcRest").textContent')), ("40,000원", "15,000원"))
+
+        # 필수값 검사 — 접수 내용·모델명·정비 금액
+        before87 = js87('window.__opsApp.counts().repairs')
+        js87('__set87("rx_item_%s", "", "%s", "item"); __submit87();' % (e1, e1))
+        check87("v87: 2번 접수 내용 비움 → 저장 차단 · '2번 자전거 접수 내용을 넣어 주세요'",
+                ('2번 자전거 접수 내용을 넣어 주세요' in js87('document.getElementById("toast").textContent'), js87('window.__opsApp.counts().repairs') == before87), (True, True))
+        js87('__set87("rx_item_%s", "뒷 펑크", "%s", "item"); __set87("rx_model_%s", "", "%s", "model"); __submit87();' % (e1, e1, e1, e1))
+        check87("v87: 2번 모델명 비움 → '2번 자전거 모델명을 넣어 주세요'", '2번 자전거 모델명을 넣어 주세요' in js87('document.getElementById("toast").textContent'), True)
+        js87('__set87("rx_model_%s", "클라라", "%s", "model"); __set87("rx_price_%s", "", "%s", "price"); __submit87();' % (e1, e1, e1, e1))
+        check87("v87: 2번 정비 금액 비움 → '2번 자전거 정비 금액을 넣어 주세요'", '2번 자전거 정비 금액을 넣어 주세요' in js87('document.getElementById("toast").textContent'), True)
+        js87('__set87("rx_price_%s", "20000", "%s", "price");' % (e1, e1))
+
+        # 저장 — 시트로 3행 순차 전송
+        js87('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        js87('__submit87();')
+        flush87()
+        adds87 = json.loads(js87('JSON.stringify(__posts87r.filter(function (b) { return b.action === "add" && b.type === "repair"; }).map(function (b) { return b.record; }))'))
+        check87("v87: 저장 → 정비 3행 순차 전송 (1번 테트라 · 2번 클라라 · 3번 빅맥)", [r.get("모델명") for r in adds87], ["테트라", "클라라", "빅맥"])
+        check87("v87: 공통 정보(접수일·완료예정일·고객명·전화번호·상태·결제수단) 모든 행 동일",
+                all(r.get("접수일") == "2026-12-25" and r.get("완료예정일") == "2026-12-26" and r.get("고객명") == "다건고객" and r.get("전화번호") == "010-1111-2222" and r.get("상태") == "접수중" and r.get("결제수단") == "현금" for r in adds87), True)
+        check87("v87: 행별 금액 — 정비금액 25,000/20,000/10,000 · 할인 5,000/0/0 · 선금 순차 배분 25,000/15,000/0 · 잔액 0/5,000/10,000",
+                [(r.get("정비금액"), r.get("할인"), r.get("결제예정총액"), r.get("선금"), r.get("잔액")) for r in adds87],
+                [(25000, 5000, 25000, 25000, 0), (20000, 0, 20000, 15000, 5000), (10000, 0, 10000, 0, 10000)])
+        check87("v87: 묶음 메모 — 비고 끝에 [묶음 1/3] · [묶음 2/3] · [묶음 3/3] (결제수단 포함)",
+                [r.get("비고") for r in adds87], ["현금 · 첫 자전거 · [묶음 1/3]", "현금 · 첫 자전거 · [묶음 2/3]", "현금 · 첫 자전거 · [묶음 3/3]"])
+        check87("v87: 행별 내용 — 1번 접수내용 '기본점검' / 2번 '뒷 펑크'·견적 '내부튜브 8000' / 3번 '기본점검'",
+                [(r.get("접수내용"), r.get("견적")) for r in adds87], [("기본점검", ""), ("뒷 펑크", "내부튜브 8000"), ("기본점검", "")])
+        check87("v87: 저장 뒤 추가 카드 비움(0개) · 토스트 '3건 정비 접수 저장 완료 · 55,000원' · 전송 3건",
+                (js87('window.__opsApp.repairExtra().length'), '3건 정비 접수 저장 완료 · 55,000원' in js87('document.getElementById("toast").textContent'), len(adds87)),
+                (0, True, 3))
+        check87("v87: 구간 오류 없음", js87("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v87 정비 다건 스모크 실패:", e)
         traceback.print_exc()
         return 1
 
