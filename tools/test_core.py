@@ -527,8 +527,8 @@ check("판매가 고치면 recalc 에서 할인 재계산", APP.count("applySale
 check("할인 칸 직접 입력하면 % 해제", 'if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }' in APP, True)
 check("같은 % 칩 다시 누르면 해제", "UI.salePct = (salePctOn() && UI.salePct === pct) ? null : pct;" in APP, True)
 check("화면을 열 때·비우기에서 % 초기화", APP.count("UI.salePct = null;") == 5, True)  # v79: 버튼 목록에서 % 칩이 빠졌을 때도 해제
-check("할인 칸은 직접 입력 그대로 살아 있음 (v89: 라벨 옆 '· 1번 자전거' 표식만 추가)",
-      'id: "s_disc", key: "disc", label: "할인", labelExtra: \'<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span>\', money: true' in APP, True)
+check("할인 칸은 직접 입력 그대로 살아 있음 (v89: 라벨 옆 '· 1번 자전거' 표식 · v103: '용품 별도' 표식)",
+      'id: "s_disc", key: "disc", label: "할인", labelExtra: \'<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sDiscGoodsTag" hidden>용품 별도</span>\', money: true' in APP, True)
 check("저장 금액은 할인 칸 값", '할인: numOf("s_disc")' in APP, True)
 check("스타일: % 칩", all(c in CSS for c in ['.pct-row', '.pill.pct', '.pct-hint.on']), True)
 check("10% 할인 계산(320,000 → 288,000)", js("K.saleTotals({판매가:320000, 할인:Math.round(320000*10/100), 입금:0}).total"), 288000)
@@ -3086,8 +3086,10 @@ check("v89/v92: 결제총액 아래 합산 식 #saleSumLine ('1번 N원 + 2번 M
       'id="saleSumLine"' in APP and 'var sumLineTxt = sitems.map(function (x, i) {' in APP
       and '(i + 1) + "번 " + K.won((lines[i] ? lines[i].total : 0) - gl)' in APP
       and 'sumLineTxt.join(" + ") + " = " + K.won(plan ? plan.total : 0)' in APP, True)
-check("v89: 추가 자전거 없을 때 표식·합산 식 숨김 (1대 화면 그대로)",
-      'if (tagP) tagP.hidden = !multi;' in APP and 'if (tagD) tagD.hidden = !multi;' in APP
+check("v89/v103: 추가 자전거·용품이 없을 때 표식·합산 식 숨김 (1대 화면 그대로) · 용품 있으면 '용품 별도' 표식",
+      'if (tagP) tagP.hidden = !mainTagOn;' in APP and 'if (tagD) tagD.hidden = !mainTagOn;' in APP
+      and 'if (gtagP) gtagP.hidden = !goodsOn;' in APP and 'if (gtagD) gtagD.hidden = !goodsOn;' in APP
+      and 'var goodsOn = SALE_GOODS.length > 0;' in APP and 'var mainTagOn = multi || goodsOn;' in APP
       and 'sumLine.textContent = "";\n        sumLine.hidden = true;' in APP, True)
 check("v89 css: .sale-main-tag · .sale-sum-line 파스텔 단색 스타일 · [hidden] 숨김",
       '.sale-main-tag[hidden] { display: none; }' in V89CSS and '.sale-sum-line[hidden] { display: none; }' in V89CSS
@@ -4112,6 +4114,20 @@ check("v103 css: 수량 칸 브라우저 숫자 스피너 숨김(우리 −/+ �
        and 'appearance: textfield; -moz-appearance: textfield;' in V103CSS
        and '.tire-qty-inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }' in V103CSS
        and '.tire-qty-inp:focus { border-color: var(--brand-strong); box-shadow: 0 0 0 3px rgba(58, 176, 178, 0.18); background: #fff; }' in V103CSS), True)
+check("v103 app(판매 등록): 판매가·할인 라벨에 '용품 별도' 표식 span — sPriceGoodsTag · sDiscGoodsTag (기본 hidden) · v89 '· 1번 자전거' 표식 바로 뒤",
+      ('<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sPriceGoodsTag" hidden>용품 별도</span>' in APP
+       and '<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sDiscGoodsTag" hidden>용품 별도</span>' in APP), True)
+check("v103 app(판매 등록): paintSaleExtraCalc — 용품 태그 1개 이상(SALE_GOODS.length > 0)이면 1대만이어도 '· 1번 자전거' + '용품 별도' 켜짐 · 0개 & 추가 자전거 없음이면 숨김",
+      ('var goodsOn = SALE_GOODS.length > 0;' in APP and 'var mainTagOn = multi || goodsOn;' in APP
+       and 'if (tagP) tagP.hidden = !mainTagOn;' in APP and 'if (tagD) tagD.hidden = !mainTagOn;' in APP
+       and 'if (gtagP) gtagP.hidden = !goodsOn;' in APP and 'if (gtagD) gtagD.hidden = !goodsOn;' in APP), True)
+check("v103 css: .sale-goods-tag — 살구색 알약(apricot · warm-ink) · [hidden] 숨김 · 금액 칸 라벨 줄바꿈 허용",
+      ('.sale-goods-tag {' in CSS and 'background: var(--apricot); color: var(--warm-ink);' in CSS
+       and '.sale-goods-tag[hidden] { display: none; }' in CSS
+       and '.money-grid-sale .money-col .field > label { flex-wrap: wrap; row-gap: 2px; }' in CSS), True)
+check("v103: 판매 계산·저장 로직 변경 없음 — saveSaleEdit·submitSale 계산식 그대로 (saleBatchPlan · goodsProgressMemo)",
+      ('var editPlan = K.saleBatchPlan([{ 판매가: bikePrice, 수량: qty, 할인: numOf("s_disc"), 용품: goodsSum }], numOf("s_paid"));' in APP
+       and 'var plan = K.saleBatchPlan(items.map(function (it, ix) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: ix === 0 ? goodsSum : 0 }; }), paidTotal);' in APP), True)
 R103 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v103: README 에 앱 v103 항목 · 수량 스텝퍼 · tire-stepper · #c25d4a",
       ("앱 v103" in R103 and "수량 스텝퍼" in R103 and "tire-stepper" in R103 and "#c25d4a" in R103), True)

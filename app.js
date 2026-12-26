@@ -5591,13 +5591,20 @@
     });
     var multi = SALE_EXTRA.length > 0;
     var goodsSum = K.num(plan && plan.goodsTotal); /* v92: 유상 용품 합계 (free/FREE 는 0원) */
+    /* v103: 용품 태그가 1개 이상이면(추가 자전거 없이 1대만이어도) 판매가·할인 칸이
+       '자전거 금액만 적는 칸' 임을 라벨에 '· 1번 자전거 [용품 별도]' 로 알린다 — 용품 합계는 결제총액에만 더한다. */
+    var goodsOn = SALE_GOODS.length > 0;
+    var mainTagOn = multi || goodsOn;
     /* v89: 추가 자전거가 있으면 1번 판매가·할인 칸에 '1번 자전거' 표시를 붙이고,
        결제총액 아래에 '1번 335,000원 + 2번 940,000원 = 1,275,000원' 합산 식을 한눈에 보여 준다.
        (1번 판매가 칸은 1번 자전거 금액만 담는다 — 합산 금액이 아님을 라벨로 분명히)
        v92: 용품이 있으면 '1번 1,752,000원 + 용품 177,000원 = 1,929,000원' 처럼 용품 칸을 덧붙인다. */
     var tagP = el("sPriceMainTag"), tagD = el("sDiscMainTag");
-    if (tagP) tagP.hidden = !multi;
-    if (tagD) tagD.hidden = !multi;
+    if (tagP) tagP.hidden = !mainTagOn;
+    if (tagD) tagD.hidden = !mainTagOn;
+    var gtagP = el("sPriceGoodsTag"), gtagD = el("sDiscGoodsTag");
+    if (gtagP) gtagP.hidden = !goodsOn;
+    if (gtagD) gtagD.hidden = !goodsOn;
     var sumLine = el("saleSumLine");
     if (sumLine) {
       if (multi || goodsSum > 0) {
@@ -5884,13 +5891,13 @@
           "</div>" +
           '<div class="money-grid money-grid-sale">' +
             '<div class="money-col money-col-price" data-col="price">' +
-              field({ id: "s_price", key: "price", label: "판매가", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
+              field({ id: "s_price", key: "price", label: "판매가", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sPriceGoodsTag" hidden>용품 별도</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
               /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) — v79: 기기에서 바꾼 버튼 목록(mbS) */
               moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "판매가 조정", "판매가", true) +
               moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "판매가 빠른 금액", "판매가", false) +
             "</div>" +
             '<div class="money-col money-col-disc" data-col="disc">' +
-              field({ id: "s_disc", key: "disc", label: "할인", labelExtra: '<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
+              field({ id: "s_disc", key: "disc", label: "할인", labelExtra: '<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sDiscGoodsTag" hidden>용품 별도</span>', money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
               salePctChips() +
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +

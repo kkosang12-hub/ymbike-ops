@@ -3356,6 +3356,14 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 /* --- v89: 판매 추가 자전거 합산 안내 — 1번 판매가·할인 라벨 표시 + 결제총액 아래 합산 식 --- */
 .sale-main-tag { font-size: 0.625rem; font-weight: 800; color: var(--brand-text); white-space: nowrap; }
 .sale-main-tag[hidden] { display: none; }
+/* v103: 판매가·할인 라벨의 '용품 별도' 표식 — 용품 태그가 1개 이상이면 켜진다 (자전거 1대만이어도) */
+.sale-goods-tag {
+  display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: 999px;
+  background: var(--apricot); color: var(--warm-ink); font-size: 0.625rem; font-weight: 800;
+  letter-spacing: -0.1px; white-space: nowrap;
+}
+.sale-goods-tag[hidden] { display: none; }
+.money-grid-sale .money-col .field > label { flex-wrap: wrap; row-gap: 2px; }
 .sale-sum-line {
   font-family: var(--font-num); font-size: 0.75rem; font-weight: 800; color: var(--ink);
   letter-spacing: -0.2px; font-variant-numeric: tabular-nums;

@@ -6094,6 +6094,11 @@ function __typeGoods92(v) { __e92("s_goods").value = v; __click92("tagAdd", { "d
                  and '+ 물병</button>' in h92 and '+ 스탠드</button>' in h92 and '+ 물병 · 0' not in h92), True)
         check92("v92: 빈 상태 — 용품 태그 상자 내용 없음 · has 클래스 없음 (v90 규칙으로 숨김)",
                 (js92('document.getElementById("s_goods_tags").innerHTML'), js92('document.getElementById("s_goods_tags").classList.contains("has")')), ("", False))
+        check92("v103: 판매가·할인 라벨에 '용품 별도' 표식 span — sPriceGoodsTag · sDiscGoodsTag (기본 hidden) · v89 '· 1번 자전거' 표식 옆",
+                (h92.count('class="sale-goods-tag"') == 2 and 'id="sPriceGoodsTag" hidden>용품 별도</span>' in h92
+                 and 'id="sDiscGoodsTag" hidden>용품 별도</span>' in h92
+                 and 'id="sPriceMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag"' in h92
+                 and 'id="sDiscMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag"' in h92), True)
 
         # 2) 직접 입력 — 자동 콤마 · free/FREE 0원
         js92('__typeGoods92("헬멧 100000");')
@@ -6110,6 +6115,12 @@ function __typeGoods92(v) { __e92("s_goods").value = v; __click92("tagAdd", { "d
                  'tag-free-mark">무료</span>' in js92('document.getElementById("s_goods_tags").innerHTML')),
                 ('["헬멧 100,000","신지후미등 20,000 free","물병 FREE"]', '[false,true,true]', True, True))
         check92("v92: 유상 용품 합계 = 헬멧 100,000 (free/FREE 는 0원)", js92('window.__opsApp.saleGoods().total'), 100000)
+        # v103: 용품 태그가 1개 이상이면(추가 자전거 없이 1대만이어도) 판매가·할인 라벨에 '· 1번 자전거' + '용품 별도' 표식
+        check92("v103: 용품 3개 + 자전거 1대(추가 자전거 0대) → 판매가·할인 라벨 표식 켜짐 — sPriceMainTag·sDiscMainTag·sPriceGoodsTag·sDiscGoodsTag hidden=false",
+                (js92('document.getElementById("sPriceMainTag").hidden'), js92('document.getElementById("sDiscMainTag").hidden'),
+                 js92('document.getElementById("sPriceGoodsTag").hidden'), js92('document.getElementById("sDiscGoodsTag").hidden'),
+                 js92('window.__opsApp.saleExtra().length')),
+                (False, False, False, False, 0))
 
         # 3) 칩 클릭 — 단가 있으면 바로 추가 · 단가 0이면 입력칸에 이름만
         js92('__click92("tagAdd", { "data-target": "s_goods", "data-val": "페달" });')
@@ -6157,6 +6168,10 @@ function __typeGoods92(v) { __e92("s_goods").value = v; __click92("tagAdd", { "d
                 (js92('JSON.stringify(window.__opsApp.saleGoods().tags)'), js92('document.getElementById("s_goods_tags").innerHTML'),
                  js92('document.getElementById("s_goods_tags").classList.contains("has")'),
                  js92('document.getElementById("saleSumLine").hidden')), ('[]', '', False, True))
+        check92("v103: '비우기' 뒤 용품 0개 → 판매가·할인 표식 다시 숨김 (sPriceMainTag · sDiscMainTag · sPriceGoodsTag · sDiscGoodsTag hidden=true)",
+                (js92('document.getElementById("sPriceMainTag").hidden'), js92('document.getElementById("sDiscMainTag").hidden'),
+                 js92('document.getElementById("sPriceGoodsTag").hidden'), js92('document.getElementById("sDiscGoodsTag").hidden')),
+                (True, True, True, True))
 
         # 7) 저장 payload — 진행메모(용품 줄만) ↔ 비고(결제수단 · 증정·메모) 분리
         js92('window.__opsApp.go("sale");')
@@ -7802,6 +7817,11 @@ function __typeGoods102(v) { __e102("s_goods").value = v; __click102("tagAdd", {
         check102("v102: 수정 모드(149행) — 증정·메모 칸은 비고의 메모 '산월로81 부영이그린@1102동 903호' (진행메모 용품 줄 아님) · 모델명 유지",
                  (js102('document.getElementById("s_memo").value'), js102('document.getElementById("s_model").value'), js102('document.getElementById("s_status").value')),
                  ("산월로81 부영이그린@1102동 903호", "테트라 HD 24 다크그레이", "출고완료"))
+        check102("v103: 수정 모드(149행 · 용품 태그 복원 · 추가 자전거 0대) → 판매가·할인 라벨 '· 1번 자전거' + '용품 별도' 표식 켜짐",
+                 (js102('document.getElementById("sPriceMainTag").hidden'), js102('document.getElementById("sDiscMainTag").hidden'),
+                  js102('document.getElementById("sPriceGoodsTag").hidden'), js102('document.getElementById("sDiscGoodsTag").hidden'),
+                  js102('window.__opsApp.saleExtra().length')),
+                 (False, False, False, False, 0))
         js102('__submit102();')
         flush102()
         updA = sales_posts102('update')
