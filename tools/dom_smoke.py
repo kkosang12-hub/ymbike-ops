@@ -6324,7 +6324,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx93), ("101", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx93), ("102", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6429,7 +6429,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx94), ("101", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx94), ("102", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6529,7 +6529,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx97), ("101", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx97), ("102", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7136,7 +7136,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx99), ("101", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx99), ("102", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7331,7 +7331,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx100), ("101", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx100), ("102", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7503,8 +7503,8 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
 
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-        check101("v101: 버전 101 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx101), ("101", True))
+        check101("v102: 버전 102 (config.version · index.html railMeta)",
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx101), ("102", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -7625,6 +7625,240 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
     except Exception as e:
         import traceback
         print("  ✗ v101 타이어 부족 기준 일괄 설정 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # ㊻ v102: 용품 판매 합산 시트 저장 버그 수정 — 새 등록·수정 저장 모두 자전거 + 용품 = 결제총액 · 잔금 0 · 진행메모 줄바꿈
+    print()
+    print("v102: 판매 등록·수정 저장 용품 합산 — 자전거 390,000 + 헬멧 2개 60,000 = 450,000 · 잔금 0 · 진행메모 줄바꿈 · 조시운 행 재현/수정")
+    try:
+        c102 = quickjs.Context()
+        c102.eval(PRELUDE)
+        c102.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c102.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c102.eval(r"""
+var __sales102 = [
+  { _row: 148, 구분: "7.출고/인수완료", 수입사: "", 내용: "판매", 계약일: "2026-12-23", 예정일: "2026-12-23",
+    모델명: "리즈 핑크 18", 사이즈: "18", 수량: 1, 진행메모: "번오키 앞뒤실리콘등 아동헬멧20000 이인배 지인",
+    고객명: "김신갑", 전화번호: "010-3914-1434", 판매가: 250000, 할인: 0, 결제총액: 250000, 입금액: 250000, 잔금: 0,
+    상태: "출고완료", 결제수단: "현금", 비고: "현금 · 번오키 앞뒤실리콘등 아동헬멧20000 이인배 지인" },
+  { _row: 149, 구분: "7.출고/인수완료", 수입사: "스마트", 내용: "판매", 계약일: "2026-12-25", 예정일: "2026-12-25",
+    모델명: "테트라 HD 24 다크그레이", 사이즈: "", 수량: 1, 진행메모: "자전거 390,000\n헬멧 2개 60,000",
+    고객명: "조시운", 전화번호: "010-3006-1920", 판매가: 450000, 할인: 0, 결제총액: 450000, 입금액: 450000, 잔금: 0,
+    상태: "출고완료", 결제수단: "현금", 비고: "현금 · 산월로81 부영이그린@1102동 903호" },
+  { _row: 150, 구분: "7.출고/인수완료", 수입사: "삼천리", 내용: "판매", 계약일: "2026-12-25", 예정일: "2026-12-25",
+    모델명: "스팅거 SF 22 블루", 사이즈: "", 수량: 1, 진행메모: "", 고객명: "조시운", 전화번호: "010-3006-1920",
+    판매가: 200000, 할인: 0, 결제총액: 200000, 입금액: 200000, 잔금: 0, 상태: "출고완료", 결제수단: "현금", 비고: "현금 · 산월로81 부영e그린@1102동 903호" },
+  { _row: 151, 구분: "7.출고/인수완료", 수입사: "스마트", 내용: "판매", 계약일: "2026-12-26", 예정일: "2026-12-26",
+    모델명: "클라라 24 화이트", 사이즈: "24", 수량: 1, 진행메모: "재고 -1 (1층)", 고객명: "용품없음", 전화번호: "010-7777-8888",
+    판매가: 385000, 할인: 0, 결제총액: 385000, 입금액: 385000, 잔금: 0, 상태: "출고완료", 결제수단: "카드", 비고: "카드 · 번호키 증정" }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: [], tasks: [], consent: [], consentFull: true, repair: [], sales: __sales102 }));
+var __posts102 = [];
+function __then102(v, err) {
+  return {
+    then: function (f) { if (err) return __then102(v, err); try { var r = f(v); return (r && r.then) ? r : __then102(r, null); } catch (e) { return __then102(null, e); } },
+    catch: function (f) { if (err) { try { return __then102(f(err), null); } catch (e) { return __then102(null, e); } } return __then102(v, null); }
+  };
+}
+function __resp102(obj) { var s = JSON.stringify(obj); return { text: function () { return __then102(s); }, json: function () { return __then102(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts102.push(b);
+    return __then102(__resp102({ ok: true, row: 30 + __posts102.length, record: b.record }), null);
+  }
+  return __then102(__resp102({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click102(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c102.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c102.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c102.eval(r"""
+var __fs102 = document.getElementById("formSale");
+function __e102(id) { return document.getElementById(id); }
+function __att102(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs102; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set102(id, v, eid, k, type, checked) {
+  var t = __e102(id);
+  __att102(t, eid, k);
+  if (checked !== undefined) t.checked = checked;
+  if (v !== undefined) t.value = v;
+  (__docOn[type || (k === "deduct" || k === "loc" ? "change" : "input")] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att102(__e102(id), null, null); });
+var __mainIds102 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo", "s_goods"];
+__fs102.reset = function () { __mainIds102.forEach(function (id) { __e102(id).value = ""; }); };
+function __submit102() { var hs = __fs102.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+function __typeGoods102(v) { __e102("s_goods").value = v; __click102("tagAdd", { "data-target": "s_goods" }); }
+""")
+
+        def js102(expr):
+            return c102.eval(expr)
+
+        def flush102():
+            while c102.execute_pending_job():
+                pass
+
+        def check102(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        def sales_posts102(kind):
+            return json.loads(js102('JSON.stringify(__posts102.filter(function (b) { return b.action === "%s" && b.type === "sale"; }))' % kind))
+
+        def sheet102(rec):
+            # Apps Script 'sales' 탭 기록: 진행메모·결제총액·입금액 그대로, 잔금은 시트 수식(=IF(K<>"",K-L,"")) → 결제총액 − 입금액
+            return {"진행메모": rec.get("진행메모"), "결제총액": rec.get("결제총액"), "입금액": rec.get("입금액"),
+                    "잔금": (rec.get("결제총액") or 0) - (rec.get("입금액") or 0)}
+
+        # 1) 새 판매 등록 — 조시운 행 재현: 자전거 390,000 + 용품 헬멧 2개 60,000 · 입금 450,000
+        js102('window.__opsApp.go("sale");')
+        js102('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        js102('__set102("s_cust", "조시운"); __set102("s_phone", "010-3006-1920"); __set102("s_brand", "스마트"); __set102("s_model", "테트라 HD 24 다크그레이"); __set102("s_size", "M·27.5"); __set102("s_qty", "1"); __set102("s_price", "390000"); __set102("s_disc", ""); __set102("s_paid", "450000"); __set102("s_status", "출고완료"); __set102("s_pay", "현금"); __set102("s_memo", "산월로81 부영이그린@1102동 903호");')
+        js102('__typeGoods102("헬멧 2개 60000");')
+        check102("v102: 새 판매 등록 — 용품 태그 '헬멧 2개 60,000' · 결제총액 450,000원 · 입금 450,000원 · 잔금 0원",
+                 (js102('JSON.stringify(window.__opsApp.saleGoods().tags)'), js102('document.getElementById("saleTotal").textContent'),
+                  js102('document.getElementById("salePaid").textContent'), js102('document.getElementById("saleRest").textContent')),
+                 ('["헬멧 2개 60,000"]', '450,000원', '450,000원', '0원'))
+        check102("v102: 새 판매 등록 — 합산 식 '1번 390,000원 + 용품 60,000원 = 450,000원'",
+                 js102('document.getElementById("saleSumLine").textContent'), '1번 390,000원 + 용품 60,000원 = 450,000원')
+        js102('__submit102();')
+        flush102()
+        addA = [b.get('record') for b in sales_posts102('add')]
+        check102("v102: 새 판매 등록 시트 기록 — 결제총액 450,000 · 입금액 450,000 · 잔금 수식 0 · 판매가 450,000 · 할인 0",
+                 (len(addA), addA[0].get('판매가'), addA[0].get('할인'), addA[0].get('결제총액'), addA[0].get('입금액'), addA[0].get('잔금'), sheet102(addA[0])),
+                 (1, 450000, 0, 450000, 450000, 0, {"진행메모": "자전거 390,000\n헬멧 2개 60,000", "결제총액": 450000, "입금액": 450000, "잔금": 0}))
+        check102("v102: 새 판매 등록 진행메모 줄바꿈 — '자전거 390,000' / '헬멧 2개 60,000' · 비고='현금 · 산월로81 부영이그린@1102동 903호' · 모델·고객",
+                 (addA[0].get('진행메모'), addA[0].get('비고'), addA[0].get('모델명'), addA[0].get('고객명'), addA[0].get('전화번호')),
+                 ("자전거 390,000\n헬멧 2개 60,000", "현금 · 산월로81 부영이그린@1102동 903호", "테트라 HD 24 다크그레이 M·27.5", "조시운", "010-3006-1920"))
+
+        # 2) 새 판매 등록 — 할인 10,000 + 용품 60,000 · 입금 400,000 → 결제총액 440,000 · 잔금 40,000
+        js102('window.__opsApp.go("sale");')
+        js102('__set102("s_cust", "할인고객"); __set102("s_phone", "010-5555-1111"); __set102("s_brand", "스마트"); __set102("s_model", "테트라 HD 24 다크그레이"); __set102("s_qty", "1"); __set102("s_price", "390000"); __set102("s_disc", "10000"); __set102("s_paid", "400000"); __set102("s_status", "계약완료"); __set102("s_pay", "카드"); __set102("s_memo", "번호키 증정");')
+        js102('__typeGoods102("헬멧 2개 60000");')
+        check102("v102: 할인 케이스 — 자전거 390,000 − 할인 10,000 + 용품 60,000 = 결제총액 440,000 · 입금 400,000 · 잔금 40,000",
+                 (js102('document.getElementById("saleTotal").textContent'), js102('document.getElementById("saleRest").textContent'),
+                  js102('document.getElementById("saleSumLine").textContent')),
+                 ('440,000원', '40,000원', '1번 380,000원 + 용품 60,000원 = 440,000원'))
+        js102('__submit102();')
+        flush102()
+        addB = [b.get('record') for b in sales_posts102('add')[1:]]
+        check102("v102: 할인 케이스 시트 기록 — 할인 10,000 · 결제총액 440,000 · 입금액 400,000 · 잔금 40,000 · 판매가 450,000 (용품 포함) · 진행메모 줄바꿈 유지",
+                 (len(addB), addB[0].get('할인'), addB[0].get('결제총액'), addB[0].get('입금액'), addB[0].get('잔금'), addB[0].get('판매가'), addB[0].get('진행메모')),
+                 (1, 10000, 440000, 400000, 40000, 450000, "자전거 390,000\n헬멧 2개 60,000"))
+
+        # 3) 새 판매 등록 다건 — 1번 테트라 390,000 + 용품 60,000, 2번 스팅거 200,000 · 입금 650,000 → 용품 1번 행에 한 번만 합산
+        js102('window.__opsApp.go("sale");')
+        js102('__set102("s_cust", "다건고객"); __set102("s_phone", "010-5555-2222"); __set102("s_brand", "스마트"); __set102("s_model", "테트라 HD 24 다크그레이"); __set102("s_qty", "1"); __set102("s_price", "390000"); __set102("s_disc", ""); __set102("s_paid", "650000"); __set102("s_status", "출고완료"); __set102("s_pay", "현금"); __set102("s_memo", "산월로81 부영이그린@1102동 903호");')
+        js102('__click102("addSaleItem");')
+        e102 = js102('window.__opsApp.saleExtra()[0].id')
+        js102('__set102("sx_brand_%s", "삼천리", "%s", "brand"); __set102("sx_model_%s", "스팅거 SF 22 블루", "%s", "model"); __set102("sx_qty_%s", "1", "%s", "qty"); __set102("sx_price_%s", "200000", "%s", "price"); __set102("sx_loc_%s", "차감 안 함", "%s", "loc", "change");' % (e102, e102, e102, e102, e102, e102, e102, e102, e102, e102))
+        js102('__typeGoods102("헬멧 2개 60000");')
+        check102("v102: 다건 + 용품 — 결제총액 650,000원 · 잔금 0원 · 합산 식 '1번 390,000원 + 2번 200,000원 + 용품 60,000원 = 650,000원'",
+                 (js102('document.getElementById("saleTotal").textContent'), js102('document.getElementById("saleRest").textContent'),
+                  js102('document.getElementById("saleSumLine").textContent')),
+                 ('650,000원', '0원', '1번 390,000원 + 2번 200,000원 + 용품 60,000원 = 650,000원'))
+        js102('__submit102();')
+        flush102()
+        addC = [b.get('record') for b in sales_posts102('add')[2:]]
+        check102("v102: 다건 시트 기록 — 1번 행 450,000 (390,000+용품 60,000) · 2번 행 200,000 (용품 없음 · 이중 합산 0) · 입금 1번부터 배분 · 합계 650,000",
+                 (len(addC), [r.get('판매가') for r in addC], [r.get('결제총액') for r in addC], [r.get('입금액') for r in addC], [r.get('잔금') for r in addC],
+                  [sheet102(r)['잔금'] for r in addC], sum(r.get('결제총액') for r in addC)),
+                 (2, [450000, 200000], [450000, 200000], [450000, 200000], [0, 0], [0, 0], 650000))
+        check102("v102: 다건 진행메모 — 1번 행만 '자전거 390,000 / 헬멧 2개 60,000' · 2번 행 '' · 비고는 [묶음 1/2]·[묶음 2/2]",
+                 ([r.get('진행메모') for r in addC], [r.get('비고') for r in addC]),
+                 (["자전거 390,000\n헬멧 2개 60,000", ""], ["현금 · 산월로81 부영이그린@1102동 903호 · [묶음 1/2]", "현금 · 산월로81 부영이그린@1102동 903호 · [묶음 2/2]"]))
+
+        # 4) 수정 저장(saveSaleEdit) — 시트 149행(조시운 · 테트라 HD 24 다크그레이) 재현: 진행메모 용품 줄 → 태그·자전거 판매가 복원
+        js102('window.__opsApp.go("sale-list");')
+        js102('__click102("openSale", { "data-key": "br149" }); __click102("editRecord", { "data-kind": "sale", "data-key": "br149" });')
+        check102("v102: 수정 모드(149행) — 판매가 칸 '390,000'(자전거 금액만) · 용품 태그 '헬멧 2개 60,000' 복원 · 입금 450,000 · 결제총액 450,000원 · 잔금 0원",
+                 (js102('document.getElementById("s_price").value'), js102('JSON.stringify(window.__opsApp.saleGoods().tags)'),
+                  js102('document.getElementById("s_paid").value'), js102('document.getElementById("saleTotal").textContent'),
+                  js102('document.getElementById("saleRest").textContent')),
+                 ("390,000", '["헬멧 2개 60,000"]', "450,000", "450,000원", "0원"))
+        check102("v102: 수정 모드(149행) — 증정·메모 칸은 비고의 메모 '산월로81 부영이그린@1102동 903호' (진행메모 용품 줄 아님) · 모델명 유지",
+                 (js102('document.getElementById("s_memo").value'), js102('document.getElementById("s_model").value'), js102('document.getElementById("s_status").value')),
+                 ("산월로81 부영이그린@1102동 903호", "테트라 HD 24 다크그레이", "출고완료"))
+        js102('__submit102();')
+        flush102()
+        updA = sales_posts102('update')
+        check102("v102: 수정 저장(149행) 시트 update — 결제총액 450,000 · 입금액 450,000 · 잔금 수식 0 · 판매가 450,000 (용품 합산 빠지지 않음)",
+                 (len(updA), updA[0].get('row'), updA[0].get('data', {}).get('결제총액'), updA[0].get('data', {}).get('입금액'),
+                  updA[0].get('data', {}).get('판매가'), updA[0].get('data', {}).get('할인'), sheet102(updA[0].get('data', {}))["잔금"]),
+                 (1, 149, 450000, 450000, 450000, 0, 0))
+        check102("v102: 수정 저장(149행) 진행메모 — '자전거 390,000' / '헬멧 2개 60,000' 줄바꿈 유지 · 비고 '현금 · 산월로81 부영이그린@1102동 903호' · 구분 '7.출고/인수완료'",
+                 (updA[0].get('data', {}).get('진행메모'), updA[0].get('data', {}).get('비고'), updA[0].get('data', {}).get('구분')),
+                 ("자전거 390,000\n헬멧 2개 60,000", "현금 · 산월로81 부영이그린@1102동 903호", "7.출고/인수완료"))
+        check102("v102: 수정 저장 뒤 용품 태그 초기화 · 시트 재조회용 기록 값 유지(findSale 149행)",
+                 (js102('JSON.stringify(window.__opsApp.saleGoods().tags)'), json.loads(js102('JSON.stringify(window.__opsApp.findSale("br149"))'))),
+                 ('[]', {"key": "br149", "상태": "출고완료", "진행메모": "자전거 390,000\n헬멧 2개 60,000", "비고": "현금 · 산월로81 부영이그린@1102동 903호", "모델명": "테트라 HD 24 다크그레이"}))
+
+        # 5) 수정 저장 — 입금액을 400,000으로 바꾸면 결제총액 450,000 유지 · 잔금 50,000 (시트 수식 450,000−400,000)
+        js102('window.__opsApp.go("sale-list");')
+        js102('__click102("openSale", { "data-key": "br149" }); __click102("editRecord", { "data-kind": "sale", "data-key": "br149" });')
+        js102('__set102("s_paid", "400000");')
+        check102("v102: 수정 모드 입금 400,000 입력 → 결제총액 450,000원 유지 · 잔금 50,000원",
+                 (js102('document.getElementById("saleTotal").textContent'), js102('document.getElementById("saleRest").textContent')),
+                 ("450,000원", "50,000원"))
+        js102('__submit102();')
+        flush102()
+        updB = sales_posts102('update')[1:]
+        check102("v102: 수정 저장(입금 400,000) — 시트 결제총액 450,000 · 입금액 400,000 · 잔금 수식 50,000 · 진행메모 용품 줄 유지",
+                 (len(updB), updB[0].get('data', {}).get('결제총액'), updB[0].get('data', {}).get('입금액'),
+                  sheet102(updB[0].get('data', {}))["잔금"], updB[0].get('data', {}).get('진행메모')),
+                 (1, 450000, 400000, 50000, "자전거 390,000\n헬멧 2개 60,000"))
+
+        # 6) 용품 없는 옛 행(148행 김신갑) 수정은 그대로 — 진행메모=메모 글 유지 · 용품 합산 없음
+        js102('window.__opsApp.go("sale-list");')
+        js102('__click102("openSale", { "data-key": "br148" }); __click102("editRecord", { "data-kind": "sale", "data-key": "br148" });')
+        check102("v102: 옛 행(148행 · 용품 없음) 수정 모드 — 판매가 250,000 · 용품 태그 없음 · 메모 칸에 진행메모 글 그대로",
+                 (js102('document.getElementById("s_price").value'), js102('JSON.stringify(window.__opsApp.saleGoods().tags)'),
+                  js102('document.getElementById("s_memo").value'), js102('document.getElementById("saleTotal").textContent')),
+                 ("250,000", '[]', "번오키 앞뒤실리콘등 아동헬멧20000 이인배 지인", "250,000원"))
+        js102('__submit102();')
+        flush102()
+        updC = sales_posts102('update')[2:]
+        check102("v102: 옛 행(148행) 수정 저장 — 결제총액 250,000 · 입금액 250,000 · 진행메모 그대로(메모 글) · 잔금 0",
+                 (len(updC), updC[0].get('data', {}).get('결제총액'), updC[0].get('data', {}).get('입금액'),
+                  updC[0].get('data', {}).get('진행메모'), sheet102(updC[0].get('data', {}))["잔금"]),
+                 (1, 250000, 250000, "번오키 앞뒤실리콘등 아동헬멧20000 이인배 지인", 0))
+        # 7) 용품 없는 v92 행(진행메모 = 재고 기록만) 수정 — 메모 칸은 비고의 메모, 진행메모의 재고 기록은 그대로 유지
+        js102('window.__opsApp.go("sale-list");')
+        js102('__click102("openSale", { "data-key": "br151" }); __click102("editRecord", { "data-kind": "sale", "data-key": "br151" });')
+        check102("v102: 용품 없는 v92 행(151행) 수정 모드 — 메모 칸 '번호키 증정'(비고 메모) · 진행메모 재고 기록은 메모 칸에 안 들어감 · 용품 태그 없음",
+                 (js102('document.getElementById("s_memo").value'), js102('JSON.stringify(window.__opsApp.saleGoods().tags)'),
+                  js102('document.getElementById("s_price").value'), js102('document.getElementById("saleTotal").textContent')),
+                 ("번호키 증정", '[]', "385,000", "385,000원"))
+        js102('__submit102();')
+        flush102()
+        updD = sales_posts102('update')[3:]
+        check102("v102: 용품 없는 v92 행(151행) 수정 저장 — 진행메모 '재고 -1 (1층)' 유지 · 결제총액 385,000 · 비고 '카드 · 번호키 증정'",
+                 (len(updD), updD[0].get('data', {}).get('진행메모'), updD[0].get('data', {}).get('결제총액'),
+                  updD[0].get('data', {}).get('입금액'), updD[0].get('data', {}).get('비고')),
+                 (1, "재고 -1 (1층)", 385000, 385000, "카드 · 번호키 증정"))
+        check102("v102: 판매 오류 없음", js102("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v102 용품 합산·수정 저장 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

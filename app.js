@@ -1128,6 +1128,7 @@
     var kind = EDIT ? EDIT.kind : "";
     var back = !!(EDIT && EDIT.from === "panel");
     EDIT = null;
+    if (kind === "sale") { SALE_GOODS = []; paintGoodsTags(); } /* v102: 수정 취소 때 되살린 용품 태그 초기화 */
     if (kind === "repair") {
       if (back) backToRepairPanel(); else go("repair-list");
     } else if (kind === "sale") go("sale-list");
@@ -6361,7 +6362,13 @@
         el("s_size").value = sz;
         el("s_qty").value = String(Math.max(1, K.num(cur.수량) || 1));
         var dsc = K.num(cur.할인);
-        var price0 = (cur.판매가 != null && cur.판매가 !== "") ? K.num(cur.판매가) : (K.num(cur.결제총액) + dsc);
+        /* v102: 용품 판매 기록(진행메모 '자전거 390,000 / 헬멧 2개 60,000')은 용품 줄을 태그로 되살리고
+           판매가 칸에는 자전거 금액만 채운다 — 합산 금액(판매가)을 자전거 판매가 칸에 넣지 않는다. */
+        var gsplit = K.saleMemoGoodsSplit(cur.진행메모);
+        var goodsBlock = gsplit.bikePrice !== null;
+        SALE_GOODS = goodsBlock ? gsplit.tags.slice() : [];
+        paintGoodsTags();
+        var price0 = goodsBlock ? gsplit.bikePrice : ((cur.판매가 != null && cur.판매가 !== "") ? K.num(cur.판매가) : (K.num(cur.결제총액) + dsc));
         setMoney("s_price", price0);
         setMoney("s_disc", dsc);
         setMoney("s_paid", K.num(cur.입금액));
@@ -6370,7 +6377,10 @@
         var sPm = payMemoSplit(sNoteRaw);
         setSelectValue(el("s_pay"), sPm.pay || cur.결제수단 || DEF.pay || "현금");
         var sMemoRaw = String(cur.진행메모 || "").trim();
-        el("s_memo").value = sPm.pay ? (sMemoRaw || sPm.memo || "") : (sMemoRaw || sNoteRaw || "");
+        /* v102: 진행메모가 용품 줄·재고 기록만이면 메모 칸은 비고의 메모로 채운다 */
+        var stockOnly = !goodsBlock && gsplit.rest.length > 0 && gsplit.rest.every(K.saleStockNoteLine);
+        var sMemoBase = (goodsBlock || stockOnly) ? "" : sMemoRaw;
+        el("s_memo").value = sPm.pay ? (sMemoBase || sPm.memo || "") : (sMemoBase || sNoteRaw || "");
         var locField = el("s_deductLoc") && el("s_deductLoc").closest ? el("s_deductLoc").closest(".sale-loc-field") : null;
         if (locField) locField.style.display = "none";
         saleSyncMainState();
@@ -6475,9 +6485,9 @@
       f.model.focus();
       return;
     }
-    var t = K.saleTotals({ 판매가: numOf("s_price"), 할인: numOf("s_disc"), 입금: numOf("s_paid") });
     var qty = Math.max(1, K.num(el("s_qty").value) || 1);
-    if (EDIT && EDIT.kind === "sale") { saveSaleEdit(form, f, model, t, qty); return; }
+    /* v102: 수정 저장은 saveSaleEdit 안에서 용품 합계까지 더한 saleBatchPlan 으로 다시 계산한다 */
+    if (EDIT && EDIT.kind === "sale") { saveSaleEdit(form, f, model, qty); return; }
 
     /* v84: 추가 자전거 행 검사 — 값이 있는 행만 저장 대상. 빠진 필수값이 있으면 몇 번 자전거인지 알려 주고 막는다 */
     var extras = [];
@@ -6596,7 +6606,7 @@
     autoPushPending(saveMsg);
   }
 
-  function saveSaleEdit(form, f, model, t, qty) {
+  function saveSaleEdit(form, f, model, qty) {
     var rec = findRecord("sale", EDIT.key);
     if (!rec) { EDIT = null; toast("수정할 기록을 찾지 못했습니다", true); go("sale-list"); return; }
     var size = f.size.value.trim();
@@ -6607,10 +6617,37 @@
     var orig = EDIT.orig || rec;
     var origMemo = String(orig.진행메모 || "").trim();
     var origNote = String(orig.비고 || "").trim();
+    /* v102: 수정 저장에서도 용품 판매 합계를 1번 자전거 금액에 더한다 — 새 판매 등록(submitSale)과 같은 규칙.
+       결제총액 = 자전거 판매가×수량 − 할인 + 용품 합계, 입금액·잔금도 그 총액 기준(잔금 = 결제총액 − 입금액).
+       예: 자전거 390,000 + 헬멧 2개 60,000, 할인 0, 입금 450,000 → 결제총액 450,000 · 입금 450,000 · 잔금 0 */
+    var bikePrice = K.num(el("s_price").value);
+    var goodsSum = saleGoodsTotalNow();
+    var goodsTags = SALE_GOODS.slice();
+    var editPlan = K.saleBatchPlan([{ 판매가: bikePrice, 수량: qty, 할인: numOf("s_disc"), 용품: goodsSum }], numOf("s_paid"));
+    var editLn = editPlan.lines[0];
+    var t = { discount: editLn.discount, total: editLn.total, paid: editLn.paid, rest: editLn.rest, change: editPlan.change };
+    /* v102: 원래 진행메모의 용품 블록('자전거 …' + 용품 줄)과 재고 기록('재고 -1 (1층)')을 나눈다.
+       용품 줄은 지금 태그로 다시 만들고 재고 기록은 그대로 뒤에 붙인다. */
+    var origMemoSplit = K.saleMemoGoodsSplit(orig.진행메모);
+    var memoRest = (origMemoSplit.bikePrice !== null ? origMemoSplit.rest : []).join("\n");
+    /* 용품 없는 v92 이후 행 — 진행메모에는 재고 기록('재고 -1 (1층)')만 있다 */
+    var memoStockOnly = origMemoSplit.bikePrice === null && origMemoSplit.rest.length > 0 && origMemoSplit.rest.every(K.saleStockNoteLine);
     /* v85: 수정 저장에서 상태를 '취소'로 바꿀 때 차감된 재고를 원래 층으로 한 번만 복구 */
+    var restoreNote = "";
     if (status === "취소" && saleStatus(orig) !== "취소") {
-      var restoreNote = restoreSaleStock(orig, "판매 취소 복구");
+      restoreNote = restoreSaleStock(orig, "판매 취소 복구");
       if (restoreNote) memo = [memo, restoreNote].filter(Boolean).join(" · ");
+    }
+    /* v102: 진행메모 — 용품 기록이 있는 행(또는 수정에서 용품을 더한 행)은 '자전거 {판매가}' + 용품 줄 + 재고 기록.
+       용품 없는 v92 이후 행은 재고 기록만 유지하고, 용품 없는 옛 행은 지금까지처럼 메모(memo)를 그대로 적는다. */
+    var editMemo;
+    if (origMemoSplit.bikePrice !== null || goodsTags.length) {
+      var tailNotes = [memoRest, restoreNote].filter(Boolean).join("\n");
+      editMemo = K.goodsProgressMemo(bikePrice, goodsTags, SET.goodsPrices, tailNotes);
+    } else if (memoStockOnly) {
+      editMemo = [origMemoSplit.rest.join("\n"), restoreNote].filter(Boolean).join("\n");
+    } else {
+      editMemo = memo;
     }
     /* v60: 시트의 진행메모와 비고가 서로 달랐던 옛 기록(비고에 따로 적어 둔 메모·결제 정보)은
        그 내용을 lost 하지 않게 덧붙이되, 비고에는 새로 고른 결제수단 + 메모를 항상 합쳐 쓴다.
@@ -6630,10 +6667,10 @@
       모델명: fullModel,
       사이즈: size,
       수량: qty,
-      진행메모: memo,
+      진행메모: editMemo,
       고객명: f.cust.value.trim(),
       전화번호: f.phone.value.trim(),
-      판매가: K.num(el("s_price").value),
+      판매가: bikePrice + goodsSum,
       할인: t.discount,
       결제총액: t.total,
       입금액: t.paid,
@@ -6660,6 +6697,8 @@
       saveLocalPatch("sale", rec, fields);
     }
     saveData();
+    SALE_GOODS = []; /* v102: 수정 저장 뒤 용품 태그 초기화 */
+    paintGoodsTags();
     var msg = "판매 수정 · " + (fields.고객명 || model) + " · " + K.won(t.total);
     finishEdit("sale", form, msg, queued);
   }

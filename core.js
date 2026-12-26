@@ -1426,6 +1426,28 @@
     if (rest) lines.push(rest);
     return lines.join("\n");
   }
+  /* v102: 판매 '진행메모' 의 한 줄이 재고 차감·복구 기록인지 — '재고 -1 (1층)' · '재고 +1 복구 (1층)' */
+  function saleStockNoteLine(s) {
+    return /^재고\s*[-−+]\s*\d+/.test(String(s == null ? "" : s).trim());
+  }
+  /* v102: 시트 '진행메모' 에서 용품 기록 블록을 읽는다 — 첫 줄 '자전거 {1번 자전거 판매가}' + 이어지는 용품 줄들.
+     재고 기록부터는 rest 로 본다(수정 저장 때 그대로 뒤에 다시 붙인다).
+     용품 기록이 없는 옛 행(진행메모 = 메모 글)은 bikePrice null · tags [] · rest = 전체 줄. */
+  function saleMemoGoodsSplit(text) {
+    var lines = String(text == null ? "" : text).split(/\r?\n/).map(function (s) { return String(s).trim(); }).filter(function (s) { return s !== ""; });
+    var out = { bikePrice: null, tags: [], rest: [] };
+    if (!lines.length) return out;
+    var m = /^자전거\s*([0-9][0-9,]*)\s*원?$/.exec(lines[0]);
+    if (!m) { out.rest = lines; return out; }
+    out.bikePrice = num(m[1]);
+    var i = 1;
+    for (; i < lines.length; i++) {
+      if (saleStockNoteLine(lines[i])) break;
+      out.tags.push(lines[i]);
+    }
+    out.rest = lines.slice(i);
+    return out;
+  }
   /* 부품 단가 순서 (v49) — partOrder 에 적힌 이름을 먼저 그 순서대로, 빠진 이름은 단가 객체 순서대로 뒤에 붙인다 */
   function partOrderNames(prices, order) {
     var out = [], seen = {};
@@ -2516,6 +2538,8 @@
     /* v92 판매 용품 판매 태그 */
     goodsFreeSplit: goodsFreeSplit, goodsParse: goodsParse, goodsText: goodsText, goodsTotal: goodsTotal,
     goodsMemoLines: goodsMemoLines, goodsProgressMemo: goodsProgressMemo,
+    /* v102 수정 저장 — 진행메모 용품 블록 분리 */
+    saleMemoGoodsSplit: saleMemoGoodsSplit, saleStockNoteLine: saleStockNoteLine,
     splitPayMemo: splitPayMemo, payMemoJoin: payMemoJoin, payTerms: payTerms,
     partOrderNames: partOrderNames, orderPartPrices: orderPartPrices, moveItem: moveItem, cleanNames: cleanNames,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,
