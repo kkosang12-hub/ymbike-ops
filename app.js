@@ -6791,10 +6791,13 @@
       '<div class="tr-cell tr-brand"><b class="tire-brand">' + (n.브랜드 ? h(n.브랜드) : '<span class="muted">–</span>') + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
       '<div class="tr-cell tr-spec"><b class="tire-spec">' + h(n.규격 || "규격 없음") + "</b></div>" +
+      /* v103: 수량 스텝퍼 — 숫자 칸이 주인공(흰 바탕 · 선명한 테두리 · 가운데 정렬 · 굵은 숫자), −/+ 는 작고 가벼운 보조 버튼 */
       '<div class="tr-cell tr-qty">' +
-        '<button type="button" class="tire-step minus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="-1" aria-label="' + h(name) + ' 1개 빼기"' + (n.수량 <= 0 ? " disabled" : "") + ">−1</button>" +
-        '<input class="inp num tire-qty-inp" id="tireQty_' + h(t.__key) + '" data-tire-qty="' + h(t.__key) + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 현재 수량" />' +
-        '<button type="button" class="tire-step plus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="1" aria-label="' + h(name) + ' 1개 더하기">+1</button>' +
+        '<span class="tire-stepper">' +
+          '<button type="button" class="tire-step minus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="-1" aria-label="' + h(name) + ' 1개 빼기"' + (n.수량 <= 0 ? " disabled" : "") + '>−</button>' +
+          '<input class="inp num tire-qty-inp" id="tireQty_' + h(t.__key) + '" data-tire-qty="' + h(t.__key) + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 현재 수량" />' +
+          '<button type="button" class="tire-step plus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="1" aria-label="' + h(name) + ' 1개 더하기">+</button>' +
+        '</span>' +
         badge + minCtl +
       "</div>" +
       '<div class="tr-cell tr-memo">' + (memo ? h(memo) : '<span class="muted">–</span>') + "</div>" +

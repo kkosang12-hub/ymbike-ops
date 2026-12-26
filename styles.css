@@ -3648,19 +3648,41 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tire-spec { font-family: var(--font-head); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.2px; }
 .tire-pend { display: inline-block; margin-left: 5px; font-size: 0.625rem; font-weight: 700; color: var(--amber); }
 .tr-memo { font-size: 0.8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
-.tr-qty { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+/* v103: 수량 스텝퍼 — 숫자 칸이 주인공(흰 바탕 · 선명한 테두리 · 가운데 굵은 숫자) · −/+ 는 작고 가벼운 보조 버튼 */
+.tr-qty { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tire-stepper { display: inline-flex; align-items: center; gap: 6px; }
 .tire-step {
-  min-width: calc(44px * var(--ctl)); height: calc(40px * var(--ctl)); padding: 0 8px;
-  border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel);
-  font-family: var(--font-num); font-size: 0.9375rem; font-weight: 800; color: var(--ink);
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); min-width: 0; padding: 0;
+  border: 1px solid var(--line-2); border-radius: 9px;
+  font-family: var(--font-num); font-size: 1.0625rem; font-weight: 700; line-height: 1;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s, background 0.15s, transform 0.08s;
 }
-.tire-step.plus { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
-.tire-step.minus { background: var(--panel-3); }
-.tire-step:disabled { opacity: 0.4; }
-.tire-step:active { transform: translateY(1px); }
+.tire-step::after { content: ""; position: absolute; inset: -3px; } /* 보이는 크기는 작게, 누르는 영역은 36px 로 */
+.tire-step.minus { background: var(--panel-3); color: var(--ink-2); }
+.tire-step.plus { background: var(--brand-soft); border-color: rgba(47, 169, 171, 0.45); color: var(--brand-text); }
+.tire-step:hover:not(:disabled) { border-color: var(--brand-strong); }
+.tire-step:focus-visible { outline: 2px solid var(--brand-strong); outline-offset: 2px; }
+.tire-step:disabled { opacity: 0.35; cursor: default; }
+.tire-step:active:not(:disabled) { transform: scale(0.94); }
 .tire-qty-inp {
-  width: calc(52px * var(--ctl)); height: calc(40px * var(--ctl)); padding: 0 4px;
-  text-align: center; font-family: var(--font-num); font-size: 1rem; font-weight: 800;
+  width: calc(48px * var(--ctl)); height: calc(36px * var(--ctl)); padding: 0 4px;
+  border: 1.5px solid #64748b; border-radius: 10px; background: #fff;
+  text-align: center; font-family: var(--font-num); font-size: 1.125rem; font-weight: 800;
+  letter-spacing: -0.2px; font-variant-numeric: tabular-nums; color: var(--ink);
+  appearance: textfield; -moz-appearance: textfield;
+}
+.tire-qty-inp::-webkit-outer-spin-button,
+.tire-qty-inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tire-qty-inp:focus { border-color: var(--brand-strong); box-shadow: 0 0 0 3px rgba(58, 176, 178, 0.18); background: #fff; }
+.tire-row.short .tire-qty-inp { border-color: #c25d4a; color: #c25d4a; background: #fff9f7; }
+.tire-row.short .tire-qty-inp:focus { border-color: #c25d4a; box-shadow: 0 0 0 3px rgba(194, 93, 74, 0.16); }
+@media (max-width: 900px) {
+  .tire-stepper { gap: 8px; }
+  .tire-step { width: calc(34px * var(--ctl)); height: calc(34px * var(--ctl)); font-size: 1.125rem; }
+  .tire-step::after { inset: -4px; } /* 모바일 터치 영역 42px */
+  .tire-qty-inp { width: calc(54px * var(--ctl)); height: calc(40px * var(--ctl)); font-size: 1.1875rem; }
 }
 .tire-short-badge { background: rgba(180, 67, 42, 0.14); color: var(--red); white-space: nowrap; font-weight: 700; }
 .tr-actions { display: flex; gap: 4px; justify-content: flex-end; }

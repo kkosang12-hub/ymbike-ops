@@ -6324,7 +6324,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx93), ("102", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v103<' in idx93), ("103", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6429,7 +6429,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx94), ("102", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v103<' in idx94), ("103", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6529,7 +6529,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx97), ("102", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v103<' in idx97), ("103", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -6574,6 +6574,10 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
                  and h97.count('data-tire-qty=') == 55 and h97.count('data-act="tireEdit"') == 55 and h97.count('data-act="tireDel"') == 55
                  and 'data-act="tireShortOnly"' in h97 and '부족만 보기' in h97
                  and 'data-act="tireCopyOrder"' in h97 and '주문 필요 목록 복사' in h97 and 'data-act="tireAdd"' in h97), True)
+        check97("v103: 각 행 수량 칸이 한 덩어리 스텝퍼(.tire-stepper 55개) — − · 수량 칸 · + (기호 하나) · 큰 −1/+1 라벨 없음 · 순서 − → input → +",
+                all((h97.count('<span class="tire-stepper">') == 55, h97.count('>−</button>') == 55, h97.count('>+</button>') == 55,
+                     '>−1</button>' not in h97, '>+1</button>' not in h97,
+                     h97.index('class="tire-step minus"') < h97.index('tire-qty-inp', h97.index('class="tire-step minus"')) < h97.index('class="tire-step plus"'))), True)
         # +1 / −1 — ts7 텐비 29×2.1 4개 → 5개가 되면 부족 해제
         js97('__click97("tireStep", {"data-key": "ts7", "data-d": "1"})')
         h97 = js97('document.getElementById("view").innerHTML')
@@ -7136,7 +7140,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx99), ("102", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v103<' in idx99), ("103", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7331,7 +7335,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx100), ("102", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v103<' in idx100), ("103", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7504,7 +7508,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v102<' in idx101), ("102", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v103<' in idx101), ("103", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
