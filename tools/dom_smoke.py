@@ -6323,7 +6323,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v95<' in idx93), ("95", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v96<' in idx93), ("96", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6428,7 +6428,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v95<' in idx94), ("95", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v96<' in idx94), ("96", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6464,25 +6464,26 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         traceback.print_exc()
         return 1
 
-    # ㊴ v95: 재고조정 자전거 | 타이어 탭 · 타이어 재고(기본 10종 · 최소수량 5 · −1/+1 · 부족 배지 · 부족만 보기 · 발주 복사 · 추가/수정/삭제)
+    # ㊴ v96: 재고조정 자전거 | 타이어 탭 · 타이어 재고 8열(브랜드 · 종류 · 크기 · 수량 · 최소수량 · 가격 · 메모 · 수정일시)
+    #         기본 크기 10종 · 최소수량 5 · −1/+1 · 부족 배지 · 부족만 보기 · 발주 복사 · 브랜드+종류+크기 중복 · v95→v96 마이그레이션
     print()
-    print("v95: 재고조정 자전거 | 타이어 탭 · 타이어 재고 기본 10종 · −1/+1 · 부족 배지 · 부족만 보기 · 발주 복사 · 추가/삭제")
+    print("v96: 재고조정 자전거 | 타이어 탭 · 타이어 재고 브랜드·종류·크기(8열) · −1/+1 · 부족 배지 · 부족만 보기 · 발주 복사 · 추가/수정/삭제")
     try:
-        c95 = quickjs.Context()
-        c95.eval(PRELUDE)
-        c95.eval('location.hash = "#/stock";')
+        c96 = quickjs.Context()
+        c96.eval(PRELUDE)
+        c96.eval('location.hash = "#/stock";')
         for f in ["config.js", "data.js", "core.js"]:
-            c95.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
-        c95.eval(r"""
-var __copied95 = "";
-function __then95(v) {
-  return { then: function (f) { try { var r = f(v); return (r && r.then) ? r : __then95(r); } catch (e) { return __then95(null); } }, catch: function () { return __then95(v); } };
+            c96.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c96.eval(r"""
+var __copied96 = "";
+function __then96(v) {
+  return { then: function (f) { try { var r = f(v); return (r && r.then) ? r : __then96(r); } catch (e) { return __then96(null); } }, catch: function () { return __then96(v); } };
 }
 globalThis.fetch = function (url, opts) {
-  if (opts && opts.method === "POST") return __then95({ text: function () { return __then95("{\"ok\":true}"); }, json: function () { return __then95({ ok: true }); } });
-  return __then95({ text: function () { return __then95(JSON.stringify({ ok: true, boot: true, repair: { cols: [], rows: [] }, sales: { cols: [], rows: [] }, tasks: { cols: [], rows: [] }, consent: { cols: [], rows: [] } })); }, json: function () { return __then95({ ok: true }); } });
+  if (opts && opts.method === "POST") return __then96({ text: function () { return __then96("{\"ok\":true}"); }, json: function () { return __then96({ ok: true }); } });
+  return __then96({ text: function () { return __then96(JSON.stringify({ ok: true, boot: true, repair: { cols: [], rows: [] }, sales: { cols: [], rows: [] }, tasks: { cols: [], rows: [] }, consent: { cols: [], rows: [] } })); }, json: function () { return __then96({ ok: true }); } });
 };
-function __click95(act, attrs) {
+function __click96(act, attrs) {
   attrs = attrs || {};
   var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
     getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
@@ -6493,19 +6494,20 @@ function __click95(act, attrs) {
   (__docOn.click || []).forEach(function (fn) { fn(ev); });
   return btn;
 }
-function __submit95() { var f = document.getElementById("formTireEdit"); var hs = f.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
-function __qty95(key, val) { var n = document.getElementById("tireQty_" + key); n.value = String(val); n.setAttribute("data-tire-qty", key); (__docOn.change || []).forEach(function (fn) { fn({ target: n }); }); }
+function __submit96() { var f = document.getElementById("formTireEdit"); var hs = f.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+function __qty96(key, val) { var n = document.getElementById("tireQty_" + key); n.value = String(val); n.setAttribute("data-tire-qty", key); (__docOn.change || []).forEach(function (fn) { fn({ target: n }); }); }
+function __clip96() { globalThis.navigator.clipboard = { writeText: function (v) { __copied96 = v; return { then: function (f) { f(); return { then: function () { return this; }, catch: function () { } }; }, catch: function () { } }; } }; }
 """)
-        c95.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
-        c95.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c96.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c96.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
 
-        def js95(expr):
-            r = c95.eval(expr)
-            while c95.execute_pending_job():
+        def js96(expr):
+            r = c96.eval(expr)
+            while c96.execute_pending_job():
                 pass
             return r
 
-        def check95(name, got, want):
+        def check96(name, got, want):
             nonlocal ok
             if got != want:
                 ok = False
@@ -6513,148 +6515,247 @@ function __qty95(key, val) { var n = document.getElementById("tireQty_" + key); 
             else:
                 print(f"  ✓ {name}")
 
-        js95('window.__opsApp.go("stock")')
-        idx95 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-        check95("v95: 버전 95 (config.version · index.html railMeta)",
-                (js95('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v95<' in idx95), ("95", True))
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
-                ('class="stock-tabs"' in h95 and 'data-act="stockTab" data-v="bike"' in h95 and 'data-act="stockTab" data-v="tire"' in h95
-                 and 'class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in h95
-                 and '>타이어</button>' in h95 and 'id="stockTotal"' in h95 and 'id="stockList"' in h95 and 'id="stockInchHost"' in h95
-                 and 'data-act="stockAdd"' in h95 and 'data-act="toggleStockLog"' in h95 and 'id="tireList"' not in h95
-                 and js95('window.__opsApp.stockTab()') == "bike"), True)
+        js96('window.__opsApp.go("stock")')
+        idx96 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check96("v96: 버전 96 (config.version · index.html railMeta)",
+                (js96('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v96<' in idx96), ("96", True))
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
+                ('class="stock-tabs"' in h96 and 'data-act="stockTab" data-v="bike"' in h96 and 'data-act="stockTab" data-v="tire"' in h96
+                 and 'class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in h96
+                 and '>타이어</button>' in h96 and 'id="stockTotal"' in h96 and 'id="stockList"' in h96 and 'id="stockInchHost"' in h96
+                 and 'data-act="stockAdd"' in h96 and 'data-act="toggleStockLog"' in h96 and 'id="tireList"' not in h96
+                 and js96('window.__opsApp.stockTab()') == "bike"), True)
         # 타이어 탭으로 전환
-        js95('__click95("stockTab", {"data-v": "tire"})')
-        h95 = js95('document.getElementById("view").innerHTML')
-        specs95 = js95('JSON.stringify(window.__opsApp.tires().list.map(function(t){return t.규격}))')
-        check95("v95: 타이어 탭 전환 — UI.stock.tab=tire · 기본 규격 10종 순서 그대로",
-                (js95('window.__opsApp.stockTab()'), h95.count('data-tire-row="'), specs95),
+        js96('__click96("stockTab", {"data-v": "tire"})')
+        h96 = js96('document.getElementById("view").innerHTML')
+        sizes96 = js96('JSON.stringify(window.__opsApp.tires().list.map(function(t){return t.크기}))')
+        check96("v96: 타이어 탭 전환 — UI.stock.tab=tire · 기본 크기 10종 순서 그대로",
+                (js96('window.__opsApp.stockTab()'), h96.count('data-tire-row="'), sizes96),
                 ("tire", 10, '["16","18","20","22","24","26","27.5","700×25C","700×28C","700×38C"]'))
-        check95("v95: 기본 규격 10종 모두 수량 0 · 최소수량 5 · 유형/메모 빈값 · 가격 0",
-                js95('JSON.stringify(window.__opsApp.tires().list.map(function(t){return [t.수량,t.최소수량,t.유형,t.가격,t.메모].join("|")}))'),
-                '["0|5||0|","0|5||0|","0|5||0|","0|5||0|","0|5||0|","0|5||0|","0|5||0|","0|5||0|","0|5||0|","0|5||0|"]')
-        check95("v95: 컬럼 머리글 — 규격 · 유형 · 수량 · 최소수량 · 가격 · 메모",
-                '<span>규격</span><span>유형</span><span>수량</span><span>최소수량</span><span>가격</span><span>메모</span>' in h95, True)
-        check95("v95: 요약 카드 — 총 규격 10종 · 총 재고 0개 · 부족(주문 필요) 10규격 · 부족만 보기 칩 10",
-                ('id="tireSumSpecs">10</b>' in h95 and 'id="tireSumQty">0</b>' in h95 and 'id="tireSumShort">10</b>' in h95
-                 and 'id="tireShortChipN">10</b>' in h95 and 'tire-sum-card warn' in h95, js95('JSON.stringify(window.__opsApp.tires().summary)')),
+        check96("v96: 기본 크기 10종 모두 브랜드/종류 빈값 · 수량 0 · 최소수량 5 · 가격 0 · 메모 빈값",
+                js96('JSON.stringify(window.__opsApp.tires().list.map(function(t){return [t.브랜드,t.종류,t.수량,t.최소수량,t.가격,t.메모].join("|")}))'),
+                '["||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|","||0|5|0|"]')
+        check96("v96: 컬럼 머리글 — 브랜드 · 종류 · 크기 · 수량 · 최소수량 · 가격 · 메모",
+                '<span>브랜드</span><span>종류</span><span>크기</span><span>수량</span><span>최소수량</span><span>가격</span><span>메모</span>' in h96, True)
+        check96("v96: 행에 tr-brand · tr-type · tr-spec 셀 (빈 브랜드/종류는 – 표시 · 크기 16 은 b.tire-spec)",
+                (h96.count('class="tr-cell tr-brand"') == 10 and h96.count('class="tr-cell tr-type"') == 10
+                 and h96.count('class="tr-cell tr-spec"') == 10 and h96.count('class="tire-brand"') == 10
+                 and '<b class="tire-spec">16</b>' in h96 and '<span class="muted">–</span>' in h96), True)
+        check96("v96: 요약 카드 — 총 타이어 10종 · 총 재고 0개 · 부족(주문 필요) 10종 · 부족만 보기 칩 10",
+                ('id="tireSumSpecs">10</b>' in h96 and 'id="tireSumQty">0</b>' in h96 and 'id="tireSumShort">10</b>' in h96
+                 and 'id="tireShortChipN">10</b>' in h96 and 'tire-sum-card warn' in h96
+                 and '<span>총 타이어</span>' in h96, js96('JSON.stringify(window.__opsApp.tires().summary)')),
                 (True, '{"specs":10,"totalQty":0,"shortCount":10,"shortTotal":50}'))
-        check95("v95: 부족 배지 — 10행 모두 '부족 · 5개 필요' (수량 0 < 최소 5)",
-                (h95.count('tire-short-badge'), h95.count('>부족 · 5개 필요</span>'), h95.count('class="tire-row short"')), (10, 10, 10))
-        check95("v95: 행마다 −1/+1 큰 버튼 · 직접 수량 입력칸 · 수정/삭제 버튼 · 부족만 보기 · 주문 필요 목록 복사",
-                (h95.count('data-act="tireStep" data-key=') == 20 and h95.count('data-d="-1"') == 10 and h95.count('data-d="1"') == 10
-                 and h95.count('data-tire-qty=') == 10 and h95.count('data-act="tireEdit"') == 10 and h95.count('data-act="tireDel"') == 10
-                 and 'data-act="tireShortOnly"' in h95 and '부족만 보기' in h95
-                 and 'data-act="tireCopyOrder"' in h95 and '주문 필요 목록 복사' in h95 and 'data-act="tireAdd"' in h95), True)
+        check96("v96: 부족 배지 — 10행 모두 '부족 · 5개 필요' (수량 0 < 최소 5)",
+                (h96.count('tire-short-badge'), h96.count('>부족 · 5개 필요</span>'), h96.count('class="tire-row short"')), (10, 10, 10))
+        check96("v96: 행마다 −1/+1 큰 버튼 · 직접 수량 입력칸 · 수정/삭제 버튼 · 부족만 보기 · 주문 필요 목록 복사",
+                (h96.count('data-act="tireStep" data-key=') == 20 and h96.count('data-d="-1"') == 10 and h96.count('data-d="1"') == 10
+                 and h96.count('data-tire-qty=') == 10 and h96.count('data-act="tireEdit"') == 10 and h96.count('data-act="tireDel"') == 10
+                 and 'data-act="tireShortOnly"' in h96 and '부족만 보기' in h96
+                 and 'data-act="tireCopyOrder"' in h96 and '주문 필요 목록 복사' in h96 and 'data-act="tireAdd"' in h96), True)
         # +1 / −1
-        js95('__click95("tireStep", {"data-key": "ts1", "data-d": "1"})')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 첫 규격(16) +1 → 수량 1 · 부족 배지 '부족 · 4개 필요' · 요약 총 재고 1",
-                (js95('window.__opsApp.tires().list[0].수량'), 'id="tireBadge_ts1">부족 · 4개 필요</span>' in h95,
-                 'id="tireSumQty">1</b>' in h95, 'value="1"' in h95), (1, True, True, True))
-        js95('__click95("tireStep", {"data-key": "ts1", "data-d": "-1"})')
-        js95('__click95("tireStep", {"data-key": "ts1", "data-d": "-1"})')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: −1 로 1 → 0 · 0에서 한 번 더 눌러도 0 아래로 안 내려감 · 배지 다시 '부족 · 5개 필요'",
-                (js95('window.__opsApp.tires().list[0].수량'), 'id="tireBadge_ts1">부족 · 5개 필요</span>' in h95), (0, True))
+        js96('__click96("tireStep", {"data-key": "ts1", "data-d": "1"})')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 첫 크기(16) +1 → 수량 1 · 부족 배지 '부족 · 4개 필요' · 요약 총 재고 1",
+                (js96('window.__opsApp.tires().list[0].수량'), 'id="tireBadge_ts1">부족 · 4개 필요</span>' in h96,
+                 'id="tireSumQty">1</b>' in h96, 'value="1"' in h96), (1, True, True, True))
+        js96('__click96("tireStep", {"data-key": "ts1", "data-d": "-1"})')
+        js96('__click96("tireStep", {"data-key": "ts1", "data-d": "-1"})')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: −1 로 1 → 0 · 0에서 한 번 더 눌러도 0 아래로 안 내려감 · 배지 다시 '부족 · 5개 필요'",
+                (js96('window.__opsApp.tires().list[0].수량'), 'id="tireBadge_ts1">부족 · 5개 필요</span>' in h96), (0, True))
         # 27.5 를 최소수량(5)까지 채워 부족 해제
         for _ in range(5):
-            js95('__click95("tireStep", {"data-key": "ts7", "data-d": "1"})')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 27.5 를 +1 다섯 번 → 수량 5 · 배지 사라짐 · 부족 규격 9개로 줄어듦",
-                (js95('window.__opsApp.tires().list[6].수량'), 'id="tireBadge_ts7"' in h95,
-                 js95('JSON.stringify(window.__opsApp.tires().summary)')), (5, False, '{"specs":10,"totalQty":5,"shortCount":9,"shortTotal":45}'))
+            js96('__click96("tireStep", {"data-key": "ts7", "data-d": "1"})')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 27.5 를 +1 다섯 번 → 수량 5 · 배지 사라짐 · 부족 9종으로 줄어듦",
+                (js96('window.__opsApp.tires().list[6].수량'), 'id="tireBadge_ts7"' in h96,
+                 js96('JSON.stringify(window.__opsApp.tires().summary)')), (5, False, '{"specs":10,"totalQty":5,"shortCount":9,"shortTotal":45}'))
         # 수량 칸 직접 입력
-        js95('__qty95("ts6", 2)')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 26 수량 칸에 2 직접 입력(change) → 수량 2 · '부족 · 3개 필요'",
-                (js95('window.__opsApp.tires().list[5].수량'), 'id="tireBadge_ts6">부족 · 3개 필요</span>' in h95), (2, True))
+        js96('__qty96("ts6", 2)')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 26 수량 칸에 2 직접 입력(change) → 수량 2 · '부족 · 3개 필요'",
+                (js96('window.__opsApp.tires().list[5].수량'), 'id="tireBadge_ts6">부족 · 3개 필요</span>' in h96), (2, True))
         # 부족만 보기 필터
-        js95('__click95("tireShortOnly")')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 부족만 보기 → 부족한 9규격만 (27.5 빠짐) · 칩 on",
-                (js95('window.__opsApp.tires().shortOnly'), h95.count('data-tire-row="'), 'data-tire-row="ts7"' in h95,
-                 'tire-short-chip on' in h95), (True, 9, False, True))
-        js95('__click95("tireShortOnly")')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 부족만 보기 다시 누르면 해제 → 10규격 전체", (js95('window.__opsApp.tires().shortOnly'), h95.count('data-tire-row="')), (False, 10))
-        # 발주 목록 복사
-        c95.eval('globalThis.navigator.clipboard = { writeText: function (v) { __copied95 = v; return { then: function (f) { f(); return { then: function () { return this; }, catch: function () { } }; }, catch: function () { } }; } };')
-        js95('__click95("tireCopyOrder")')
-        want95 = ("[유명바이크 타이어 발주 요청]\n"
+        js96('__click96("tireShortOnly")')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 부족만 보기 → 부족한 9종만 (27.5 빠짐) · 칩 on",
+                (js96('window.__opsApp.tires().shortOnly'), h96.count('data-tire-row="'), 'data-tire-row="ts7"' in h96,
+                 'tire-short-chip on' in h96), (True, 9, False, True))
+        js96('__click96("tireShortOnly")')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 부족만 보기 다시 누르면 해제 → 10종 전체", (js96('window.__opsApp.tires().shortOnly'), h96.count('data-tire-row="')), (False, 10))
+        # 발주 목록 복사 (브랜드/종류 없는 기본 크기 — 예전처럼 크기만)
+        c96.eval('__clip96();')
+        js96('__click96("tireCopyOrder")')
+        want96 = ("[유명바이크 타이어 발주 요청]\n"
                   "- 16: 5개 (현재 0 / 최소 5)\n- 18: 5개 (현재 0 / 최소 5)\n- 20: 5개 (현재 0 / 최소 5)\n- 22: 5개 (현재 0 / 최소 5)\n"
                   "- 24: 5개 (현재 0 / 최소 5)\n- 26: 3개 (현재 2 / 최소 5)\n- 700×25C: 5개 (현재 0 / 최소 5)\n"
                   "- 700×28C: 5개 (현재 0 / 최소 5)\n- 700×38C: 5개 (현재 0 / 최소 5)\n총 9종 · 43개")
-        check95("v95: 주문 필요 목록 복사 → 클립보드에 부족 규격만 카톡 발주 문구(총 9종 · 43개)", js95('__copied95'), want95)
+        check96("v96: 주문 필요 목록 복사 → 클립보드에 부족한 타이어만 카톡 발주 문구(총 9종 · 43개 · 브랜드 없으면 크기만)",
+                js96('__copied96'), want96)
         # 클립보드가 없으면 텍스트 폴백 모달
-        c95.eval('globalThis.navigator.clipboard = null;')
-        js95('__click95("tireCopyOrder")')
-        check95("v95: 클립보드가 없으면 텍스트 선택 폴백 모달(#tireOrderText)에 같은 문구",
-                (js95('document.getElementById("sheet").hidden'), 'id="tireOrderText"' in js95('document.getElementById("sheetContent").innerHTML'),
-                 js95('document.getElementById("sheetContent").innerHTML').count('- 26: 3개 (현재 2 / 최소 5)')), (False, True, 1))
-        c95.eval('document.getElementById("sheet").hidden = true; document.getElementById("sheetContent").innerHTML = "";')
-        c95.eval('globalThis.navigator.clipboard = { writeText: function (v) { __copied95 = v; return { then: function (f) { f(); return { then: function () { return this; }, catch: function () { } }; }, catch: function () { } }; } };')
-        # 새 타이어 추가
-        js95('__click95("tireAdd")')
-        check95("v95: + 타이어 추가 → 모달(#formTireEdit) 열림 (규격·유형·최소수량·가격·메모·시작 수량)",
-                (js95('document.getElementById("sheet").hidden'), 'id="formTireEdit"' in js95('document.getElementById("sheetContent").innerHTML'),
-                 'id="tf_spec"' in js95('document.getElementById("sheetContent").innerHTML') and 'id="tf_type"' in js95('document.getElementById("sheetContent").innerHTML')
-                 and 'id="tf_min"' in js95('document.getElementById("sheetContent").innerHTML') and 'id="tf_price"' in js95('document.getElementById("sheetContent").innerHTML')
-                 and 'id="tf_memo"' in js95('document.getElementById("sheetContent").innerHTML') and 'id="tf_qty"' in js95('document.getElementById("sheetContent").innerHTML')), (False, True, True))
-        js95('document.getElementById("tf_spec").value = "700×32C"; document.getElementById("tf_type").value = "로드"; document.getElementById("tf_min").value = ""; document.getElementById("tf_price").value = "35,000"; document.getElementById("tf_memo").value = "신규 입고"; document.getElementById("tf_qty").value = "2";')
-        js95('__submit95()')
-        check95("v95: 새 규격 700×32C 추가 — 최소수량 빈칸이면 기본 5 · 가격 35,000 · 수량 2 · 목록 11규격 · 모달 닫힘",
-                (js95('window.__opsApp.tires().list.length'), js95('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.규격,t.유형,t.수량,t.최소수량,t.가격,t.메모];})())'), js95('document.getElementById("sheet").hidden')),
-                (11, '["700×32C","로드",2,5,35000,"신규 입고"]', True))
-        h95 = js95('document.getElementById("view").innerHTML')
-        newk95 = js95('window.__opsApp.tires().list.slice(-1)[0].__key')
-        check95("v95: 새 규격 행에 '부족 · 3개 필요' 배지 · 요약 총 11종 · 총 재고 9개(26→2 · 27.5→5 · 새 규격 2) · 부족 10규격",
-                ('id="tireBadge_' + newk95 + '">부족 · 3개 필요</span>' in h95, 'id="tireSumSpecs">11</b>' in h95, 'id="tireSumQty">9</b>' in h95, 'id="tireSumShort">10</b>' in h95),
-                (True, True, True, True))
-        # 같은 규격 중복 추가는 막힘
-        js95('__click95("tireAdd")')
-        js95('document.getElementById("tf_spec").value = "700×32C";')
-        js95('__submit95()')
-        check95("v95: 이미 있는 규격(700×32C)은 추가하지 않고 막힘 · 모달 유지", (js95('window.__opsApp.tires().list.length'), js95('document.getElementById("sheet").hidden')), (11, False))
-        c95.eval('document.getElementById("sheet").hidden = true; document.getElementById("sheetContent").innerHTML = "";')
-        # 수정 (규격 수정 · 최소수량 변경)
-        js95('__click95("tireEdit", {"data-key": "' + newk95 + '"})')
-        check95("v95: 수정 모달 — 기존 값(규격 700×32C · 유형 로드 · 최소 5 · 가격 35,000 · 메모 신규 입고)이 채워짐",
-                ('value="700×32C"' in js95('document.getElementById("sheetContent").innerHTML') and 'value="로드"' in js95('document.getElementById("sheetContent").innerHTML')
-                 and 'value="5"' in js95('document.getElementById("sheetContent").innerHTML') and 'value="35,000"' in js95('document.getElementById("sheetContent").innerHTML')
-                 and 'value="신규 입고"' in js95('document.getElementById("sheetContent").innerHTML')
-                 and 'id="tf_qty"' not in js95('document.getElementById("sheetContent").innerHTML')), True)
-        js95('document.getElementById("tf_spec").value = "700×32C"; document.getElementById("tf_min").value = "3"; document.getElementById("tf_type").value = "MTB";')
-        js95('__submit95()')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 규격 수정 저장 — 유형 MTB · 최소수량 3 · 수량 2 그대로 → '부족 · 1개 필요'",
-                (js95('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.유형,t.최소수량,t.수량];})())'),
-                 'id="tireBadge_' + newk95 + '">부족 · 1개 필요</span>' in h95, js95('document.getElementById("sheet").hidden')),
-                ('["MTB",3,2]', True, True))
+        c96.eval('globalThis.navigator.clipboard = null;')
+        js96('__click96("tireCopyOrder")')
+        check96("v96: 클립보드가 없으면 텍스트 선택 폴백 모달(#tireOrderText)에 같은 문구",
+                (js96('document.getElementById("sheet").hidden'), 'id="tireOrderText"' in js96('document.getElementById("sheetContent").innerHTML'),
+                 js96('document.getElementById("sheetContent").innerHTML').count('- 26: 3개 (현재 2 / 최소 5)')), (False, True, 1))
+        c96.eval('document.getElementById("sheet").hidden = true; document.getElementById("sheetContent").innerHTML = "";')
+        c96.eval('__clip96();')
+        # 새 타이어 추가 — 브랜드 · 종류 · 크기 · 빠른 칩
+        js96('__click96("tireAdd")')
+        sc96 = js96('document.getElementById("sheetContent").innerHTML')
+        check96("v96: + 타이어 추가 → 모달(#formTireEdit) 열림 (브랜드·종류·크기·최소수량·가격·메모·시작 수량)",
+                (js96('document.getElementById("sheet").hidden'), 'id="formTireEdit"' in sc96,
+                 'id="tf_brand"' in sc96 and 'id="tf_type"' in sc96 and 'id="tf_size"' in sc96
+                 and 'id="tf_min"' in sc96 and 'id="tf_price"' in sc96 and 'id="tf_memo"' in sc96 and 'id="tf_qty"' in sc96), (False, True, True))
+        check96("v96: 모달 빠른 칩 — 브랜드 5개(슈발베·켄다·CST·콘티넨탈·맥시스) · 종류 6개(생활·아동·MTB·로드·하이브리드·전기자전거) · data-act=tireChip",
+                (sc96.count('data-act="tireChip" data-target="tf_brand"') == 5 and sc96.count('data-act="tireChip" data-target="tf_type"') == 6
+                 and 'data-act="tireChip" data-target="tf_brand" data-val="슈발베">슈발베</button>' in sc96
+                 and 'data-act="tireChip" data-target="tf_brand" data-val="CST">CST</button>' in sc96
+                 and 'data-act="tireChip" data-target="tf_type" data-val="전기자전거">전기자전거</button>' in sc96
+                 and 'data-act="tireChip" data-target="tf_type" data-val="MTB">MTB</button>' in sc96), True)
+        # 칩 클릭 → 칸 채움 · 한 번 더 → 비움
+        js96('document.getElementById("tf_brand").value = "";')
+        js96('__click96("tireChip", {"data-target": "tf_brand", "data-val": "슈발베"})')
+        v1 = js96('document.getElementById("tf_brand").value')
+        js96('__click96("tireChip", {"data-target": "tf_brand", "data-val": "슈발베"})')
+        v2 = js96('document.getElementById("tf_brand").value')
+        check96("v96: 브랜드 칩 '슈발베' 누르면 브랜드 칸에 채워지고, 한 번 더 누르면 비워진다", (v1, v2), ("슈발베", ""))
+        js96('document.getElementById("tf_brand").value = "슈발베"; document.getElementById("tf_type").value = "전기자전거"; document.getElementById("tf_size").value = "27.5"; document.getElementById("tf_min").value = ""; document.getElementById("tf_price").value = "35,000"; document.getElementById("tf_memo").value = "신규 입고"; document.getElementById("tf_qty").value = "2";')
+        js96('__submit96()')
+        check96("v96: 새 타이어 슈발베 · 전기자전거 · 27.5 추가 — 기본 27.5 와 같은 크기지만 브랜드가 달라 따로 저장 · 최소수량 빈칸 → 5 · 가격 35,000 · 수량 2 · 모달 닫힘",
+                (js96('window.__opsApp.tires().list.length'), js96('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.브랜드,t.종류,t.크기,t.수량,t.최소수량,t.가격,t.메모];})())'), js96('document.getElementById("sheet").hidden')),
+                (11, '["슈발베","전기자전거","27.5",2,5,35000,"신규 입고"]', True))
+        h96 = js96('document.getElementById("view").innerHTML')
+        newk96 = js96('window.__opsApp.tires().list.slice(-1)[0].__key')
+        check96("v96: 새 행에 브랜드·종류·크기 표시 + '부족 · 3개 필요' 배지 · 요약 총 11종 · 총 재고 9개(26→2 · 27.5→5 · 슈발베 2) · 부족 10종",
+                ('id="tireBadge_' + newk96 + '">부족 · 3개 필요</span>' in h96,
+                 '<b class="tire-brand">슈발베</b>' in h96 and '<div class="tr-cell tr-type">전기자전거</div>' in h96 and '<b class="tire-spec">27.5</b>' in h96,
+                 'id="tireSumSpecs">11</b>' in h96, 'id="tireSumQty">9</b>' in h96, 'id="tireSumShort">10</b>' in h96),
+                (True, True, True, True, True))
+        # 발주 문구 — 브랜드 · 종류가 붙는다
+        js96('__click96("tireCopyOrder")')
+        cp96 = js96('__copied96')
+        check96("v96: 발주 문구 — '슈발베 전기자전거 27.5: 3개 (현재 2 / 최소 5)' · 총 10종 · 46개",
+                ('- 슈발베 전기자전거 27.5: 3개 (현재 2 / 최소 5)' in cp96 and cp96.endswith('총 10종 · 46개')), True)
+        # 같은 브랜드+종류+크기 중복은 막힘
+        js96('__click96("tireAdd")')
+        js96('document.getElementById("tf_brand").value = "슈발베"; document.getElementById("tf_type").value = "전기자전거"; document.getElementById("tf_size").value = "27.5"; document.getElementById("tf_qty").value = "0";')
+        js96('__submit96()')
+        check96("v96: 이미 있는 브랜드+종류+크기(슈발베·전기자전거·27.5)는 추가하지 않고 막힘 · 모달 유지",
+                (js96('window.__opsApp.tires().list.length'), js96('document.getElementById("sheet").hidden')), (11, False))
+        # 같은 크기 27.5 라도 브랜드가 다르면 추가된다
+        js96('document.getElementById("tf_brand").value = "켄다"; document.getElementById("tf_type").value = "생활"; document.getElementById("tf_size").value = "27.5"; document.getElementById("tf_min").value = ""; document.getElementById("tf_price").value = ""; document.getElementById("tf_memo").value = ""; document.getElementById("tf_qty").value = "0";')
+        js96('__submit96()')
+        check96("v96: 같은 크기 27.5 라도 켄다 · 생활 은 따로 추가됨 — 목록 12종 · 요약 총 재고 9개 · 부족 11종",
+                (js96('window.__opsApp.tires().list.length'), js96('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.브랜드,t.종류,t.크기,t.수량,t.최소수량];})())'), js96('JSON.stringify(window.__opsApp.tires().summary)'), js96('document.getElementById("sheet").hidden')),
+                (12, '["켄다","생활","27.5",0,5]', '{"specs":12,"totalQty":9,"shortCount":11,"shortTotal":51}', True))
+        js96('__click96("tireCopyOrder")')
+        cp96 = js96('__copied96')
+        check96("v96: 발주 문구 — 같은 27.5 라도 켄다 생활 27.5 와 슈발베 전기자전거 27.5 가 각각 다른 줄 · 총 11종 · 51개",
+                ('- 켄다 생활 27.5: 5개 (현재 0 / 최소 5)' in cp96 and '- 슈발베 전기자전거 27.5: 3개 (현재 2 / 최소 5)' in cp96 and cp96.endswith('총 11종 · 51개')), True)
+        # 수정 (종류 · 최소수량 변경)
+        newk2_96 = js96('window.__opsApp.tires().list.slice(-1)[0].__key')
+        js96('__click96("tireEdit", {"data-key": "' + newk2_96 + '"})')
+        sc96 = js96('document.getElementById("sheetContent").innerHTML')
+        check96("v96: 수정 모달 — 기존 값(브랜드 켄다 · 종류 생활 · 크기 27.5 · 최소 5)이 채워짐",
+                ('value="켄다"' in sc96 and 'value="생활"' in sc96 and 'value="27.5"' in sc96 and 'value="5"' in sc96 and 'id="tf_qty"' not in sc96), True)
+        js96('document.getElementById("tf_type").value = "MTB"; document.getElementById("tf_min").value = "3";')
+        js96('__submit96()')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 수정 저장 — 종류 MTB · 최소수량 3 · 수량 0 그대로 → '부족 · 3개 필요'",
+                (js96('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.브랜드,t.종류,t.크기,t.최소수량,t.수량];})())'),
+                 'id="tireBadge_' + newk2_96 + '">부족 · 3개 필요</span>' in h96, js96('document.getElementById("sheet").hidden')),
+                ('["켄다","MTB","27.5",3,0]', True, True))
         # 삭제 — 확인 모달: 취소하면 그대로, 확인하면 삭제
-        js95('__click95("tireDel", {"data-key": "' + newk95 + '"})')
-        st95 = json.loads(js95('JSON.stringify(window.__opsApp.confirmState())'))
-        check95("v95: 삭제 확인 모달 — '타이어 규격 삭제' · 요약 700×32C · MTB · 수량 2개 · [취소] 기본",
-                (st95.get("open"), st95.get("title"), st95.get("okText"), "700×32C" in st95.get("summary", "")), (True, "타이어 규격 삭제", "삭제", True))
-        js95('window.__opsApp.confirmAnswer(false)')
-        check95("v95: 삭제 취소 → 그대로 11규격 유지", js95('window.__opsApp.tires().list.length'), 11)
-        js95('__click95("tireDel", {"data-key": "' + newk95 + '"})')
-        js95('window.__opsApp.confirmAnswer(true)')
-        h95 = js95('document.getElementById("view").innerHTML')
-        check95("v95: 삭제 확인 → 700×32C 사라지고 10규격 · 요약 10종 · 총 재고 7개로 복귀",
-                (js95('window.__opsApp.tires().list.length'), js95('window.__opsApp.tires().list.some(function(t){return t.규격==="700×32C"})'),
-                 'id="tireSumSpecs">10</b>' in h95, 'id="tireSumQty">7</b>' in h95, 'id="tireSumShort">9</b>' in h95), (10, False, True, True, True))
+        js96('__click96("tireDel", {"data-key": "' + newk2_96 + '"})')
+        st96 = json.loads(js96('JSON.stringify(window.__opsApp.confirmState())'))
+        check96("v96: 삭제 확인 모달 — '타이어 삭제' · 요약 '켄다 MTB 27.5 · 수량 0개' · [취소] 기본",
+                (st96.get("open"), st96.get("title"), st96.get("okText"), "켄다 MTB 27.5" in st96.get("summary", "")), (True, "타이어 삭제", "삭제", True))
+        js96('window.__opsApp.confirmAnswer(false)')
+        check96("v96: 삭제 취소 → 그대로 12종 유지", js96('window.__opsApp.tires().list.length'), 12)
+        js96('__click96("tireDel", {"data-key": "' + newk2_96 + '"})')
+        js96('window.__opsApp.confirmAnswer(true)')
+        h96 = js96('document.getElementById("view").innerHTML')
+        check96("v96: 삭제 확인 → 켄다 MTB 27.5 사라지고 11종 · 요약 11종 · 총 재고 9개 · 부족 10종으로 복귀",
+                (js96('window.__opsApp.tires().list.length'), js96('window.__opsApp.tires().list.some(function(t){return t.브랜드==="켄다"})'),
+                 'id="tireSumSpecs">11</b>' in h96, 'id="tireSumQty">9</b>' in h96, 'id="tireSumShort">10</b>' in h96), (11, False, True, True, True))
         # 자전거 탭으로 돌아가기 — 기존 화면 회귀 없음
-        js95('__click95("stockTab", {"data-v": "bike"})')
-        h95b = js95('document.getElementById("view").innerHTML')
-        check95("v95: 자전거 탭 복귀 — UI.stock.tab=bike · 기존 자전거 재고 화면 그대로 · 타이어 목록 없음",
-                (js95('window.__opsApp.stockTab()'), 'id="stockTotal"' in h95b, 'id="stockList"' in h95b, 'id="tireList"' not in h95b,
-                 'class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true"' in h95b), ("bike", True, True, True, True))
-        check95("v95: 오류 없음", js95("JSON.stringify(window.__opsErrors)"), "[]")
+        js96('__click96("stockTab", {"data-v": "bike"})')
+        h96b = js96('document.getElementById("view").innerHTML')
+        check96("v96: 자전거 탭 복귀 — UI.stock.tab=bike · 기존 자전거 재고 화면 그대로 · 타이어 목록 없음",
+                (js96('window.__opsApp.stockTab()'), 'id="stockTotal"' in h96b, 'id="stockList"' in h96b, 'id="tireList"' not in h96b,
+                 'class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true"' in h96b), ("bike", True, True, True, True))
+        check96("v96: 오류 없음", js96("JSON.stringify(window.__opsErrors)"), "[]")
     except Exception as e:
         import traceback
-        print("  ✗ v95 타이어 재고 스모크 실패:", e)
+        print("  ✗ v96 타이어 재고 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ㊵ v96 마이그레이션: 이 기기 localStorage 에 v95 형식(규격 · 유형) 타이어가 있으면 브랜드 · 종류 · 크기로 자동 이동
+    print()
+    print("v96: v95→v96 자동 마이그레이션 — localStorage 의 규격 · 유형 → 브랜드 · 종류 · 크기 (값 유실 0)")
+    try:
+        c96m = quickjs.Context()
+        c96m.eval(PRELUDE)
+        c96m.eval('location.hash = "#/stock";')
+        c96m.eval(r"""
+localStorage.setItem("ymbike.ops.data.v1", JSON.stringify({
+  tires: [
+    {"__key": "old1", "규격": "26", "유형": "MTB", "수량": 3, "최소수량": 5, "가격": 20000, "메모": "미사용", "_row": 5, "_sync": "save", "_orig규격": "26"},
+    {"__key": "old2", "규격": "700×25C", "유형": "로드", "수량": 6, "최소수량": 5, "가격": 0, "메모": ""}
+  ],
+  tireInit: true
+}));
+function __click96(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c96m.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c96m.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+
+        def js96m(expr):
+            r = c96m.eval(expr)
+            while c96m.execute_pending_job():
+                pass
+            return r
+
+        def check96m(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js96m('window.__opsApp.go("stock")')
+        js96m('__click96("stockTab", {"data-v": "tire"})')
+        check96m("v96 마이그레이션: v95 타이어 2개 → 브랜드 \"\" · 종류(유형) · 크기(규격) 로 옮겨짐 (값 유실 0)",
+                 js96m('JSON.stringify(window.__opsApp.tires().list.map(function(t){return [t.브랜드,t.종류,t.크기,t.수량,t.최소수량,t.가격,t.메모,t.row,t.sync].join("|")}))'),
+                 '["|MTB|26|3|5|20000|미사용|5|save","|로드|700×25C|6|5|0||0|"]')
+        check96m("v96 마이그레이션: localStorage 에도 새 형식만 남는다 (규격 · 유형 삭제 · 브랜드 추가 · _orig크기 · _sync 유지)",
+                 js96m('JSON.stringify((function(){var t=JSON.parse(localStorage.getItem("ymbike.ops.data.v1")).tires[0]; return [("규격" in t), ("유형" in t), t.브랜드, t.종류, t.크기, t._orig크기, t._sync, t._row, t.수량];})())'),
+                 '[false,false,"","MTB","26","26","save",5,3]')
+        h96m = js96m('document.getElementById("view").innerHTML')
+        check96m("v96 마이그레이션: 화면에도 종류 MTB · 크기 26 행과 수량 3(부족 2개) 이 그대로 보인다",
+                 ('<b class="tire-spec">26</b>' in h96m and '<div class="tr-cell tr-type">MTB</div>' in h96m
+                  and 'id="tireBadge_old1">부족 · 2개 필요</span>' in h96m and 'id="tireSumQty">9</b>' in h96m), True)
+        check96m("v96 마이그레이션: 오류 없음", js96m("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v96 마이그레이션 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

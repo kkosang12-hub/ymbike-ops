@@ -3602,8 +3602,8 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* ==========================================================================
-   v95 · 재고조정 상단 `자전거` | `타이어` 탭 + 타이어 재고
-   - 규격 · 유형 · 수량 · 최소수량(기본 5) · 가격 · 메모 · 조정(−1/+1 · 수량 입력)
+   v96 · 재고조정 상단 `자전거` | `타이어` 탭 + 타이어 재고
+   - 브랜드 · 종류 · 크기 · 수량 · 최소수량(기본 5) · 가격 · 메모 · 조정(−1/+1 · 수량 입력)
    - 부족(수량 < 최소수량) 배지 · 상단 요약 카드 · 부족만 보기 칩 · 주문 필요 목록 복사
    ========================================================================== */
 .stock-tabs {
@@ -3633,7 +3633,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tire-list-card { padding: 0; overflow: hidden; }
 .tire-thead, .tire-row {
   display: grid;
-  grid-template-columns: minmax(72px, 1.05fr) minmax(64px, 0.85fr) minmax(200px, 2fr) 74px 86px minmax(80px, 1.3fr) 112px;
+  grid-template-columns: minmax(72px, 1fr) minmax(58px, 0.8fr) minmax(72px, 1.05fr) minmax(200px, 2fr) 74px 86px minmax(80px, 1.3fr) 112px;
   align-items: center; gap: 8px; padding: 8px 12px;
 }
 .tire-thead {
@@ -3643,6 +3643,8 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tire-row { border-bottom: 1px solid var(--line); }
 .tire-row:last-child { border-bottom: 0; }
 .tire-row.short { background: rgba(180, 67, 42, 0.045); }
+.tire-brand { font-family: var(--font-head); font-size: 0.875rem; font-weight: 800; letter-spacing: -0.2px; }
+.tire-chips { margin-top: 6px; }
 .tire-spec { font-family: var(--font-head); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.2px; }
 .tire-pend { display: inline-block; margin-left: 5px; font-size: 0.625rem; font-weight: 700; color: var(--amber); }
 .tr-type, .tr-memo { font-size: 0.8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
@@ -3671,7 +3673,8 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .tire-thead { display: none; }
   .tire-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; }
   .tire-row .tr-cell { min-width: 0; }
-  .tr-spec { flex: 1 1 auto; }
+  .tr-spec { flex: 0 1 auto; }
+  .tr-brand { flex: 0 0 auto; max-width: 40%; }
   .tr-actions { flex: 0 0 auto; }
   .tr-type { flex: 1 1 100%; order: 2; font-size: 0.75rem; color: var(--muted); }
   .tr-qty { flex: 1 1 100%; order: 3; }
