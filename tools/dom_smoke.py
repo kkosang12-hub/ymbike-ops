@@ -6324,7 +6324,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v97<' in idx93), ("97", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v98<' in idx93), ("98", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6429,7 +6429,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v97<' in idx94), ("97", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v98<' in idx94), ("98", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6469,7 +6469,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
     #         기본 규격 10종 · 최소 5개 고정 부족 배지 · −1/+1 · 부족만 보기 · 발주 복사 · 브랜드+규격 중복
     #         v96→v97 마이그레이션 · 홈 3칸(정비 미진행 · 판매 미진행 · 재고 부족) · 클릭 이동
     print()
-    print("v97: 재고조정 타이어 탭 4열(브랜드 · 규격 · 수량 · 메모) · 홈 하단 3칸(정비 미진행 · 판매 미진행 · 재고 부족)")
+    print("v97/v98: 재고조정 타이어 탭 4열(브랜드 · 규격 · 수량 · 메모) — 실사 55종(274개 · 부족 37) 씨앗 · 홈 하단 3칸(정비 미진행 · 판매 미진행 · 재고 부족)")
     try:
         c97 = quickjs.Context()
         c97.eval(PRELUDE)
@@ -6528,8 +6528,8 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
 
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-        check97("v97: 버전 97 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v97<' in idx97), ("97", True))
+        check97("v98: 버전 98 (config.version · index.html railMeta)",
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v98<' in idx97), ("98", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -6537,84 +6537,105 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
                  and '>타이어</button>' in h97 and 'id="stockTotal"' in h97 and 'id="stockList"' in h97 and 'id="stockInchHost"' in h97
                  and 'data-act="stockAdd"' in h97 and 'data-act="toggleStockLog"' in h97 and 'id="tireList"' not in h97
                  and js97('window.__opsApp.stockTab()') == "bike"), True)
-        # 타이어 탭으로 전환
+        # 타이어 탭으로 전환 — v98: 처음부터 시트 실사 55종(총 274개)이 기본 씨앗
         js97('__click97("stockTab", {"data-v": "tire"})')
         h97 = js97('document.getElementById("view").innerHTML')
-        sizes97 = js97('JSON.stringify(window.__opsApp.tires().list.map(function(t){return t.규격}))')
-        check97("v97: 타이어 탭 전환 — UI.stock.tab=tire · 기본 규격 10종 순서 그대로",
-                (js97('window.__opsApp.stockTab()'), h97.count('data-tire-row="'), sizes97),
-                ("tire", 10, '["16","18","20","22","24","26","27.5","700×25C","700×28C","700×38C"]'))
-        check97("v97: 기본 규격 10종 모두 브랜드 빈값 · 수량 0 · 메모 빈값 (4칸만)",
-                js97('JSON.stringify(window.__opsApp.tires().list.map(function(t){return [t.브랜드,t.규격,t.수량,t.메모].join("|")}))'),
-                '["|16|0|","|18|0|","|20|0|","|22|0|","|24|0|","|26|0|","|27.5|0|","|700×25C|0|","|700×28C|0|","|700×38C|0|"]')
+        check97("v98: 타이어 탭 전환 — UI.stock.tab=tire · 실사 기본 시드 55종 (앞 3줄 켄다·식슬릭·비토리아 700×25 · 마지막 CST 10×2.5)",
+                (js97('window.__opsApp.stockTab()'), h97.count('data-tire-row="'), js97('window.__opsApp.tires().list.length'),
+                 js97('JSON.stringify(window.__opsApp.tires().list.slice(0,3).map(function(t){return [t.브랜드,t.규격,t.수량,t.메모].join("|")}))'),
+                 js97('(function(){var l=window.__opsApp.tires().list; var t=l[l.length-1]; return [t.__key,t.브랜드,t.규격,t.수량,t.메모].join("|");})()')),
+                ("tire", 55, 55, '["켄다|700×25|23|4층","식슬릭|700×25|7|","비토리아|700×25|5|자피로"]', "ts55|CST|10×2.5|1|"))
+        check97("v98: 첫 로드에 실사 55종이 localStorage 에도 저장된다 (tireInit true · 55행 · 수량 합계 274 · 옛 빈 규격 700×38C 없음)",
+                js97('JSON.stringify((function(){var o=JSON.parse(localStorage.getItem("ymbike.ops.data.v1")); var sum=0; for(var i=0;i<o.tires.length;i++){sum+=o.tires[i].수량;} return [o.tires.length, o.tireInit, sum, o.tires.some(function(t){return t.규격==="700×38C"||t.규격==="16";})];})())'),
+                '[55,true,274,false]')
         check97("v97: 컬럼 머리글 — 브랜드 · 규격 · 수량 · 메모 (+ 동작 칸)",
                 '<span>브랜드</span><span>규격</span><span>수량</span><span>메모</span><span></span>' in h97
                 and '<span>종류</span>' not in h97 and '<span>최소수량</span>' not in h97 and '<span>가격</span>' not in h97, True)
-        check97("v97: 행에 tr-brand · tr-spec · tr-qty · tr-memo 셀 (빈 브랜드는 – 표시 · 규격 16 은 b.tire-spec)",
-                (h97.count('class="tr-cell tr-brand"') == 10 and h97.count('class="tr-cell tr-spec"') == 10
-                 and h97.count('class="tr-cell tr-qty"') == 10 and h97.count('class="tr-cell tr-memo"') == 10
-                 and h97.count('class="tire-brand"') == 10 and '<b class="tire-spec">16</b>' in h97
+        check97("v98: 행 55개 — tr-brand · tr-spec · tr-qty · tr-memo 셀 55개씩 · 브랜드 55개(빈 브랜드 없음) · 빈 메모는 – · 켄다 26×1.95 두 줄 · ?? 12×1/2×2 1/4",
+                (h97.count('class="tr-cell tr-brand"') == 55 and h97.count('class="tr-cell tr-spec"') == 55
+                 and h97.count('class="tr-cell tr-qty"') == 55 and h97.count('class="tr-cell tr-memo"') == 55
+                 and h97.count('class="tire-brand"') == 55 and '<b class="tire-spec">700×25</b>' in h97
+                 and h97.count('<b class="tire-brand">켄다</b>') >= 10
+                 and '<b class="tire-brand">??</b>' in h97 and '<b class="tire-spec">12×1/2×2 1/4</b>' in h97
+                 and '<b class="tire-brand">미쉐린</b>' in h97 and '<div class="tr-cell tr-memo">컨트리레이서</div>' in h97
                  and '<span class="muted">–</span>' in h97 and 'tr-type' not in h97 and 'tr-price' not in h97), True)
-        check97("v97: 요약 카드 — 총 타이어 10종 · 총 재고 0개 · 부족 (5개 미만) 10종 · 부족만 보기 칩 10",
-                ('id="tireSumSpecs">10</b>' in h97 and 'id="tireSumQty">0</b>' in h97 and 'id="tireSumShort">10</b>' in h97
-                 and 'id="tireShortChipN">10</b>' in h97 and 'tire-sum-card warn' in h97
+        check97("v98: 요약 카드 — 총 타이어 55종 · 총 재고 수량 274개 · 부족 (5개 미만) 37종 · 부족만 보기 칩 37",
+                ('id="tireSumSpecs">55</b>' in h97 and 'id="tireSumQty">274</b>' in h97 and 'id="tireSumShort">37</b>' in h97
+                 and 'id="tireShortChipN">37</b>' in h97 and 'tire-sum-card warn' in h97
                  and '<span>총 타이어</span>' in h97 and '<span>부족 (5개 미만)</span>' in h97,
                  js97('JSON.stringify(window.__opsApp.tires().summary)')),
-                (True, '{"specs":10,"totalQty":0,"shortCount":10,"shortTotal":50}'))
-        check97("v97: 부족 배지 — 10행 모두 '부족 · 5개 필요' (수량 0 < 5)",
-                (h97.count('tire-short-badge'), h97.count('>부족 · 5개 필요</span>'), h97.count('class="tire-row short"')), (10, 10, 10))
-        check97("v97: 행마다 −1/+1 큰 버튼 · 직접 수량 입력칸 · 수정/삭제 버튼 · 부족만 보기 · 주문 필요 목록 복사",
-                (h97.count('data-act="tireStep" data-key=') == 20 and h97.count('data-d="-1"') == 10 and h97.count('data-d="1"') == 10
-                 and h97.count('data-tire-qty=') == 10 and h97.count('data-act="tireEdit"') == 10 and h97.count('data-act="tireDel"') == 10
+                (True, '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}'))
+        check97("v98: 부족 배지 37행 — 4개 필요 15 · 3개 필요 12 · 2개 필요 5 · 1개 필요 5 (5개 필요 0행)",
+                (h97.count('tire-short-badge'), h97.count('class="tire-row short"'), h97.count('>부족 · 4개 필요</span>'),
+                 h97.count('>부족 · 3개 필요</span>'), h97.count('>부족 · 2개 필요</span>'), h97.count('>부족 · 1개 필요</span>'),
+                 h97.count('>부족 · 5개 필요</span>')), (37, 37, 15, 12, 5, 5, 0))
+        check97("v98: 행마다 −1/+1 큰 버튼 · 직접 수량 입력칸 · 수정/삭제 버튼 · 부족만 보기 · 주문 필요 목록 복사 · 추가",
+                (h97.count('data-act="tireStep" data-key=') == 110 and h97.count('data-d="-1"') == 55 and h97.count('data-d="1"') == 55
+                 and h97.count('data-tire-qty=') == 55 and h97.count('data-act="tireEdit"') == 55 and h97.count('data-act="tireDel"') == 55
                  and 'data-act="tireShortOnly"' in h97 and '부족만 보기' in h97
                  and 'data-act="tireCopyOrder"' in h97 and '주문 필요 목록 복사' in h97 and 'data-act="tireAdd"' in h97), True)
-        # +1 / −1
-        js97('__click97("tireStep", {"data-key": "ts1", "data-d": "1"})')
+        # +1 / −1 — ts7 텐비 29×2.1 4개 → 5개가 되면 부족 해제
+        js97('__click97("tireStep", {"data-key": "ts7", "data-d": "1"})')
         h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 첫 규격(16) +1 → 수량 1 · 부족 배지 '부족 · 4개 필요' · 요약 총 재고 1",
-                (js97('window.__opsApp.tires().list[0].수량'), 'id="tireBadge_ts1">부족 · 4개 필요</span>' in h97,
-                 'id="tireSumQty">1</b>' in h97, 'value="1"' in h97), (1, True, True, True))
-        js97('__click97("tireStep", {"data-key": "ts1", "data-d": "-1"})')
-        js97('__click97("tireStep", {"data-key": "ts1", "data-d": "-1"})')
-        h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: −1 로 1 → 0 · 0에서 한 번 더 눌러도 0 아래로 안 내려감 · 배지 다시 '부족 · 5개 필요'",
-                (js97('window.__opsApp.tires().list[0].수량'), 'id="tireBadge_ts1">부족 · 5개 필요</span>' in h97), (0, True))
-        # 27.5 를 5개까지 채워 부족 해제
-        for _ in range(5):
-            js97('__click97("tireStep", {"data-key": "ts7", "data-d": "1"})')
-        h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 27.5 를 +1 다섯 번 → 수량 5 · 배지 사라짐 · 부족 9종으로 줄어듦",
+        check97("v98: ts7(텐비 29×2.1 4개) +1 → 5개 · 배지 사라짐 · 부족 36종 · 총 재고 275개",
                 (js97('window.__opsApp.tires().list[6].수량'), 'id="tireBadge_ts7"' in h97,
-                 js97('JSON.stringify(window.__opsApp.tires().summary)')), (5, False, '{"specs":10,"totalQty":5,"shortCount":9,"shortTotal":45}'))
-        # 수량 칸 직접 입력
+                 'id="tireSumQty">275</b>' in h97, 'id="tireSumShort">36</b>' in h97,
+                 js97('JSON.stringify(window.__opsApp.tires().summary)')),
+                (5, False, True, True, '{"specs":55,"totalQty":275,"shortCount":36,"shortTotal":110}'))
+        js97('__click97("tireStep", {"data-key": "ts7", "data-d": "-1"})')
+        h97 = js97('document.getElementById("view").innerHTML')
+        check97("v98: ts7 −1 → 4개로 돌아오면 '부족 · 1개 필요' 배지 다시 · 부족 37종 · 총 재고 274개",
+                (js97('window.__opsApp.tires().list[6].수량'), 'id="tireBadge_ts7">부족 · 1개 필요</span>' in h97,
+                 js97('JSON.stringify(window.__opsApp.tires().summary)')),
+                (4, True, '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}'))
+        # 0 아래로 안 내려감 — ts55 CST 10×2.5 1개 → 0 → 한 번 더 → 0
+        js97('__click97("tireStep", {"data-key": "ts55", "data-d": "-1"})')
+        h97 = js97('document.getElementById("view").innerHTML')
+        check97("v98: ts55(CST 10×2.5 1개) −1 → 0개 · '부족 · 5개 필요' · 부족 37종 유지 · 총 재고 273개",
+                (js97('window.__opsApp.tires().list[54].수량'), 'id="tireBadge_ts55">부족 · 5개 필요</span>' in h97,
+                 js97('JSON.stringify(window.__opsApp.tires().summary)')),
+                (0, True, '{"specs":55,"totalQty":273,"shortCount":37,"shortTotal":112}'))
+        js97('__click97("tireStep", {"data-key": "ts55", "data-d": "-1"})')
+        check97("v98: 0에서 한 번 더 −1 해도 0 아래로 안 내려감", js97('window.__opsApp.tires().list[54].수량'), 0)
+        js97('__click97("tireStep", {"data-key": "ts55", "data-d": "1"})')
+        check97("v98: ts55 +1 → 1개 복귀 · 요약 원래대로 (55종 · 274개 · 부족 37종 · 부족 합 111개)",
+                js97('JSON.stringify(window.__opsApp.tires().summary)'), '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}')
+        # 수량 칸 직접 입력 — ts6 DSI 29×2.1 8개 → 2개
         js97('__qty97("ts6", 2)')
         h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 26 수량 칸에 2 직접 입력(change) → 수량 2 · '부족 · 3개 필요'",
-                (js97('window.__opsApp.tires().list[5].수량'), 'id="tireBadge_ts6">부족 · 3개 필요</span>' in h97), (2, True))
+        check97("v98: ts6(DSI 29×2.1 8개) 수량 칸에 2 직접 입력(change) → '부족 · 3개 필요' · 부족 38종 · 총 재고 268개",
+                (js97('window.__opsApp.tires().list[5].수량'), 'id="tireBadge_ts6">부족 · 3개 필요</span>' in h97,
+                 js97('JSON.stringify(window.__opsApp.tires().summary)')),
+                (2, True, '{"specs":55,"totalQty":268,"shortCount":38,"shortTotal":114}'))
+        js97('__qty97("ts6", 8)')
+        h97 = js97('document.getElementById("view").innerHTML')
+        check97("v98: ts6 8개로 되돌리면 부족 배지 사라지고 요약 원래대로 (55종 · 274개 · 부족 37종)",
+                ('id="tireBadge_ts6"' not in h97, js97('JSON.stringify(window.__opsApp.tires().summary)')),
+                (True, '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}'))
         # 부족만 보기 필터
         js97('__click97("tireShortOnly")')
         h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 부족만 보기 → 부족한 9종만 (27.5 빠짐) · 칩 on",
-                (js97('window.__opsApp.tires().shortOnly'), h97.count('data-tire-row="'), 'data-tire-row="ts7"' in h97,
-                 'tire-short-chip on' in h97), (True, 9, False, True))
+        check97("v98: 부족만 보기 → 부족한 37종만 (재고 많은 ts1 켄다 700×25 23개 · ts25 켄다 26×1.26 48개 빠짐) · 칩 on",
+                (js97('window.__opsApp.tires().shortOnly'), h97.count('data-tire-row="'), 'data-tire-row="ts1"' in h97,
+                 'data-tire-row="ts25"' in h97, 'data-tire-row="ts5"' in h97, 'tire-short-chip on' in h97),
+                (True, 37, False, False, True, True))
         js97('__click97("tireShortOnly")')
         h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 부족만 보기 다시 누르면 해제 → 10종 전체", (js97('window.__opsApp.tires().shortOnly'), h97.count('data-tire-row="')), (False, 10))
-        # 발주 목록 복사 (브랜드 없는 기본 규격 — 규격만)
+        check97("v97: 부족만 보기 다시 누르면 해제 → 55종 전체", (js97('window.__opsApp.tires().shortOnly'), h97.count('data-tire-row="')), (False, 55))
+        # 발주 목록 복사 (실사 55종 기준 부족 37종)
         c97.eval('__clip97();')
         js97('__click97("tireCopyOrder")')
-        want97 = ("[유명바이크 타이어 발주 요청]\n"
-                  "- 16: 5개 (현재 0 / 최소 5)\n- 18: 5개 (현재 0 / 최소 5)\n- 20: 5개 (현재 0 / 최소 5)\n- 22: 5개 (현재 0 / 최소 5)\n"
-                  "- 24: 5개 (현재 0 / 최소 5)\n- 26: 3개 (현재 2 / 최소 5)\n- 700×25C: 5개 (현재 0 / 최소 5)\n"
-                  "- 700×28C: 5개 (현재 0 / 최소 5)\n- 700×38C: 5개 (현재 0 / 최소 5)\n총 9종 · 43개")
-        check97("v97: 주문 필요 목록 복사 → 클립보드에 부족한 타이어만 카톡 발주 문구(총 9종 · 43개 · 브랜드 없으면 규격만)",
-                js97('__copied97'), want97)
+        cp97 = js97('__copied97')
+        check97("v98: 주문 필요 목록 복사 — 부족 37종만 · 첫 줄 '- 이노바 700×28: 4개 (현재 1 / 최소 5)' · 총 37종 · 111개 · 23개인 켄다 700×25 는 빠짐 · 켄다 26×1.95 두 줄",
+                all((cp97.startswith("[유명바이크 타이어 발주 요청]\n- 이노바 700×28: 4개 (현재 1 / 최소 5)\n"), cp97.endswith("총 37종 · 111개"),
+                     len(cp97.split("\n")) == 39, '- 텐비 29×2.1: 1개 (현재 4 / 최소 5)' in cp97, '켄다 700×25' not in cp97,
+                     cp97.count('- 켄다 26×1.95: 4개 (현재 1 / 최소 5)') == 2)), True)
         # 클립보드가 없으면 텍스트 폴백 모달
         c97.eval('globalThis.navigator.clipboard = null;')
         js97('__click97("tireCopyOrder")')
-        check97("v97: 클립보드가 없으면 텍스트 선택 폴백 모달(#tireOrderText)에 같은 문구",
+        check97("v98: 클립보드가 없으면 텍스트 선택 폴백 모달(#tireOrderText)에 같은 부족 목록",
                 (js97('document.getElementById("sheet").hidden'), 'id="tireOrderText"' in js97('document.getElementById("sheetContent").innerHTML'),
-                 js97('document.getElementById("sheetContent").innerHTML').count('- 26: 3개 (현재 2 / 최소 5)')), (False, True, 1))
+                 js97('document.getElementById("sheetContent").innerHTML').count('- 이노바 700×28: 4개 (현재 1 / 최소 5)')), (False, True, 1))
         c97.eval('document.getElementById("sheet").hidden = true; document.getElementById("sheetContent").innerHTML = "";')
         c97.eval('__clip97();')
         # 새 타이어 추가 — 브랜드 · 규격 · 수량 · 메모 4칸
@@ -6638,37 +6659,37 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         check97("v97: 브랜드 칩 '슈발베' 누르면 브랜드 칸에 채워지고, 한 번 더 누르면 비워진다", (v1, v2), ("슈발베", ""))
         js97('document.getElementById("tf_brand").value = "슈발베"; document.getElementById("tf_size").value = "27.5"; document.getElementById("tf_qty").value = "2"; document.getElementById("tf_memo").value = "신규 입고";')
         js97('__submit97()')
-        check97("v97: 새 타이어 슈발베 · 27.5 · 수량 2 · 메모 신규 입고 추가 — 기본 27.5 와 같은 규격이지만 브랜드가 달라 따로 저장 · 모달 닫힘",
+        check97("v98: 새 타이어 슈발베 · 27.5 · 수량 2 · 메모 신규 입고 추가 — 실사 55종 + 1 = 56종 · 모달 닫힘",
                 (js97('window.__opsApp.tires().list.length'), js97('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.브랜드,t.규격,t.수량,t.메모];})())'), js97('document.getElementById("sheet").hidden')),
-                (11, '["슈발베","27.5",2,"신규 입고"]', True))
+                (56, '["슈발베","27.5",2,"신규 입고"]', True))
         h97 = js97('document.getElementById("view").innerHTML')
         newk97 = js97('window.__opsApp.tires().list.slice(-1)[0].__key')
-        check97("v97: 새 행에 브랜드·규격·메모 표시 + '부족 · 3개 필요' 배지 · 요약 11종 · 총 재고 9개 · 부족 10종",
+        check97("v98: 새 행에 브랜드·규격·메모 표시 + '부족 · 3개 필요' 배지 · 요약 56종 · 총 재고 276개 · 부족 38종",
                 ('id="tireBadge_' + newk97 + '">부족 · 3개 필요</span>' in h97,
                  '<b class="tire-brand">슈발베</b>' in h97 and '<b class="tire-spec">27.5</b>' in h97 and '<div class="tr-cell tr-memo">신규 입고</div>' in h97,
-                 'id="tireSumSpecs">11</b>' in h97, 'id="tireSumQty">9</b>' in h97, 'id="tireSumShort">10</b>' in h97),
+                 'id="tireSumSpecs">56</b>' in h97, 'id="tireSumQty">276</b>' in h97, 'id="tireSumShort">38</b>' in h97),
                 (True, True, True, True, True))
-        # 발주 문구 — 브랜드가 붙는다
+        # 발주 문구 — 브랜드가 붙는다 · 실사 부족 37종 + 새 슈발베 27.5
         js97('__click97("tireCopyOrder")')
         cp97 = js97('__copied97')
-        check97("v97: 발주 문구 — '- 슈발베 27.5: 3개 (현재 2 / 최소 5)' · 총 10종 · 46개",
-                ('- 슈발베 27.5: 3개 (현재 2 / 최소 5)' in cp97 and cp97.endswith('총 10종 · 46개')), True)
+        check97("v98: 발주 문구 — '- 슈발베 27.5: 3개 (현재 2 / 최소 5)' · 총 38종 · 114개",
+                ('- 슈발베 27.5: 3개 (현재 2 / 최소 5)' in cp97 and cp97.endswith('총 38종 · 114개')), True)
         # 같은 브랜드+규격 중복은 막힘
         js97('__click97("tireAdd")')
         js97('document.getElementById("tf_brand").value = "슈발베"; document.getElementById("tf_size").value = "27.5"; document.getElementById("tf_qty").value = "0";')
         js97('__submit97()')
         check97("v97: 이미 있는 브랜드+규격(슈발베 · 27.5)은 추가하지 않고 막힘 · 모달 유지",
-                (js97('window.__opsApp.tires().list.length'), js97('document.getElementById("sheet").hidden')), (11, False))
+                (js97('window.__opsApp.tires().list.length'), js97('document.getElementById("sheet").hidden')), (56, False))
         # 같은 규격 27.5 라도 브랜드가 다르면 추가된다
         js97('document.getElementById("tf_brand").value = "켄다"; document.getElementById("tf_size").value = "27.5"; document.getElementById("tf_qty").value = "0"; document.getElementById("tf_memo").value = "";')
         js97('__submit97()')
-        check97("v97: 같은 규격 27.5 라도 켄다 는 따로 추가됨 — 목록 12종 · 요약 총 재고 9개 · 부족 11종",
+        check97("v98: 같은 규격 27.5 라도 켄다 는 따로 추가됨 — 목록 57종 · 요약 총 재고 276개 · 부족 39종 · 부족 합 119개",
                 (js97('window.__opsApp.tires().list.length'), js97('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.브랜드,t.규격,t.수량];})())'), js97('JSON.stringify(window.__opsApp.tires().summary)'), js97('document.getElementById("sheet").hidden')),
-                (12, '["켄다","27.5",0]', '{"specs":12,"totalQty":9,"shortCount":11,"shortTotal":51}', True))
+                (57, '["켄다","27.5",0]', '{"specs":57,"totalQty":276,"shortCount":39,"shortTotal":119}', True))
         js97('__click97("tireCopyOrder")')
         cp97 = js97('__copied97')
-        check97("v97: 발주 문구 — 같은 27.5 라도 켄다 27.5 와 슈발베 27.5 가 각각 다른 줄 · 총 11종 · 51개",
-                ('- 켄다 27.5: 5개 (현재 0 / 최소 5)' in cp97 and '- 슈발베 27.5: 3개 (현재 2 / 최소 5)' in cp97 and cp97.endswith('총 11종 · 51개')), True)
+        check97("v98: 발주 문구 — 같은 27.5 라도 켄다 27.5 와 슈발베 27.5 가 각각 다른 줄 · 총 39종 · 119개",
+                ('- 켄다 27.5: 5개 (현재 0 / 최소 5)' in cp97 and '- 슈발베 27.5: 3개 (현재 2 / 최소 5)' in cp97 and cp97.endswith('총 39종 · 119개')), True)
         # 수정 (규격 · 수량 변경)
         newk2_97 = js97('window.__opsApp.tires().list.slice(-1)[0].__key')
         js97('__click97("tireEdit", {"data-key": "' + newk2_97 + '"})')
@@ -6678,9 +6699,9 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('document.getElementById("tf_size").value = "28"; document.getElementById("tf_qty").value = "4";')
         js97('__submit97()')
         h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 수정 저장 — 규격 28 · 수량 4 → '부족 · 1개 필요' 배지 · 총 재고 13개",
+        check97("v98: 수정 저장 — 규격 28 · 수량 4 → '부족 · 1개 필요' 배지 · 총 재고 280개",
                 (js97('JSON.stringify((function(){var t=window.__opsApp.tires().list.slice(-1)[0]; return [t.브랜드,t.규격,t.수량,t.메모];})())'),
-                 'id="tireBadge_' + newk2_97 + '">부족 · 1개 필요</span>' in h97, 'id="tireSumQty">13</b>' in h97,
+                 'id="tireBadge_' + newk2_97 + '">부족 · 1개 필요</span>' in h97, 'id="tireSumQty">280</b>' in h97,
                  js97('document.getElementById("sheet").hidden')),
                 ('["켄다","28",4,""]', True, True, True))
         # 삭제 — 확인 모달: 취소하면 그대로, 확인하면 삭제
@@ -6689,20 +6710,20 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         check97("v97: 삭제 확인 모달 — '타이어 삭제' · 요약 '켄다 28 · 수량 4개' · [취소] 기본",
                 (st97.get("open"), st97.get("title"), st97.get("okText"), st97.get("summary")), (True, "타이어 삭제", "삭제", "켄다 28 · 수량 4개"))
         js97('window.__opsApp.confirmAnswer(false)')
-        check97("v97: 삭제 취소 → 그대로 12종 유지", js97('window.__opsApp.tires().list.length'), 12)
+        check97("v97: 삭제 취소 → 그대로 57종 유지", js97('window.__opsApp.tires().list.length'), 57)
         js97('__click97("tireDel", {"data-key": "' + newk2_97 + '"})')
         js97('window.__opsApp.confirmAnswer(true)')
         h97 = js97('document.getElementById("view").innerHTML')
-        check97("v97: 삭제 확인 → 켄다 28 사라지고 11종 · 요약 총 재고 9개 · 부족 10종으로 복귀",
-                (js97('window.__opsApp.tires().list.length'), js97('window.__opsApp.tires().list.some(function(t){return t.브랜드==="켄다"})'),
-                 'id="tireSumSpecs">11</b>' in h97, 'id="tireSumQty">9</b>' in h97, 'id="tireSumShort">10</b>' in h97), (11, False, True, True, True))
+        check97("v98: 삭제 확인 → 켄다 28 사라지고 56종 · 요약 총 재고 276개 · 부족 38종으로 복귀",
+                (js97('window.__opsApp.tires().list.length'), js97('window.__opsApp.tires().list.some(function(t){return t.__key==="' + newk2_97 + '";})'),
+                 'id="tireSumSpecs">56</b>' in h97, 'id="tireSumQty">276</b>' in h97, 'id="tireSumShort">38</b>' in h97), (56, False, True, True, True))
         # 자전거 탭으로 돌아가기 — 기존 화면 회귀 없음
         js97('__click97("stockTab", {"data-v": "bike"})')
         h97b = js97('document.getElementById("view").innerHTML')
         check97("v97: 자전거 탭 복귀 — UI.stock.tab=bike · 기존 자전거 재고 화면 그대로 · 타이어 목록 없음",
                 (js97('window.__opsApp.stockTab()'), 'id="stockTotal"' in h97b, 'id="stockList"' in h97b, 'id="tireList"' not in h97b,
                  'class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true"' in h97b), ("bike", True, True, True, True))
-        check97("v97: 오류 없음", js97("JSON.stringify(window.__opsErrors)"), "[]")
+        check97("v98: 오류 없음", js97("JSON.stringify(window.__opsErrors)"), "[]")
     except Exception as e:
         import traceback
         print("  ✗ v97 타이어 재고 스모크 실패:", e)
@@ -6937,6 +6958,125 @@ function __nav97(attrs) {
     except Exception as e:
         import traceback
         print("  ✗ v97 홈 3칸 대시보드 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ㊷ v98: 옛 빈 기본 씨앗 10줄만 있는 기기 → 첫 로드에 실사 55종(274개)으로 자동 교체
+    print()
+    print("v98: v97 옛 빈 씨앗 10줄 → 실사 55종(274개) 자동 교체 · 사용자 수정 목록은 유지")
+    OLDSEED10 = json.dumps([
+        {"__key": "ts1", "브랜드": "", "규격": "16", "수량": 0, "메모": ""},
+        {"__key": "ts2", "브랜드": "", "규격": "18", "수량": 0, "메모": ""},
+        {"__key": "ts3", "브랜드": "", "규격": "20", "수량": 0, "메모": ""},
+        {"__key": "ts4", "브랜드": "", "규격": "22", "수량": 0, "메모": ""},
+        {"__key": "ts5", "브랜드": "", "규격": "24", "수량": 0, "메모": ""},
+        {"__key": "ts6", "브랜드": "", "규격": "26", "수량": 0, "메모": ""},
+        {"__key": "ts7", "브랜드": "", "규격": "27.5", "수량": 0, "메모": ""},
+        {"__key": "ts8", "브랜드": "", "규격": "700×25C", "수량": 0, "메모": ""},
+        {"__key": "ts9", "브랜드": "", "규격": "700×28C", "수량": 0, "메모": ""},
+        {"__key": "ts10", "브랜드": "", "규격": "700×38C", "수량": 0, "메모": ""}
+    ], ensure_ascii=False)
+
+    def make_tire98(local_data, start_hash="#/stock"):
+        c = quickjs.Context()
+        c.eval(PRELUDE)
+        c.eval('location.hash = "%s";' % start_hash)
+        c.eval('localStorage.setItem("ymbike.ops.data.v1", %s);' % json.dumps(json.dumps(local_data, ensure_ascii=False)))
+        c.eval(r"""
+function __click97(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        while c.execute_pending_job():
+            pass
+        return c
+
+    try:
+        def js98(c, expr):
+            r = c.eval(expr)
+            while c.execute_pending_job():
+                pass
+            return r
+
+        def check98(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # ① 옛 빈 씨앗 10줄만 있는 기기 → 실사 55종으로 자동 교체
+        c98 = make_tire98({"tires": json.loads(OLDSEED10), "tireInit": True})
+        check98("v98 교체: 옛 빈 씨앗 10줄만 있던 기기 → 첫 로드에 실사 55종 · 총 274개 · 부족 37종으로 교체",
+                (js98(c98, 'window.__opsApp.tires().list.length'), js98(c98, 'JSON.stringify(window.__opsApp.tires().summary)'),
+                 js98(c98, 'JSON.stringify(window.__opsApp.tires().list.slice(0,2).map(function(t){return [t.브랜드,t.규격,t.수량,t.메모].join("|");}))'),
+                 js98(c98, '(function(){var l=window.__opsApp.tires().list; var t=l[l.length-1]; return [t.브랜드,t.규격,t.수량].join("|");})()')),
+                (55, '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}', '["켄다|700×25|23|4층","식슬릭|700×25|7|"]', "CST|10×2.5|1"))
+        check98("v98 교체: 옛 빈 규격 10개(16·18·20·22·24·26·27.5·700×25C·700×28C·700×38C)는 목록에서 사라지고 브랜드 빈 줄 없음",
+                (js98(c98, 'window.__opsApp.tires().list.some(function(t){return t.브랜드==="";})'),
+                 js98(c98, 'window.__opsApp.tires().list.some(function(t){return ["16","18","20","22","24","26","27.5","700×25C","700×28C","700×38C"].indexOf(t.규격)>=0;})')),
+                (False, False))
+        check98("v98 교체: localStorage 에도 실사 55종이 저장된다 (tireInit true)",
+                js98(c98, 'JSON.stringify((function(){var o=JSON.parse(localStorage.getItem("ymbike.ops.data.v1")); return [o.tires.length, o.tireInit, o.tires[0].브랜드, o.tires[0].규격, o.tires[0].수량];})())'),
+                '[55,true,"켄다","700×25",23]')
+        js98(c98, '__click97("stockTab", {"data-v": "tire"})')
+        h98 = js98(c98, 'document.getElementById("view").innerHTML')
+        check98("v98 교체: 타이어 탭 화면 — 55행 · 요약 총 타이어 55종 · 총 재고 274개 · 부족 37종 · 부족 배지 37개",
+                (h98.count('data-tire-row="'), 'id="tireSumSpecs">55</b>' in h98, 'id="tireSumQty">274</b>' in h98,
+                 'id="tireSumShort">37</b>' in h98, h98.count('tire-short-badge')),
+                (55, True, True, True, 37))
+        js98(c98, '__click97("tireShortOnly")')
+        h98s = js98(c98, 'document.getElementById("view").innerHTML')
+        check98("v98 교체: 부족만 보기 — 37행만 (48개 켄다 26×1.26 · 23개 켄다 700×25 빠짐)",
+                (h98s.count('data-tire-row="'), 'data-tire-row="ts25"' in h98s, 'data-tire-row="ts1"' in h98s), (37, False, False))
+        js98(c98, 'window.__opsApp.go("home")')
+        hh98 = js98(c98, 'document.getElementById("view").innerHTML')
+        check98("v98 교체: 홈(#/home) '재고 부족' 칸 — 건수 배지 37 · 목록 37행 (이노바 700×28 현재 1개 · 4개 필요 / 켄다 700×25 23개 빠짐)",
+                ('data-hb-cnt="tire">37</span>' in hh98, hh98.count('data-hb-row="tire"'),
+                 '>이노바 700×28</b>' in hh98, '현재 1개</small>' in hh98, '>4개 필요</span>' in hh98, '켄다 700×25' in hh98),
+                (True, 37, True, True, True, False))
+        check98("v98 교체: 오류 없음", js98(c98, "JSON.stringify(window.__opsErrors)"), "[]")
+
+        # ② 사용자가 수량을 고친 옛 씨앗은 절대 덮어쓰지 않는다
+        mod = json.loads(OLDSEED10)
+        mod[5]["수량"] = 2
+        c98b = make_tire98({"tires": mod, "tireInit": True})
+        check98("v98 유지: 사용자가 옛 씨앗 중 26 규격 수량을 2로 고쳐 둔 목록은 덮어쓰지 않는다 (그대로 10줄 · 26만 2개)",
+                (js98(c98b, 'window.__opsApp.tires().list.length'), js98(c98b, 'window.__opsApp.tires().list[5].규격'), js98(c98b, 'window.__opsApp.tires().list[5].수량'),
+                 js98(c98b, 'JSON.stringify((function(){var o=JSON.parse(localStorage.getItem("ymbike.ops.data.v1")); return [o.tires.length, o.tires[5].수량];})())')),
+                (10, "26", 2, '[10,2]'))
+        check98("v98 유지: 고친 목록 오류 없음", js98(c98b, "JSON.stringify(window.__opsErrors)"), "[]")
+
+        # ③ 사용자가 타이어를 하나 추가한 목록(11줄)도 덮어쓰지 않는다
+        add = json.loads(OLDSEED10) + [{"__key": "truser1", "브랜드": "켄다", "규격": "27.5", "수량": 3, "메모": "직접 추가"}]
+        c98c = make_tire98({"tires": add, "tireInit": True})
+        check98("v98 유지: 옛 씨앗 10줄에 타이어를 하나 추가한 목록(11줄)은 덮어쓰지 않는다",
+                (js98(c98c, 'window.__opsApp.tires().list.length'), js98(c98c, 'window.__opsApp.tires().list[10].브랜드'), js98(c98c, 'window.__opsApp.tires().list[10].규격'), js98(c98c, 'window.__opsApp.tires().list[10].수량')),
+                (11, "켄다", "27.5", 3))
+        check98("v98 유지: 추가한 목록 오류 없음", js98(c98c, "JSON.stringify(window.__opsErrors)"), "[]")
+
+        # ④ 빈 저장소(새 기기)로 홈을 열어도 재고 부족 37 — 실사 씨앗 55종 기준
+        c98d = make_tire98({}, start_hash="#/home")
+        hd98 = js98(c98d, 'document.getElementById("view").innerHTML')
+        check98("v98 홈: 새 기기로 홈을 열어도 실사 55종 씨앗 → '재고 부족' 37 · 목록 37행",
+                ('data-hb-cnt="tire">37</span>' in hd98, hd98.count('data-hb-row="tire"'),
+                 js98(c98d, 'window.__opsApp.tires().list.length')), (True, 37, 55))
+        check98("v98 홈: 오류 없음", js98(c98d, "JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v98 옛 씨앗 교체 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

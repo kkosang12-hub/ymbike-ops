@@ -732,14 +732,90 @@
      완성차 재고(재고관리표 ver2)와 완전히 분리한 '타이어재고' 목록의 순수 계산.
      브랜드 · 규격 · 수량 · 메모 4칸. 부족 기준은 기본 최소 5개 고정(TIRE_MIN_DEFAULT). */
   var TIRE_MIN_DEFAULT = 5;
-  var TIRE_SEED_SIZES = ["16", "18", "20", "22", "24", "26", "27.5", "700×25C", "700×28C", "700×38C"];
+  /* v97 까지 쓰던 빈 기본 씨앗 규격 10개 — v98 부터는 시트 실사 55종을 씨앗으로 쓰고,
+     이 옛 씨앗만 남은 기기(localStorage)를 새 목록으로 갈아 끼울 때만 알아본다. */
+  var TIRE_OLD_SEED_SIZES = ["16", "18", "20", "22", "24", "26", "27.5", "700×25C", "700×28C", "700×38C"];
   /* v97: 자주 쓰는 브랜드 칩 (자유 입력도 그대로 가능) */
   var TIRE_BRAND_CHIPS = ["슈발베", "켄다", "CST", "콘티넨탈", "맥시스"];
-  /* 자주 쓰는 기본 규격 10개 — 시트에 타이어재고 데이터가 아직 없을 때 바로 쓰는 씨앗값 */
+  /* v98: 시트 '타이어재고' 실사 55종 · 총 274개 (2026-12-26 · 시트 타이어재고!A2:D56 그대로) — [브랜드, 규격, 수량, 메모] */
+  var TIRE_SEED = [
+    ["켄다", "700×25", 23, "4층"],
+    ["식슬릭", "700×25", 7, ""],
+    ["비토리아", "700×25", 5, "자피로"],
+    ["텐비", "700×28", 5, ""],
+    ["이노바", "700×28", 1, ""],
+    ["DSI", "29×2.1", 8, ""],
+    ["텐비", "29×2.1", 4, ""],
+    ["듀로", "29×2.1", 1, ""],
+    ["텐비", "27.5×2.1", 16, ""],
+    ["슈발베", "27.5×2.1", 4, "라피드랍"],
+    ["표준", "27×1 1/4", 1, "원문: 27 1 4/1"],
+    ["DSI", "26×2.1", 8, ""],
+    ["미쉐린", "26×2.1", 5, "컨트리레이서"],
+    ["에리슨", "26×2.1", 3, "마운틴본즈"],
+    ["스윗스킨", "26×2.1", 2, ""],
+    ["스윗스킨", "26×2.0", 2, ""],
+    ["텐비", "26×1.95", 3, ""],
+    ["켄다", "26×1.95", 1, "e (전기자전거)"],
+    ["켄다", "26×1.95", 1, ""],
+    ["벨로웍스", "26×1.75", 2, ""],
+    ["맥시스", "26×1.75", 1, ""],
+    ["켄다", "26×1.5", 2, ""],
+    ["벨로웍스", "26×1.5", 1, ""],
+    ["표준", "26×1 3/8", 2, "원문: 26 1 8/3"],
+    ["켄다", "26×1.26", 48, "화이트 (1.25 확인)"],
+    ["벨로또", "26×1.25", 4, ""],
+    ["켄다", "26×1.25", 3, ""],
+    ["켄다", "24×2.125", 2, ""],
+    ["차오양", "24×1.95", 17, "원문: 차오향"],
+    ["켄다", "24×1.5", 2, ""],
+    ["켄다", "24×1 3/8", 6, "휠체어 · 원문: 24 1 8/3"],
+    ["켄다", "24×1", 3, ""],
+    ["텐비", "22×1.95", 10, ""],
+    ["켄다", "20×4.0", 5, ""],
+    ["에리슨", "20×4.0", 1, "원문: 애리슨"],
+    ["텐비", "20×2.4", 2, ""],
+    ["켄다", "20×2.4", 1, ""],
+    ["텐비", "20×2.125", 6, ""],
+    ["텐비", "20×1.95", 13, ""],
+    ["이노바", "20×1.95", 4, ""],
+    ["삼천리", "20×1.95", 2, ""],
+    ["스왈로", "20×1.95", 2, ""],
+    ["텐비", "20×1.75", 7, ""],
+    ["켄다", "20×1.5", 4, ""],
+    ["벨로또", "20×1.5", 1, ""],
+    ["생활차", "20×1 3/8", 5, "원문: 20 1 8/3"],
+    ["삼천리", "20×1 3/8", 1, "원문: 20 1 8/3"],
+    ["켄다", "20×1.35", 2, ""],
+    ["삼천리", "16×2.0", 2, ""],
+    ["켄다", "16×1.95", 1, ""],
+    ["스왈로", "14×1.75", 3, ""],
+    ["CST", "14×2.125", 1, ""],
+    ["동양", "14×1.75", 1, ""],
+    ["??", "12×1/2×2 1/4", 6, "브랜드 미확인 · 원문: 12 2/1 X 2 4/1"],
+    ["CST", "10×2.5", 1, ""]
+  ];
+  /* v98: 실사 55종 씨앗값 — 시트에서 타이어재고(tires)를 아직 받지 못했을 때 바로 쓰는 목록 */
   function tireSeed() {
-    return TIRE_SEED_SIZES.map(function (sz, i) {
-      return { __key: "ts" + (i + 1), 브랜드: "", 규격: sz, 수량: 0, 메모: "" };
+    return TIRE_SEED.map(function (r, i) {
+      return { __key: "ts" + (i + 1), 브랜드: r[0], 규격: r[1], 수량: r[2], 메모: r[3] };
     });
+  }
+  /* v98: v97 의 빈 기본 씨앗 10줄(브랜드 빈값 · 수량 0 · 메모 빈값 · _sync · _row 없음)만 그대로 남아 있는지.
+     사용자가 하나라도 고치거나 추가했거나 시트에서 목록을 받아 온 경우면 false — 절대 덮어쓰지 않는다. */
+  function tireIsOldSeed(list) {
+    if (!Array.isArray(list) || list.length !== TIRE_OLD_SEED_SIZES.length) return false;
+    var seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (!t || typeof t !== "object") return false;
+      if (t._sync || t._row || t._delta) return false;
+      var n = tireNorm(t);
+      if (n.브랜드 !== "" || n.수량 !== 0 || n.메모 !== "") return false;
+      if (TIRE_OLD_SEED_SIZES.indexOf(n.규격) < 0 || seen[n.규격]) return false;
+      seen[n.규격] = true;
+    }
+    return true;
   }
   /* v97: 브랜드 · 규격 · 수량 · 메모 4칸으로 정리. 옛 크기 · 규격 별칭 · 제조사 · 메이커 도 받아 준다 */
   function tireNorm(t) {
@@ -2268,7 +2344,8 @@
     /* v87 재고조정 같은 브랜드·모델명 그룹화 */
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
     /* v97 타이어 재고 (브랜드 · 규격 · 수량 · 메모) */
-    TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_SEED_SIZES: TIRE_SEED_SIZES, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
+    TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_OLD_SEED_SIZES: TIRE_OLD_SEED_SIZES, TIRE_SEED: TIRE_SEED, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
+    tireIsOldSeed: tireIsOldSeed,
     TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
     tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,
     tireOrderList: tireOrderList, tireFromCompact: tireFromCompact, tireMergeLocal: tireMergeLocal,

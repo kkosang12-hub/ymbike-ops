@@ -224,14 +224,17 @@
     S.stockVer = STOCK_STATE_VER;
     saveData();
   }
-  /* v97: 타이어 재고 기본값 — 이 기기에 타이어 목록을 한 번도 채우지 않았을 때만
-     자주 쓰는 규격 10개(수량 0 · 메모 빈값)를 넣는다. 사용자가 모두 지운 뒤에는 다시 채우지 않는다.
-     v95/v96 형식(크기 · 종류 · 최소수량 · 가격)으로 저장된 목록은 브랜드 · 규격 · 수량 · 메모 4칸으로 한 번 옮긴다. */
+  /* v98: 타이어 재고 기본값 — 시트 '타이어재고' 실사 55종(총 274개)을 씨앗값으로 쓴다.
+     · 이 기기에 타이어 목록을 한 번도 채우지 않았을 때만 넣는다. 사용자가 모두 지운 뒤에는 다시 채우지 않는다.
+     · v97 까지 쓰던 빈 기본 씨앗 10줄(브랜드 빈값 · 수량 0 · 메모 빈값 · 대기/행 없음)만 그대로 남아 있는 기기는
+       실사 55종으로 한 번 갈아 끼운다(K.tireIsOldSeed). 사용자가 고치거나 추가한 데이터, 시트에서 받은 목록은 건드리지 않는다.
+     · v95/v96 형식(크기 · 종류 · 최소수량 · 가격)으로 저장된 목록은 브랜드 · 규격 · 수량 · 메모 4칸으로 한 번 옮긴다. */
   function initTires() {
     if (Array.isArray(S.tires)) {
       var mig = K.tireMigrate(S.tires);
       if (mig.changed) { S.tires = mig.list; saveData(); }
     }
+    if (K.tireIsOldSeed(S.tires)) { S.tires = K.tireSeed(); S.tireInit = true; saveData(); }
     if (S.tireInit) { if (!Array.isArray(S.tires)) S.tires = []; return; }
     if (!Array.isArray(S.tires)) S.tires = [];
     if (!S.tires.length) S.tires = K.tireSeed();
