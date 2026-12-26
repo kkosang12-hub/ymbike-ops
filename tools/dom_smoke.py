@@ -5431,7 +5431,8 @@ function __submit88() { var hs = __fr88.__on.submit || []; hs[hs.length - 1]({ p
                  and ('id="rx_item_%s_presets"' % e1) in ex88 and ('id="rx_part_%s_presets"' % e1) in ex88), True)
         check88("v88: 추가 카드에 브랜드 빠른 칩(삼천리·엘파마·스마트) · 정비 금액·할인 입력칸 유지",
                 ('data-act="chip" data-target="rx_brand_%s" data-val="스마트"' % e1) in ex88 and ('id="rx_price_%s"' % e1) in ex88 and ('id="rx_disc_%s"' % e1) in ex88, True)
-        check88("v88: 새 카드의 태그 상자는 비어 있음 안내", js88('document.getElementById("rx_item_%s_tags").innerHTML' % e1), '<span class="tag-empty">없음 · 고르거나 적고 Enter</span>')
+        check88("v88/v90: 새 카드의 빈 태그 상자는 내용 없음 · has 없음 (v90 빈 칸 숨김)",
+                (js88('document.getElementById("rx_item_%s_tags").innerHTML' % e1), js88('document.getElementById("rx_item_%s_tags").classList.contains("has")')), ("", False))
         js88('__set88("rx_brand_%s", "스마트", "%s", "brand"); __set88("rx_model_%s", "클라라", "%s", "model");' % (e1, e1, e1, e1))
 
         # ① 처리결과 프리셋 칩 클릭 → 그 카드 정비 금액에 자동 합산
@@ -5830,6 +5831,104 @@ __fs89.reset = function () { __mainIds89.forEach(function (id) { __e89(id).value
     except Exception as e:
         import traceback
         print("  ✗ v89 판매 합산 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # v90 · 정비 접수 — 빈 태그 칸 숨김(0개면 안 보임) + '접수 내용' | '처리결과' 2열(.tag-pair)
+    # ============================================================
+    print("v90: 정비 접수 — 빈 태그 상자 숨김(0개 → innerHTML ''·has 없음) · 1개 추가 시 표시 · 삭제 시 다시 숨김 · 2열 tag-pair")
+    try:
+        c90 = quickjs.Context()
+        c90.eval(PRELUDE)
+        c90.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c90.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c90.eval(r"""
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: [], repair: [], sales: [], tasks: [], consent: [], consentFull: true }));
+function __click90(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c90.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c90.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+
+        def js90(expr):
+            return c90.eval(expr)
+
+        def check90(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js90('window.__opsApp.go("repair")')
+        html90 = js90('document.getElementById("view").innerHTML')
+        check90("v90: 1번 폼 — 접수 내용·처리결과가 .tag-pair(#repairTagPair) 안에 나란히, '+ 자전거 추가' 버튼은 그 뒤",
+                ('<div class="tag-pair" id="repairTagPair">' in html90
+                 and html90.index('id="repairTagPair"') < html90.index('id="f_item_tags"') < html90.index('id="f_part_tags"') < html90.index('data-act="addRepairItem"')), True)
+        check90("v90: 빈 상태 — f_item_tags 내용 없음 · has 클래스 없음",
+                (js90('document.getElementById("f_item_tags").innerHTML'), js90('document.getElementById("f_item_tags").classList.contains("has")')), ("", False))
+        check90("v90: 빈 상태 — f_part_tags 내용 없음 · has 클래스 없음",
+                (js90('document.getElementById("f_part_tags").innerHTML'), js90('document.getElementById("f_part_tags").classList.contains("has")')), ("", False))
+        js90('__click90("tagAdd", { "data-target": "f_item", "data-val": "튜브교환" });')
+        check90("v90: 접수 내용 칩 1개 추가 → has 켜짐 · 칩·× 버튼 표시 · 빈 안내 문구 없음",
+                (js90('document.getElementById("f_item_tags").classList.contains("has")'),
+                 '<span class="tag">튜브교환' in js90('document.getElementById("f_item_tags").innerHTML'),
+                 'data-act="tagDel" data-target="f_item"' in js90('document.getElementById("f_item_tags").innerHTML'),
+                 '없음 · 고르거나 적고 Enter' not in js90('document.getElementById("f_item_tags").innerHTML')), (True, True, True, True))
+        js90('__click90("tagAdd", { "data-target": "f_part", "data-val": "튜브" });')
+        check90("v90: 처리결과 칩 추가 → has 켜짐 · 단가 15,000 배지 · 정비 금액 15,000",
+                (js90('document.getElementById("f_part_tags").classList.contains("has")'),
+                 '<span class="tag-price">15,000</span>' in js90('document.getElementById("f_part_tags").innerHTML'),
+                 js90('document.getElementById("f_price").value')), (True, True, "15,000"))
+        js90('__click90("tagDel", { "data-target": "f_item", "data-val": "튜브교환", "data-idx": "0" });')
+        check90("v90: 접수 내용 마지막 칩 삭제 → 다시 숨김(has 없음 · innerHTML 빈 값)",
+                (js90('document.getElementById("f_item_tags").classList.contains("has")'), js90('document.getElementById("f_item_tags").innerHTML')), (False, ""))
+        js90('__click90("tagDel", { "data-target": "f_part", "data-val": "튜브", "data-idx": "0" });')
+        check90("v90: 처리결과 마지막 칩 삭제 → 다시 숨김 · 정비 금액 비움",
+                (js90('document.getElementById("f_part_tags").classList.contains("has")'), js90('document.getElementById("f_part_tags").innerHTML'), js90('document.getElementById("f_price").value')), (False, "", ""))
+
+        js90('__click90("addRepairItem");')
+        e90 = js90('window.__opsApp.repairExtra()[0].id')
+        ex90 = js90('document.getElementById("repairExtraList").innerHTML')
+        check90("v90: 추가 카드 — rx 접수 내용·처리결과도 .tag-pair.rx-tag-pair 안에 2열로",
+                ('<div class="tag-pair rx-tag-pair">' in ex90
+                 and ex90.index('rx-tag-pair') < ex90.index('id="rx_item_%s_tags"' % e90) < ex90.index('id="rx_part_%s_tags"' % e90)
+                 and ex90.index('id="rx_part_%s_tags"' % e90) < ex90.index('id="rx_price_%s"' % e90)), True)
+        check90("v90: 추가 카드 빈 상태 — rx_item/rx_part 태그 상자 내용 없음 · has 없음",
+                (js90('document.getElementById("rx_item_%s_tags").innerHTML' % e90), js90('document.getElementById("rx_item_%s_tags").classList.contains("has")'),
+                 js90('document.getElementById("rx_part_%s_tags").innerHTML' % e90), js90('document.getElementById("rx_part_%s_tags").classList.contains("has")')), ("", False, "", False))
+        js90('__click90("tagAdd", { "data-target": "rx_item_%s", "data-val": "기본점검" });' % e90)
+        js90('__click90("tagAdd", { "data-target": "rx_part_%s", "data-val": "체인" });' % e90)
+        check90("v90: 추가 카드 칩 추가 → 둘 다 has 켜짐 · 처리결과 단가 35,000 · 카드 정비 금액 35,000",
+                (js90('document.getElementById("rx_item_%s_tags").classList.contains("has")' % e90),
+                 js90('document.getElementById("rx_part_%s_tags").classList.contains("has")' % e90),
+                 '<span class="tag-price">35,000</span>' in js90('document.getElementById("rx_part_%s_tags").innerHTML' % e90),
+                 js90('document.getElementById("rx_price_%s").value' % e90)), (True, True, True, "35,000"))
+        js90('__click90("tagDel", { "data-target": "rx_item_%s", "data-val": "기본점검", "data-idx": "0" });' % e90)
+        js90('__click90("tagDel", { "data-target": "rx_part_%s", "data-val": "체인", "data-idx": "0" });' % e90)
+        check90("v90: 추가 카드 칩 모두 삭제 → 다시 숨김 · 태그 상자 빈 값",
+                (js90('document.getElementById("rx_item_%s_tags").classList.contains("has")' % e90),
+                 js90('document.getElementById("rx_part_%s_tags").classList.contains("has")' % e90),
+                 js90('document.getElementById("rx_item_%s_tags").innerHTML' % e90),
+                 js90('document.getElementById("rx_part_%s_tags").innerHTML' % e90)), (False, False, "", ""))
+        check90("v90: 오류 없음", js90("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v90 태그 칸 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

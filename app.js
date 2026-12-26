@@ -3847,6 +3847,8 @@
     if (!box) return;
     var hostForm = box.closest ? box.closest("form") : null;
     var l = tagList(id);
+    /* v90: 고른 태그가 없으면 태그 칸 자체를 숨긴다(CSS .tag-box:not(.has) display:none) —
+       칩이 1개 이상일 때만 칸·칩·×·단가가 보인다. 비어 있음 안내 문구는 그리지 않는다. */
     box.innerHTML = l.length
       ? l.map(function (v, i) {
           var extra = "";
@@ -3857,7 +3859,7 @@
           return '<span class="tag">' + h(v) + extra +
             '<button type="button" data-act="tagDel" data-target="' + id + '" data-val="' + h(v) + '" data-idx="' + i + '" aria-label="' + h(v) + ' 지우기">×</button></span>';
         }).join("")
-      : '<span class="tag-empty">없음 · 고르거나 적고 Enter</span>';
+      : "";
     box.classList.toggle("has", !!l.length);
     if (hostForm) paintRequired(hostForm);
   }
@@ -4137,10 +4139,13 @@
           field({ id: "f_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
           brandField("f_brand", "수입사 · 브랜드", "삼천리", true) +
           field({ id: "f_model", key: "model", label: "모델명", ph: "라빈 27.5", req: true }) +
+          /* v90: 접수 내용(왼쪽) | 처리결과(오른쪽) 2열 나란히 (좁은 화면에선 1열 세로 스택) */
+          '<div class="tag-pair" id="repairTagPair">' +
           tagField({ id: "f_item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemChips, req: true,
             head: '<button type="button" class="tag-price-btn" data-act="itemPresets" aria-label="접수 내용 목록 수정">⚙️ 목록 수정</button>' }) +
           tagField({ id: "f_part", label: "처리결과", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(), req: true,
             head: '<button type="button" class="tag-price-btn" data-act="partPrices" aria-label="부품 단가 수정">⚙️ 단가 수정</button>' }) +
+          "</div>" +
         "</div>" +
 
         /* v87: 한 고객이 여러 대를 맡길 때 — 판매등록과 같은 자리의 추가 자전거 칸 (수정 모드는 단일 행이라 버튼 숨김) */
@@ -4530,11 +4535,14 @@
           chips(["삼천리", "엘파마", "스마트"], "rx_brand_" + it.id) + "</div>" +
         '<div class="field rx-model"><label for="rx_model_' + id + '">모델명</label>' +
           '<div class="inp-wrap"><input class="inp" id="rx_model_' + id + '" type="text" placeholder="라방 27.5" autocomplete="off"' + xa + ' data-rx-k="model" value="' + h(it.model || "") + '" /></div></div>' +
-        /* v88: 접수 내용·처리결과도 1번 폼과 똑같은 태그 칸 — 선택 태그(×)·입력칸 + 추가·Enter·프리셋 칩 */
+        /* v88: 접수 내용·처리결과도 1번 폼과 똑같은 태그 칸 — 선택 태그(×)·입력칸 + 추가·Enter·프리셋 칩.
+           v90: 1번 폼과 같이 접수 내용(왼쪽) | 처리결과(오른쪽) 2열 나란히 */
+        '<div class="tag-pair rx-tag-pair">' +
         tagField({ id: "rx_item_" + it.id, cls: "rx-item", label: "접수 내용", opt: "여러 개 가능", ph: "뒷 펑크", presets: itemPresetList(),
           attrs: xa + ' data-rx-k="item" value="' + h(it.item || "") + '"' }) +
         tagField({ id: "rx_part_" + it.id, cls: "rx-part", label: "처리결과", opt: "여러 개 · 이름 25000도 금액 합산", ph: "내부튜브 27.5 · 타이어 25000", presets: partPresetList(),
           attrs: xa + ' data-rx-k="part" value="' + h(it.part || "") + '"' }) +
+        "</div>" +
         '<div class="field rx-price"><label for="rx_price_' + id + '">정비 금액</label>' +
           '<div class="inp-wrap"><input class="inp money" id="rx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-rx-k="price" value="' + pv + '" /><span class="unit">원</span></div></div>' +
         '<div class="field rx-disc"><label for="rx_disc_' + id + '">할인</label>' +

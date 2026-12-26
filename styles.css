@@ -411,7 +411,8 @@ h1, h2, h3, p { margin: 0; }
   border: 1px dashed var(--line-2); background: var(--bg-2);
 }
 .tag-box.has { border-style: solid; background: var(--panel); }
-.tag-box:not(.has) { border-color: transparent; background: transparent; min-height: 0; padding: 2px 2px 6px; }
+/* v90: 고른 태그가 0개면 태그 칸 자체를 숨긴다 (칩이 있을 때만 보임) */
+.tag-box:not(.has) { display: none; border-color: transparent; background: transparent; min-height: 0; padding: 2px 2px 6px; }
 .tag-empty { font-size: 0.78125rem; color: var(--muted); line-height: 1.9; }
 .tag {
   display: inline-flex; align-items: center; gap: 4px;
@@ -3472,4 +3473,24 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @media (max-width: 759px) {
   .repair-extra-grid .inp { height: 38px; font-size: 0.84375rem; }
   .repair-extra-grid .rx-item, .repair-extra-grid .rx-part { grid-column: span 2; }
+}
+
+/* ==========================================================================
+   v90 · 정비 접수 — '접수 내용' | '처리결과' 2열 나란히 + 빈 태그 상자 숨김
+   - 태그 상자(.tag-box)는 고른 태그가 0개일 때 숨긴다 (위 .tag-box:not(.has) display:none).
+   - 1번 정비 폼(#formRepair .form-grid)과 v88 추가 자전거 카드(.repair-extra-grid) 모두
+     '접수 내용'(왼쪽) | '처리결과'(오른쪽)를 데스크톱(≥760px)에서 50% / 50% 두 열로 나란히,
+     좁은 화면(<760px)은 1열 세로 스택. '+ 자전거 추가' 버튼 줄은 두 열 아래 전체 폭 그대로.
+   ========================================================================== */
+.tag-pair {
+  grid-column: 1 / -1;
+  display: grid; grid-template-columns: minmax(0, 1fr);
+  gap: 12px 14px; align-items: start; min-width: 0;
+}
+.tag-pair > .field,
+.tag-pair > .field.wide { grid-column: auto; min-width: 0; }
+.repair-extra-grid .tag-pair { grid-column: 1 / -1; }
+.repair-extra-grid .tag-pair > .field { grid-column: auto; }
+@media (min-width: 760px) {
+  .tag-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; }
 }
