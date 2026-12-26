@@ -177,7 +177,6 @@
     cust: { q: "", filter: "all", sort: "recent" },
     homeEdit: false,
     salePct: null,           /* 판매 등록 — 지금 켜 둔 할인율(%) 칩. null 이면 직접 적은 금액 */
-    repairPct: null,         /* v79: 정비 접수 — 지금 켜 둔 할인율(%) 칩. null 이면 직접 적은 금액 */
     lastMoney: null
   };
   UI.stats.month = K.monthKey(K.today());
@@ -1318,7 +1317,6 @@
   function recalc(form) {
     if (!form) return;
     if (form.id === "formRepair") {
-      applyRepairDiscPct(); /* v79: % 칩이 켜져 있으면 정비 금액에 맞춰 할인 금액을 다시 맞춘다 */
       /* v87: 1번 자전거 + 추가 자전거 카드를 모두 합산한 결제예정총액·잔액 */
       var rp = repairFormPlan();
       var t = { total: rp.total, paid: rp.paid, rest: rp.rest, change: rp.change };
@@ -1330,7 +1328,6 @@
         rest.textContent = K.won(t.change ? t.change : t.rest);
         rest.className = "c-value" + (t.change ? " warn" : (t.rest ? "" : " ok"));
       }
-      paintRepairPct();
       paintRepairExtraCalc(rp); /* v87: 추가 카드 행별 소계 · '총 N대 합산' 안내 */
     } else if (form.id === "formSale") {
       applySaleDiscPct(); /* % 칩이 켜져 있으면 판매가에 맞춰 할인 금액을 다시 맞춘다 */
@@ -1358,7 +1355,6 @@
     t.value = d ? K.comma(d) : "";
     /* 판매 할인 — 손으로 적은 금액이 우선이라 % 칩을 해제한다 */
     if (t.id === "s_disc" && salePctOn()) { UI.salePct = null; paintSalePct(); }
-    if (t.id === "f_disc" && repairPctOn()) { UI.repairPct = null; paintRepairPct(); }
     saleExtraSyncField(t); /* v84: 추가 자전거 행 판매가·할인 */
     repairExtraSyncField(t); /* v87: 추가 정비 카드 정비 금액·할인 */
     recalc(t.form);
@@ -1446,8 +1442,13 @@
   }
   function moneyBtnsSummary(kind) {
     var b = moneyBtnsFor(kind);
-    var ps = b.pct.map(function (p) { return p + "%"; }).join(" ");
-    return "위줄 " + (b.step.map(K.moneyBtnLabel).join(" ") || "없음") + " · 아래줄 " + (b.quick.map(K.moneyBtnLabel).join(" ") || "없음") + " · 할인율 " + (ps || "없음");
+    var base = "위줄 " + (b.step.map(K.moneyBtnLabel).join(" ") || "없음") + " · 아래줄 " + (b.quick.map(K.moneyBtnLabel).join(" ") || "없음");
+    if (kind === "sale") {
+      var ps = b.pct.map(function (p) { return p + "%"; }).join(" ");
+      return base + " · 할인율 " + (ps || "없음");
+    }
+    /* v94: 정비접수 할인은 % 칩 대신 위줄과 같은 원 단위 버튼을 쓴다 */
+    return base + " · 할인 버튼 " + (b.step.map(K.moneyBtnLabel).join(" ") || "없음");
   }
   function moneyBtnHtml(targetId, amount, prefix) {
     var lbl = K.moneyBtnLabel(amount);
@@ -1463,9 +1464,10 @@
     return '<div class="quick ' + cls + '" id="' + id + '" role="group" aria-label="' + h(aria) + '">' +
       moneyQuickInnerHtml(list, targetId, prefix, withClear) + "</div>";
   }
-  function pctBtnListHtml(list, actName, kind) {
+  function pctBtnListHtml(list, actName) {
+    /* v94: % 칩은 판매 등록 할인에만 남는다 (정비접수 할인은 원 단위 버튼) */
     return (list || []).map(function (p) {
-      var on = kind === "sale" ? (salePctOn() && UI.salePct === p) : (repairPctOn() && UI.repairPct === p);
+      var on = salePctOn() && UI.salePct === p;
       return '<button type="button" class="pill pct' + (on ? " on" : "") +
         '" data-act="' + actName + '" data-v="' + p + '">' + p + "%</button>";
     }).join("");
@@ -1482,13 +1484,11 @@
       var pr = el("salePctRow"); if (pr) pr.innerHTML = pctBtnListHtml(b.pct, "salePct", "sale");
       paintSalePct();
     } else {
-      if (repairPctOn() && b.pct.indexOf(UI.repairPct) < 0) UI.repairPct = null;
       var r1 = el("repairPriceStep"); if (r1) r1.innerHTML = moneyQuickInnerHtml(b.step, "f_price", "정비 금액", true);
       var r2 = el("repairPriceQuick"); if (r2) r2.innerHTML = moneyQuickInnerHtml(b.quick, "f_price", "정비 금액", false);
+      var rd = el("repairDiscStep"); if (rd) rd.innerHTML = moneyQuickInnerHtml(b.step, "f_disc", "할인", true); /* v94: 할인도 위줄과 같은 원 단위 버튼 */
       var d1 = el("repairPaidStep"); if (d1) d1.innerHTML = moneyQuickInnerHtml(b.step, "f_paid", "선금", true);
       var d2 = el("repairPaidQuick"); if (d2) d2.innerHTML = moneyQuickInnerHtml(b.quick, "f_paid", "선금", false);
-      var rp = el("repairPctRow"); if (rp) rp.innerHTML = pctBtnListHtml(b.pct, "repairPct", "repair");
-      paintRepairPct();
     }
   }
 
@@ -3930,33 +3930,6 @@
       if (xb) xb.innerHTML = list.map(function (p) { return presetChipHtml("rx_item_" + it.id, p); }).join("");
     });
   }
-  /* v79: 정비 접수 할인율 칩 — 판매 등록과 같은 방식. 누르면 정비 금액 × % 로 할인 금액을 계산해 넣고,
-     정비 금액을 고치면 다시 맞춘다. 할인 칸에 직접 적으면 %는 해제된다. */
-  function repairPctOn() { return UI.repairPct !== null && UI.repairPct !== undefined; }
-  function repairPctChips() {
-    return '<div class="pct-wrap" id="repairPctWrap">' +
-      '<div class="pct-row" id="repairPctRow">' +
-      pctBtnListHtml(moneyBtnsFor("repair").pct, "repairPct", "repair") +
-      '</div>' +
-      '<span class="pct-hint" id="repairPctHint"></span></div>';
-  }
-  function applyRepairDiscPct() {
-    if (!repairPctOn()) return;
-    setMoney("f_disc", Math.round(numOf("f_price") * UI.repairPct / 100));
-  }
-  function paintRepairPct() {
-    var row = el("repairPctRow"), on = repairPctOn();
-    if (!row) return;
-    $$(".pill.pct", row).forEach(function (b) {
-      b.classList.toggle("on", on && String(UI.repairPct) === b.getAttribute("data-v"));
-    });
-    var hint = el("repairPctHint");
-    if (!hint) return;
-    hint.classList.toggle("on", on);
-    hint.textContent = on
-      ? UI.repairPct + "% = " + K.won(Math.round(numOf("f_price") * UI.repairPct / 100)) + " 할인"
-      : "";
-  }
   /* 아직 태그로 확정하지 않고 입력칸에 적어 둔 부품까지 합쳐 지금 부품 목록을 만든다.
      입력칸의 글은 콤마로 나눠(addTags 와 같은 규칙) 보고, 쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55). */
   function liveTagsFor(id) {
@@ -4182,7 +4155,8 @@
             "</div>" +
             '<div class="money-col money-col-disc" data-col="disc">' +
               field({ id: "f_disc", key: "disc", label: "할인", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
-              repairPctChips() +
+              /* v94: 할인 칸 아래 % 칩 대신 정비 금액·선금 윗줄과 같은 원 단위 버튼(+1천·+5천·+1만·+5만·초기화) */
+              moneyQuickGroupHtml(mbR.step, "f_disc", "repairDiscStep", "quick-step", "할인 조정", "할인", true) +
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +
               field({ id: "f_paid", key: "deposit", label: "선금", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
@@ -4723,7 +4697,6 @@
   function bindRepairForm() {
     var form = el("formRepair");
     if (!form) return;
-    UI.repairPct = null; /* v79: 새 화면은 % 칩 없이 시작 (수정 모드는 저장된 할인 금액 그대로) */
     REPAIR_EXTRA = []; /* v87: 새 화면은 1번 자전거 한 대로 시작 (수정 모드에도 추가 행 없음) */
     paintRepairExtra();
     var cust = el("f_cust"), phone = el("f_phone"), brand = el("f_brand"), model = el("f_model"),
@@ -4800,7 +4773,6 @@
     });
     form.addEventListener("reset", function () {
       setTimeout(function () {
-        UI.repairPct = null;
         REPAIR_EXTRA = []; /* v87: 비우기·저장 뒤 추가 카드도 모두 제거 */
         paintRepairExtra();
         recalc(form);
@@ -8125,7 +8097,8 @@
   function moneyBtnsModalHtml(kind) {
     var b = moneyBtnsFor(kind);
     var title = kind === "sale" ? "판매등록 버튼 금액 수정" : "정비접수 버튼 금액 수정";
-    var groups = MONEY_GROUP_DEF.map(function (g) {
+    /* v94: 정비접수 할인은 % 칩이 아니라 위줄 원 단위 버튼을 쓰므로 할인율(%) 그룹은 판매등록에만 보여 준다 */
+    var groups = MONEY_GROUP_DEF.filter(function (g) { return kind === "sale" || g.key !== "pct"; }).map(function (g) {
       var list = b[g.key] || [];
       var rows = list.map(function (v) { return moneyBtnRowHtml(v, g.pct, g.ph); }).join("") + moneyBtnRowHtml("", g.pct, g.ph);
       return '<div class="mb-group" data-group="' + g.key + '">' +
@@ -8192,13 +8165,15 @@
   }
   function saveMoneyBtns(kind) {
     kind = kind === "sale" ? "sale" : "repair";
-    var stepV = readMoneyRows("mbStepList"), quickV = readMoneyRows("mbQuickList"), pctV = readMoneyRows("mbPctList");
+    var isSale = kind === "sale";
+    var stepV = readMoneyRows("mbStepList"), quickV = readMoneyRows("mbQuickList"), pctV = isSale ? readMoneyRows("mbPctList") : null;
     if (moneyRowsInvalid(stepV, false) || moneyRowsInvalid(quickV, false)) { toast("금액 버튼은 0보다 큰 숫자만 넣어 주세요", true); return; }
-    if (moneyRowsInvalid(pctV, true)) { toast("할인율은 0~100 사이 숫자만 넣어 주세요", true); return; }
-    var next = { step: K.moneyAmountList(stepV), quick: K.moneyAmountList(quickV), pct: K.moneyPctList(pctV) };
+    if (isSale && moneyRowsInvalid(pctV, true)) { toast("할인율은 0~100 사이 숫자만 넣어 주세요", true); return; }
     var old = moneyBtnsFor(kind);
+    /* v94: 정비접수 모달에는 % 그룹이 없으니 저장할 때도 % 목록은 그대로 둔다 */
+    var next = { step: K.moneyAmountList(stepV), quick: K.moneyAmountList(quickV), pct: isSale ? K.moneyPctList(pctV) : old.pct.slice() };
     var removed = [];
-    ["step", "quick", "pct"].forEach(function (g) {
+    (isSale ? ["step", "quick", "pct"] : ["step", "quick"]).forEach(function (g) {
       old[g].forEach(function (v) { if (next[g].indexOf(v) < 0) removed.push(g === "pct" ? v + "%" : K.moneyBtnLabel(v)); });
     });
     var apply = function () {
@@ -8224,11 +8199,12 @@
   }
   function resetMoneyBtns(kind) {
     kind = kind === "sale" ? "sale" : "repair";
-    var nm = kind === "sale" ? "판매등록" : "정비접수";
+    var isSale = kind === "sale";
+    var nm = isSale ? "판매등록" : "정비접수";
     confirmAction({
       title: nm + " 버튼 되돌리기",
-      summary: "수정한 금액 버튼 · 할인율 칩",
-      message: nm + " 화면의 금액 버튼과 할인율 칩을 기본값으로 되돌립니다.",
+      summary: isSale ? "수정한 금액 버튼 · 할인율 칩" : "수정한 금액 버튼",
+      message: isSale ? "판매등록 화면의 금액 버튼과 할인율 칩을 기본값으로 되돌립니다." : "정비접수 화면의 금액 버튼을 기본값으로 되돌립니다.",
       note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
       okText: "되돌리기"
     }).then(function (ok) {
@@ -8246,7 +8222,6 @@
     var form = el("formRepair");
     if (!form) return;
     try { form.reset(); } catch (e) { }
-    UI.repairPct = null;
     REPAIR_EXTRA = []; /* v87: 추가 자전거 카드도 모두 지우고 1대 기본 상태로 */
     paintRepairExtra();
     recalc(form);
@@ -9635,15 +9610,6 @@
       UI.salePct = (salePctOn() && UI.salePct === pct) ? null : pct;
       recalc(saleForm);
       paintSalePct();
-      return;
-    }
-    if (act === "repairPct") {
-      var repairForm = el("formRepair");
-      if (!repairForm) return;
-      var rpct = +btn.getAttribute("data-v");
-      UI.repairPct = (repairPctOn() && UI.repairPct === rpct) ? null : rpct;
-      recalc(repairForm);
-      paintRepairPct();
       return;
     }
     if (act === "chip") {

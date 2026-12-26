@@ -4026,8 +4026,8 @@ function __setMoneyRows79(id, values) {
         check("v79: 정비 금액 위줄 +1천/+5천/+1만/+5만/+초기화 · data-add 네 가지", all(('data-target="f_price" data-add="%s"' % a) in rp_price79 for a in ["1000", "5000", "10000", "50000", "0"]) and 'data-target="f_price" data-add="0">초기화</button>' in rp_price79 and all(('>%s</button>' % t) in rp_price79 for t in ["+1천", "+5천", "+1만", "+5만"]), True)
         check("v79: 정비 금액 아래줄 +30만/+50만/+70만/+100만 · 모두 data-target=f_price", all(('data-target="f_price" data-add="%s"' % a) in rp_price79 for a in ["300000", "500000", "700000", "1000000"]) and all(('>%s</button>' % t) in rp_price79 for t in ["+30만", "+50만", "+70만", "+100만"]), True)
         check("v79: 정비 금액 칸 버튼 9개 모두 data-target=f_price (선금 섞임 없음)", rp_price79.count('data-target="f_price"') == 9 and rp_price79.count('data-target="f_paid"') == 0, True)
-        check("v79: 할인 칸 — 입력칸 → repairPctRow(% 칩 5개) → repairPctHint · addMoney 없음", 'id="f_disc"' in rp_disc79 and rp_disc79.index('id="f_disc"') < rp_disc79.index('id="repairPctRow"') and rp_disc79.count('data-act="repairPct"') == 5 and 'id="repairPctHint"' in rp_disc79 and 'addMoney' not in rp_disc79, True)
-        check("v79: 할인 % 칩 기본 0·5·10·15·20%", all(('data-act="repairPct" data-v="%d">%d%%</button>' % (p, p)) in rp_disc79 for p in [0, 5, 10, 15, 20]), True)
+        check("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩(repairPctRow) 없음", 'id="f_disc"' in rp_disc79 and rp_disc79.index('id="f_disc"') < rp_disc79.index('id="repairDiscStep"') and rp_disc79.count('data-act="repairPct"') == 0 and 'repairPctRow' not in rp_disc79 and rp_disc79.count('data-target="f_disc"') == 5, True)
+        check("v94: 정비 할인 버튼 — +1천·+5천·+1만·+5만·초기화 (data-add 1000·5000·10000·50000·0) · 정비 금액·선금 윗줄과 같은 모양(quick-step)", all(('data-target="f_disc" data-add="%s"' % a) in rp_disc79 for a in ["1000", "5000", "10000", "50000", "0"]) and 'data-target="f_disc" data-add="0">초기화</button>' in rp_disc79 and all(('>%s</button>' % t) in rp_disc79 for t in ["+1천", "+5천", "+1만", "+5만"]) and 'class="quick quick-step" id="repairDiscStep"' in rp_disc79, True)
         check("v79: 선금 칸 — 입력칸(f_paid) → repairPaidStep → repairPaidQuick 대칭 구조 · data-target=f_paid 9개", 'id="f_paid"' in rp_paid79 and rp_paid79.index('id="f_paid"') < rp_paid79.index('id="repairPaidStep"') < rp_paid79.index('id="repairPaidQuick"') and rp_paid79.count('data-target="f_paid"') == 9 and rp_paid79.count('data-target="f_price"') == 0, True)
         check("v79: 선금 버튼 라벨도 판매 등록과 동일(+1천~초기화 / +30만~+100만)", all(('>%s</button>' % t) in rp_paid79 for t in ["+1천", "+5천", "+1만", "+5만", "초기화", "+30만", "+50만", "+70만", "+100만"]), True)
         check("v79: 정비 금액 상자 ⚙ 버튼 수정 버튼", 'data-act="moneyBtns" data-kind="repair"' in h79 and '⚙ 버튼 수정</button>' in h79, True)
@@ -4040,37 +4040,45 @@ document.body.contains = function (n) { return !!n; };
 function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ target: document.getElementById(id) }); }); }
 """)
         js79('document.getElementById("f_price").value = "200,000"; __fireInput79("f_price");')
-        ctx79.eval('__click79("repairPct", { "data-v": "10" })')
-        check("v79: 정비 10% 칩 → 할인 20,000 · 결제예정총액 180,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent'), js79('document.getElementById("repairPctHint").textContent')), ("20,000", "180,000원", "10% = 20,000원 할인"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_disc", "data-add": "1000" })')
+        check("v94: 할인 +1천 → 할인 1,000 · 결제예정총액 199,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("1,000", "199,000원"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_disc", "data-add": "5000" })')
+        check("v94: 할인 +5천 누적 → 6,000 · 194,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("6,000", "194,000원"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_disc", "data-add": "10000" })')
+        check("v94: 할인 +1만 누적 → 16,000 · 184,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("16,000", "184,000원"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_disc", "data-add": "50000" })')
+        check("v94: 할인 +5만 누적 → 66,000 · 134,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("66,000", "134,000원"))
         ctx79.eval('__click79("addMoney", { "data-target": "f_price", "data-add": "300000" })')
-        check("v79: 정비 금액 +30만 → 500,000 · 할인 50,000(10% 연동) · 총액 450,000원", (js79('document.getElementById("f_price").value'), js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("500,000", "50,000", "450,000원"))
+        check("v94: 정비 금액 +30만 → 500,000 · 할인은 그대로 66,000 · 총액 434,000원", (js79('document.getElementById("f_price").value'), js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("500,000", "66,000", "434,000원"))
         ctx79.eval('__click79("addMoney", { "data-target": "f_paid", "data-add": "500000" })')
-        check("v79: 선금 +50만 → 선금 칸에만 500,000 · 거스름돈 50,000원", (js79('document.getElementById("f_paid").value'), js79('document.getElementById("f_price").value'), js79('document.getElementById("calcPaid").textContent'), js79('document.getElementById("calcRestLabel").textContent'), js79('document.getElementById("calcRest").textContent')), ("500,000", "500,000", "500,000원", "거스름돈", "50,000원"))
+        check("v94: 선금 +50만 → 선금 칸에만 500,000 · 거스름돈 66,000원", (js79('document.getElementById("f_paid").value'), js79('document.getElementById("f_price").value'), js79('document.getElementById("calcPaid").textContent'), js79('document.getElementById("calcRestLabel").textContent'), js79('document.getElementById("calcRest").textContent')), ("500,000", "500,000", "500,000원", "거스름돈", "66,000원"))
+        ctx79.eval('__click79("addMoney", { "data-target": "f_disc", "data-add": "0" })')
+        check("v94: 할인 초기화 → 할인 칸만 비움(정비 금액·선금 유지) · 결제예정총액 500,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("f_price").value'), js79('document.getElementById("calcTotal").textContent'), js79('document.getElementById("f_paid").value')), ("", "500,000", "500,000원", "500,000"))
         ctx79.eval('__click79("addMoney", { "data-target": "f_price", "data-add": "0" })')
-        check("v79: 정비 금액 초기화 → 그 칸만 비우고 10% 할인도 0 · 선금은 그대로", (js79('document.getElementById("f_price").value'), js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent'), js79('document.getElementById("f_paid").value')), ("", "", "0원", "500,000"))
+        check("v94: 정비 금액 초기화 → 그 칸만 비움 · 총액 0원 · 선금은 그대로", (js79('document.getElementById("f_price").value'), js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent'), js79('document.getElementById("f_paid").value')), ("", "", "0원", "500,000"))
         ctx79.eval('__click79("addMoney", { "data-target": "f_paid", "data-add": "0" })')
-        check("v79: 선금 초기화 → 선금 칸만 비움 · 잔액 표시 복귀", (js79('document.getElementById("f_paid").value'), js79('document.getElementById("calcPaid").textContent'), js79('document.getElementById("calcRestLabel").textContent')), ("", "0원", "잔액"))
+        check("v94: 선금 초기화 → 선금 칸만 비움 · 잔액 표시 복귀", (js79('document.getElementById("f_paid").value'), js79('document.getElementById("calcPaid").textContent'), js79('document.getElementById("calcRestLabel").textContent')), ("", "0원", "잔액"))
         js79('document.getElementById("f_price").value = "100,000"; __fireInput79("f_price");')
         js79('document.getElementById("f_disc").value = "3,000"; __fireInput79("f_disc");')
-        check("v79: 할인 칸 직접 입력 → % 칩 해제(힌트 빈칸)", js79('document.getElementById("repairPctHint").textContent'), "")
+        check("v94: 할인 칸 직접 입력(3,000) → 콤마 포맷 · 결제예정총액 97,000원", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("3,000", "97,000원"))
         js79('document.getElementById("f_price").value = "200,000"; __fireInput79("f_price");')
-        check("v79: % 해제 뒤에는 정비 금액을 고쳐도 수기 할인 유지", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("3,000", "197,000원"))
+        check("v94: 직접 적은 할인은 정비 금액을 고쳐도 그대로 (200,000 − 3,000 = 197,000원)", (js79('document.getElementById("f_disc").value'), js79('document.getElementById("calcTotal").textContent')), ("3,000", "197,000원"))
 
         # ⚙ 버튼 수정 — 정비
         ctx79.eval('__click79("moneyBtns", { "kind": "repair" })')
         s79 = js79('document.getElementById("sheetContent").innerHTML')
-        check("v79: 정비 버튼 수정 모달 — 제목·그룹 3개", '정비접수 버튼 금액 수정' in s79 and 'id="mbStepList"' in s79 and 'id="mbQuickList"' in s79 and 'id="mbPctList"' in s79 and 'id="moneyBtnsGroups"' in s79, True)
-        check("v79: 모달 기본 줄 — 위줄 4+빈줄 · 아래줄 4+빈줄 · 할인율 5+빈줄", (s79[:s79.index('id="mbQuickList"')].count('class="pp-row mb-row"'), s79[s79.index('id="mbQuickList"'):s79.index('id="mbPctList"')].count('class="pp-row mb-row"'), s79[s79.index('id="mbPctList"'):].count('class="pp-row mb-row"')), (5, 5, 6))
+        check("v94: 정비 버튼 수정 모달 — 제목·그룹 2개(위줄·아래줄) · 할인율(%) 그룹 없음", '정비접수 버튼 금액 수정' in s79 and 'id="mbStepList"' in s79 and 'id="mbQuickList"' in s79 and 'id="mbPctList"' not in s79 and '할인율(%) 칩' not in s79 and 'id="moneyBtnsGroups"' in s79, True)
+        check("v94: 모달 기본 줄 — 위줄 4+빈줄 · 아래줄 4+빈줄 · 그 뒤 % 줄 없음", (s79[:s79.index('id="mbQuickList"')].count('class="pp-row mb-row"'), s79[s79.index('id="mbQuickList"'):].count('class="pp-row mb-row"')), (5, 5))
         check("v79: 모달 안내·버튼(저장·기본값으로 되돌리기·닫기)", '원 단위 숫자' in s79 and 'data-act="saveMoneyBtns" data-kind="repair">저장</button>' in s79 and 'data-act="mbReset" data-kind="repair">기본값으로 되돌리기</button>' in s79 and 'data-close="1">닫기</button>' in s79, True)
-        check("v79: 모달 줄 미리보기(+1천·+30만·5%)", '>+1천</span>' in s79 and '>+30만</span>' in s79 and '>5%</span>' in s79, True)
-        ctx79.eval('__setMoneyRows79("mbStepList", ["5000", "20000"]); __setMoneyRows79("mbQuickList", ["300000", "500000", "700000"]); __setMoneyRows79("mbPctList", ["0", "10", "20"]); __click79("saveMoneyBtns", { "kind": "repair" })')
+        check("v79: 모달 줄 미리보기(+1천·+30만)", '>+1천</span>' in s79 and '>+30만</span>' in s79, True)
+        ctx79.eval('__setMoneyRows79("mbStepList", ["5000", "20000"]); __setMoneyRows79("mbQuickList", ["300000", "500000", "700000"]); __click79("saveMoneyBtns", { "kind": "repair" })')
         st79 = json.loads(js79("JSON.stringify(window.__opsApp.confirmState())"))
         check("v75/v79: 버튼 항목이 빠지면 저장 전 확인 모달(버튼 항목 삭제)", (st79.get("open"), st79.get("title"), "+1천" in st79.get("summary", ""), st79.get("okText")), (True, "버튼 항목 삭제", True, "삭제하고 저장"))
         check("v79: 확인 전에는 저장 안 됨", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))")).get("step"), [1000, 5000, 10000, 50000])
         js79("window.__opsApp.confirmAnswer(true)")
         flush79()
         mb_rep79 = json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))"))
-        check("v79: 정비 버튼 저장 — 순서 유지 · 빈 줄 제외 · 숫자로 정리", mb_rep79, {"step": [5000, 20000], "quick": [300000, 500000, 700000], "pct": [0, 10, 20]})
+        check("v94: 정비 버튼 저장 — 순서 유지 · 빈 줄 제외 · 숫자로 정리 · % 목록은 기본값 그대로", mb_rep79, {"step": [5000, 20000], "quick": [300000, 500000, 700000], "pct": [0, 5, 10, 15, 20]})
         check("v79: 저장하면 모달이 닫힌다", js79('document.getElementById("sheet").hidden'), True)
         step_html79 = js79('document.getElementById("repairPriceStep").innerHTML')
         check("v79: 정비 금액 위줄 버튼 즉시 다시 그림 — +5천 · +2만 · 초기화 (기본 +1천 없음)", 'data-add="5000"' in step_html79 and '>+5천</button>' in step_html79 and 'data-add="20000"' in step_html79 and '>+2만</button>' in step_html79 and 'data-add="0">초기화</button>' in step_html79 and '>+1천</button>' not in step_html79, True)
@@ -4078,8 +4086,8 @@ function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         check("v79: 선금 위줄 버튼도 같은 목록으로 즉시 갱신", 'data-add="20000"' in paid_html79 and 'data-add="5000"' in paid_html79 and '>+2만</button>' in paid_html79, True)
         q_html79 = js79('document.getElementById("repairPriceQuick").innerHTML')
         check("v79: 정비 금액 아래줄 — +100만 빠지고 3개만", q_html79.count('data-act="addMoney"') == 3 and 'data-add="1000000"' not in q_html79 and '>+70만</button>' in q_html79, True)
-        pct_html79 = js79('document.getElementById("repairPctRow").innerHTML')
-        check("v79: 정비 할인율 칩 — 0%·10%·20% 3개로 즉시 갱신", pct_html79.count('data-act="repairPct"') == 3 and 'data-v="10"' in pct_html79 and 'data-v="5"' not in pct_html79, True)
+        disc_html79 = js79('document.getElementById("repairDiscStep").innerHTML')
+        check("v94: 정비 할인 버튼도 새 위줄대로 즉시 갱신 — +5천·+2만·초기화 (기본 +1천 없음)", 'data-target="f_disc" data-add="5000"' in disc_html79 and '>+5천</button>' in disc_html79 and '>+2만</button>' in disc_html79 and '>+1천</button>' not in disc_html79 and disc_html79.count('data-act="addMoney"') == 3, True)
         check("v79: localStorage 에 정비 버튼 저장", json.loads(js79('localStorage.getItem("ymbike.ops.settings.v1")')).get("moneyBtns", {}).get("repair"), mb_rep79)
         check("v79: 판매등록 버튼은 기본값 그대로(화면별 따로 저장)", json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('sale'))")), {"step": [1000, 5000, 10000, 50000], "quick": [300000, 500000, 700000, 1000000], "pct": [0, 5, 10, 15, 20]})
 
@@ -4087,7 +4095,9 @@ function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         js79('window.__opsApp.go("sale")')
         ctx79.eval('__click79("moneyBtns", { "kind": "sale" })')
         s79s = js79('document.getElementById("sheetContent").innerHTML')
-        check("v79: 판매등록 버튼 수정 모달 — 제목·기본값", '판매등록 버튼 금액 수정' in s79s and 'data-kind="sale">저장</button>' in s79s and 'value="300000"' in s79s, True)
+        check("v79/v94: 판매등록 버튼 수정 모달 — 제목·기본값 · 할인율(%) 그룹은 판매에만 그대로", '판매등록 버튼 금액 수정' in s79s and 'data-kind="sale">저장</button>' in s79s and 'value="300000"' in s79s and 'id="mbPctList"' in s79s and '할인율(%) 칩' in s79s, True)
+        ctx79.eval('__setMoneyRows79("mbPctList", ["150"]); __click79("saveMoneyBtns", { "kind": "sale" })')
+        check("v79: 잘못된 할인율(150%)이면 판매 버튼 저장하지 않고 안내", (js79('document.getElementById("toast").textContent'), json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('sale'))"))), ("할인율은 0~100 사이 숫자만 넣어 주세요", {"step": [1000, 5000, 10000, 50000], "quick": [300000, 500000, 700000, 1000000], "pct": [0, 5, 10, 15, 20]}))
         ctx79.eval('__setMoneyRows79("mbStepList", ["10000", "20000"]); __setMoneyRows79("mbQuickList", ["1000000"]); __setMoneyRows79("mbPctList", ["0", "5", "10"]); __click79("saveMoneyBtns", { "kind": "sale" })')
         js79("window.__opsApp.confirmAnswer(true)")
         flush79()
@@ -4102,8 +4112,8 @@ function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         js79('window.__opsApp.go("repair")')
         ctx79.eval('__click79("moneyBtns", { "kind": "repair" }); __setMoneyRows79("mbStepList", ["abc"]); __setMoneyRows79("mbQuickList", []); __setMoneyRows79("mbPctList", []); __click79("saveMoneyBtns", { "kind": "repair" })')
         check("v79: 잘못된 금액이면 저장하지 않고 안내", (js79('document.getElementById("toast").textContent'), js79('document.getElementById("sheet").hidden')), ("금액 버튼은 0보다 큰 숫자만 넣어 주세요", False))
-        ctx79.eval('__setMoneyRows79("mbStepList", ["5000"]); __setMoneyRows79("mbPctList", ["150"]); __click79("saveMoneyBtns", { "kind": "repair" })')
-        check("v79: 잘못된 할인율(150%)이면 저장하지 않고 안내", (js79('document.getElementById("toast").textContent'), json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))"))), ("할인율은 0~100 사이 숫자만 넣어 주세요", mb_rep79))
+        ctx79.eval('__setMoneyRows79("mbStepList", ["5000", "20000"]); __setMoneyRows79("mbQuickList", ["300000", "500000", "700000"]); __setMoneyRows79("mbPctList", ["150"]); __click79("saveMoneyBtns", { "kind": "repair" })')
+        check("v94: 정비 모달에 없는 할인율 줄 값은 저장에 쓰지 않고 % 목록은 그대로", (js79('document.getElementById("sheet").hidden'), json.loads(js79("JSON.stringify(window.__opsApp.moneyBtns('repair'))")).get("pct")), (True, [0, 5, 10, 15, 20]))
         ctx79.eval('__click79("mbReset", { "kind": "repair" })')
         st79b = json.loads(js79("JSON.stringify(window.__opsApp.confirmState())"))
         check("v75/v79: 정비 버튼 되돌리기 확인 모달", (st79b.get("open"), st79b.get("title"), st79b.get("okText")), (True, "정비접수 버튼 되돌리기", "되돌리기"))
@@ -4128,7 +4138,7 @@ function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
             c79b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
         c79b.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
         h79b_rep = c79b.eval('document.getElementById("view").innerHTML')
-        check("v79: 새로 열어도 저장한 정비 버튼 유지(+5천/+2만 · % 0/10/20)", '>+5천</button>' in h79b_rep and '>+2만</button>' in h79b_rep and h79b_rep.count('data-act="repairPct"') == 3, True)
+        check("v94: 새로 열어도 저장한 정비 버튼 유지(+5천/+2만) · 할인도 +5천/+2만(data-target=f_disc 3개) · % 칩 없음", '>+5천</button>' in h79b_rep and '>+2만</button>' in h79b_rep and h79b_rep.count('data-act="repairPct"') == 0 and h79b_rep.count('data-target="f_disc"') == 3, True)
         c79b.eval('window.__opsApp.go("sale")')
         h79b_sale = c79b.eval('document.getElementById("view").innerHTML')
         check("v79: 새로 열어도 저장한 판매 버튼 유지(+1만/+2만 · % 0/5/10)", '>+2만</button>' in h79b_sale and '>+1만</button>' in h79b_sale and '>+1천</button>' not in h79b_sale and h79b_sale.count('data-act="salePct"') == 3, True)
@@ -4290,13 +4300,14 @@ var __fr80 = document.getElementById("formRepair");
                js80('document.getElementById("calcRest").textContent'), js80('document.getElementById("calcRestLabel").textContent')),
               ("255,000", "255,000원", "0원", "잔액"))
 
-        # % 칩이 켜진 상태에서도 할인 반영된 총액이 들어간다
+        # 할인(원 단위 버튼)이 있는 상태에서도 할인 반영된 총액이 들어간다
         js80('document.getElementById("f_price").value = "200000"; __fireInput80("f_price");')
-        ctx80.eval('__click80("repairPct", { "data-v": "10" })')
-        check("v80: 정비 10% 칩 → 할인 20,000 · 결제예정총액 180,000원",
+        js80('document.getElementById("f_disc").value = ""; __fireInput80("f_disc");')
+        ctx80.eval('__click80("addMoney", { "data-target": "f_disc", "data-add": "10000" }); __click80("addMoney", { "data-target": "f_disc", "data-add": "10000" })')
+        check("v94/v80: 정비 할인 +1만 두 번 → 할인 20,000 · 결제예정총액 180,000원",
               (js80('document.getElementById("f_disc").value'), js80('document.getElementById("calcTotal").textContent')), ("20,000", "180,000원"))
         ctx80.eval('__click80("fillPaid", { "data-target": "f_paid" })')
-        check("v80: % 할인 뒤 클릭 → 할인된 총액 180,000이 선금에 반영 · 잔액 0원",
+        check("v80: 할인 뒤 클릭 → 할인된 총액 180,000이 선금에 반영 · 잔액 0원",
               (js80('document.getElementById("f_paid").value'), js80('document.getElementById("calcPaid").textContent'), js80('document.getElementById("calcRest").textContent')),
               ("180,000", "180,000원", "0원"))
 
@@ -6311,8 +6322,8 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         js93('window.__opsApp.go("sale")')
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-        check93("v93: 버전 93 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v93<' in idx93), ("93", True))
+        check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v94<' in idx93), ("94", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6348,6 +6359,108 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
     except Exception as e:
         import traceback
         print("  ✗ v93 판매 자전거 카드 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ㊳ v94: 정비 접수 할인 — % 칩 대신 원 단위 버튼(+1천·+5천·+1만·+5만·초기화) · 판매 등록 % 칩은 그대로
+    print()
+    print("v94: 정비 접수 할인 원 단위 버튼(+1천·+5천·+1만·+5만·초기화) — 판매 등록 % 칩은 그대로")
+    try:
+        c94 = quickjs.Context()
+        c94.eval(PRELUDE)
+        c94.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c94.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c94.eval(r"""
+function __click94(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (attrs[k] != null) return String(attrs[k]);
+      return null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+var __posts94 = [];
+function __then94(v, err) {
+  return {
+    then: function (f) { if (err) return __then94(v, err); try { var r = f(v); return (r && r.then) ? r : __then94(r, null); } catch (e) { return __then94(null, e); } },
+    catch: function (f) { if (err) { try { return __then94(f(err), null); } catch (e) { return __then94(null, e); } } return __then94(v, null); }
+  };
+}
+function __resp94(obj) { var s = JSON.stringify(obj); return { text: function () { return __then94(s); }, json: function () { return __then94(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts94.push(b);
+    return __then94(__resp94({ ok: true, row: 30 + __posts94.length, record: b.record }), null);
+  }
+  return __then94(__resp94({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+""")
+        c94.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c94.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c94.eval(r"""
+var __fr94 = document.getElementById("formRepair");
+["f_price", "f_disc", "f_paid"].forEach(function (id) { var n = document.getElementById(id); n.form = __fr94; n.classList.add("money"); });
+document.body.contains = function (n) { return !!n; };
+function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ target: document.getElementById(id) }); }); }
+""")
+
+        def js94(expr):
+            return c94.eval(expr)
+
+        def check94(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js94('window.__opsApp.go("repair")')
+        h94 = js94('document.getElementById("view").innerHTML')
+        idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check94("v94: 버전 94 (config.version · index.html railMeta)",
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v94<' in idx94), ("94", True))
+        disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
+        check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
+                ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
+                 and disc94.count('data-target="f_disc"') == 5 and disc94.count('data-act="repairPct"') == 0
+                 and all(('data-target="f_disc" data-add="%s"' % a) in disc94 for a in ["1000", "5000", "10000", "50000", "0"])
+                 and disc94.index('data-add="1000"') < disc94.index('data-add="5000"') < disc94.index('data-add="10000"')
+                 < disc94.index('data-add="50000"') < disc94.index('data-add="0"')
+                 and all(('>%s</button>' % t) in disc94 for t in ["+1천", "+5천", "+1만", "+5만", "초기화"])), True)
+        check94("v94: 정비 금액·선금 윗줄(repairPriceStep · repairPaidStep)도 그대로 원 단위 버튼 5개",
+                h94.count('data-act="addMoney" data-target="f_price"') == 9 and h94.count('data-act="addMoney" data-target="f_paid"') == 9, True)
+        # 브리핑 시나리오 — 정비 금액 35,000 + +5천 → 할인 5,000 · 결제예정총액 30,000원
+        js94('document.getElementById("f_price").value = "35000"; __fireInput94("f_price");')
+        check94("v94: 정비 금액 35,000 입력 → 결제예정총액 35,000원", js94('document.getElementById("calcTotal").textContent'), "35,000원")
+        c94.eval('__click94("addMoney", { "data-target": "f_disc", "data-add": "5000" })')
+        check94("v94: 할인 +5천 → 할인 5,000 · 결제예정총액 30,000원 · 잔액 30,000원",
+                (js94('document.getElementById("f_disc").value'), js94('document.getElementById("calcTotal").textContent'), js94('document.getElementById("calcRest").textContent')),
+                ("5,000", "30,000원", "30,000원"))
+        c94.eval('__click94("addMoney", { "data-target": "f_disc", "data-add": "0" })')
+        check94("v94: 할인 초기화 → 할인 빈칸 · 결제예정총액 35,000원 (정비 금액 유지)",
+                (js94('document.getElementById("f_disc").value'), js94('document.getElementById("calcTotal").textContent'), js94('document.getElementById("f_price").value')),
+                ("", "35,000원", "35,000"))
+        # 판매 등록 할인은 기존 % 칩 그대로
+        js94('window.__opsApp.go("sale")')
+        h94s = js94('document.getElementById("view").innerHTML')
+        sdisc94 = h94s[h94s.index('data-col="disc"'):h94s.index('data-col="paid"')]
+        check94("v94: 판매 등록 할인은 그대로 % 칩 5개(0·5·10·15·20%) · 원 단위 버튼 없음",
+                (sdisc94.count('data-act="salePct"') == 5 and sdisc94.count('data-act="addMoney"') == 0
+                 and all(('data-act="salePct" data-v="%d">%d%%</button>' % (p, p)) in sdisc94 for p in [0, 5, 10, 15, 20])), True)
+        check94("v94: 오류 없음", js94("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v94 정비 할인 원 단위 버튼 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

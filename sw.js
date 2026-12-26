@@ -3,22 +3,22 @@
    앱 껍데기는 캐시해서 오프라인에서도 열리고,
    구글 시트(Apps Script) 호출은 캐시하지 않는다.
    ============================================================ */
-var VERSION = "ymbike-ops-v93";
+var VERSION = "ymbike-ops-v94";
 var SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=93",
-  "./config.js?v=93",
-  "./data.js?v=93",
-  "./core.js?v=93",
-  "./app.js?v=93",
-  "./manifest.json?v=93",
-  "./assets/icon-192.png?v=93",
-  "./assets/icon-512.png?v=93",
-  "./assets/icon-maskable-512.png?v=93",
-  "./assets/apple-touch-icon.png?v=93",
-  "./assets/favicon-32.png?v=93",
-  "./assets/mark.png?v=93"
+  "./styles.css?v=94",
+  "./config.js?v=94",
+  "./data.js?v=94",
+  "./core.js?v=94",
+  "./app.js?v=94",
+  "./manifest.json?v=94",
+  "./assets/icon-192.png?v=94",
+  "./assets/icon-512.png?v=94",
+  "./assets/icon-maskable-512.png?v=94",
+  "./assets/apple-touch-icon.png?v=94",
+  "./assets/favicon-32.png?v=94",
+  "./assets/mark.png?v=94"
 ];
 
 self.addEventListener("install", function (e) {
