@@ -1269,7 +1269,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
   .view { padding: 20px; }
 }
 
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .app { display: grid; grid-template-columns: var(--rail) 1fr; }
   .rail {
     display: flex; flex-direction: column; gap: 18px;
@@ -1338,7 +1338,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
   .att-times { grid-template-columns: repeat(4, 1fr); }
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 901px) {
   .form-grid { gap: 12px; }
 }
 
@@ -1402,7 +1402,7 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
   display: block; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line-2);
   text-align: center; font-size: 0.75rem; font-weight: 800; color: var(--brand-text);
 }
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   .entry-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
   .entry-formcol { grid-column: 1; grid-row: 1; min-width: 0; }
   .visit-panel {
@@ -1412,10 +1412,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
   .vp-toggle { display: none; }
   .visit-panel.collapsed .vp-body { display: block; }
 }
-@media (min-width: 1000px) and (max-width: 1279px) {
-  .entry-body .form-grid { grid-template-columns: repeat(2, 1fr); }
-}
-@media (min-width: 1280px) {
+/* v104: 1000~1279px 전용 2열 축소 규칙 삭제 — 901px 이상은 1440px 디자인을 zoom 으로 비례 축소한다 */
+@media (min-width: 901px) {
   .entry-body { grid-template-columns: minmax(0, 1fr) 340px; }
 }
 
@@ -2165,7 +2163,7 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
   .tools .sorts { flex: none; }
   .sup-main { flex-wrap: nowrap; }
 }
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   .entry-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 10px; align-items: start; }
   .entry-formcol { grid-column: 1; grid-row: 1; }
   .entry-side { grid-column: 2; grid-row: 1; order: 0; position: sticky; top: 52px; max-height: calc(100vh - 62px); overflow-y: auto; scrollbar-width: none; }
@@ -2174,7 +2172,7 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
   .entry-side .visit-panel.collapsed .vp-body { display: block; }
   .side-btn { height: 30px; }
 }
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .app { grid-template-columns: var(--rail) 1fr; }
   .topbar { padding: 6px 18px; min-height: 42px; }
   .topbar-mark { display: none; }
@@ -2196,11 +2194,11 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
   .cal-cell .cc-d { font-size: 0.6875rem; }
   .cal-cell .cl { font-size: 0.5625rem; }
 }
-@media (min-width: 1280px) {
+@media (min-width: 901px) {
   .entry-body { grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
   .entry-bars { display: none; }
 }
-@media (max-width: 999px) {
+@media (max-width: 900px) {
   .entry-bars { display: block; }
 }
 @media (max-width: 640px) {
@@ -2300,7 +2298,7 @@ textarea.inp { height: auto; min-height: calc(44px * var(--ctl)); padding: 7px 9
 .stock-mobile-pane { border-radius: 12px; margin-bottom: 8px; }
 .stock-rows { display: flex; flex-direction: column; }
 
-@media (min-width: 1024px) {
+@media (min-width: 901px) {
   .stock-split { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 8px; align-items: start; }
   .stock-table-pane { display: block; overflow: hidden; }
   .stock-mobile-pane { display: none; }
@@ -2526,7 +2524,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .sl-var { font-size: 0.625rem; font-weight: 700; color: var(--brand-text); }
 
 /* --- 데스크톱: 폼 카드가 화면 높이를 여유 있게 채우도록 --- */
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .main { padding-bottom: 0; }
   .view { padding: 12px 18px 20px; }
   .form-card { display: flex; flex-direction: column; padding: 18px 20px; }
@@ -2534,7 +2532,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* --- 낮은 화면(1280×800 등): 스크롤 없이 들어가도록 살짝 조임 --- */
-@media (min-width: 1000px) and (max-height: 840px) {
+@media (min-width: 901px) and (max-height: 840px) {
   .view { padding: 10px 18px 16px; }
   .form-card { padding: 12px 16px; margin-bottom: 8px; }
   .form-grid { gap: 8px 12px; }
@@ -2643,7 +2641,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   color: var(--brand-text); font-weight: 800; font-variant-numeric: tabular-nums;
 }
 .quick.quick-paid button:active { background: var(--mint); color: var(--ink); }
-@media (min-width: 1000px) and (max-height: 840px) {
+@media (min-width: 901px) and (max-height: 840px) {
   .quick.quick-paid { margin-top: 4px; }
 }
 
@@ -2733,7 +2731,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .entry-split { display: none; }
 .entry-split-grip { display: none; }
 
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   /* 2단 전체는 화면 폭을 그대로 쓴다 — max-width 로 가두지 않아 드래그로 폼·이력 둘 다 키울 수 있다.
      기본 오른쪽 이력 칸 폭 clamp(340px, 전체 - 1014px, 760px):
        1440 노트북 → 340px (폼 약 830px) · 1920 와이드 → 650px (폼 약 1000px) */
@@ -2789,7 +2787,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* 넓은 화면: 수입사·브랜드 + 모델명이 4열 중 앞 2칸만 쓰고 오른쪽 절반이 비지 않게 2칸씩 채운다 */
-@media (min-width: 1280px) {
+@media (min-width: 901px) {
   #formRepair .form-grid > .field:nth-child(5),
   #formRepair .form-grid > .field:nth-child(6) { grid-column: span 2; }
   .entry-layout { max-width: 1800px; margin-left: auto; margin-right: auto; }
@@ -2919,7 +2917,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .adj-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .adj-field.adj-memo { grid-column: 1 / -1; }
 }
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   .entry-layout .entry-side { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 62px); max-height: calc(100vh - 62px); }
   .entry-layout .entry-side .pending-panel { margin-top: auto; flex: none; }
   .entry-layout .entry-side .pending-panel .pp-list { max-height: min(34vh, 320px); }
@@ -3024,13 +3022,13 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .sil-amt { font-size: 0.71875rem; }
 }
 /* 모바일(<960px): #formSale 아래에 자연스럽게 이어지고 가로 넘침 없음 */
-@media (max-width: 959px) {
+@media (max-width: 900px) {
   .sale-inline { width: 100%; min-width: 0; overflow: hidden; }
   .sil-row { max-width: 100%; }
 }
 
 /* --- #/repair 하단 '정비 내역' 바 — 데스크톱에서 스크롤 없이 화면 하단에 항상 노출 --- */
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .entry-layout.has-rp-sheet .rp-sheet:not(.open) {
     position: sticky; bottom: 8px; z-index: 29;
     box-shadow: 0 -12px 28px -22px rgba(15, 23, 42, 0.55);
@@ -3059,7 +3057,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 
 /* --- v78: 정비 내역을 펼치면 미진행 패널 숨김 · 오른쪽 칼럼 높이를 풀어 내역이 위로 시원하게 --- */
 .pending-panel[hidden] { display: none !important; }
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   .entry-layout.has-rp-sheet.is-sheet-open .entry-side {
     height: auto; max-height: none; overflow: visible; position: static; contain: none;
   }
@@ -3073,7 +3071,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 
 /* --- v78: 데스크톱 정비 접수 — 하단 바(56px)가 떠 있어도 맨 아래 '접수 저장·비우기' 줄이
        스크롤 없이 바 위에 드러나도록 폼 세로 여백을 조금 조인다(정비 화면에만 적용) --- */
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .entry-layout.has-rp-sheet #rpFormCard { padding-top: 12px; padding-bottom: 12px; }
   .entry-layout.has-rp-sheet .rp-formhead { margin: -2px 0 6px; }
   .entry-layout.has-rp-sheet #formRepair .form-grid { gap: 8px 14px; }
@@ -3097,7 +3095,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
    — 파스텔 단색만 쓴다(그라데이션 없음). 나머지 메뉴는 기존 기본 스타일 그대로.
    border 1px 만큼 안쪽 여백을 1px 줄여(padding 5px 9px → 4px 8px) 기존 사이드바
    높이·간격·너비를 그대로 유지하고, 라벨은 줄바꿈되지 않는다. */
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .rail-item[data-nav="repair"],
   .rail-item[data-nav="repair-list"],
   .rail-item[data-nav="sale"],
@@ -3195,7 +3193,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 /* --- v79: 판매 등록 폼 ↔ 판매 내역 세로 높이 조절 핸들 (#saleInlineSplit) --- */
 .sale-inline-split { display: none; }
 .sale-inline-split-grip { display: none; }
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   #saleInline .si-list { height: var(--sale-inline-h, 300px); max-height: none; }
   #saleInline { margin-top: 0; }
   .sale-inline-split {
@@ -3230,12 +3228,12 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* --- v79: 1920×945 데스크톱에서 정비 접수 폼·접수 저장 버튼·하단 정비 내역 바가 한 화면에 들어오게 여백 조정 --- */
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-step,
   .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-paid { margin-top: 3px; }
   .entry-layout.has-rp-sheet .money-grid-repair .pct-wrap { margin-top: 3px; }
 }
-@media (min-width: 1000px) and (max-height: 1000px) {
+@media (min-width: 901px) and (max-height: 1000px) {
   .entry-layout.has-rp-sheet .money-grid-repair .quick button { height: calc(22px * var(--ctl)); font-size: 0.65625rem; padding: 0 5px; }
   .entry-layout.has-rp-sheet .money-grid-repair .pill.pct { height: calc(22px * var(--ctl)); font-size: 0.65625rem; padding: 0 6px; }
   .entry-layout.has-rp-sheet .money-grid-repair .quick.quick-step,
@@ -3374,7 +3372,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* --- v84/v85: #/sale 하단 줄 — 상태·결제수단은 절반 폭, 증정·메모가 남는 폭 전부 --- */
-@media (min-width: 761px) and (max-width: 959px), (min-width: 1280px) {
+@media (min-width: 761px) and (max-width: 959px), (min-width: 901px) {
   #formSale .form-grid-bottom {
     grid-template-columns: minmax(105px, 1fr) minmax(105px, 1fr) minmax(260px, 6fr);
   }
@@ -3388,7 +3386,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.55fr) minmax(0, 0.8fr); gap: 4px 6px;
 }
 .sale-three .field { min-width: 0; }
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .sale-three { grid-column: span 2; gap: 4px 8px; }
 }
 .sale-three-chips { grid-column: 1 / -1; margin-top: 0; }
@@ -3461,7 +3459,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .stock-group .stock-tr:last-child { border-bottom: 0; }
 .stock-group .stock-row:last-child { border-bottom: 0; }
 .stock-group .stock-row { padding-left: 20px; }
-@media (min-width: 1024px) {
+@media (min-width: 901px) {
   .stock-group .stock-tr .stc-var { color: var(--ink); font-weight: 700; }
 }
 
@@ -3558,13 +3556,13 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .sale-inlineinner .si-tools { margin: 0 0 4px; }
 .sale-inline .si-list { padding-right: 2px; }
 .entry-layout.has-sale-sheet .sale-inline .si-list { max-height: none; }
-@media (min-width: 960px) {
+@media (min-width: 901px) {
   .entry-layout.has-sale-sheet #saleInline { margin-top: 12px; }
   .entry-layout.has-sale-sheet.is-sheet-open #saleInline { margin-top: 0; }
   /* 접힌 판매 내역 바에는 세로 높이 조절 핸들을 보이지 않는다 (펼쳤을 때만) */
   .entry-layout.has-sale-sheet:not(.is-sheet-open) .sale-inline-split { display: none; }
 }
-@media (min-width: 1000px) {
+@media (min-width: 901px) {
   .entry-layout.has-sale-sheet #saleFormCard { margin-bottom: 0; flex: 1 1 auto; padding-top: 12px; padding-bottom: 12px; }
   .entry-layout.has-sale-sheet .rp-formhead { margin: -2px 0 8px; }
   .entry-layout.has-sale-sheet .sale-form.is-folded .rp-formhead { margin-bottom: 0; }
@@ -3811,7 +3809,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .hb-date { font-size: 0.65625rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .hb-need-badge { background: rgba(180, 67, 42, 0.14); color: var(--red); font-weight: 700; white-space: nowrap; }
 .hb-empty { padding: 26px 8px; text-align: center; color: var(--muted); font-size: 0.78125rem; }
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .hm-boards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .hb-list { max-height: 280px; }
 }
@@ -3841,4 +3839,129 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tbm-chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 800; }
 @media (max-width: 380px) {
   .tbm-seg { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   v104 · 판매 등록 3카드 재편 — 파스텔 단색만 사용(그라데이션 없음)
+   - Card 1 '자전거 판매' 안쪽 하단: 자전거 금액 · 할인(0~20%) 입력 → '자전거 합계' 요약 줄
+     (할인 있으면 '675,000원 − 67,500원 = 607,500원' 처럼 식과 합계를 함께)
+   - Card 2 '용품 판매' 안쪽 하단: '용품 합계' 요약 줄 (항목 없으면 0원)
+   - Card 3 '최종 결제': 판매가(= 자전거 할인 후 + 용품 합계) 큰 표시 + 입금액 · 잔금 · 합산 식
+   - 입력칸은 순백(#fff) + 굵은 숫자, 퀵버튼은 옅은 보조 톤으로 정리
+   ========================================================================== */
+.sale-bike-money {
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--line-2); min-width: 0;
+}
+.sale-money-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }
+@media (min-width: 760px) {
+  .sale-money-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
+}
+.sale-money-grid .money-col { display: flex; flex-direction: column; min-width: 0; }
+.sale-money-grid .money-col .field { min-width: 0; }
+.sale-money-grid .quick { margin-top: 5px; gap: 4px; }
+.sale-money-grid .quick button { flex: 1 1 auto; min-width: 0; padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sale-money-grid .quick-label { display: none; }
+.sale-money-grid .pct-wrap { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; min-width: 0; }
+.sale-money-grid .pct-row { margin-top: 0; gap: 4px; }
+.sale-money-grid .pill.pct { flex: 1 1 auto; min-width: 0; padding: 0 7px; white-space: nowrap; }
+.sale-money-grid .pct-hint { display: block; margin-left: 0; min-height: 0; line-height: 1.3; }
+.sale-money-grid .pct-hint:empty { display: none; }
+.sale-money-grid .money-col .field > label { flex-wrap: wrap; row-gap: 2px; }
+
+/* v104: 입력칸 순백(#fff) + 굵은 숫자 · 퀵버튼은 옅은 보조 톤 */
+#formSale .sale-money-grid .inp.money,
+#formSale .sale-checkout .money-col-paid .inp.money {
+  background: #fff; font-weight: 800; color: var(--ink); border-color: var(--line-2);
+}
+#formSale .sale-money-grid .inp.money:focus,
+#formSale .sale-checkout .money-col-paid .inp.money:focus {
+  border-color: var(--brand-strong); box-shadow: 0 0 0 3px rgba(58, 176, 178, 0.16);
+}
+#formSale .sale-money-grid .quick button,
+#formSale .sale-checkout .money-col-paid .quick button {
+  background: var(--bg-2); border-color: var(--line); color: var(--ink-2); font-weight: 700;
+}
+#formSale .sale-money-grid .quick.quick-paid button,
+#formSale .sale-checkout .money-col-paid .quick.quick-paid button {
+  background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.28); color: var(--brand-text);
+}
+#formSale .sale-money-grid .quick button:active,
+#formSale .sale-checkout .money-col-paid .quick button:active { background: var(--mint); color: var(--ink); }
+
+/* v104: 카드 안쪽 하단 합계 요약 줄 — 자전거 합계 · 용품 합계 */
+.sale-sum {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); min-width: 0;
+}
+.sale-sum-label {
+  flex: none; font-family: var(--font-head); font-size: 0.75rem; font-weight: 800;
+  color: var(--ink-2); letter-spacing: -0.2px; white-space: nowrap;
+}
+.sale-sum-expr {
+  flex: 1 1 auto; min-width: 0; font-family: var(--font-num); font-size: 0.6875rem;
+  font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right;
+}
+.sale-sum-expr[hidden] { display: none; }
+.sale-sum-value {
+  flex: none; margin-left: auto; font-family: var(--font-num); font-size: 1.0625rem;
+  font-weight: 800; color: var(--brand-text); letter-spacing: -0.4px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* v104: 최종 결제 카드 — 판매가 큰 표시 + 입금액 2열, 아래 입금액·잔금·합산 식 */
+.sale-checkout .sale-checkout-head { align-items: center; margin: 0 0 8px; }
+.sale-checkout-head .opt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sale-checkout-edit { flex: none; margin-left: auto; }
+.sale-check-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }
+@media (min-width: 760px) {
+  .sale-check-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: stretch; }
+}
+.sale-check-total {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  padding: 10px 12px; border-radius: 12px; background: var(--mint-soft);
+  border: 1px solid rgba(58, 176, 178, 0.34);
+}
+.sale-check-label {
+  font-family: var(--font-head); font-size: 0.75rem; font-weight: 800;
+  color: var(--brand-text); letter-spacing: -0.2px;
+}
+.sale-check-valrow { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+#saleCheckoutCard .sale-check-total .c-value.big {
+  font-family: var(--font-num); font-size: 1.75rem; font-weight: 800; line-height: 1.15;
+  letter-spacing: -1px; color: var(--brand-text); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+#saleCheckoutCard .sale-check-total .calc-fill { margin-left: auto; }
+.sale-checkout .money-col-paid { display: flex; flex-direction: column; min-width: 0; }
+.sale-checkout .money-col-paid .field { min-width: 0; }
+.sale-checkout .money-col-paid .quick { margin-top: 5px; gap: 4px; }
+.sale-checkout .money-col-paid .quick button { flex: 1 1 auto; min-width: 0; padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sale-checkout .money-col-paid .quick.quick-paid { margin-top: 4px; }
+.sale-checkout .money-col-paid .quick-label { display: none; }
+.sale-checkout .calc.sale-check-calc { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-width: 759px) {
+  .sale-money-grid .quick button, .sale-money-grid .pill.pct { height: 36px; font-size: 0.8125rem; }
+  .sale-checkout .money-col-paid .quick button { height: 36px; font-size: 0.8125rem; }
+  #saleCheckoutCard .sale-check-total .c-value.big { font-size: 1.5rem; }
+}
+@media (max-width: 560px) {
+  .sale-checkout-head .opt { display: none; }
+  .sale-checkout-head { flex-wrap: wrap; }
+  #saleCheckoutCard .sale-check-total .c-value.big { font-size: 1.375rem; }
+}
+
+/* ==========================================================================
+   v104 · 노트북·작은 PC 비례 축소 — 901px 이상 1440px 미만은 1440px 데스크톱 디자인 그대로
+   화면 폭 비율(--ui-scale, 0.70~1.0)로 .app 을 zoom 축소한다.
+   배치·열 수·사이드바·오른쪽 보조 패널 구성은 1440px 이상(1920 매장 PC)과 똑같고
+   글자·박스·간격만 비율대로 함께 작아진다. 모바일(≤900px)은 기존 반응형 그대로.
+   ========================================================================== */
+@media (min-width: 901px) and (max-width: 1439px) {
+  .app { zoom: var(--ui-scale, 1); }
+  /* zoom 안에서는 100vh 가 그대로면 짧아 보이므로 JS 가 넣은 보정 높이(--ui-vh)를 쓴다 */
+  .rail { height: var(--ui-vh, 100vh); }
+  .entry-layout .entry-side { height: calc(var(--ui-vh, 100vh) - 62px); max-height: calc(var(--ui-vh, 100vh) - 62px); }
+  .entry-layout.has-rp-sheet .entry-side { height: auto; max-height: none; }
+  .visit-panel { max-height: calc(var(--ui-vh, 100vh) - 96px); }
+  .stock-detail { max-height: calc(var(--ui-vh, 100vh) - 64px); }
 }
