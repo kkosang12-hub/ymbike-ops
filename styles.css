@@ -3633,7 +3633,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tire-list-card { padding: 0; overflow: hidden; }
 .tire-thead, .tire-row {
   display: grid;
-  grid-template-columns: minmax(72px, 1fr) minmax(58px, 0.8fr) minmax(72px, 1.05fr) minmax(200px, 2fr) 74px 86px minmax(80px, 1.3fr) 112px;
+  grid-template-columns: minmax(84px, 0.85fr) minmax(96px, 1fr) minmax(210px, 2.2fr) minmax(96px, 1.5fr) 112px;
   align-items: center; gap: 8px; padding: 8px 12px;
 }
 .tire-thead {
@@ -3647,7 +3647,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tire-chips { margin-top: 6px; }
 .tire-spec { font-family: var(--font-head); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.2px; }
 .tire-pend { display: inline-block; margin-left: 5px; font-size: 0.625rem; font-weight: 700; color: var(--amber); }
-.tr-type, .tr-memo { font-size: 0.8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.tr-memo { font-size: 0.8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
 .tr-qty { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .tire-step {
   min-width: calc(44px * var(--ctl)); height: calc(40px * var(--ctl)); padding: 0 8px;
@@ -3663,9 +3663,6 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   text-align: center; font-family: var(--font-num); font-size: 1rem; font-weight: 800;
 }
 .tire-short-badge { background: rgba(180, 67, 42, 0.14); color: var(--red); white-space: nowrap; font-weight: 700; }
-.tire-min { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
-.tire-min b { color: var(--ink-2); font-family: var(--font-num); }
-.tr-price { font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
 .tr-actions { display: flex; gap: 4px; justify-content: flex-end; }
 .tr-actions .btn.sm { padding: 0 8px; height: 32px; }
 .tire-order-text { width: 100%; min-height: 180px; margin: 8px 0 4px; font-size: 0.875rem; line-height: 1.55; }
@@ -3676,15 +3673,58 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .tr-spec { flex: 0 1 auto; }
   .tr-brand { flex: 0 0 auto; max-width: 40%; }
   .tr-actions { flex: 0 0 auto; }
-  .tr-type { flex: 1 1 100%; order: 2; font-size: 0.75rem; color: var(--muted); }
-  .tr-qty { flex: 1 1 100%; order: 3; }
-  .tr-min { order: 4; }
-  .tr-price { order: 5; }
-  .tr-memo { flex: 1 1 100%; order: 6; font-size: 0.75rem; }
+  .tr-qty { flex: 1 1 100%; order: 2; }
+  .tr-memo { flex: 1 1 100%; order: 3; font-size: 0.75rem; }
 }
 @media (max-width: 560px) {
   .tire-sum-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .tire-sum-card { padding: 8px 9px; }
   .tire-sum-card b { font-size: 1.1875rem; }
   .stock-tab { padding: 0 16px; }
+}
+
+/* ==========================================================================
+   v97 · 홈 하단 3칸 대시보드 — 정비 미진행 · 판매 미진행 · 재고 부족
+   ========================================================================== */
+.hm-boards-sec .hm-recent-head { margin: 0 2px 8px; }
+.hm-boards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.hm-board {
+  display: flex; flex-direction: column; min-width: 0;
+  padding: 12px 14px 8px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: var(--shadow);
+}
+.hb-head { display: flex; align-items: center; gap: 7px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.hb-title { font-family: var(--font-head); font-size: 0.875rem; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hb-cnt {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px;
+  border-radius: 999px; background: var(--brand-soft); color: var(--brand-text); font-size: 0.6875rem; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.hb-more { flex: none; margin-left: auto; font-size: 0.71875rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.hb-more:hover { color: var(--brand-text); }
+.hb-list { display: flex; flex-direction: column; min-width: 0; margin-top: 4px; max-height: 336px; overflow-y: auto; overscroll-behavior: contain; }
+.hb-row {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0;
+  padding: 9px 2px; background: transparent; border: 0; border-bottom: 1px solid var(--line);
+  text-align: left; cursor: pointer;
+}
+.hb-row:last-child { border-bottom: 0; }
+.hb-row:active { background: var(--brand-soft); }
+.hb-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 5px; }
+.hb-dot.repair { background: var(--violet); }
+.hb-dot.sale { background: var(--cyan); }
+.hb-dot.tire { background: var(--amber); }
+.hb-main { display: flex; flex-direction: column; gap: 1px; flex: 1 1 0%; min-width: 0; overflow: hidden; }
+.hb-name, .hb-sub { display: block; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-name { font-size: 0.8125rem; font-weight: 700; }
+.hb-sub { font-size: 0.6875rem; color: var(--muted); }
+.hb-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; max-width: 46%; min-width: 0; }
+.hb-side .badge { flex: none; font-size: 0.625rem; padding: 2px 7px; white-space: nowrap; }
+.hb-amt { font-size: 0.78125rem; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hb-date { font-size: 0.65625rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.hb-need-badge { background: rgba(180, 67, 42, 0.14); color: var(--red); font-weight: 700; white-space: nowrap; }
+.hb-empty { padding: 26px 8px; text-align: center; color: var(--muted); font-size: 0.78125rem; }
+@media (max-width: 960px) {
+  .hm-boards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .hb-list { max-height: 280px; }
 }

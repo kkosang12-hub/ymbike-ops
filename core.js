@@ -728,59 +728,56 @@
     return parts.join(" · ");
   }
 
-  /* ---------------------------------------------------------- v96 타이어 재고
+  /* ---------------------------------------------------------- v97 타이어 재고
      완성차 재고(재고관리표 ver2)와 완전히 분리한 '타이어재고' 목록의 순수 계산.
-     브랜드 · 종류 · 크기 · 수량 · 최소수량(기본 5) · 가격 · 메모 */
+     브랜드 · 규격 · 수량 · 메모 4칸. 부족 기준은 기본 최소 5개 고정(TIRE_MIN_DEFAULT). */
   var TIRE_MIN_DEFAULT = 5;
   var TIRE_SEED_SIZES = ["16", "18", "20", "22", "24", "26", "27.5", "700×25C", "700×28C", "700×38C"];
-  /* v96: 자주 쓰는 브랜드 · 종류 칩 (자유 입력도 그대로 가능) */
+  /* v97: 자주 쓰는 브랜드 칩 (자유 입력도 그대로 가능) */
   var TIRE_BRAND_CHIPS = ["슈발베", "켄다", "CST", "콘티넨탈", "맥시스"];
-  var TIRE_TYPE_CHIPS = ["생활", "아동", "MTB", "로드", "하이브리드", "전기자전거"];
-  /* 자주 쓰는 기본 크기 10개 — 시트에 타이어재고 데이터가 아직 없을 때 바로 쓰는 씨앗값 */
+  /* 자주 쓰는 기본 규격 10개 — 시트에 타이어재고 데이터가 아직 없을 때 바로 쓰는 씨앗값 */
   function tireSeed() {
     return TIRE_SEED_SIZES.map(function (sz, i) {
-      return { __key: "ts" + (i + 1), 브랜드: "", 종류: "", 크기: sz, 수량: 0, 최소수량: TIRE_MIN_DEFAULT, 가격: 0, 메모: "" };
+      return { __key: "ts" + (i + 1), 브랜드: "", 규격: sz, 수량: 0, 메모: "" };
     });
   }
-  /* v96: 브랜드 · 종류 · 크기로 정리. v95 의 규격 · 유형 도 받아 준다 */
+  /* v97: 브랜드 · 규격 · 수량 · 메모 4칸으로 정리. 옛 크기 · 규격 별칭 · 제조사 · 메이커 도 받아 준다 */
   function tireNorm(t) {
     t = t || {};
-    var minRaw = t.최소수량;
-    var 최소수량 = (minRaw === "" || minRaw === null || minRaw === undefined) ? TIRE_MIN_DEFAULT : Math.max(0, Math.floor(num(minRaw)));
-    var brand = (t.브랜드 === null || t.브랜드 === undefined) ? "" : t.브랜드;
-    var kind = (t.종류 === null || t.종류 === undefined) ? ((t.유형 === null || t.유형 === undefined) ? "" : t.유형) : t.종류;
-    var size = (t.크기 === null || t.크기 === undefined) ? ((t.규격 === null || t.규격 === undefined) ? "" : t.규격) : t.크기;
+    var brandRaw = (t.브랜드 !== undefined && t.브랜드 !== null) ? t.브랜드 : ((t.제조사 !== undefined && t.제조사 !== null) ? t.제조사 : t.메이커);
+    var specRaw = (t.규격 !== undefined && t.규격 !== null) ? t.규격 : t.크기;
     return {
-      브랜드: String(brand).trim(),
-      종류: String(kind).trim(),
-      크기: String(size).trim(),
+      브랜드: String(brandRaw === null || brandRaw === undefined ? "" : brandRaw).trim(),
+      규격: String(specRaw === null || specRaw === undefined ? "" : specRaw).trim(),
       수량: Math.max(0, Math.floor(num(t.수량))),
-      최소수량: 최소수량,
-      가격: Math.max(0, num(t.가격)),
       메모: String(t.메모 === null || t.메모 === undefined ? "" : t.메모).trim()
     };
   }
-  /* v96: 표시 이름 — 브랜드 · 종류 · 크기를 공백으로 이어 붙인다 (빈 칸은 건너뜀) */
+  /* v97: 표시 이름 — 브랜드 + 규격 (빈 칸은 건너뜀) */
   function tireLabel(t) {
     var n = tireNorm(t);
-    return [n.브랜드, n.종류, n.크기].filter(function (s) { return !!s; }).join(" ");
+    return [n.브랜드, n.규격].filter(function (s) { return !!s; }).join(" ");
   }
-  /* v96: 중복 판정 키 — 브랜드 + 종류 + 크기 조합 (같은 27.5 라도 켄다와 슈발베는 따로) */
+  /* v97: 중복 판정 키 — 브랜드 + 규격 조합 (같은 27.5 라도 켄다와 슈발베는 따로) */
   function tireIdentity(t) {
     var n = tireNorm(t);
-    return [n.브랜드, n.종류, n.크기].map(function (s) { return String(s).trim().toLowerCase(); }).join("|");
+    return [n.브랜드, n.규격].map(function (s) { return String(s).trim().toLowerCase(); }).join("|");
   }
-  /* v96: v95 형식(규격 · 유형)을 브랜드 · 종류 · 크기로 옮긴다. 값은 하나도 잃지 않는다 */
+  /* v97: v95/v96 형식(크기 · 종류 · 최소수량 · 가격)을 브랜드 · 규격 · 수량 · 메모 4칸으로 옮긴다.
+     브랜드 · 수량 · 메모 값은 하나도 잃지 않고, 크기 → 규격 으로 옮긴다 */
   function tireMigrate(list) {
     var changed = false;
     var out = (list || []).map(function (t) {
       if (!t || typeof t !== "object") return t;
-      if (t.크기 === undefined && t.규격 !== undefined) { t.크기 = t.규격; changed = true; }
-      if (t.종류 === undefined && t.유형 !== undefined) { t.종류 = t.유형; changed = true; }
+      if (t.규격 === undefined && t.크기 !== undefined) { t.규격 = t.크기; changed = true; }
       if (t.브랜드 === undefined) { t.브랜드 = ""; changed = true; }
-      if ("규격" in t) { delete t.규격; changed = true; }
+      if ("크기" in t) { delete t.크기; changed = true; }
+      if ("종류" in t) { delete t.종류; changed = true; }
       if ("유형" in t) { delete t.유형; changed = true; }
-      if (t._orig규격 !== undefined) { if (t._orig크기 === undefined) t._orig크기 = t._orig규격; delete t._orig규격; changed = true; }
+      if ("최소수량" in t) { delete t.최소수량; changed = true; }
+      if ("가격" in t) { delete t.가격; changed = true; }
+      if (t._orig크기 !== undefined) { if (t._orig규격 === undefined) t._orig규격 = t._orig크기; delete t._orig크기; changed = true; }
+      if ("_orig종류" in t) { delete t._orig종류; changed = true; }
       return t;
     });
     return { list: out, changed: changed };
@@ -792,50 +789,49 @@
     if (t && t._sync) n._sync = t._sync;
     if (t && t._delta) n._delta = num(t._delta);
     if (t && t._orig브랜드 !== undefined && t._orig브랜드 !== null) n._orig브랜드 = String(t._orig브랜드);
-    if (t && t._orig종류 !== undefined && t._orig종류 !== null) n._orig종류 = String(t._orig종류);
-    if (t && t._orig크기 !== undefined && t._orig크기 !== null && t._orig크기 !== "") n._orig크기 = String(t._orig크기);
+    if (t && t._orig규격 !== undefined && t._orig규격 !== null && t._orig규격 !== "") n._orig규격 = String(t._orig규격);
     return n;
   }
   /* 화면에 보이는 목록 — 시트 삭제 대기(_sync:"delete")는 뺀다 */
   function tireVisible(list) {
     return (list || []).filter(function (t) { return t && t._sync !== "delete"; });
   }
-  /* 부족 개수 — 현재 수량이 최소수량보다 적을 때만 (최소수량 − 현재수량), 아니면 0 */
+  /* 부족 개수 — 현재 수량이 기본 최소 5개보다 적을 때만 (5 − 현재수량), 아니면 0 */
   function tireShort(t) {
     var n = tireNorm(t);
-    var need = n.최소수량 - n.수량;
+    var need = TIRE_MIN_DEFAULT - n.수량;
     return need > 0 ? need : 0;
   }
   function tireShortBadge(t) {
     var need = tireShort(t);
     return need > 0 ? "부족 · " + need + "개 필요" : "";
   }
-  /* 상단 요약 — 총 규격 수 · 총 재고 수량 · 부족(주문 필요) 규격 수 */
+  /* 상단 요약 — 총 타이어 수 · 총 재고 수량 · 부족(5개 미만) 수 */
   function tireSummary(list) {
     var vis = tireVisible(list);
     var totalQty = 0, shortCount = 0, shortTotal = 0;
     for (var i = 0; i < vis.length; i++) {
       var n = tireNorm(vis[i]);
       totalQty += n.수량;
-      var need = n.최소수량 - n.수량;
+      var need = TIRE_MIN_DEFAULT - n.수량;
       if (need > 0) { shortCount++; shortTotal += need; }
     }
     return { specs: vis.length, totalQty: totalQty, shortCount: shortCount, shortTotal: shortTotal };
   }
-  /* 카톡 발주용 문구 — 부족한 타이어(수량 < 최소수량)만 추린다
+  /* 카톡 발주용 문구 — 부족한 타이어(수량 < 5)만 추린다
      [유명바이크 타이어 발주 요청]
-     - 슈발베 전기자전거 27.5: 3개 (현재 2 / 최소 5)
-     - 700×25C: 5개 (현재 0 / 최소 5)
+     - 슈발베 27.5: 3개 (현재 2 / 최소 5)
+     - 26: 5개 (현재 0 / 최소 5)
      총 2종 · 8개 */
   function tireOrderList(list) {
     var vis = tireVisible(list);
     var lines = [], total = 0;
     for (var i = 0; i < vis.length; i++) {
       var n = tireNorm(vis[i]);
-      var need = n.최소수량 - n.수량;
+      var need = TIRE_MIN_DEFAULT - n.수량;
       if (need > 0) {
-        var label = [n.브랜드, n.종류, n.크기].filter(function (s) { return !!s; }).join(" ");
-        lines.push({ 브랜드: n.브랜드, 종류: n.종류, 크기: n.크기, label: label, need: need, 수량: n.수량, 최소수량: n.최소수량 });
+        var label = [n.브랜드, n.규격].filter(function (s) { return !!s; }).join(" ");
+        lines.push({ 브랜드: n.브랜드, 규격: n.규격, label: label, need: need, 수량: n.수량, 최소수량: TIRE_MIN_DEFAULT });
         total += need;
       }
     }
@@ -856,7 +852,7 @@
       var rowNo = Number(o._row);
       var n = tireNorm(o);
       n.__key = rowNo ? ("tr" + rowNo) : ("trx" + i);
-      if (rowNo) { n._row = rowNo; n._orig브랜드 = n.브랜드; n._orig종류 = n.종류; n._orig크기 = n.크기; }
+      if (rowNo) { n._row = rowNo; n._orig브랜드 = n.브랜드; n._orig규격 = n.규격; }
       out.push(n);
     }
     return out;
@@ -895,7 +891,7 @@
         if (at >= 0) out[at] = c;
         return;
       }
-      if (c._row) { delete c._row; c._sync = "add"; delete c._orig브랜드; delete c._orig종류; delete c._orig크기; }
+      if (c._row) { delete c._row; c._sync = "add"; delete c._orig브랜드; delete c._orig규격; }
       var hit = -1;
       for (var k = 0; k < out.length; k++) if (out[k].__key === c.__key) { hit = k; break; }
       if (hit >= 0) out[hit] = c; else out.push(c);
@@ -2271,9 +2267,9 @@
     sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
     /* v87 재고조정 같은 브랜드·모델명 그룹화 */
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
-    /* v96 타이어 재고 (브랜드 · 종류 · 크기) */
+    /* v97 타이어 재고 (브랜드 · 규격 · 수량 · 메모) */
     TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_SEED_SIZES: TIRE_SEED_SIZES, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
-    TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, TIRE_TYPE_CHIPS: TIRE_TYPE_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
+    TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
     tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,
     tireOrderList: tireOrderList, tireFromCompact: tireFromCompact, tireMergeLocal: tireMergeLocal,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
