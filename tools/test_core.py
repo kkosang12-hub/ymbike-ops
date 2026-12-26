@@ -2410,7 +2410,7 @@ c_price = SALE77[SALE77.index('data-col="price"'):SALE77.index('data-col="disc"'
 c_disc = SALE77[SALE77.index('data-col="disc"'):SALE77.index('data-col="paid"')]
 c_paid = SALE77[SALE77.index('data-col="paid"'):SALE77.index('<div class="calc">')]
 check("v77/v78/v79: 1열 판매가 칸 → 입력칸 → 위줄(step) → 아래줄(quick) 순", 'id: "s_price"' in c_price and c_price.index('id: "s_price"') < c_price.index('moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep"') < c_price.index('moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick"'), True)
-check("v77/v79: 판매가 버튼 — 기본값(step·quick)으로 moneyQuickGroupHtml · 라벨 자동(+30만 등)", 'moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "판매가 조정", "판매가", true)' in c_price and 'moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "판매가 빠른 금액", "판매가", false)' in c_price and js("[300000,500000,700000,1000000].map(K.moneyBtnLabel).join(',')") == "+30만,+50만,+70만,+100만", True)
+check("v77/v79/v103: 판매가 칸(자전거 금액) 버튼 — 기본값(step·quick)으로 moneyQuickGroupHtml · 라벨 자동(+30만 등) · v103 라벨 '자전거 금액'", 'moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "자전거 금액 조정", "자전거 금액", true)' in c_price and 'moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "자전거 금액 빠른 금액", "자전거 금액", false)' in c_price and js("[300000,500000,700000,1000000].map(K.moneyBtnLabel).join(',')") == "+30만,+50만,+70만,+100만", True)
 check("v77: 2열 할인 칸 → 입력칸 → % 칩(판매가·입금액 버튼 없음)", 'id: "s_disc"' in c_disc and 'salePctChips()' in c_disc and 'addMoney' not in c_disc and c_disc.index('id: "s_disc"') < c_disc.index('salePctChips()'), True)
 PCT77 = APP[APP.index("function salePctChips()"):APP.index("function applySaleDiscPct()")]
 check("v77: 할인율 라벨 제거·힌트는 칩 줄 아래", 'pct-label' not in APP and 'id="salePctWrap"' in PCT77 and PCT77.index('id="salePctWrap"') < PCT77.index('id="salePctRow"') < PCT77.index('id="salePctHint"') and PCT77.index('</div>') < PCT77.index('id="salePctHint"'), True)
@@ -2523,7 +2523,7 @@ check("v79: 화면별 금액 버튼 저장(SET.moneyBtns[kind]) · 기본값 mon
 check("v79: 버튼 수정 모달 — 3그룹 · 저장 · 되돌리기 · 닫기 · 미리보기", all(x in APP for x in ['function moneyBtnsModalHtml(kind)', 'function openMoneyBtns(kind)', 'function saveMoneyBtns(kind)', 'function resetMoneyBtns(kind)', 'function refreshMoneyBtnUi()', 'id="moneyBtnsGroups"', 'listId: "mbStepList"', 'listId: "mbQuickList"', 'listId: "mbPctList"', 'data-act="saveMoneyBtns"', 'data-act="mbReset"', 'class="mb-prev"', '기본값으로 되돌리기']), True)
 check("v79: 모달 검증 — 0보다 큰 금액 · 0~100 할인율", '금액 버튼은 0보다 큰 숫자만 넣어 주세요' in APP and '할인율은 0~100 사이 숫자만 넣어 주세요' in APP and 'function moneyRowsInvalid(vals, pct)' in APP, True)
 check("v79: 삭제 확인은 v75 #cf 모달(confirmAction) 사용", 'title: "버튼 항목 삭제"' in APP and 'title: nm + " 버튼 되돌리기"' in APP, True)
-check("v79: 저장 직후 폼 버튼만 다시 그림(입력값 보존)", 'function applyMoneySettingsToForm(kind)' in APP and 'if (s1) s1.innerHTML = moneyQuickInnerHtml(b.step, "s_price", "판매가", true);' in APP and 'if (r1) r1.innerHTML = moneyQuickInnerHtml(b.step, "f_price", "정비 금액", true);' in APP, True)
+check("v79/v103: 저장 직후 폼 버튼만 다시 그림(입력값 보존) — 판매가 칸 버튼은 '자전거 금액'", 'function applyMoneySettingsToForm(kind)' in APP and 'if (s1) s1.innerHTML = moneyQuickInnerHtml(b.step, "s_price", "자전거 금액", true);' in APP and 'if (r1) r1.innerHTML = moneyQuickInnerHtml(b.step, "f_price", "정비 금액", true);' in APP, True)
 check("v79: 설정 화면에 금액 버튼 수정 진입점", '금액 버튼 수정' in APP and 'data-act="moneyBtns" data-kind="repair">⚙ 정비접수 버튼 수정' in APP and 'data-act="moneyBtns" data-kind="sale">⚙ 판매등록 버튼 수정' in APP, True)
 check("v79: 판매 내역 세로 핸들 — saleInlineSplitHtml · 저장 키 · 클램핑 · 드래그", 'function saleInlineSplitHtml()' in APP and 'var SALE_INLINE_H_KEY = "ymbike.ops.saleInlineH.v1";' in APP and 'function bindSaleInlineSplit()' in APP and 'function setSaleInlineH(h)' in APP and 'function resetSaleInlineH()' in APP and 'sp.addEventListener("pointerdown"' in APP and 'sp.addEventListener("pointermove"' in APP and 'sp.addEventListener("pointerup", endDrag)' in APP and 'sp.addEventListener("pointercancel", endDrag)' in APP and 'sp.addEventListener("dblclick"' in APP and 'k === "Home" || k === "Enter"' in APP and 'box.style.setProperty("--sale-inline-h", v + "px")' in APP, True)
 SALEV79 = APP[APP.index("function viewSale()"):APP.index("function viewSaleList()")]
@@ -4128,6 +4128,16 @@ check("v103 css: .sale-goods-tag — 살구색 알약(apricot · warm-ink) · [h
 check("v103: 판매 계산·저장 로직 변경 없음 — saveSaleEdit·submitSale 계산식 그대로 (saleBatchPlan · goodsProgressMemo)",
       ('var editPlan = K.saleBatchPlan([{ 판매가: bikePrice, 수량: qty, 할인: numOf("s_disc"), 용품: goodsSum }], numOf("s_paid"));' in APP
        and 'var plan = K.saleBatchPlan(items.map(function (it, ix) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: ix === 0 ? goodsSum : 0 }; }), paidTotal);' in APP), True)
+check("v103 app(판매 등록): 큰 금액 입력칸 라벨 '판매가' → '자전거 금액' (라벨만 · id=s_price · key=price 그대로) · 추가 자전거 카드 라벨도 '자전거 금액'",
+      ('field({ id: "s_price", key: "price", label: "자전거 금액", labelExtra:' in APP
+       and '>자전거 금액</label>' in APP
+       and 'field({ id: "s_price", key: "price", label: "판매가"' not in APP
+       and "'<label for=\"sx_price_' + id + '\">판매가</label>'" not in APP), True)
+check("v103: 금액 버튼 aria 라벨도 '자전거 금액'(조정/빠른 금액) · 입금액 버튼은 그대로",
+      ('"자전거 금액 조정", "자전거 금액", true' in APP and '"자전거 금액 빠른 금액", "자전거 금액", false' in APP
+       and 'moneyQuickInnerHtml(b.step, "s_price", "자전거 금액", true)' in APP
+       and 'moneyQuickInnerHtml(b.quick, "s_price", "자전거 금액", false)' in APP
+       and 'moneyQuickGroupHtml(mbS.step, "s_paid", "salePaidStep", "quick-step", "입금액 조정", "입금액", true)' in APP), True)
 R103 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v103: README 에 앱 v103 항목 · 수량 스텝퍼 · tire-stepper · #c25d4a",
       ("앱 v103" in R103 and "수량 스텝퍼" in R103 and "tire-stepper" in R103 and "#c25d4a" in R103), True)

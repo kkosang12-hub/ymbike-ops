@@ -1500,8 +1500,8 @@
     var b = moneyBtnsFor(kind);
     if (kind === "sale") {
       if (salePctOn() && b.pct.indexOf(UI.salePct) < 0) UI.salePct = null;
-      var s1 = el("salePriceStep"); if (s1) s1.innerHTML = moneyQuickInnerHtml(b.step, "s_price", "판매가", true);
-      var s2 = el("salePriceQuick"); if (s2) s2.innerHTML = moneyQuickInnerHtml(b.quick, "s_price", "판매가", false);
+      var s1 = el("salePriceStep"); if (s1) s1.innerHTML = moneyQuickInnerHtml(b.step, "s_price", "자전거 금액", true);
+      var s2 = el("salePriceQuick"); if (s2) s2.innerHTML = moneyQuickInnerHtml(b.quick, "s_price", "자전거 금액", false);
       var p1 = el("salePaidStep"); if (p1) p1.innerHTML = moneyQuickInnerHtml(b.step, "s_paid", "입금액", true);
       var p2 = el("salePaidQuick"); if (p2) p2.innerHTML = moneyQuickInnerHtml(b.quick, "s_paid", "입금액", false);
       var pr = el("salePctRow"); if (pr) pr.innerHTML = pctBtnListHtml(b.pct, "salePct", "sale");
@@ -5518,7 +5518,7 @@
             '<select class="inp sale-extra-loc" id="sx_loc_' + id + '" aria-label="' + n + '번 자전거 출고 층"' + xa + ' data-extra-k="loc">' + options(DEDUCT_LOCS, it.loc || NO_DEDUCT) + "</select></div>" +
           '<div class="size-chips sx-size-chips sx-three-chips" id="sx_size_chips_' + id + '" hidden></div>' +
         "</div>" +
-        '<div class="field sx-price"><label for="sx_price_' + id + '">판매가</label>' +
+        '<div class="field sx-price"><label for="sx_price_' + id + '">자전거 금액</label>' +
           '<div class="inp-wrap"><input class="inp money" id="sx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="price" value="' + pv + '" /><span class="unit">원</span></div></div>' +
         '<div class="field sx-disc"><label for="sx_disc_' + id + '">할인</label>' +
           '<div class="inp-wrap"><input class="inp money" id="sx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="disc" value="' + dv + '" /><span class="unit">원</span></div></div>' +
@@ -5891,10 +5891,10 @@
           "</div>" +
           '<div class="money-grid money-grid-sale">' +
             '<div class="money-col money-col-price" data-col="price">' +
-              field({ id: "s_price", key: "price", label: "판매가", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sPriceGoodsTag" hidden>용품 별도</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
+              field({ id: "s_price", key: "price", label: "자전거 금액", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sPriceGoodsTag" hidden>용품 별도</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
               /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) — v79: 기기에서 바꾼 버튼 목록(mbS) */
-              moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "판매가 조정", "판매가", true) +
-              moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "판매가 빠른 금액", "판매가", false) +
+              moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "자전거 금액 조정", "자전거 금액", true) +
+              moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "자전거 금액 빠른 금액", "자전거 금액", false) +
             "</div>" +
             '<div class="money-col money-col-disc" data-col="disc">' +
               field({ id: "s_disc", key: "disc", label: "할인", labelExtra: '<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span><span class="sale-goods-tag" id="sDiscGoodsTag" hidden>용품 별도</span>', money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
