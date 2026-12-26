@@ -17,10 +17,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
-<link rel="manifest" href="./manifest.json?v=104" />
-<link rel="icon" href="./assets/favicon-32.png?v=104" sizes="32x32" />
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=104" />
-<link rel="stylesheet" href="./styles.css?v=104" />
+<link rel="manifest" href="./manifest.json?v=105" />
+<link rel="icon" href="./assets/favicon-32.png?v=105" sizes="32x32" />
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=105" />
+<link rel="stylesheet" href="./styles.css?v=105" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
   <!-- 데스크톱 좌측 레일 -->
   <aside class="rail">
     <div class="rail-brand">
-      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=104" alt="" /></span>
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=105" alt="" /></span>
       <span class="rail-brand-txt">
         <strong>YMBike OPS</strong>
       </span>
@@ -111,7 +111,7 @@
         <i class="dot"></i><span id="railSyncTxt">시트 미연결</span>
       </button>
       <button class="rail-order" id="railOrderBtn" type="button" data-act="openNavOrder" title="사이드바 메뉴 순서 바꾸기">⇅ 순서</button>
-      <p class="rail-meta" id="railMeta">v104</p>
+      <p class="rail-meta" id="railMeta">v105</p>
     </div>
   </aside>
 
@@ -119,7 +119,7 @@
   <div class="main">
     <header class="topbar">
       <div class="topbar-title">
-        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=104" alt="" /></span>
+        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=105" alt="" /></span>
         <h1 class="page-title" id="pageTitle">홈</h1>
       </div>
       <div class="top-actions">
@@ -132,6 +132,10 @@
         <button class="chip sync-chip" id="syncChip" type="button" title="구글 시트 동기화">
           <i class="dot"></i><span id="syncChipTxt">시트 미연결</span>
         </button>
+        <span class="ui-scale-wrap" id="uiScaleWrap">
+          <button class="ui-scale-btn" id="uiScaleBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="uiScalePop" aria-label="화면 크기 조절" title="화면 크기 조절 · 이 기기에만 저장">🔍 <span id="uiScaleBtnTxt">자동</span></button>
+          <div class="ui-scale-pop" id="uiScalePop" role="dialog" aria-label="화면 크기 조절" hidden></div>
+        </span>
         <button class="icon-btn" id="installBtn" type="button" title="앱 설치" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
         </button>
@@ -212,7 +216,7 @@
 <!-- PIN 잠금 -->
 <div class="lock" id="lock" hidden>
   <div class="lock-box">
-    <img class="lock-mark" src="./assets/mark.png?v=104" alt="" />
+    <img class="lock-mark" src="./assets/mark.png?v=105" alt="" />
     <p class="lock-title">YMBike OPS</p>
     <p class="lock-sub" id="lockSub">4자리 PIN을 입력하세요</p>
     <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
@@ -246,9 +250,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./config.js?v=104"></script>
-<script src="./data.js?v=104"></script>
-<script src="./core.js?v=104"></script>
-<script src="./app.js?v=104"></script>
+<script src="./config.js?v=105"></script>
+<script src="./data.js?v=105"></script>
+<script src="./core.js?v=105"></script>
+<script src="./app.js?v=105"></script>
 </body>
 </html>

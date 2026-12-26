@@ -4332,9 +4332,9 @@ var __fr80 = document.getElementById("formRepair");
         check("v80/v104: 판매 — 판매가(saleTotal) 바로 옆 → 입금 반영 버튼 → 입금액(salePaid) 순서",
               calc_s80.index('id="saleTotal">0원</span>') < calc_s80.index('data-act="fillPaid" data-target="s_paid"')
               < calc_s80.index('>입금 반영 →</button>') < calc_s80.index('id="salePaid"'), True)
-        check("v80/v104: 판매 — '입금 반영 →' 버튼이 판매가(#saleTotal) 값 바로 뒤(.sale-check-valrow 안) · 입금액 칸이 그 옆 · 그 아래 입금액·잔금 calc 줄",
-              'id="saleTotal">0원</span><button type="button" class="calc-fill"' in calc_s80
-              and '입금 반영 →</button></span></div>' in calc_s80
+        check("v80/v105: 판매 — 판매가(#saleTotal) 박스 바로 아래 .sale-check-fillrow 안 '입금 반영 →' 버튼 · 입금액 칸이 그 옆 · 그 아래 입금액·잔금 calc 줄",
+              'id="saleTotal">0원</span></span></div><div class="sale-check-fillrow"><button type="button" class="calc-fill"' in calc_s80
+              and '입금 반영 →</button></div></div><div class="money-col money-col-paid"' in calc_s80
               and calc_s80.index('data-col="paid"') < calc_s80.index('<div class="calc sale-check-calc">'), True)
 
         ctx80.eval(r"""
@@ -6344,7 +6344,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v104<' in idx93), ("104", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v105<' in idx93), ("105", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6450,7 +6450,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v104<' in idx94), ("104", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v105<' in idx94), ("105", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6550,7 +6550,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v104<' in idx97), ("104", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v105<' in idx97), ("105", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7161,7 +7161,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v104<' in idx99), ("104", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v105<' in idx99), ("105", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7356,7 +7356,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v104<' in idx100), ("104", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v105<' in idx100), ("105", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7529,7 +7529,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v104<' in idx101), ("104", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v105<' in idx101), ("105", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8057,20 +8057,162 @@ function __typeGoods104(v) { __e104("s_goods").value = v; __click104("tagAdd", {
                   js104('document.getElementById("saleTotal").textContent')),
                  ("0원", "0원", True, True, "0원"))
 
-        # 5) 비례 축소 — uiScale(901~1439px) 0.70~1.0 · 1440px 이상·≤900px 은 1
-        check104("v104: uiScale — 1920/1440/1280/1024/901/900/760 → 1 / 1 / 0.8889 / 0.7111 / 0.7(바닥) / 1(모바일 그대로) / 1",
-                 (js104('window.__opsApp.uiScale(1920)'), js104('window.__opsApp.uiScale(1440)'),
-                  js104('Math.round(window.__opsApp.uiScale(1280) * 10000) / 10000'), js104('Math.round(window.__opsApp.uiScale(1024) * 10000) / 10000'),
+        # 5) 비례 축소 — v105: 자동 = 1680px 기준 0.70~1.0 · ≤900px 은 1
+        check104("v105: uiScale(자동) — 1920/1680/1536/1440/1280/1024/901/900/760 → 1 / 1 / 0.9143 / 0.8571 / 0.7619 / 0.7(바닥) / 0.7 / 1(모바일 그대로) / 1",
+                 (js104('window.__opsApp.uiScale(1920)'), js104('window.__opsApp.uiScale(1680)'), js104('window.__opsApp.uiScale(1536)'), js104('window.__opsApp.uiScale(1440)'),
+                  js104('window.__opsApp.uiScale(1280)'), js104('window.__opsApp.uiScale(1024)'),
                   js104('window.__opsApp.uiScale(901)'), js104('window.__opsApp.uiScale(900)'), js104('window.__opsApp.uiScale(760)')),
-                 (1, 1, 0.8889, 0.7111, 0.7, 1, 1))
+                 (1, 1, 0.9143, 0.8571, 0.7619, 0.7, 0.7, 1, 1))
         js104('innerWidth = 1280; innerHeight = 900; var __props104 = {}; document.documentElement.style.setProperty = function (k, v) { __props104[k] = v; }; window.__opsApp.applyUiScale();')
-        check104("v104: applyUiScale(1280×900) → --ui-scale 0.8889 · --ui-vh 1013px(zoom 보정) · --ui-vw 1440px",
+        check104("v105: applyUiScale(1280×900 · 자동) → --ui-scale 0.7619 · --ui-vh 1181px(zoom 보정) · --ui-vw 1680px",
                  (js104('__props104["--ui-scale"]'), js104('__props104["--ui-vh"]'), js104('__props104["--ui-vw"]')),
-                 ("0.8889", "1013px", "1440px"))
-        check104("v104: 판매 오류 없음", js104("JSON.stringify(window.__opsErrors)"), "[]")
+                 ("0.7619", "1181px", "1680px"))
+        check104("v105: 판매 오류 없음", js104("JSON.stringify(window.__opsErrors)"), "[]")
     except Exception as e:
         import traceback
-        print("  ✗ v104 판매 3카드·비례 축소 스모크 실패:", e)
+        print("  ✗ v104/v105 판매 3카드·비례 축소 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # v105 · 상단 화면 크기 — 자동(1680px 기준) · 70/80/85/90/100% · −/+ 5% · 기기별 localStorage
+    #   + 자전거 판매 3열(자전거 금액 | 할인 | 자전거 합계) · 용품 판매 2열 · 최종 결제 판매가 정렬
+    # ============================================================
+    print()
+    print("v105: 상단 화면 크기(자동·수동·5% 스텝·localStorage 복원) + 판매 카드 3열/2열/최종 결제 구조")
+    try:
+        c105 = quickjs.Context()
+        c105.eval(PRELUDE)
+        c105.eval('location.hash = "#/sale"; innerWidth = 1920; innerHeight = 1000; localStorage.setItem("ymbike.ops.uiScale.v1", "80"); var __p105 = {}; document.documentElement.style.setProperty = function (k, v) { __p105[k] = v; };')
+        for f in ["config.js", "data.js", "core.js"]:
+            c105.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c105.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c105.eval(r"""
+function __click105(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+
+        def js105(expr):
+            return c105.eval(expr)
+
+        def check105(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # 1) localStorage 복원 — 저장된 "80" 으로 시작 · 1920px 에서도 80% 수동 적용
+        check105("v105: 시작 시 localStorage('80') 복원 → uiScalePref() = 80 · 1920×1000 에서도 --ui-scale 0.8 · --ui-vh 1250px · --ui-vw 2400px · 버튼 글자 '80%'",
+                 (js105('window.__opsApp.uiScalePref()'), js105('__p105["--ui-scale"]'), js105('__p105["--ui-vh"]'), js105('__p105["--ui-vw"]'),
+                  js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 (80, "0.8", "1250px", "2400px", "80%"))
+
+        # 2) '자동' 선택 → localStorage 'auto' · 1536×864 노트북(Windows 125%) → 0.9143 · 버튼 '자동 91%'
+        js105('__click105("uiScaleSet", { "data-v": "auto" }); innerWidth = 1536; innerHeight = 864; window.__opsApp.applyUiScale();')
+        check105("v105: '자동' → localStorage 'auto' · 1536×864 → --ui-scale 0.9143 · --ui-vh 945px · --ui-vw 1680px · 버튼 '자동 91%'",
+                 (js105('localStorage.getItem("ymbike.ops.uiScale.v1")'), js105('window.__opsApp.uiScalePref()'),
+                  js105('__p105["--ui-scale"]'), js105('__p105["--ui-vh"]'), js105('__p105["--ui-vw"]'),
+                  js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 ("auto", "auto", "0.9143", "945px", "1680px", "자동 91%"))
+        js105('innerWidth = 1280; innerHeight = 900; window.__opsApp.applyUiScale();')
+        check105("v105: 자동 · 1280×900 → --ui-scale 0.7619 · --ui-vh 1181px · 버튼 '자동 76%'",
+                 (js105('__p105["--ui-scale"]'), js105('__p105["--ui-vh"]'), js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 ("0.7619", "1181px", "자동 76%"))
+
+        # 3) 수동 80% → 저장·적용 · 100% → 1 · 자동으로 돌아가기
+        js105('innerWidth = 1536; innerHeight = 864; __click105("uiScaleSet", { "data-v": "80" }); window.__opsApp.applyUiScale();')
+        check105("v105: '80%' 선택 → localStorage '80' · --ui-scale 0.8 · --ui-vh 1080px · --ui-vw 1920px · 버튼 '80%'",
+                 (js105('localStorage.getItem("ymbike.ops.uiScale.v1")'), js105('__p105["--ui-scale"]'), js105('__p105["--ui-vh"]'), js105('__p105["--ui-vw"]'),
+                  js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 ("80", "0.8", "1080px", "1920px", "80%"))
+        js105('__click105("uiScaleSet", { "data-v": "100" });')
+        check105("v105: '100%' 선택 → localStorage '100' · --ui-scale 1 · --ui-vh 864px(보정 없음) · 버튼 '100%'",
+                 (js105('localStorage.getItem("ymbike.ops.uiScale.v1")'), js105('__p105["--ui-scale"]'), js105('__p105["--ui-vh"]'),
+                  js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 ("100", "1", "864px", "100%"))
+
+        # 4) −/+ 5% 미세 조절 — 100% 에서 − → 95% · 자동(1536 = 91%)에서 − → 90% · + → 95%
+        js105('__click105("uiScaleStep", { "data-v": "-5" });')
+        check105("v105: 100% 에서 −5% → '95' · --ui-scale 0.95 · 버튼 '95%'",
+                 (js105('localStorage.getItem("ymbike.ops.uiScale.v1")'), js105('__p105["--ui-scale"]'), js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 ("95", "0.95", "95%"))
+        js105('__click105("uiScaleSet", { "data-v": "auto" }); __click105("uiScaleStep", { "data-v": "-5" });')
+        check105("v105: 자동(1536 → 91%)에서 −5% → 90% 고정 · localStorage '90' · --ui-scale 0.9",
+                 (js105('localStorage.getItem("ymbike.ops.uiScale.v1")'), js105('__p105["--ui-scale"]'), js105('document.getElementById("uiScaleBtnTxt").textContent')),
+                 ("90", "0.9", "90%"))
+        js105('__click105("uiScaleSet", { "data-v": "auto" }); __click105("uiScaleStep", { "data-v": "5" });')
+        check105("v105: 자동(1536 → 91%)에서 +5% → 95% 고정 · localStorage '95' · --ui-scale 0.95",
+                 (js105('localStorage.getItem("ymbike.ops.uiScale.v1")'), js105('__p105["--ui-scale"]')),
+                 ("95", "0.95"))
+
+        # 5) 모바일(≤900px) — 저장값과 상관없이 1 · 버튼은 CSS 로 숨김
+        js105('__click105("uiScaleSet", { "data-v": "80" }); innerWidth = 900; innerHeight = 700; window.__opsApp.applyUiScale();')
+        check105("v105: 모바일 900px — 수동 80% 여도 uiScale(900) = 1 · --ui-scale 1 · --ui-vh 700px (기존 모바일 반응형 그대로)",
+                 (js105('window.__opsApp.uiScale(900)'), js105('window.__opsApp.uiScale(760)'), js105('__p105["--ui-scale"]'), js105('__p105["--ui-vh"]')),
+                 (1, 1, "1", "700px"))
+
+        # 6) 팝오버 — 자동 · 70/80/85/90/100% · −/+ 5% 스텝 · 이 기기에만 저장 안내
+        js105('innerWidth = 1536; innerHeight = 864; __click105("uiScaleSet", { "data-v": "auto" });')
+        pop105 = js105('window.__opsApp.uiScalePopHtml()')
+        check105("v105: 팝오버 — 자동 · 70% · 80% · 85% · 90% · 100% 버튼 + −/+ 5% 스텝 + '자동 · 지금 91%' + '이 기기에만 저장'",
+                 (all(x in pop105 for x in ['data-act="uiScaleSet" data-v="auto"', 'data-v="70"', 'data-v="80"', 'data-v="85"', 'data-v="90"', 'data-v="100"',
+                    'data-act="uiScaleStep" data-v="-5"', 'data-act="uiScaleStep" data-v="5"', '자동 · 지금 91%', '이 기기에만 저장', 'class="usp-opt on" data-act="uiScaleSet" data-v="auto"']),
+                  'usp-step-btn" data-act="uiScaleStep" data-v="5" aria-label="5% 크게">+</button>' in pop105),
+                 (True, True))
+
+        # 7) 판매 카드 구조 — v105 3열(자전거 금액 | 할인 | 자전거 합계 박스) · 용품 2열(용품 합계 박스) · 최종 결제 판매가 라벨 밖
+        js105('window.__opsApp.go("sale"); innerWidth = 1920;')
+        h105 = js105('document.getElementById("view").innerHTML')
+        check105("v105: 자전거 판매 — .sale-money-grid 안 1열 자전거 금액 → 2열 할인 → 3열 sale-sum-box(#saleBikeSummary) (요약 줄이 입력 옆 3번째 칸으로)",
+                 (h105.index('id="saleBikeMoney"') < h105.index('class="money-col money-col-price" data-col="price"') < h105.index('id="s_price"') < h105.index('class="money-col money-col-disc" data-col="disc"') < h105.index('id="s_disc"')
+                  < h105.index('<div class="sale-sum sale-bike-sum sale-sum-box" id="saleBikeSummary">') < h105.index('id="saleBikeSumExpr"') < h105.index('id="saleBikeSum">0원</b>')
+                  < h105.index('id="saleGoodsCard"')), True)
+        check105("v105: 용품 판매 — .sale-goods-grid 안 왼쪽 용품 입력(#s_goods) → 오른쪽 sale-sum-box(#saleGoodsSummary · #saleGoodsSumExpr · #saleGoodsSum)",
+                 (h105.index('<div class="sale-goods-grid">') < h105.index('id="s_goods"') < h105.index('<div class="sale-sum sale-goods-sum sale-sum-box" id="saleGoodsSummary">')
+                  < h105.index('id="saleGoodsSumExpr"') < h105.index('id="saleGoodsSum">0원</b>') < h105.index('id="saleCheckoutCard"')), True)
+        check105("v105: 최종 결제 — '판매가' 라벨이 박스 밖 위(.sale-check-total-col > .sale-check-label) · 박스(#saleTotal) → '입금 반영 →' 버튼은 .sale-check-fillrow 로 박스 바로 아래 · 입금액 옆",
+                 (h105.index('id="saleCheckoutCard"') < h105.index('<div class="sale-check-total-col"><span class="sale-check-label">판매가</span><div class="sale-check-total"><span class="sale-check-valrow"><span class="c-value big" id="saleTotal">0원</span></span></div><div class="sale-check-fillrow"><button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid"')
+                  < h105.index('>입금 반영 →</button></div></div><div class="money-col money-col-paid" data-col="paid">') < h105.index('id="s_paid"')), True)
+        check105("v105: 판매 오류 없음", js105("JSON.stringify(window.__opsErrors)"), "[]")
+
+        # 8) index.html · styles.css — 상단 바 버튼 자리 + 데스크톱 전체 zoom + 모바일 숨김
+        idx105 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        css105 = open(os.path.join(ROOT, "styles.css"), encoding="utf-8").read()
+        check105("v105: 상단 바 — syncChip 뒤 · installBtn 앞에 uiScaleWrap(uiScaleBtn · uiScaleBtnTxt · uiScalePop hidden) · 설정/잠금 옆 슬림 버튼",
+                 (idx105.index('id="syncChip"') < idx105.index('<span class="ui-scale-wrap" id="uiScaleWrap">') < idx105.index('id="uiScaleBtn"') < idx105.index('id="uiScaleBtnTxt">자동</span>')
+                  < idx105.index('<div class="ui-scale-pop" id="uiScalePop" role="dialog" aria-label="화면 크기 조절" hidden></div>') < idx105.index('id="installBtn"') < idx105.index('id="lockBtn"') < idx105.index('id="settingsBtn"')), True)
+        check105("v105 css: .ui-scale-wrap 기본 숨김(모바일) · @media (min-width: 901px) 에서만 inline-flex · 데스크톱 전체(901px~) .app { zoom: var(--ui-scale, 1) }",
+                 ('.ui-scale-wrap { position: relative; display: none; }' in css105
+                  and '@media (min-width: 901px) { .ui-scale-wrap { display: inline-flex; align-items: center; } }' in css105
+                  and '@media (min-width: 901px) {\n  .app { zoom: var(--ui-scale, 1); }' in css105
+                  and 'min-width: 901px) and (max-width: 1439px)' not in css105), True)
+        check105("v105 css: 자전거 판매 3열(1fr 1fr --sale-sum-col 27%) · 용품 판매 2열(1fr 27%) · 요약 박스(.sale-sum-box 민트 틴트 · 1.375rem) · 최종 결제 판매가 박스 height 42px(입금액 입력칸과 동일) · 라벨 17px · 버튼 바로 아래",
+                 ('.sale-money-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--sale-sum-col); gap: 10px; align-items: stretch; }' in css105
+                  and '.sale-goods-grid { grid-template-columns: minmax(0, 1fr) var(--sale-sum-col); gap: 10px; align-items: stretch; }' in css105
+                  and '#formSale { --sale-sum-col: 27%; }' in css105
+                  and '.sale-sum.sale-sum-box {' in css105 and 'background: var(--mint-soft);' in css105
+                  and '.sale-sum-box .sale-sum-value {' in css105 and 'font-size: 1.375rem; line-height: 1.2;' in css105
+                  and '.sale-check-total-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }' in css105
+                  and 'font-family: inherit; font-size: 0.65625rem; font-weight: 800;' in css105
+                  and 'min-width: 0; height: calc(42px * var(--ctl)); padding: 0 12px;' in css105
+                  and '#saleCheckoutCard .sale-check-total { height: calc(38px * var(--ctl)); }' in css105
+                  and '.sale-check-fillrow .calc-fill { margin-left: 0; height: calc(26px * var(--ctl)); }' in css105), True)
+    except Exception as e:
+        import traceback
+        print("  ✗ v105 화면 크기·판매 카드 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

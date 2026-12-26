@@ -1553,6 +1553,46 @@
     return saleInlineClampH(n);
   }
 
+  /* v105: 화면 크기(상단 바) — 자동(기본) 은 1680px 기준 비례 축소(0.70~1.0),
+     수동은 70~100% 고정. 기기별(localStorage)로 저장하며 모바일(≤900px)은 항상 1. */
+  var UI_SCALE_MIN = 0.7, UI_SCALE_MAX = 1, UI_SCALE_DESIGN_W = 1680;
+  var UI_SCALE_PRESETS = [70, 80, 85, 90, 100];
+  function uiScaleAuto(w) {
+    w = Number(w) || 0;
+    if (!(w >= 901 && w < UI_SCALE_DESIGN_W)) return 1;
+    var s = Math.max(UI_SCALE_MIN, Math.min(UI_SCALE_MAX, w / UI_SCALE_DESIGN_W));
+    return Math.round(s * 10000) / 10000;
+  }
+  function uiScaleParse(v) {
+    if (v === "auto" || v === null || v === undefined || v === "") return "auto";
+    var n = Number(v);
+    if (!isFinite(n)) return "auto";
+    n = Math.round(n / 5) * 5;
+    if (n < 70) n = 70;
+    if (n > 100) n = 100;
+    return n;
+  }
+  function uiScaleResolve(w, pref) {
+    w = Number(w) || 0;
+    if (w < 901) return 1; /* 모바일은 기존 반응형 그대로 */
+    var p = uiScaleParse(pref);
+    if (p === "auto") return uiScaleAuto(w);
+    return p / 100;
+  }
+  function uiScaleStep(pref, delta, w) {
+    delta = Number(delta) || 0;
+    if (!delta) return uiScaleParse(pref);
+    var cur;
+    if (uiScaleParse(pref) === "auto") {
+      var pct = Math.round(uiScaleAuto(w) * 100);
+      cur = delta > 0 ? Math.ceil(pct / 5) * 5 : Math.floor(pct / 5) * 5;
+      if (cur === pct) cur += delta;
+    } else {
+      cur = Number(uiScaleParse(pref)) + delta;
+    }
+    return uiScaleParse(Math.max(70, Math.min(100, Math.round(cur / 5) * 5)));
+  }
+
   /* 앱 상태 → 시트에 실제로 들어가야 하는 표기.
      시트의 작업진행사항·구분 열에는 데이터 확인(드롭다운) 규칙이 있어 그 목록의 값만 들어간다. */
   function statusToSheet(type, status) {
@@ -2576,7 +2616,11 @@
     MONEY_BTNS_DEFAULT: MONEY_BTNS_DEFAULT, moneyBtnLabel: moneyBtnLabel, moneyAmountParse: moneyAmountParse,
     moneyAmountList: moneyAmountList, moneyPctList: moneyPctList,
     SALE_INLINE_H_MIN: SALE_INLINE_H_MIN, SALE_INLINE_H_MAX: SALE_INLINE_H_MAX, SALE_INLINE_H_DEF: SALE_INLINE_H_DEF,
-    saleInlineClampH: saleInlineClampH, saleInlineStoredH: saleInlineStoredH
+    saleInlineClampH: saleInlineClampH, saleInlineStoredH: saleInlineStoredH,
+    /* v105 상단 화면 크기 — 자동(1680px 기준) · 70~100% */
+    UI_SCALE_MIN: UI_SCALE_MIN, UI_SCALE_MAX: UI_SCALE_MAX, UI_SCALE_DESIGN_W: UI_SCALE_DESIGN_W,
+    UI_SCALE_PRESETS: UI_SCALE_PRESETS, uiScaleAuto: uiScaleAuto, uiScaleParse: uiScaleParse,
+    uiScaleResolve: uiScaleResolve, uiScaleStep: uiScaleStep
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

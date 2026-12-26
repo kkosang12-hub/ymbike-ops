@@ -5911,8 +5911,8 @@
             '<span class="sale-extra-count" id="saleExtraCount"></span>' +
           "</div>") +
           '<div class="sale-extra-list" id="saleExtraList"></div>' +
-          /* v104: 자전거 금액 · 할인 입력칸(+ 빠른 버튼 · % 칩)을 '자전거 판매' 카드 안쪽 하단으로 이동한다.
-             아래 '자전거 합계' 요약 줄에 (1번 자전거 금액 × 수량 − 할인) + 추가 자전거 합계를 표시한다. */
+          /* v105: 자전거 판매 카드 하단 3열 — 1열 자전거 금액 · 2열 할인 · 3열 자전거 합계 요약 박스.
+             요약 박스 폭(--sale-sum-col: 27%)은 용품 판매 카드의 '용품 합계' 박스와 수직으로 맞춘다. */
           '<div class="sale-bike-money" id="saleBikeMoney">' +
             '<div class="sale-money-grid">' +
               '<div class="money-col money-col-price" data-col="price">' +
@@ -5925,11 +5925,11 @@
                 field({ id: "s_disc", key: "disc", label: "할인", labelExtra: '<span class="sale-main-tag" id="sDiscMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
                 salePctChips() +
               "</div>" +
-            "</div>" +
-            '<div class="sale-sum sale-bike-sum" id="saleBikeSummary">' +
-              '<span class="sale-sum-label">자전거 합계</span>' +
-              '<span class="sale-sum-expr" id="saleBikeSumExpr" hidden></span>' +
-              '<b class="sale-sum-value" id="saleBikeSum">0원</b>' +
+              '<div class="sale-sum sale-bike-sum sale-sum-box" id="saleBikeSummary">' +
+                '<span class="sale-sum-label">자전거 합계</span>' +
+                '<span class="sale-sum-expr" id="saleBikeSumExpr" hidden></span>' +
+                '<b class="sale-sum-value" id="saleBikeSum">0원</b>' +
+              "</div>" +
             "</div>" +
           "</div>" +
         "</div>" +
@@ -5938,7 +5938,9 @@
            정비 접수 '처리결과' 와 같은 UX: 고른 용품은 태그 칩(0개면 상자 숨김) + 입력칸 Enter/+ 추가 + 단가 칩.
            "헬멧 100000" → "헬멧 100,000" 자동 콤마, "물병 free" → "물병 FREE"(0원).
            v104: 카드 안쪽 하단에 '용품 합계' 요약 줄 추가 (항목 없으면 0원). */
+        /* v105: 용품 판매 카드 2열 — 왼쪽(~73%) 용품 태그·입력·칩 · 오른쪽(27%) 용품 합계 요약 박스(자전거 합계 박스와 수직 정렬). */
         '<div class="sale-goods" id="saleGoodsCard">' +
+          '<div class="sale-goods-grid">' +
           '<div class="field wide sale-goods-field"><div class="field-head"><label for="s_goods">용품 판매 <span class="opt">여러 개 · 이름 25000 / free 0원</span></label>' +
             '<button type="button" class="tag-price-btn" data-act="goodsPrices" aria-label="용품 단가 수정">⚙️ 단가 수정</button></div>' +
             '<div class="tag-box" id="s_goods_tags" data-tags="s_goods"></div>' +
@@ -5946,25 +5948,28 @@
               '<button class="tag-add" type="button" data-act="tagAdd" data-target="s_goods">+ 추가</button></div>' +
             '<div class="chip-row" id="s_goods_presets">' + goodsPresetList().map(function (p) { return presetChipHtml("s_goods", p); }).join("") + "</div>" +
           "</div>" +
-          '<div class="sale-sum sale-goods-sum" id="saleGoodsSummary">' +
+          '<div class="sale-sum sale-goods-sum sale-sum-box" id="saleGoodsSummary">' +
             '<span class="sale-sum-label">용품 합계</span>' +
             '<span class="sale-sum-expr" id="saleGoodsSumExpr" hidden></span>' +
             '<b class="sale-sum-value" id="saleGoodsSum">0원</b>' +
           "</div>" +
+          "</div>" +
         "</div>" +
 
-        /* v104: 최종 결제 카드 — 판매가(자전거 할인 후 + 용품 합계 자동 합산) 큰 표시 · 입금액 · 잔금 · 합산 식.
-           판매가(#saleTotal)는 결제총액 = K.saleBatchPlan.total 과 같은 값이며 시트 결제총액(K열)으로 저장된다. */
+        /* v105: 최종 결제 — 왼쪽 '판매가' 라벨을 박스 밖 위로 (입금액 [필수] 라벨과 같은 수평선),
+           박스는 입금액 입력칸과 윗선·높이 1:1 일치, '입금 반영 →' 버튼은 박스 바로 아래(입금액 퀵버튼 첫 줄과 같은 높이). */
         '<div class="money-block sale-checkout" id="saleCheckoutCard">' +
           '<div class="sale-card-head sale-checkout-head">' +
             '<span class="sale-card-title">최종 결제</span><span class="opt">자전거 할인 후 + 용품 = 판매가</span>' +
             '<button type="button" class="tag-price-btn money-edit-btn sale-checkout-edit" data-act="moneyBtns" data-kind="sale" aria-label="판매등록 버튼 금액 수정">⚙ 버튼 수정</button>' +
           "</div>" +
           '<div class="sale-check-grid">' +
-            '<div class="sale-check-total">' +
+            '<div class="sale-check-total-col">' +
               '<span class="sale-check-label">판매가</span>' +
-              '<span class="sale-check-valrow"><span class="c-value big" id="saleTotal">0원</span>' +
-                '<button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid" aria-label="결제총액을 입금액에 모두 반영" title="결제총액 전액을 입금액에 넣습니다">입금 반영 →</button></span>' +
+              '<div class="sale-check-total">' +
+                '<span class="sale-check-valrow"><span class="c-value big" id="saleTotal">0원</span></span>' +
+              "</div>" +
+              '<div class="sale-check-fillrow"><button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid" aria-label="결제총액을 입금액에 모두 반영" title="결제총액 전액을 입금액에 넣습니다">입금 반영 →</button></div>' +
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +
               field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
@@ -8347,13 +8352,43 @@
     var v = Number(SET.fontScale) || 1;
     document.documentElement.style.setProperty("--fs", String(v));
   }
-  /* v104: 노트북·작은 PC 비례 축소 — 901px 이상 1440px 미만은 1440px 데스크톱 디자인 그대로
-     화면 폭 비율(--ui-scale, 0.70~1.0)로 .app 을 zoom 축소한다. 1440px 이상·모바일(≤900px)은 1. */
-  var UI_DESIGN_W = 1440;
-  function uiScaleFor(w) {
-    w = Number(w) || 0;
-    if (!(w >= 901 && w < UI_DESIGN_W)) return 1;
-    return Math.max(0.7, Math.min(1, w / UI_DESIGN_W));
+  /* v105: 화면 크기 — 자동(기본, 1680px 기준 비례 축소 0.70~1.0) · 수동 70~100% 고정.
+     901px 이상 데스크톱 전체에 zoom 으로 적용하고, 선택값은 이 기기(localStorage)에만 저장한다.
+     모바일(≤900px)은 항상 1 (기존 모바일 반응형 그대로 · 버튼 숨김). */
+  var UI_SCALE_KEY = "ymbike.ops.uiScale.v1";
+  var uiScalePref = (function () {
+    try { return K.uiScaleParse(localStorage.getItem(UI_SCALE_KEY)); } catch (e) { return "auto"; }
+  })();
+  function uiScaleFor(w) { return K.uiScaleResolve(w, uiScalePref); }
+  function uiScalePctText(s) { return Math.round(Number(s) * 100) + "%"; }
+  function uiScaleBtnLabel(s) { return (uiScalePref === "auto" ? "자동 " : "") + uiScalePctText(s); }
+  function uiScalePopHtml(s) {
+    var pct = Math.round(Number(s) * 100);
+    var isAuto = uiScalePref === "auto";
+    var opts = '<button type="button" class="usp-opt' + (isAuto ? " on" : "") + '" data-act="uiScaleSet" data-v="auto" aria-pressed="' + (isAuto ? "true" : "false") + '">자동</button>';
+    K.UI_SCALE_PRESETS.forEach(function (p) {
+      var on = !isAuto && Number(uiScalePref) === p;
+      opts += '<button type="button" class="usp-opt' + (on ? " on" : "") + '" data-act="uiScaleSet" data-v="' + p + '" aria-pressed="' + (on ? "true" : "false") + '">' + p + "%</button>";
+    });
+    return '<div class="usp-head"><b>화면 크기</b><span>' + (isAuto ? "자동" : "고정") + " · 지금 " + pct + "%</span></div>" +
+      '<div class="usp-presets">' + opts + "</div>" +
+      '<div class="usp-step">' +
+        '<button type="button" class="usp-step-btn" data-act="uiScaleStep" data-v="-5" aria-label="5% 작게"' + (pct <= 70 ? " disabled" : "") + ">−</button>" +
+        '<span class="usp-val" id="uiScalePopVal">' + pct + "%</span>" +
+        '<button type="button" class="usp-step-btn" data-act="uiScaleStep" data-v="5" aria-label="5% 크게"' + (pct >= 100 ? " disabled" : "") + ">+</button>" +
+      "</div>" +
+      '<p class="usp-note">5%씩 미세 조절 · 이 기기에만 저장</p>';
+  }
+  function paintUiScaleUi(s) {
+    var txt = el("uiScaleBtnTxt");
+    if (txt) txt.textContent = uiScaleBtnLabel(s);
+    var btn = el("uiScaleBtn");
+    if (btn) {
+      btn.setAttribute("aria-label", "화면 크기 " + uiScaleBtnLabel(s) + " · 조절");
+      btn.setAttribute("title", "화면 크기 조절 · 이 기기에만 저장 (지금 " + uiScalePctText(s) + ")");
+    }
+    var pop = el("uiScalePop");
+    if (pop && !pop.hidden) pop.innerHTML = uiScalePopHtml(s);
   }
   function applyUiScale() {
     var w = (window && window.innerWidth) || 0;
@@ -8365,7 +8400,33 @@
       de.style.setProperty("--ui-vh", (s < 1 ? Math.round(h / s) : h) + "px");
       de.style.setProperty("--ui-vw", (s < 1 ? Math.round(w / s) : w) + "px");
     }
+    paintUiScaleUi(s);
     return s;
+  }
+  function setUiScale(v) {
+    uiScalePref = K.uiScaleParse(v);
+    try { localStorage.setItem(UI_SCALE_KEY, String(uiScalePref)); } catch (e) { }
+    var s = applyUiScale();
+    toast("화면 크기 · " + uiScaleBtnLabel(s));
+    return s;
+  }
+  function openUiScalePop() {
+    var pop = el("uiScalePop"), btn = el("uiScaleBtn");
+    if (!pop) return;
+    pop.innerHTML = uiScalePopHtml(uiScaleFor((window && window.innerWidth) || 0));
+    pop.hidden = false;
+    if (btn) btn.setAttribute("aria-expanded", "true");
+  }
+  function closeUiScalePop() {
+    var pop = el("uiScalePop"), btn = el("uiScaleBtn");
+    if (!pop) return;
+    pop.hidden = true;
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  function toggleUiScalePop() {
+    var pop = el("uiScalePop");
+    if (!pop) return;
+    if (pop.hidden) openUiScalePop(); else closeUiScalePop();
   }
   /* 홈 편집 화면의 글씨 크기 — ⚙ 설정과 같은 값(SET.fontScale)을 본다 */
   function homeFontBlock() {
@@ -9970,6 +10031,8 @@
       closeSheet();
       return;
     }
+    /* v105: 화면 크기 팝오버 바깥을 누르면 닫는다 */
+    if (el("uiScalePop") && !el("uiScalePop").hidden && !(e.target.closest && e.target.closest("#uiScaleWrap"))) closeUiScalePop();
     /* v76: 행 안의 결제수단 변경 <select> 는 행 클릭(상세 열기)과 겹치지 않게 막는다 */
     if (e.target.closest && e.target.closest(".pay-edit-sel")) {
       if (e.stopPropagation) e.stopPropagation();
@@ -10615,6 +10678,12 @@
       toast("글씨 크기 · " + fontLabel(SET.fontScale));
       return;
     }
+    /* v105: 화면 크기 — 자동 · 70/80/85/90/100% · −/+ 5% 미세 조절 (이 기기에만 저장) */
+    if (act === "uiScaleSet") { setUiScale(btn.getAttribute("data-v") || "auto"); return; }
+    if (act === "uiScaleStep") {
+      setUiScale(K.uiScaleStep(uiScalePref, Number(btn.getAttribute("data-v")) || 0, (window && window.innerWidth) || 0));
+      return;
+    }
     if (act === "tagAdd") {
       var tId = btn.getAttribute("data-target");
       var tInp = el(tId);
@@ -10762,6 +10831,14 @@
 
   /* 헤더 */
   el("settingsBtn").addEventListener("click", openSettings);
+  /* v105: 화면 크기 버튼 — 팝오버 열기/닫기 (바깥 클릭·Esc 로 닫힘) */
+  el("uiScaleBtn").addEventListener("click", function (e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    toggleUiScalePop();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e && e.key === "Escape") closeUiScalePop();
+  });
   el("lockBtn").addEventListener("click", function () {
     if (!SET.pin) { toast("설정에서 PIN을 먼저 정해 주세요", true); openSettings(); return; }
     if (!SET.lock) { SET.lock = true; saveSettings(); }
@@ -10806,7 +10883,7 @@
     var saved = storedSplitSide();
     if (saved != null) setSplitSide(saved); else paintSplitAria();
   });
-  window.addEventListener("resize", function () { applyUiScale(); }); /* v104: 노트북·작은 PC 비례 축소 */
+  window.addEventListener("resize", function () { applyUiScale(); }); /* v105: 화면 크기 (자동 1680px 기준 · 이 기기 저장) */
   window.addEventListener("online", function () { autoSyncFromSheet(true); });
   function parseHash() {
     var m = /^#\/([\w-]+)/.exec(location.hash || "");
@@ -10835,7 +10912,7 @@
   bindConfirmDialog(); /* v75: 커스텀 확인 모달 버튼·Esc·바깥 클릭 */
   UI.tab = parseHash();
   applyFontScale();
-  applyUiScale(); /* v104: 노트북·작은 PC 비례 축소 */
+  applyUiScale(); /* v105: 화면 크기 (자동 1680px 기준 · 이 기기 저장) */
   applyNavOrder(); /* v62: 저장해 둔 사이드바 순서를 레일·하단 탭에 반영 */
   render();
   window.scrollTo(0, 0); /* v68: 앱을 열 때 이전에 보던 스크롤 위치가 남지 않게 맨 위부터 */
@@ -10989,6 +11066,13 @@
     /* v79: 화면별 금액 버튼 설정 · 판매 내역 세로 높이 조절 상태 (스모크 테스트용) */
     uiScale: uiScaleFor,
     applyUiScale: applyUiScale,
+    setUiScale: setUiScale,
+    uiScalePref: function () { return uiScalePref; },
+    uiScaleKey: UI_SCALE_KEY,
+    uiScalePopHtml: function () { return uiScalePopHtml(uiScaleFor((window && window.innerWidth) || 0)); },
+    uiScaleLabel: function () { return uiScaleBtnLabel(uiScaleFor((window && window.innerWidth) || 0)); },
+    openUiScalePop: openUiScalePop,
+    closeUiScalePop: closeUiScalePop,
     moneyBtns: function (kind) { return moneyBtnsFor(kind === "sale" ? "sale" : "repair"); },
     saleInlineSplitState: function () {
       var b = saleInlineEl(), sp = el("saleInlineSplit");
