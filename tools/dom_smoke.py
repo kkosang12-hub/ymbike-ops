@@ -6229,6 +6229,128 @@ function __typeGoods92(v) { __e92("s_goods").value = v; __click92("tagAdd", { "d
         traceback.print_exc()
         return 1
 
+    # ============================================================
+    # v93 · 판매 등록 '자전거 판매' 카드 통일
+    # ============================================================
+    print("v93: 판매 등록 — '자전거 판매' 카드가 1번 자전거 영역을 묶고 세 카드(자전거 판매 → 용품 판매 → 금액)를 통일")
+    try:
+        c93 = quickjs.Context()
+        c93.eval(PRELUDE)
+        c93.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c93.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c93.eval(r"""
+var __inv93 = [
+  { 제조사: "스마트", 모델명: "클라라", 색상: "화이트", 사이즈: "24", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 385000, _row: 5 },
+  { 제조사: "스마트", 모델명: "클라라", 색상: "블랙", 사이즈: "26", "1층": 0, "복층": 1, "2층조립": 0, "4층박스": 0, 권장소비자가격: 395000, _row: 6 }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv93, tasks: [], consent: [], consentFull: true, repair: [], sales: [] }));
+var __posts93 = [];
+function __then93(v, err) {
+  return {
+    then: function (f) { if (err) return __then93(v, err); try { var r = f(v); return (r && r.then) ? r : __then93(r, null); } catch (e) { return __then93(null, e); } },
+    catch: function (f) { if (err) { try { return __then93(f(err), null); } catch (e) { return __then93(null, e); } } return __then93(v, null); }
+  };
+}
+function __resp93(obj) { var s = JSON.stringify(obj); return { text: function () { return __then93(s); }, json: function () { return __then93(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts93.push(b);
+    return __then93(__resp93({ ok: true, row: 30 + __posts93.length, record: b.record }), null);
+  }
+  return __then93(__resp93({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click93(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c93.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c93.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c93.eval(r"""
+var __fs93 = document.getElementById("formSale");
+function __e93(id) { return document.getElementById(id); }
+function __att93(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs93; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set93(id, v, eid, k, type, checked) {
+  var t = __e93(id);
+  __att93(t, eid, k);
+  if (checked !== undefined) t.checked = checked;
+  if (v !== undefined) t.value = v;
+  type = type || (k === "deduct" || k === "loc" ? "change" : "input");
+  (t.__on[type] || []).forEach(function (fn) { fn({ target: t }); });
+  (__docOn[type] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att93(__e93(id), null, null); });
+var __mainIds93 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo", "s_goods"];
+__fs93.reset = function () { __mainIds93.forEach(function (id) { __e93(id).value = ""; }); };
+function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "data-target": "s_goods" }); }
+""")
+
+        def js93(expr):
+            return c93.eval(expr)
+
+        def check93(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # 1) 화면 구조 — '자전거 판매' 카드가 1번 자전거 영역을 감싸고 카드 순서가 자전거 판매 → 용품 판매 → 금액
+        js93('window.__opsApp.go("sale")')
+        h93 = js93('document.getElementById("view").innerHTML')
+        idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check93("v93: 버전 93 (config.version · index.html railMeta)",
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v93<' in idx93), ("93", True))
+        check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
+                ('<div class="sale-bike-card" id="saleBikeCard">' in h93
+                 and '<span class="sale-card-title">자전거 판매</span>' in h93
+                 and '<span class="opt">1대 기본 · 여러 대는 추가</span>' in h93), True)
+        check93("v93: 카드 안 1번 자전거 — 수입사·브랜드 → 모델명 → 사이즈·규격 → 수량 → 출고 층 → 재고 힌트 → '+ 자전거 추가' → #saleExtraList",
+                (h93.index('id="s_phone"') < h93.index('id="saleBikeCard"') < h93.index('id="s_brand"') < h93.index('id="s_model"')
+                 < h93.index('id="s_size"') < h93.index('id="s_qty"') < h93.index('id="s_deductLoc"') < h93.index('id="s_size_chips"')
+                 < h93.index('id="saleStockHint"') < h93.index('data-act="addSaleItem"') < h93.index('id="saleExtraList"')
+                 < h93.index('id="saleGoodsCard"') < h93.index('class="money-block"')), True)
+        check93("v93: 상단 공통 4칸(계약일·인수 예정일·고객명·전화번호)은 '자전거 판매' 카드 밖 — 카드 안에는 자전거만",
+                (h93.index('id="s_date"') < h93.index('id="s_due"') < h93.index('id="s_cust"') < h93.index('id="s_phone"') < h93.index('id="saleBikeCard"')), True)
+
+        # 2) 동작 확인 — 모델 입력 → 사이즈 칩 · 출고 층 자동 선택 (카드로 옮겨도 그대로)
+        js93('__set93("s_brand", "스마트"); __set93("s_model", "클라라");')
+        chips93 = js93('document.getElementById("s_size_chips").innerHTML')
+        check93("v93: 모델명 입력 → 사이즈 칩 2종 표시 · 첫 사이즈(24) · 출고 층 자동 선택(1층) 그대로 동작",
+                ("size-chip" in chips93, "사이즈 선택 (2종)" in chips93, js93('document.getElementById("s_size").value'),
+                 js93('document.getElementById("s_deductLoc").value')), (True, True, "24 화이트", "1층"))
+
+        # 3) '+ 자전거 추가' → 2번 카드가 카드 안 #saleExtraList 에 붙고, 1번 + 2번 합산 그대로
+        js93('__click93("addSaleItem");')
+        check93("v93: '+ 자전거 추가' → 추가 자전거 1대 · #saleExtraList 안에 '2번 자전거' 카드",
+                (js93('window.__opsApp.saleExtra().length'), '2번 자전거' in js93('document.getElementById("saleExtraList").innerHTML')), (1, True))
+        e93 = js93('window.__opsApp.saleExtra()[0].id')
+        js93('__set93("s_price", "450000"); __set93("s_disc", "0"); __set93("s_qty", "1");')
+        js93(('__set93("sx_brand_{0}", "스마트", "{0}", "brand"); __set93("sx_model_{0}", "클라라", "{0}", "model"); '
+              '__set93("sx_qty_{0}", "1", "{0}", "qty"); __set93("sx_price_{0}", "385000", "{0}", "price"); '
+              '__set93("sx_loc_{0}", "차감 안 함", "{0}", "loc", "change");').format(e93))
+        js93('__typeGoods93("헬멧 50000")')
+        check93("v93: 1번 450,000 + 2번 385,000 + 용품 50,000 = 결제총액 885,000원 · 합산 식 표시 (용품 판매 카드 그대로)",
+                (js93('document.getElementById("saleTotal").textContent'), '용품 50,000원' in js93('document.getElementById("saleSumLine").textContent')), ("885,000원", True))
+        check93("v93: 오류 없음", js93("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v93 판매 자전거 카드 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

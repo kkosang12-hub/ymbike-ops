@@ -5814,6 +5814,12 @@
           field({ id: "s_due", key: "due", label: "인수 예정일", type: "date", value: today }) +
           field({ id: "s_cust", key: "cust", label: "고객명", ph: "이름 또는 번호", req: true }) +
           field({ id: "s_phone", key: "phone", label: "전화번호", type: "tel", inputmode: "tel", ph: "010-0000-0000", req: true }) +
+        "</div>" +
+        /* v93: 1번 자전거 영역(수입사·브랜드 ~ 출고 층 + 브랜드/사이즈 칩 + + 자전거 추가 + 추가 자전거 목록)을
+           '자전거 판매' 카드 하나로 묶어 '용품 판매' · 금액(.money-block) 카드와 같은 박스 스타일로 통일한다. */
+        '<div class="sale-bike-card" id="saleBikeCard">' +
+          '<div class="sale-card-head"><span class="sale-card-title">자전거 판매</span><span class="opt">1대 기본 · 여러 대는 추가</span></div>' +
+          '<div class="form-grid sale-bike-grid">' +
           brandField("s_brand", "수입사 · 브랜드", "스마트", true) +
           field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라", req: true }) +
           /* v86: 사이즈·규격 | 수량 | 출고 층 3칸을 오른쪽 절반에 한 줄로 (재고 있는 모델을 고르면 1층→복층→2층조립 순 자동 선택, 없으면 차감 안 함) */
@@ -5824,14 +5830,15 @@
               '<select class="inp" id="s_deductLoc">' + options(DEDUCT_LOCS, NO_DEDUCT) + '</select></div>' +
             '<div class="size-chips sale-three-chips" id="s_size_chips" hidden></div>' +
           "</div>" +
+          "</div>" +
+          '<p class="hint sale-stock-hint" id="saleStockHint"></p>' +
+          /* v84: 한 고객이 여러 대를 살 때 — 추가 자전거 칸을 아래에 붙인다 (수정 모드는 단일 행이라 버튼 숨김) */
+          (editingSale ? "" : '<div class="sale-extra-tools">' +
+            '<button type="button" class="btn sm sale-add-btn" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button>' +
+            '<span class="sale-extra-count" id="saleExtraCount"></span>' +
+          "</div>") +
+          '<div class="sale-extra-list" id="saleExtraList"></div>' +
         "</div>" +
-        '<p class="hint sale-stock-hint" id="saleStockHint"></p>' +
-        /* v84: 한 고객이 여러 대를 살 때 — 추가 자전거 칸을 아래에 붙인다 (수정 모드는 단일 행이라 버튼 숨김) */
-        (editingSale ? "" : '<div class="sale-extra-tools">' +
-          '<button type="button" class="btn sm sale-add-btn" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button>' +
-          '<span class="sale-extra-count" id="saleExtraCount"></span>' +
-        "</div>") +
-        '<div class="sale-extra-list" id="saleExtraList"></div>' +
 
         /* v92: 용품 판매 카드 — '+ 자전거 추가' 아래 · 금액 상자 위.
            정비 접수 '처리결과' 와 같은 UX: 고른 용품은 태그 칩(0개면 상자 숨김) + 입력칸 Enter/+ 추가 + 단가 칩.
