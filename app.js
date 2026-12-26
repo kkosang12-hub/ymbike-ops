@@ -4156,8 +4156,11 @@
         '<div class="sale-extra-list repair-extra-list" id="repairExtraList"></div>') +
 
         /* v79: 판매 등록과 같은 3열 구조 — 정비 금액 | 할인 | 선금, 각 입력칸 아래에 그 칸의 버튼 */
+        /* v91: ⚙ 버튼 수정은 금액 상자 맨 위 전용 툴바 줄에 둔다 — 절대 위치로 띄우지 않아 어떤 입력칸·테두리와도 겹치지 않는다 */
         '<div class="money-block">' +
-          '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="repair" aria-label="정비접수 버튼 금액 수정">⚙ 버튼 수정</button>' +
+          '<div class="money-toolbar">' +
+            '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="repair" aria-label="정비접수 버튼 금액 수정">⚙ 버튼 수정</button>' +
+          "</div>" +
           '<div class="money-grid money-grid-repair">' +
             '<div class="money-col money-col-price" data-col="price">' +
               field({ id: "f_price", key: "price", label: "정비 금액", money: true, inputmode: "numeric", ph: "0", unit: "원" }) +
@@ -5665,8 +5668,11 @@
         '<div class="sale-extra-list" id="saleExtraList"></div>' +
 
         /* v77: 판매가 | 할인 | 입금액 세 열 각각의 입력칸 바로 아래에 그 칸의 버튼을 둔다 */
+        /* v91: ⚙ 버튼 수정은 금액 상자 맨 위 전용 툴바 줄에 둔다 — 절대 위치로 띄우지 않아 어떤 입력칸·테두리와도 겹치지 않는다 */
         '<div class="money-block">' +
-          '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="sale" aria-label="판매등록 버튼 금액 수정">⚙ 버튼 수정</button>' +
+          '<div class="money-toolbar">' +
+            '<button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="sale" aria-label="판매등록 버튼 금액 수정">⚙ 버튼 수정</button>' +
+          "</div>" +
           '<div class="money-grid money-grid-sale">' +
             '<div class="money-col money-col-price" data-col="price">' +
               field({ id: "s_price", key: "price", label: "판매가", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +

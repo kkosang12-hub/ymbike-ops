@@ -5932,6 +5932,62 @@ function __click90(act, attrs) {
         traceback.print_exc()
         return 1
 
+    # ============================================================
+    # v91 · ⚙ 버튼 수정 겹침 제거(금액 상자 맺 위 툴바 줄) + 정비 접수 2단 높이 정렬 CSS
+    # ============================================================
+    print("v91: ⚙ 버튼 수정 — .money-toolbar 안으로 이동(절대 위치 아님) · 정비/판매 둘 다 · 2단 높이 정렬 CSS")
+    try:
+        c91 = quickjs.Context()
+        c91.eval(PRELUDE)
+        c91.eval('location.hash = "#/repair";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c91.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c91.eval(r"""
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: [], repair: [], sales: [], tasks: [], consent: [], consentFull: true }));
+function __then91(v) {
+  return { then: function (f) { try { var r = f(v); return (r && r.then) ? r : __then91(r); } catch (e) { return __then91(null); } }, catch: function () { return __then91(v); } };
+}
+globalThis.fetch = function () {
+  var o = { ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["\uc9c4\ud589\uc5c5\ubb34", "_row"], rows: [] }, consent: { cols: [], rows: [] } };
+  return __then91({ text: function () { return __then91(JSON.stringify(o)); }, json: function () { return __then91(o); } });
+};
+""")
+        c91.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c91.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+
+        def js91(expr):
+            return c91.eval(expr)
+
+        def check91(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js91('window.__opsApp.go("repair")')
+        html91 = js91('document.getElementById("view").innerHTML')
+        tb91r = '<div class="money-toolbar"><button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="repair" aria-label="정비접수 버튼 금액 수정">⚙ 버튼 수정</button></div><div class="money-grid money-grid-repair">'
+        check91("v91: 정비 접수 — money-toolbar 안의 ⚙ 버튼 수정이 money-grid-repair 바로 앞", tb91r in html91, True)
+        check91("v91: 정비 접수 — money-block 첫 자식이 money-toolbar (그리드 안이 아님)",
+                html91.index('class="money-block"') < html91.index('class="money-toolbar"') < html91.index('class="money-grid money-grid-repair"')
+                and html91.index('class="money-toolbar"') < html91.index('data-kind="repair" aria-label="정비접수 버튼 금액 수정"') < html91.index('class="money-grid money-grid-repair"'), True)
+        check91("v91: 정비 접수 — 정비 금액·할인·선금 세 열은 그리드 안 그대로",
+                html91.index('class="money-grid money-grid-repair"') < html91.index('data-col="price"') < html91.index('data-col="disc"') < html91.index('data-col="paid"'), True)
+        js91('window.__opsApp.go("sale")')
+        html91s = js91('document.getElementById("view").innerHTML')
+        tb91s = '<div class="money-toolbar"><button type="button" class="tag-price-btn money-edit-btn" data-act="moneyBtns" data-kind="sale" aria-label="판매등록 버튼 금액 수정">⚙ 버튼 수정</button></div><div class="money-grid money-grid-sale">'
+        check91("v91: 판매 등록 — money-toolbar 안의 ⚙ 버튼 수정이 money-grid-sale 바로 앞", tb91s in html91s, True)
+        check91("v91: 판매 등록 — 판매가·할인·입금액 세 열은 그리드 안 그대로",
+                html91s.index('class="money-grid money-grid-sale"') < html91s.index('data-col="price"') < html91s.index('data-col="disc"') < html91s.index('data-col="paid"'), True)
+        check91("v91: 오류 없음", js91("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v91 툴바 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
     print()
     if not ok:
         print("스모크 테스트 실패")

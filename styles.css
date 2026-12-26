@@ -3035,27 +3035,40 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
     position: sticky; bottom: 8px; z-index: 29;
     box-shadow: 0 -12px 28px -22px rgba(15, 23, 42, 0.55);
   }
-  /* 오른쪽 이력 칸이 하단 바 뒤로 숨지 않도록 높이를 줄인다 */
+  /* v91: 오른쪽 칸 고정 높이(100vh - 62px - 66px)와 entry-body padding-bottom: 64px 를 없앤다.
+     그 고정 높이가 2단 그리드 행을 화면 높이만큼 늘려, 폼 카드 하단 ↔ 정비 내역 바 사이에
+     큰 빈칸이 생겼다. 이제 행 높이는 왼쪽 폼 카드가 정하고(align-items: stretch) 오른쪽 칸은
+     그 높이에 꼭 맞춰져 미진행 카드 하단 = 폼 카드 하단 같은 선이 된다.
+     contain: size — 오른쪽 내용이 길어져도(이전 방문 이력 8건 등) 행 높이를 늘리지 않고
+     칸 안에서 스크롤된다. */
+  .entry-layout.has-rp-sheet .entry-body { padding-bottom: 0; align-items: stretch; }
+  .entry-layout.has-rp-sheet .entry-formcol { display: flex; flex-direction: column; min-width: 0; }
+  .entry-layout.has-rp-sheet #rpFormCard { margin-bottom: 0; flex: 1 1 auto; }
   .entry-layout.has-rp-sheet .entry-side {
-    height: calc(100vh - 62px - 66px);
-    max-height: calc(100vh - 62px - 66px);
+    height: auto; max-height: none; align-self: stretch;
+    contain: size; overflow-y: auto; position: static;
   }
-  /* 마지막 저장 버튼 줄(접수 저장·비우기)이 하단 바에 가리지 않고 바 위로 여유 있게 드러나도록 */
-  .entry-layout.has-rp-sheet .entry-body { padding-bottom: 64px; }
+  /* 좌우 드래그 핸들의 140px 최소 높이가 행을 늘리지 않게 */
+  .entry-layout.has-rp-sheet .entry-split { min-height: 0; }
+  .entry-layout.has-rp-sheet .entry-split::before { min-height: 0; }
+  /* 정비 내역 바는 폼 카드(·미진행 카드) 하단 같은 선 아래 12px 에 붙는다 */
+  .entry-layout.has-rp-sheet .rp-sheet { margin-top: 12px; }
+  /* 자동 접기로 접힌 접수 바도 오른쪽 칸(기존 고객 검색·이전 방문 이력)과 하단을 맞춘다 */
+  .entry-layout.has-rp-sheet .rp-form.is-folded { justify-content: center; }
 }
 
 /* --- v78: 정비 내역을 펼치면 미진행 패널 숨김 · 오른쪽 칼럼 높이를 풀어 내역이 위로 시원하게 --- */
 .pending-panel[hidden] { display: none !important; }
 @media (min-width: 960px) {
   .entry-layout.has-rp-sheet.is-sheet-open .entry-side {
-    height: auto; max-height: none; overflow: visible; position: static;
+    height: auto; max-height: none; overflow: visible; position: static; contain: none;
   }
   .entry-layout.has-rp-sheet.is-sheet-open .entry-side .visit-panel {
     position: static; top: auto; max-height: none; overflow: visible;
   }
   .entry-layout.has-rp-sheet.is-sheet-open .entry-side .pending-panel { display: none; }
   /* 펼친 내역이 화면 위쪽부터 넓게 쓰이도록 아래 여유만 남긴다 */
-  .entry-layout.has-rp-sheet.is-sheet-open .rp-sheet { margin-top: 8px; }
+  .entry-layout.has-rp-sheet.is-sheet-open .rp-sheet { margin-top: 12px; }
 }
 
 /* --- v78: 데스크톱 정비 접수 — 하단 바(56px)가 떠 있어도 맨 아래 '접수 저장·비우기' 줄이
@@ -3158,8 +3171,12 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* --- v79: 금액 상자 우측 상단 ⚙ 버튼 수정 (정비·판매) --- */
+/* v91: 절대 위치(top:5px; right:8px)로 띄우면 선금·입금액 입력칸 상단 테두리와 겹쳤다.
+   이제 금액 상자 맨 위 전용 툴바 줄(.money-toolbar)에 넣어 입력칸 바깥에 둔다 —
+   정비 금액 | 할인 | 선금 세 입력칸은 그리드라 상단 y좌표·높이가 그대로 같다 */
 .money-block { position: relative; }
-.money-edit-btn { position: absolute; top: 5px; right: 8px; z-index: 2; }
+.money-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0 0 6px; min-width: 0; }
+.money-edit-btn { position: static; flex: 0 0 auto; }
 
 /* --- v79: 버튼 금액 수정 모달 --- */
 .mb-groups { max-height: 52vh; overflow-y: auto; margin-bottom: 8px; padding-right: 2px; }
