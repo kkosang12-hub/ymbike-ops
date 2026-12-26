@@ -6324,7 +6324,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v100<' in idx93), ("100", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx93), ("101", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6429,7 +6429,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v100<' in idx94), ("100", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx94), ("101", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6529,7 +6529,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v100<' in idx97), ("100", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx97), ("101", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7136,7 +7136,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v100<' in idx99), ("100", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx99), ("101", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7331,7 +7331,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v100<' in idx100), ("100", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx100), ("101", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7446,6 +7446,185 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
     except Exception as e:
         import traceback
         print("  ✗ v100 타이어 부족 기준 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ㊺ v101: 타이어 부족 기준 일괄 설정 — 기준 일괄 설정 버튼 · 작은 모달 · 전체/보이는 목록 · 빠른 칩 · 전체 55종 / 26인치 16종 / 0 알림 끔
+    print()
+    print("v101: 타이어 부족 기준 일괄 설정 — 기준 일괄 설정 모달 · 전체 55종 · 26인치 16종만 · 0 알림 끔")
+    try:
+        c101 = quickjs.Context()
+        c101.eval(PRELUDE)
+        c101.eval('location.hash = "#/stock";')
+        c101.eval(r"""
+function __click101(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __close101() {
+  var btn = { classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { return k === "data-close" ? "1" : null; },
+    hasAttribute: function (k) { return k === "data-close"; }, focus: function () { } };
+  btn.closest = function (sel) { return sel === "[data-close]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+}
+function __submit101() { var f = document.getElementById("formTireBulkMin"); var hs = f.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+var __copied101 = "";
+function __clip101() { globalThis.navigator.clipboard = { writeText: function (v) { __copied101 = v; return { then: function (f) { f(); return { then: function () { return this; }, catch: function () { } }; }, catch: function () { } }; } }; }
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c101.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c101.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        while c101.execute_pending_job():
+            pass
+
+        def js101(expr):
+            r = c101.eval(expr)
+            while c101.execute_pending_job():
+                pass
+            return r
+
+        def check101(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js101('window.__opsApp.go("stock")')
+        idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check101("v101: 버전 101 (config.version · index.html railMeta)",
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v101<' in idx101), ("101", True))
+        js101('__click101("stockTab", {"data-v": "tire"})')
+        h101 = js101('document.getElementById("view").innerHTML')
+        check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
+                 ('data-act="tireBulkOpen"' in h101, '>기준 일괄 설정</button>' in h101,
+                  h101.index("tireCopyOrder") < h101.index("tireBulkOpen") < h101.index("tireAdd")), (True, True, True))
+        # ① 필터 없음 → '기준 일괄 설정' 클릭 → 모달 (기본 대상 '전체 타이어 55종')
+        js101('__click101("tireBulkOpen")')
+        sc101 = js101('document.getElementById("sheetContent").innerHTML')
+        check101("v101: '기준 일괄 설정' 클릭 → 모달 열림 · 대상 기본 '전체 타이어 55종'(on) · '현재 보이는 목록만 55종' · 입력칸 0~999 · 안내 0 = 알림 끔",
+                 (js101('document.getElementById("sheet").hidden'), 'id="formTireBulkMin"' in sc101,
+                  'id="tbmSegAll" class="tbm-opt on"' in sc101,
+                  'id="tbmSegShown" class="tbm-opt"' in sc101,
+                  '전체 타이어 <b class="num">55종</b>' in sc101,
+                  '현재 보이는 목록만 <b class="num">55종</b>' in sc101,
+                  'id="tbm_min" type="number" min="0" max="999" step="1" inputmode="numeric"' in sc101,
+                  '0 = 알림 끔' in sc101,
+                  js101('window.__opsApp.tires().bulkOpen'), js101('window.__opsApp.tires().bulkTarget')),
+                 (False, True, True, True, True, True, True, True, True, "all"))
+        check101("v101: 빠른 칩 5개 — 0 (알림 끔) · 2 · 3 · 5 · 10 · 적용/취소 버튼",
+                 (sc101.count('data-act="tireBulkQuick"'), 'data-v="0" aria-pressed="false">0 (알림 끔)</button>' in sc101,
+                  all(('data-v="%s" aria-pressed="false">%s</button>' % (v, v)) in sc101 for v in ["2", "3", "5", "10"]),
+                  'id="tbmApply">적용</button>' in sc101, 'data-close="1">취소</button>' in sc101),
+                 (5, True, True, True, True))
+        # ② 잘못된 값 1000 → 적용 안 함 · 모달 유지 · 오류 토스트
+        js101('document.getElementById("tbm_min").value = "1000"; __submit101();')
+        check101("v101: 잘못된 기준 1000 → 적용 안 함 · 모달 유지 · 오류 토스트 · 부족 37종 그대로 · min 미설정 그대로",
+                 (js101('document.getElementById("sheet").hidden'), 'id="formTireBulkMin"' in js101('document.getElementById("sheetContent").innerHTML'),
+                  js101('document.getElementById("toast").textContent'),
+                  js101('window.__opsApp.tires().summary.shortCount'),
+                  js101('window.__opsApp.tires().list[0].minRaw'),
+                  js101('window.__opsApp.tires().bulkOpen')),
+                 (False, True, "부족 기준은 0 ~ 999 사이 숫자로 적어 주세요", 37, None, True))
+        # ③ 전체 55종 → 3개로 일괄 적용
+        js101('document.getElementById("tbm_min").value = "3"; __submit101();')
+        h101b = js101('document.getElementById("view").innerHTML')
+        saved101 = json.loads(js101('localStorage.getItem("ymbike.ops.data.v1")'))
+        check101("v101: 전체 55종 기준 3 적용 → 모달 닫힘 · 토스트 '55종 부족 기준을 3개로 바꿨어요' · 요약 부족 27종 · 부족 합 42개 · 55행 모두 '기준 3' · localStorage 저장",
+                 (js101('document.getElementById("sheet").hidden'), js101('document.getElementById("sheetContent").innerHTML'),
+                  js101('document.getElementById("toast").textContent'),
+                  js101('JSON.stringify(window.__opsApp.tires().summary)'),
+                  h101b.count('>기준 3</button>'), h101b.count('data-act="tireMinEdit"'),
+                  saved101["tires"][0]["min"], saved101["tires"][54]["min"],
+                  js101('window.__opsApp.tires().bulkOpen'), js101('window.__opsApp.tires().bulkTarget')),
+                 (True, "", "55종 부족 기준을 3개로 바꿨어요", '{"specs":55,"totalQty":274,"shortCount":27,"shortTotal":42}', 55, 55, 3, 3, False, ""))
+        # ④ 26인치 칩 필터 → 16종만 · 모달 기본 대상 '현재 보이는 목록만' → 빠른 칩 0 (알림 끔) → 적용
+        js101('__click101("tireGroupChip", {"data-group": "26"})')
+        h101c = js101('document.getElementById("view").innerHTML')
+        check101("v101: 26인치 칩 필터 → 16행 표시 · 요약 부족 27종 그대로",
+                 (h101c.count('data-tire-row="'), 'data-tgroup="26"' in h101c, 'id="tireSumShort">27</b>' in h101c), (16, True, True))
+        js101('__click101("tireBulkOpen")')
+        sc101c = js101('document.getElementById("sheetContent").innerHTML')
+        check101("v101: 필터 걸린 상태 모달 — 기본 대상 '현재 보이는 목록만 16종'(on) · 전체 타이어 55종 · bulkTarget=shown",
+                 ('id="tbmSegShown" class="tbm-opt on"' in sc101c, 'id="tbmSegAll" class="tbm-opt"' in sc101c,
+                  '전체 타이어 <b class="num">55종</b>' in sc101c,
+                  '현재 보이는 목록만 <b class="num">16종</b>' in sc101c,
+                  js101('window.__opsApp.tires().bulkTarget')),
+                 (True, True, True, True, "shown"))
+        js101('__click101("tireBulkQuick", {"data-v": "0"})')
+        check101("v101: 빠른 칩 '0 (알림 끔)' → 입력칸에 바로 0 · bulkMin '0'",
+                 (js101('document.getElementById("tbm_min").value'), js101('window.__opsApp.tires().bulkMin')), ("0", "0"))
+        js101('__submit101()')
+        h101d = js101('document.getElementById("view").innerHTML')
+        mins101 = json.loads(js101('JSON.stringify(window.__opsApp.tires().list.map(function(t){return t.min;}))'))
+        check101("v101: 26인치 16종만 0(알림 끔) 적용 → 토스트 '16종 부족 기준을 알림 끔으로 바꿨어요' · 요약 부족 18종 · 부족 합 29개 · 26그룹 부족 배지 없음 · 16행 모두 '알림 끔' · 나머지 39종 min 3",
+                 (js101('document.getElementById("toast").textContent'),
+                  js101('JSON.stringify(window.__opsApp.tires().summary)'),
+                  h101d.count('data-tire-row="'), h101d.count('>알림 끔</button>'),
+                  '<b class="tg-name">26인치</b><span class="sg-badge sg-kinds">16종</span><span class="sg-badge sg-total">총 <b class="num">88</b>개</span></button>' in h101d,
+                  mins101.count(0), mins101.count(3), js101('window.__opsApp.tires().bulkOpen')),
+                 ("16종 부족 기준을 알림 끔으로 바꿨어요", '{"specs":55,"totalQty":274,"shortCount":18,"shortTotal":29}', 16, 16, True, 16, 39, False))
+        # 필터 해제 → 전체 보기: 26인치 16행 '알림 끔' · 나머지 39행 '기준 3'
+        js101('__click101("tireGroupChip", {"data-group": "26"})')
+        h101e = js101('document.getElementById("view").innerHTML')
+        check101("v101: 26인치 필터 해제 → 55행 · '알림 끔' 16개 · '기준 3' 39개 · 요약 부족 18종",
+                 (h101e.count('data-tire-row="'), h101e.count('>알림 끔</button>'), h101e.count('>기준 3</button>'), 'id="tireSumShort">18</b>' in h101e),
+                 (55, 16, 39, True))
+        js101('__clip101()')
+        js101('__click101("tireCopyOrder")')
+        cp101 = js101('__copied101')
+        check101("v101: '주문 필요 목록 복사' — 알림 끔 26인치 빠지고 18종 29개 (첫 줄 이노바 700×28 2개 · 최소 3)",
+                 (cp101.startswith("[유명바이크 타이어 발주 요청]\n- 이노바 700×28: 2개 (현재 1 / 최소 3)\n"), cp101.endswith("총 18종 · 29개"), "26×" not in cp101), (True, True, True))
+        # 홈 재고 부족 즉시 반영
+        js101('window.__opsApp.go("home")')
+        hh101 = js101('document.getElementById("view").innerHTML')
+        hb101 = js101('(function(){var h=document.getElementById("view").innerHTML; var i=h.indexOf(\'data-board="tire"\'); return i<0?"":h.slice(i);})()')
+        check101("v101: 홈 '재고 부족' — 일괄 변경 즉시 반영 · 18건 · 26인치 알림 끔 항목 빠짐",
+                 ('data-hb-cnt="tire">18</span>' in hh101, hh101.count('data-hb-row="tire"'), '이노바 700×28' in hb101, '26×' not in hb101),
+                 (True, 18, True, True))
+        js101('window.__opsApp.go("stock")')
+        check101("v101: 홈 → 돌아오면 타이어 탭 유지", js101('window.__opsApp.stockTab()'), "tire")
+        # '부족만 보기' 필터(18종) → 모달 기본 대상 '현재 보이는 목록만 18종' → 대상 바꿔 보고 취소(값 유지)
+        js101('__click101("tireShortOnly")')
+        h101f = js101('document.getElementById("view").innerHTML')
+        js101('__click101("tireBulkOpen")')
+        sc101f = js101('document.getElementById("sheetContent").innerHTML')
+        check101("v101: '부족만 보기' 필터(18종) → 모달 기본 대상 '현재 보이는 목록만 18종'(on)",
+                 (h101f.count('data-tire-row="'), 'id="tbmSegShown" class="tbm-opt on"' in sc101f, '현재 보이는 목록만 <b class="num">18종</b>' in sc101f),
+                 (18, True, True))
+        js101('document.getElementById("tbm_min").value = "7";')
+        js101('__click101("tireBulkTarget", {"data-v": "all"})')
+        check101("v101: 모달 안 대상 '전체 타이어'로 전환 → bulkTarget all · 입력값 7 유지",
+                 (js101('window.__opsApp.tires().bulkTarget'), js101('document.getElementById("tbm_min").value')), ("all", "7"))
+        js101('__click101("tireBulkTarget", {"data-v": "shown"})')
+        check101("v101: 다시 '현재 보이는 목록만'으로 전환 → shown", js101('window.__opsApp.tires().bulkTarget'), "shown")
+        js101('__close101()')
+        h101g = js101('document.getElementById("view").innerHTML')
+        check101("v101: 취소(닫기) → 모달 닫힘 · bulk 상태 비움 · '부족만 보기' 유지(18행 모두 기준 3 · 값 그대로)",
+                 (js101('document.getElementById("sheet").hidden'), js101('document.getElementById("sheetContent").innerHTML'),
+                  js101('window.__opsApp.tires().bulkOpen'), js101('window.__opsApp.tires().bulkTarget'),
+                  h101g.count('>알림 끔</button>'), h101g.count('>기준 3</button>'), h101g.count('data-tire-row="')),
+                 (True, "", False, "", 0, 18, 18))
+        js101('__click101("tireShortOnly")')
+        h101h = js101('document.getElementById("view").innerHTML')
+        check101("v101: '부족만 보기' 해제 → 55행 복귀 · 알림 끔 16 · 기준 3 39 (취소 뒤에도 값 그대로)",
+                 (h101h.count('data-tire-row="'), h101h.count('>알림 끔</button>'), h101h.count('>기준 3</button>'), 'id="tireSumShort">18</b>' in h101h),
+                 (55, 16, 39, True))
+        check101("v101: 타이어 오류 없음", js101("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v101 타이어 부족 기준 일괄 설정 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

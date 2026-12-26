@@ -171,7 +171,7 @@
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true },
     saleInline: { q: "", page: 1 }, /* v78: 판매 등록 화면 왼쪽 아래 '판매 내역' 패널 검색어·페이지 */
     stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
-    tire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "" }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 · v100: 인라인 기준 수정 중인 키 */
+    tire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "" }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 · v100: 인라인 기준 수정 중인 키 · v101: 일괄 설정 모달 상태 */
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -6840,6 +6840,7 @@
     return '<div class="view-head thin stock-head tire-head">' +
         '<div class="tire-head-actions">' +
           '<button type="button" class="btn sm ghost tire-order-btn" data-act="tireCopyOrder">📋 주문 필요 목록 복사</button>' +
+          '<button type="button" class="btn sm ghost tire-bulk-btn" data-act="tireBulkOpen">기준 일괄 설정</button>' +
           '<button type="button" class="btn sm lime tire-add-btn" data-act="tireAdd">+ 타이어 추가</button>' +
         "</div></div>" +
       '<section class="card tire-summary" id="tireSummary">' +
@@ -6911,6 +6912,89 @@
     saveData();
     if (UI.tab === "stock") render();
     toast(K.tireLabel(t) + " · " + (n === 0 ? "부족 알림 끔" : "부족 기준 " + n + "개"));
+  }
+  /* v101: 부족 기준 일괄 설정 — 검색 · 인치 · 부족만 보기 필터에 걸린 목록 또는 전체에 한 번에 적용 */
+  function tireBulkOpts() {
+    return { q: UI.tire.q || "", group: UI.tire.group || "", shortOnly: !!UI.tire.shortOnly };
+  }
+  function tireBulkCounts() {
+    return { all: tireList().length, shown: K.tireFilter(S.tires || [], tireBulkOpts()).length };
+  }
+  function tireBulkHasFilter() {
+    return !!(String(UI.tire.q || "").trim() || UI.tire.group || UI.tire.shortOnly);
+  }
+  function tireBulkFormHtml() {
+    var c = tireBulkCounts();
+    var target = UI.tire.bulkTarget === "shown" ? "shown" : "all";
+    var val = (UI.tire.bulkMin === null || UI.tire.bulkMin === undefined) ? "" : String(UI.tire.bulkMin);
+    function segBtn(id, v, label, n) {
+      var on = target === v;
+      return '<button type="button" id="' + id + '" class="tbm-opt' + (on ? " on" : "") + '" role="radio" data-act="tireBulkTarget" data-v="' + v + '" aria-checked="' + (on ? "true" : "false") + '" aria-pressed="' + (on ? "true" : "false") + '">' +
+        label + ' <b class="num">' + K.comma(n) + "종</b></button>";
+    }
+    var chips = [["0", "0 (알림 끔)"], ["2", "2"], ["3", "3"], ["5", "5"], ["10", "10"]].map(function (x) {
+      var on = val !== "" && String(val).trim() === x[0];
+      return '<button type="button" class="chip tbm-chip' + (on ? " on" : "") + '" data-act="tireBulkQuick" data-v="' + x[0] + '" aria-pressed="' + (on ? "true" : "false") + '">' + x[1] + "</button>";
+    }).join("");
+    return '<h2 class="sheet-title" id="sheetTitle">부족 기준 일괄 설정</h2>' +
+      '<p class="sheet-sub">대상 타이어의 부족 기준(최소 수량)을 한 번에 바꿉니다 · 이 기기에만 저장 · 시트 4열은 그대로</p>' +
+      '<form id="formTireBulkMin" class="sf-form tbm-form" autocomplete="off">' +
+        '<div class="tbm-seg" role="radiogroup" aria-label="적용 대상">' +
+          segBtn("tbmSegAll", "all", "전체 타이어", c.all) +
+          segBtn("tbmSegShown", "shown", "현재 보이는 목록만", c.shown) +
+        "</div>" +
+        '<label class="tbm-lab" for="tbm_min">새 부족 기준 (개)</label>' +
+        '<input class="inp num tbm-inp" id="tbm_min" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="5" value="' + h(val) + '" aria-label="새 부족 기준 개수" />' +
+        '<p class="tbm-hint">0 = 알림 끔 · 0 ~ 999 사이 숫자로 적어 주세요</p>' +
+        '<div class="chip-row tbm-chips" role="group" aria-label="빠른 부족 기준">' + chips + "</div>" +
+        '<div class="sheet-actions">' +
+          '<button class="btn lime" type="submit" id="tbmApply">적용</button>' +
+          '<button class="btn ghost" type="button" data-close="1">취소</button>' +
+        "</div>" +
+      "</form>";
+  }
+  function bindTireBulkForm() {
+    var form = el("formTireBulkMin");
+    if (!form) return;
+    form.addEventListener("submit", function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      tireBulkApply();
+    });
+    var inp = el("tbm_min");
+    if (inp && inp.focus) { try { inp.focus(); } catch (eBulkF) { } }
+  }
+  function openTireBulk() {
+    var c = tireBulkCounts();
+    if (!c.all) { toast("먼저 타이어를 추가해 주세요", true); return; }
+    UI.tire.minEdit = "";
+    UI.tire.bulkOpen = true;
+    UI.tire.bulkTarget = tireBulkHasFilter() ? "shown" : "all";
+    UI.tire.bulkMin = "";
+    setPageTitle("부족 기준 일괄 설정");
+    openSheet(tireBulkFormHtml(), bindTireBulkForm);
+  }
+  function tireBulkApply() {
+    var inp = el("tbm_min");
+    var s = inp ? String(inp.value === null || inp.value === undefined ? "" : inp.value).trim() : "";
+    var n = K.tireMinNum(s);
+    if (n === null) {
+      toast("부족 기준은 0 ~ 999 사이 숫자로 적어 주세요", true);
+      if (inp && inp.focus) { try { inp.focus(); } catch (eBulkA) { } }
+      return;
+    }
+    var target = UI.tire.bulkTarget === "shown" ? "shown" : "all";
+    var targets = K.tireBulkTargets(S.tires || [], tireBulkOpts(), target);
+    if (!targets.length) { toast("바꿀 타이어가 없습니다", true); return; }
+    var cnt = K.tireBulkMin(targets, n);
+    if (cnt < 0) { toast("부족 기준은 0 ~ 999 사이 숫자로 적어 주세요", true); return; }
+    UI.tire.bulkOpen = false;
+    UI.tire.bulkTarget = "";
+    UI.tire.bulkMin = "";
+    UI.tire.minEdit = "";
+    saveData();
+    closeSheet();
+    if (UI.tab === "stock") render();
+    toast(cnt + "종 부족 기준을 " + (n === 0 ? "알림 끔으로" : n + "개로") + " 바꿨어요");
   }
   function tireFormHtml(mode, t) {
     var isAdd = mode === "add";
@@ -7792,6 +7876,8 @@
     document.body.style.overflow = "";
     PICKER_KIND = "";
     CUST_OPEN_KEY = "";
+    /* v101: 타이어 부족 기준 일괄 설정 모달을 닫으면 대상·입력값을 비운다 */
+    if (UI.tire.bulkOpen) { UI.tire.bulkOpen = false; UI.tire.bulkTarget = ""; UI.tire.bulkMin = ""; }
     setPageTitle(pageTitleFor(UI.tab));
   }
 
@@ -10115,6 +10201,39 @@
       render();
       return;
     }
+    if (act === "tireBulkOpen") { openTireBulk(); return; }
+    if (act === "tireBulkTarget") {
+      if (!UI.tire.bulkOpen) return;
+      var btInp = el("tbm_min");
+      if (btInp) UI.tire.bulkMin = btInp.value;
+      var btV = btn.getAttribute("data-v") === "shown" ? "shown" : "all";
+      UI.tire.bulkTarget = btV;
+      ["tbmSegAll", "tbmSegShown"].forEach(function (id) {
+        var node = el(id);
+        if (!node) return;
+        var on = (id === "tbmSegShown") === (btV === "shown");
+        if (node.classList) node.classList.toggle("on", on);
+        if (node.setAttribute) { node.setAttribute("aria-checked", on ? "true" : "false"); node.setAttribute("aria-pressed", on ? "true" : "false"); }
+      });
+      return;
+    }
+    if (act === "tireBulkQuick") {
+      if (!UI.tire.bulkOpen) return;
+      var bqV = btn.getAttribute("data-v") || "";
+      UI.tire.bulkMin = bqV;
+      var bqInp = el("tbm_min");
+      if (bqInp) bqInp.value = bqV;
+      if (document.querySelectorAll) {
+        var bqChips = document.querySelectorAll(".tbm-chip");
+        for (var bqI = 0; bqI < bqChips.length; bqI++) {
+          var bqOn = bqChips[bqI].getAttribute("data-v") === bqV;
+          if (bqChips[bqI].classList) bqChips[bqI].classList.toggle("on", bqOn);
+          if (bqChips[bqI].setAttribute) bqChips[bqI].setAttribute("aria-pressed", bqOn ? "true" : "false");
+        }
+      }
+      if (bqInp) { try { bqInp.focus(); if (bqInp.select) bqInp.select(); } catch (eBulkQ) { } }
+      return;
+    }
     if (act === "tireAdd") { openTireAdd(); return; }
     if (act === "tireEdit") { openTireEdit(key); return; }
     if (act === "tireDel") { tireAskDelete(key); return; }
@@ -10619,6 +10738,7 @@
         init: !!S.tireInit, shortOnly: !!UI.tire.shortOnly, syncUnsupported: TIRE_SYNC.unsupported,
         q: UI.tire.q || "", group: UI.tire.group || "", collapsed: Object.keys(UI.tire.collapsed || {}).filter(function (k) { return !!UI.tire.collapsed[k]; }),
         minEdit: UI.tire.minEdit || "",
+        bulkOpen: !!UI.tire.bulkOpen, bulkTarget: UI.tire.bulkTarget || "", bulkMin: UI.tire.bulkMin === null || UI.tire.bulkMin === undefined ? "" : String(UI.tire.bulkMin),
         list: K.tireVisible(S.tires || []).map(function (t) {
           var n = K.tireNorm(t);
           return { __key: t.__key, 브랜드: n.브랜드, 규격: n.규격, 수량: n.수량, 메모: n.메모, min: K.tireMinOf(t), minRaw: (t.min === undefined || t.min === null) ? null : t.min, low: K.tireIsLow(t), need: K.tireNeed(t), row: Number(t._row) || 0, sync: t._sync || "" };

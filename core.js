@@ -1033,6 +1033,24 @@
       return tireMatch(t, q);
     });
   }
+  /* v101: 부족 기준 일괄 적용 대상 — target "shown" 이면 현재 필터(검색 · 인치 그룹 · 부족만 보기) 결과만, "all" 이면 전체 */
+  function tireBulkTargets(list, opts, target) {
+    if (target === "shown") return tireFilter(list, opts || {});
+    return tireVisible(list);
+  }
+  /* v101: 대상 타이어 전부의 부족 기준(t.min)을 한 번에 바꾼다. 유효하지 않은 값이면 -1(아무것도 안 바꿈), 아니면 바꾼 종 수 */
+  function tireBulkMin(targets, value) {
+    var n = tireMinNum(value);
+    if (n === null) return -1;
+    var cnt = 0;
+    for (var i = 0; i < (targets || []).length; i++) {
+      var t = targets[i];
+      if (!t || typeof t !== "object") continue;
+      t.min = n;
+      cnt++;
+    }
+    return cnt;
+  }
   /* 시트 압축 응답 {cols, rows} → 타이어 목록. cols 가 없으면 null(응답에 tires 자체가 없던 예전 스크립트) */
   function tireFromCompact(src) {
     if (!src || !src.cols) return null;
@@ -2488,6 +2506,8 @@
     /* v99 타이어 인치수 그룹 · 검색 · 필터 */
     TIRE_GROUPS: TIRE_GROUPS, tireSizeGroup: tireSizeGroup, tireGroupLabel: tireGroupLabel,
     tireGrouped: tireGrouped, tireGroupSummary: tireGroupSummary, tireMatch: tireMatch, tireFilter: tireFilter,
+    /* v101 타이어 부족 기준 일괄 설정 */
+    tireBulkTargets: tireBulkTargets, tireBulkMin: tireBulkMin,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,

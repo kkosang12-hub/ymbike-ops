@@ -3785,3 +3785,30 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .hm-boards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .hb-list { max-height: 280px; }
 }
+
+/* ==========================================================================
+   v101 · 타이어 부족 기준 일괄 설정 — 상단 '기준 일괄 설정' 버튼 · 작은 모달
+   ========================================================================== */
+.tire-bulk-btn { white-space: nowrap; }
+.tbm-form { margin-top: 2px; }
+.tbm-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.tbm-opt {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: calc(40px * var(--ctl)); padding: 6px 8px; border-radius: 11px;
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2);
+  font-family: var(--font-head); font-size: 0.8125rem; font-weight: 700; cursor: pointer;
+}
+.tbm-opt b { font-family: var(--font-num); font-weight: 800; }
+.tbm-opt.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.tbm-lab { display: block; font-size: 0.75rem; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
+.tbm-inp {
+  width: 100%; height: calc(44px * var(--ctl)); font-family: var(--font-num);
+  font-size: 1.0625rem; font-weight: 800; text-align: center;
+}
+.tbm-hint { font-size: 0.6875rem; color: var(--muted); margin: 4px 0 8px; }
+.tbm-chips { margin-bottom: 10px; }
+.tbm-chip { height: 32px; padding: 0 11px; font-family: var(--font-num); font-size: 0.8125rem; font-weight: 700; }
+.tbm-chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 800; }
+@media (max-width: 380px) {
+  .tbm-seg { grid-template-columns: 1fr; }
+}
