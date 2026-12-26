@@ -171,7 +171,7 @@
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true },
     saleInline: { q: "", page: 1 }, /* v78: 판매 등록 화면 왼쪽 아래 '판매 내역' 패널 검색어·페이지 */
     stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
-    tire: { shortOnly: false, q: "", group: "", collapsed: {} }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 */
+    tire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "" }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 · v100: 인라인 기준 수정 중인 키 */
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -1704,7 +1704,7 @@
      기존 넓은 '미출고 · 최근 내역' 패널 자리를 가로 3칸으로 나눈다.
      · 1번 칸 정비 미진행 — #/repair 의 '미진행' 필터와 같은 pendingRowsOf("repair")
      · 2번 칸 판매 미진행 — #/sale 의 '미진행 판매' 필터와 같은 pendingRowsOf("sale")
-     · 3번 칸 재고 부족 — 타이어 재고 중 수량 < 5 (K.tireShort). 누르면 #/stock 타이어 탭 */
+     · 3번 칸 재고 부족 — 타이어 재고 중 각 타이어의 부족 기준(t.min, 기본 5) 미만 (K.tireIsLow/K.tireNeed). 누르면 #/stock 타이어 탭 */
   function homeBoardRepairRow(x) {
     var r = x.r;
     var bike = [r.수입사, r.모델명].filter(Boolean).join(" ").trim();
@@ -1734,7 +1734,7 @@
   }
   function homeBoardTireRow(t) {
     var n = K.tireNorm(t);
-    var need = K.tireShort(t);
+    var need = K.tireNeed(t);
     var label = [n.브랜드, n.규격].filter(Boolean).join(" ") || "규격 없음";
     return '<button type="button" class="hb-row" data-act="hbTireOpen" data-key="' + h(t.__key) + '" data-hb-row="tire">' +
         '<span class="hb-dot tire"></span>' +
@@ -1757,7 +1757,7 @@
     var collapsed = !!cfg.collapsed;
     var reps = pendingRowsOf("repair");
     var sls = pendingRowsOf("sale");
-    var tires = K.tireVisible(S.tires || []).filter(function (t) { return K.tireShort(t) > 0; });
+    var tires = K.tireVisible(S.tires || []).filter(function (t) { return K.tireIsLow(t); });
     var total = reps.length + sls.length + tires.length;
     var cards =
       homeBoardCard("repair", "정비 미진행", reps.length, reps.map(homeBoardRepairRow).join(""), "미진행 정비가 없습니다",
@@ -3815,6 +3815,9 @@
     } else {
       var attrs = 'class="inp' + (cfg.money ? " money" : "") + '" id="' + id + '" type="' + (cfg.type || "text") + '"';
       if (cfg.inputmode) attrs += ' inputmode="' + cfg.inputmode + '"';
+      if (cfg.min !== undefined) attrs += ' min="' + h(String(cfg.min)) + '"';
+      if (cfg.max !== undefined) attrs += ' max="' + h(String(cfg.max)) + '"';
+      if (cfg.step !== undefined) attrs += ' step="' + h(String(cfg.step)) + '"';
       if (cfg.list) attrs += ' list="' + h(cfg.list) + '"';
       if (cfg.value) attrs += ' value="' + h(cfg.value) + '"';
       attrs += ' placeholder="' + h(cfg.ph || "") + '" autocomplete="off" data-key="' + (cfg.key || "") + '"';
@@ -6726,13 +6729,26 @@
   }
   function tireRowHtml(t) {
     var n = K.tireNorm(t);
-    var need = K.tireShort(t);
+    var minv = K.tireMinOf(t);
+    var low = K.tireIsLow(t);
+    var need = K.tireNeed(t);
     var conn = sheetConn();
     var linked = !!(conn.url && conn.token);
-    var badge = need > 0 ? '<span class="badge tire-short-badge" id="tireBadge_' + h(t.__key) + '">부족 · ' + need + "개 필요</span>" : "";
+    var badge = low ? '<span class="badge tire-short-badge" id="tireBadge_' + h(t.__key) + '">부족 · ' + need + "개 필요</span>" : "";
     var memo = String(n.메모 || "").trim();
     var name = K.tireLabel(n) || "규격 없음";
-    return '<article class="tire-row' + (need > 0 ? " short" : "") + '" data-tire-row="' + h(t.__key) + '">' +
+    /* v100: 행에서 바로 부족 기준을 바꾸는 작은 버튼 — 누르면 인라인 숫자 입력으로 바뀐다 */
+    var minCtl;
+    if (UI.tire.minEdit === t.__key) {
+      minCtl = '<span class="tire-min-edit">' +
+        '<input class="inp num tire-min-inp" id="tireMinInp_' + h(t.__key) + '" data-tire-min="' + h(t.__key) + '" type="number" min="0" max="999" step="1" inputmode="numeric" value="' + minv + '" aria-label="' + h(name) + ' 부족 기준 개수" />' +
+        '<button type="button" class="btn sm lime tire-min-save" data-act="tireMinSave" data-key="' + h(t.__key) + '">저장</button>' +
+        '<button type="button" class="btn sm ghost tire-min-cancel" data-act="tireMinCancel">취소</button>' +
+        "</span>";
+    } else {
+      minCtl = '<button type="button" class="tire-min-btn' + (minv === 0 ? " off" : "") + '" data-act="tireMinEdit" data-key="' + h(t.__key) + '" aria-label="' + h(name + " 부족 기준 변경 · " + (minv === 0 ? "알림 끔" : "기준 " + minv + "개")) + '" title="부족 기준 변경">' + (minv === 0 ? "알림 끔" : "기준 " + minv) + "</button>";
+    }
+    return '<article class="tire-row' + (low ? " short" : "") + '" data-tire-row="' + h(t.__key) + '">' +
       '<div class="tr-cell tr-brand"><b class="tire-brand">' + (n.브랜드 ? h(n.브랜드) : '<span class="muted">–</span>') + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
       '<div class="tr-cell tr-spec"><b class="tire-spec">' + h(n.규격 || "규격 없음") + "</b></div>" +
@@ -6740,7 +6756,7 @@
         '<button type="button" class="tire-step minus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="-1" aria-label="' + h(name) + ' 1개 빼기"' + (n.수량 <= 0 ? " disabled" : "") + ">−1</button>" +
         '<input class="inp num tire-qty-inp" id="tireQty_' + h(t.__key) + '" data-tire-qty="' + h(t.__key) + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 현재 수량" />' +
         '<button type="button" class="tire-step plus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="1" aria-label="' + h(name) + ' 1개 더하기">+1</button>' +
-        badge +
+        badge + minCtl +
       "</div>" +
       '<div class="tr-cell tr-memo">' + (memo ? h(memo) : '<span class="muted">–</span>') + "</div>" +
       '<div class="tr-cell tr-actions">' +
@@ -6792,7 +6808,7 @@
   function tireEmptyHtml() {
     var all = tireList();
     if (!all.length) return '<div class="empty"><b>타이어가 없습니다</b>+ 타이어 추가 로 브랜드 · 규격을 넣어 보세요.</div>';
-    if (UI.tire.shortOnly && !String(UI.tire.q || "").trim() && !UI.tire.group) return '<div class="empty"><b>부족한 타이어가 없습니다</b>모든 타이어가 5개 이상 있습니다.</div>';
+    if (UI.tire.shortOnly && !String(UI.tire.q || "").trim() && !UI.tire.group) return '<div class="empty"><b>부족한 타이어가 없습니다</b>모든 타이어가 부족 기준 이상 있습니다.</div>';
     return '<div class="empty"><b>조건에 맞는 타이어가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>';
   }
   function tireListHtml() {
@@ -6830,7 +6846,7 @@
         '<div class="tire-sum-cards">' +
           '<div class="tire-sum-card"><span>총 타이어</span><b class="num" id="tireSumSpecs">' + K.comma(sum.specs) + "</b><small>종</small></div>" +
           '<div class="tire-sum-card"><span>총 재고 수량</span><b class="num" id="tireSumQty">' + K.comma(sum.totalQty) + "</b><small>개</small></div>" +
-          '<div class="tire-sum-card' + (sum.shortCount ? " warn" : "") + '"><span>부족 (5개 미만)</span><b class="num" id="tireSumShort">' + K.comma(sum.shortCount) + "</b><small>종</small></div>" +
+          '<div class="tire-sum-card' + (sum.shortCount ? " warn" : "") + '"><span>부족 (개별 기준)</span><b class="num" id="tireSumShort">' + K.comma(sum.shortCount) + "</b><small>종</small></div>" +
         "</div>" +
         '<div class="tire-tools">' +
           '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
@@ -6878,16 +6894,35 @@
     if (UI.tab === "stock") render();
     autoPushPending("타이어 재고 · " + K.tireLabel(t) + " 수량 → " + next + "개");
   }
+  /* v100: 부족 기준(t.min) 변경 — 이 기기(localStorage)에만 저장하고 즉시 재계산. 시트 4열은 그대로 둔다 */
+  function tireSetMin(key, raw) {
+    var t = tireFind(key);
+    if (!t) return;
+    var s = String(raw === null || raw === undefined ? "" : raw).trim();
+    var n = K.tireMinNum(s);
+    if (n === null) {
+      toast("부족 기준은 0 ~ 999 사이 숫자로 적어 주세요", true);
+      var inp = el("tireMinInp_" + key);
+      if (inp && inp.focus) inp.focus();
+      return;
+    }
+    t.min = n;
+    UI.tire.minEdit = "";
+    saveData();
+    if (UI.tab === "stock") render();
+    toast(K.tireLabel(t) + " · " + (n === 0 ? "부족 알림 끔" : "부족 기준 " + n + "개"));
+  }
   function tireFormHtml(mode, t) {
     var isAdd = mode === "add";
     var n = K.tireNorm(t || {});
     return '<h2 class="sheet-title">' + (isAdd ? "타이어 추가" : "타이어 수정") + "</h2>" +
-      '<p class="sheet-sub">' + (isAdd ? "브랜드 · 규격 · 수량 · 메모만 적으면 됩니다. 규격은 꼭 적어 주세요. 부족 알림은 5개 미만일 때 뜹니다." : "브랜드 · 규격 · 수량 · 메모를 고칩니다.") + "</p>" +
+      '<p class="sheet-sub">' + (isAdd ? "브랜드 · 규격 · 수량 · 메모와 부족 기준을 적으면 됩니다. 규격은 꼭 적어 주세요. 부족 기준은 기본 5개이고 0이면 알림을 끕니다." : "브랜드 · 규격 · 수량 · 메모 · 부족 기준을 고칩니다.") + "</p>" +
       '<form id="formTireEdit" class="sf-form" data-mode="' + mode + '" data-key="' + h((t && t.__key) || "") + '" autocomplete="off">' +
         '<div class="sf-grid">' +
           field({ id: "tf_brand", label: "브랜드", value: n.브랜드, ph: "예: 슈발베 · 켄다 · CST", after: tireChipRow(K.TIRE_BRAND_CHIPS, "tf_brand") }) +
           field({ id: "tf_size", label: "규격", req: true, value: n.규격, ph: "예: 26 · 27.5 · 700×25C" }) +
           field({ id: "tf_qty", label: "수량", type: "number", inputmode: "numeric", value: String(isAdd ? 0 : n.수량), ph: "0" }) +
+          field({ id: "tf_min", label: "부족 기준 (개)", type: "number", inputmode: "numeric", value: String(K.tireMinOf(t || {})), ph: "5", min: 0, max: 999, step: 1, hint: "0 = 알림 끔 · 기본 5" }) +
           field({ id: "tf_memo", label: "메모", value: n.메모, ph: "예: 진열 위치 · 사이즈 세부", wide: true }) +
         "</div>" +
         '<div class="sheet-actions">' +
@@ -6934,11 +6969,20 @@
       메모: el("tf_memo") ? el("tf_memo").value : ""
     });
   }
+  function tireFormMin() {
+    var inp = el("tf_min");
+    var s = inp ? String(inp.value === null || inp.value === undefined ? "" : inp.value).trim() : "";
+    if (!s) return { ok: true, value: K.TIRE_MIN_DEFAULT };
+    var n = K.tireMinNum(s);
+    return n === null ? { ok: false, value: null } : { ok: true, value: n };
+  }
   function tireSaveNew() {
     var v = tireFormValues();
     if (!v.규격) { toast("규격을 적어 주세요", true); var s = el("tf_size"); if (s && s.focus) s.focus(); return; }
+    var mn = tireFormMin();
+    if (!mn.ok) { toast("부족 기준은 0 ~ 999 사이 숫자로 적어 주세요", true); var mf = el("tf_min"); if (mf && mf.focus) mf.focus(); return; }
     if (tireDup(v, "")) { toast("이미 있는 타이어입니다 · " + K.tireLabel(v), true); return; }
-    var rec = { __key: uid("tr"), 브랜드: v.브랜드, 규격: v.규격, 수량: v.수량, 메모: v.메모, _sync: "add" };
+    var rec = { __key: uid("tr"), 브랜드: v.브랜드, 규격: v.규격, 수량: v.수량, 메모: v.메모, min: mn.value, _sync: "add" };
     S.tires.push(rec);
     S.tireInit = true;
     saveData();
@@ -6951,8 +6995,10 @@
     if (!t) { closeSheet(); return; }
     var v = tireFormValues();
     if (!v.규격) { toast("규격을 적어 주세요", true); var s = el("tf_size"); if (s && s.focus) s.focus(); return; }
+    var mn = tireFormMin();
+    if (!mn.ok) { toast("부족 기준은 0 ~ 999 사이 숫자로 적어 주세요", true); var mf = el("tf_min"); if (mf && mf.focus) mf.focus(); return; }
     if (tireDup(v, key)) { toast("이미 있는 타이어입니다 · " + K.tireLabel(v), true); return; }
-    t.브랜드 = v.브랜드; t.규격 = v.규격; t.수량 = v.수량; t.메모 = v.메모;
+    t.브랜드 = v.브랜드; t.규격 = v.규격; t.수량 = v.수량; t.메모 = v.메모; t.min = mn.value;
     if (t._sync !== "add") { t._sync = "save"; delete t._delta; }
     saveData();
     closeSheet();
@@ -10027,6 +10073,21 @@
       return;
     }
     if (act === "tireStep") { tireStep(key, +btn.getAttribute("data-d")); return; }
+    if (act === "tireMinEdit") {
+      if (!key) return;
+      UI.tire.minEdit = key;
+      if (UI.tab === "stock") render();
+      var tmInp = el("tireMinInp_" + key);
+      if (tmInp) { try { tmInp.focus(); if (tmInp.select) tmInp.select(); } catch (eMin) { } }
+      return;
+    }
+    if (act === "tireMinSave") {
+      var tmKey = key || UI.tire.minEdit || "";
+      var tmEl = el("tireMinInp_" + tmKey);
+      tireSetMin(tmKey, tmEl ? tmEl.value : "");
+      return;
+    }
+    if (act === "tireMinCancel") { UI.tire.minEdit = ""; if (UI.tab === "stock") render(); return; }
     if (act === "tireShortOnly") { UI.tire.shortOnly = !UI.tire.shortOnly; render(); return; }
     /* v99: 인치수 빠른 필터 칩 — 같은 칩을 다시 누르면 해제 */
     if (act === "tireGroupChip") {
@@ -10515,6 +10576,8 @@
     if (!e || e.key !== "Enter" || !t || !t.getAttribute) return;
     var qk = t.getAttribute("data-tire-qty");
     if (qk) { if (e.preventDefault) e.preventDefault(); tireSetQty(qk, t.value); }
+    var mk = t.getAttribute("data-tire-min");
+    if (mk) { if (e.preventDefault) e.preventDefault(); tireSetMin(mk, t.value); }
   });
   bindConfirmDialog(); /* v75: 커스텀 확인 모달 버튼·Esc·바깥 클릭 */
   UI.tab = parseHash();
@@ -10555,11 +10618,12 @@
       return {
         init: !!S.tireInit, shortOnly: !!UI.tire.shortOnly, syncUnsupported: TIRE_SYNC.unsupported,
         q: UI.tire.q || "", group: UI.tire.group || "", collapsed: Object.keys(UI.tire.collapsed || {}).filter(function (k) { return !!UI.tire.collapsed[k]; }),
+        minEdit: UI.tire.minEdit || "",
         list: K.tireVisible(S.tires || []).map(function (t) {
           var n = K.tireNorm(t);
-          return { __key: t.__key, 브랜드: n.브랜드, 규격: n.규격, 수량: n.수량, 메모: n.메모, row: Number(t._row) || 0, sync: t._sync || "" };
+          return { __key: t.__key, 브랜드: n.브랜드, 규격: n.규격, 수량: n.수량, 메모: n.메모, min: K.tireMinOf(t), minRaw: (t.min === undefined || t.min === null) ? null : t.min, low: K.tireIsLow(t), need: K.tireNeed(t), row: Number(t._row) || 0, sync: t._sync || "" };
         }),
-        all: (S.tires || []).map(function (t) { return { __key: t.__key, 브랜드: t.브랜드, 규격: t.규격, 원래크기: t.크기, 원래종류: t.종류, sync: t._sync || "" }; }),
+        all: (S.tires || []).map(function (t) { return { __key: t.__key, 브랜드: t.브랜드, 규격: t.규격, min: t.min === undefined ? null : t.min, 원래크기: t.크기, 원래종류: t.종류, sync: t._sync || "" }; }),
         summary: K.tireSummary(S.tires || []),
         order: K.tireOrderList(S.tires || []),
         groups: K.tireGroupSummary(S.tires || [])

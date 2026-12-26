@@ -3720,6 +3720,27 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* ==========================================================================
+   v100 · 타이어별 부족 기준 개별 설정 — 기준 N 버튼 · 인라인 입력
+   ========================================================================== */
+.tire-min-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: calc(24px * var(--ctl)); padding: 0 7px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--panel-3); color: var(--ink-2);
+  font-family: var(--font-num); font-size: 0.6875rem; font-weight: 800; white-space: nowrap; cursor: pointer;
+}
+.tire-min-btn:hover { border-color: var(--brand); color: var(--brand-text); }
+.tire-min-btn.off { background: var(--panel); color: var(--muted); border-style: dashed; }
+.tire-min-edit { display: inline-flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+.tire-min-inp {
+  width: calc(52px * var(--ctl)); height: calc(30px * var(--ctl)); padding: 0 4px;
+  text-align: center; font-family: var(--font-num); font-size: 0.875rem; font-weight: 800;
+}
+.tire-min-edit .btn.sm { height: calc(30px * var(--ctl)); padding: 0 7px; }
+@media (max-width: 560px) {
+  .tire-min-btn { height: 24px; }
+}
+
+/* ==========================================================================
    v97 · 홈 하단 3칸 대시보드 — 정비 미진행 · 판매 미진행 · 재고 부족
    ========================================================================== */
 .hm-boards-sec .hm-recent-head { margin: 0 2px 8px; }
