@@ -6324,7 +6324,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v98<' in idx93), ("98", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v99<' in idx93), ("99", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6429,7 +6429,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v98<' in idx94), ("98", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v99<' in idx94), ("99", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6529,7 +6529,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v98<' in idx97), ("98", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v99<' in idx97), ("99", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7077,6 +7077,206 @@ function __click97(act, attrs) {
     except Exception as e:
         import traceback
         print("  ✗ v98 옛 씨앗 교체 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ㊸ v99: 타이어 인치수별 그룹화 · 인치 칩 · 검색 · 부족만 보기 AND · 접기/펼치기
+    print()
+    print("v99: 타이어 인치수별 그룹화 — 인치 칩 · 그룹 헤더(종 · 총 개수 · 부족 N종) · 검색 · AND 조합 · 접기/펼치기")
+    try:
+        c99 = quickjs.Context()
+        c99.eval(PRELUDE)
+        c99.eval('location.hash = "#/stock";')
+        c99.eval(r"""
+function __click99(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __input99(id, val) {
+  var n = document.getElementById(id); n.value = String(val);
+  (n.__on.input || []).forEach(function (fn) { fn({ target: n }); });
+}
+function __qty99(key, val) { var n = document.getElementById("tireQty_" + key); n.value = String(val); n.setAttribute("data-tire-qty", key); (__docOn.change || []).forEach(function (fn) { fn({ target: n }); }); }
+function __grpCount99(html, g) {
+  var i = html.indexOf('data-tgroup="' + g + '"');
+  if (i < 0) return -1;
+  var j = html.indexOf('data-tgroup="', i + 20);
+  var seg = html.slice(i, j < 0 ? html.length : j);
+  return (seg.match(/data-tire-row=/g) || []).length;
+}
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c99.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c99.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        while c99.execute_pending_job():
+            pass
+
+        def js99(expr):
+            r = c99.eval(expr)
+            while c99.execute_pending_job():
+                pass
+            return r
+
+        def check99(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js99('window.__opsApp.go("stock")')
+        idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check99("v99: 버전 99 (config.version · index.html railMeta)",
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v99<' in idx99), ("99", True))
+        js99('__click99("stockTab", {"data-v": "tire"})')
+        h99 = js99('document.getElementById("view").innerHTML')
+        check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
+                ('id="tireQ" type="search" placeholder="브랜드 · 규격 · 메모 검색" autocomplete="off" value=""' in h99
+                 and 'id="tireCollapseAll" data-act="tireCollapseAll"' in h99 and '>전체 접기</button>' in h99), True)
+        check99("v99: 인치수 칩 12개(전체 + 11그룹) — 전체 55 · 700C 5 · 29 3 · 27.5/27 3 · 26 16 · 24 5 · 22 1 · 20 15 · 16 2 · 14 3 · 12 1 · 10 1 · 기타 없음",
+                (h99.count('data-act="tireGroupChip"'), 'data-group="" aria-pressed="true">전체 <b class="num">55</b></button>' in h99,
+                 '>700C <b class="num">5</b></button>' in h99, '>29 <b class="num">3</b></button>' in h99,
+                 '>27.5/27 <b class="num">3</b></button>' in h99, '>26 <b class="num">16</b></button>' in h99,
+                 '>24 <b class="num">5</b></button>' in h99, '>22 <b class="num">1</b></button>' in h99,
+                 '>20 <b class="num">15</b></button>' in h99, '>16 <b class="num">2</b></button>' in h99,
+                 '>14 <b class="num">3</b></button>' in h99, '>12 <b class="num">1</b></button>' in h99,
+                 '>10 <b class="num">1</b></button>' in h99, 'data-group="기타"' not in h99,
+                 'data-act="tireShortOnly"' in h99 and 'tire-short-chip' in h99),
+                (12, True, True, True, True, True, True, True, True, True, True, True, True, True, True))
+        check99("v99: 그룹 헤더 11개 — 700C 5종/총 41개/부족 1종 · 26인치 16종/총 88개/부족 13종 · 29인치 3종/총 13개/부족 2종 · 22인치 1종/총 10개 (부족 0이면 빨간 배지 없음)",
+                (h99.count('data-act="tireGroupToggle"'), h99.count('class="tire-group"'),
+                 '<b class="tg-name">700C</b><span class="sg-badge sg-kinds">5종</span><span class="sg-badge sg-total">총 <b class="num">41</b>개</span><span class="sg-badge tg-short">부족 1종</span>' in h99,
+                 '<b class="tg-name">26인치</b><span class="sg-badge sg-kinds">16종</span><span class="sg-badge sg-total">총 <b class="num">88</b>개</span><span class="sg-badge tg-short">부족 13종</span>' in h99,
+                 '<b class="tg-name">29인치</b><span class="sg-badge sg-kinds">3종</span><span class="sg-badge sg-total">총 <b class="num">13</b>개</span><span class="sg-badge tg-short">부족 2종</span>' in h99,
+                 '<b class="tg-name">22인치</b><span class="sg-badge sg-kinds">1종</span><span class="sg-badge sg-total">총 <b class="num">10</b>개</span></button>' in h99,
+                 '부족 0종' not in h99, h99.count('tg-short'),
+                 h99.index('data-tgroup="700C"') < h99.index('data-tgroup="29"') < h99.index('data-tgroup="27.5/27"') < h99.index('data-tgroup="26"') < h99.index('data-tgroup="24"') < h99.index('data-tgroup="22"') < h99.index('data-tgroup="20"') < h99.index('data-tgroup="16"') < h99.index('data-tgroup="14"') < h99.index('data-tgroup="12"') < h99.index('data-tgroup="10"')),
+                (11, 11, True, True, True, True, True, 9, True))
+        check99("v99: 그룹별 행 수 — 5·3·3·16·5·1·15·2·3·1·1 (합 55행) · 헤더 안 해당 인치 행만 (700C 안에 26 없음)",
+                ([js99('__grpCount99(document.getElementById("view").innerHTML, "' + g + '")') for g in ["700C", "29", "27.5/27", "26", "24", "22", "20", "16", "14", "12", "10"]],
+                 h99.count('data-tire-row="')),
+                ([5, 3, 3, 16, 5, 1, 15, 2, 3, 1, 1], 55))
+        check99("v99: 각 행 기능 그대로 — −1/+1 110버튼 · 수량칸 55 · 수정/삭제 55 · 부족 배지 37 · 행 순서 700C(ts1) → 26(ts12) → 10(ts55)",
+                (h99.count('data-act="tireStep"'), h99.count('data-tire-qty='), h99.count('data-act="tireEdit"'), h99.count('data-act="tireDel"'),
+                 h99.count('tire-short-badge'), h99.index('data-tire-row="ts1"') < h99.index('data-tire-row="ts5"') < h99.index('data-tire-row="ts6"') < h99.index('data-tire-row="ts12"') < h99.index('data-tire-row="ts55"')),
+                (110, 55, 55, 55, 37, True))
+        # 헤더 클릭 접기/펼치기
+        js99('__click99("tireGroupToggle", {"data-group": "26"})')
+        h99b = js99('document.getElementById("view").innerHTML')
+        check99("v99: 26인치 헤더 클릭 → 26 그룹 접힘 (16행 사라져 39행 · 헤더는 남음 · 다른 그룹 그대로 · 상태 collapsed=['26'])",
+                (h99b.count('data-tire-row="'), 'data-tire-row="ts12"' in h99b, 'data-tire-row="ts1"' in h99b, 'data-tire-row="ts28"' in h99b,
+                 'class="tire-group collapsed" data-tgroup="26"' in h99b, 'data-act="tireGroupToggle" data-group="26" aria-expanded="false"' in h99b,
+                 json.loads(js99('JSON.stringify(window.__opsApp.tires().collapsed)'))),
+                (39, False, True, True, True, True, ["26"]))
+        js99('__click99("tireGroupToggle", {"data-group": "26"})')
+        h99c = js99('document.getElementById("view").innerHTML')
+        check99("v99: 26인치 헤더 다시 클릭 → 펼쳐짐 (55행 복귀 · collapsed 없음)",
+                (h99c.count('data-tire-row="'), json.loads(js99('JSON.stringify(window.__opsApp.tires().collapsed)'))), (55, []))
+        # 전체 접기 / 펼치기
+        js99('__click99("tireCollapseAll")')
+        h99d = js99('document.getElementById("view").innerHTML')
+        check99("v99: 전체 접기 → 11그룹 머리만 · 0행 · 버튼 '전체 펼치기' · collapsed 11개",
+                (h99d.count('data-tire-row="'), h99d.count('data-act="tireGroupToggle"'), h99d.count('class="tire-group collapsed"'),
+                 'data-act="tireCollapseAll" aria-pressed="true">전체 펼치기</button>' in h99d,
+                 len(json.loads(js99('JSON.stringify(window.__opsApp.tires().collapsed)')))), (0, 11, 11, True, 11))
+        js99('__click99("tireCollapseAll")')
+        h99e = js99('document.getElementById("view").innerHTML')
+        check99("v99: 전체 펼치기 → 55행 복귀 · 버튼 '전체 접기' · collapsed 없음",
+                (h99e.count('data-tire-row="'), 'data-act="tireCollapseAll" aria-pressed="false">전체 접기</button>' in h99e,
+                 json.loads(js99('JSON.stringify(window.__opsApp.tires().collapsed)'))), (55, True, []))
+        # 인치 칩
+        js99('__click99("tireGroupChip", {"data-group": "700C"})')
+        h99f = js99('document.getElementById("view").innerHTML')
+        check99("v99: 700C 칩 → 700C 5행만 · 그룹 머리 1개 · 700C 칩 on · 전체 칩 해제 · 다른 그룹 없음",
+                (js99('window.__opsApp.tires().group'), h99f.count('data-tire-row="'), h99f.count('data-tgroup="'),
+                 'class="chip tire-group-chip on" data-act="tireGroupChip" data-group="700C" aria-pressed="true"' in h99f,
+                 'class="chip tire-group-chip" data-act="tireGroupChip" data-group="" aria-pressed="false"' in h99f,
+                 'data-tgroup="29"' not in h99f), ("700C", 5, 1, True, True, True))
+        js99('__click99("tireGroupChip", {"data-group": "700C"})')
+        h99g = js99('document.getElementById("view").innerHTML')
+        check99("v99: 700C 칩 다시 클릭 → 해제 55행 · 11그룹 · 전체 칩 on",
+                (h99g.count('data-tire-row="'), h99g.count('data-tgroup="'), 'class="chip tire-group-chip on" data-act="tireGroupChip" data-group="" aria-pressed="true"' in h99g), (55, 11, True))
+        # 26인치 + 부족만 보기 AND
+        js99('__click99("tireGroupChip", {"data-group": "26"})')
+        js99('__click99("tireShortOnly")')
+        h99h = js99('document.getElementById("view").innerHTML')
+        check99("v99: 26인치 칩 + 부족만 보기 AND → 13행 · 26인치 머리 13종 · 총 27개 · 부족 13종 · 부족만 보기 칩 on",
+                (js99('window.__opsApp.tires().group'), h99h.count('data-tire-row="'),
+                 '<b class="tg-name">26인치</b><span class="sg-badge sg-kinds">13종</span><span class="sg-badge sg-total">총 <b class="num">27</b>개</span><span class="sg-badge tg-short">부족 13종</span>' in h99h,
+                 'tire-short-chip on' in h99h, 'data-tire-row="ts25"' in h99h, 'data-tire-row="ts12"' not in h99h),
+                ("26", 13, True, True, False, True))
+        # 검색까지 AND — 켄다
+        js99('globalThis.setTimeout = function (fn) { fn(); return 0; };')
+        js99('__input99("tireQ", "켄다")')
+        hl99 = js99('document.getElementById("tireList").innerHTML')
+        check99("v99: 검색 '켄다' + 26인치 + 부족만 보기 → 4행 (ts18·ts19·ts22·ts27 · 48개 ts25 빠짐) · 머리 4종 · 총 7개",
+                (hl99.count('data-tire-row="'), 'data-tire-row="ts18"' in hl99, 'data-tire-row="ts19"' in hl99, 'data-tire-row="ts22"' in hl99,
+                 'data-tire-row="ts27"' in hl99, 'data-tire-row="ts25"' in hl99, '>4종</span>' in hl99, '총 <b class="num">7</b>개' in hl99,
+                 js99('window.__opsApp.tires().q')), (4, True, True, True, True, False, True, True, "켄다"))
+        js99('__input99("tireQ", "")')
+        hl99b = js99('document.getElementById("tireList").innerHTML')
+        check99("v99: 검색 지우면 26인치+부족만 13행 유지", hl99b.count('data-tire-row="'), 13)
+        js99('__click99("tireGroupChip", {"data-group": "26"})')
+        js99('__click99("tireShortOnly")')
+        h99i = js99('document.getElementById("view").innerHTML')
+        check99("v99: 그룹·부족 필터 모두 해제 → 55행 · 11그룹 · 검색창 비어 있음 · 부족만 보기 off · 전체 칩 on",
+                (h99i.count('data-tire-row="'), h99i.count('data-tgroup="'), 'id="tireQ" type="search" placeholder="브랜드 · 규격 · 메모 검색" autocomplete="off" value=""' in h99i,
+                 'tire-short-chip on' not in h99i, 'class="chip tire-group-chip on" data-act="tireGroupChip" data-group="" aria-pressed="true"' in h99i), (55, 11, True, True, True))
+        # 검색 단독 — 700 (700C 5행 1그룹) · 켄다 (15행 5그룹) · 없는 단어(0행 + 안내 + 전체 접기 숨김)
+        js99('__input99("tireQ", "700")')
+        hl99c = js99('document.getElementById("tireList").innerHTML')
+        check99("v99: 검색 '700' → 700C 그룹 하나 5행 · 5종 · 총 41개 · 부족 1종",
+                (hl99c.count('data-tire-row="'), hl99c.count('data-tgroup="'), 'data-tgroup="700C"' in hl99c,
+                 '<b class="tg-name">700C</b><span class="sg-badge sg-kinds">5종</span><span class="sg-badge sg-total">총 <b class="num">41</b>개</span><span class="sg-badge tg-short">부족 1종</span>' in hl99c), (5, 1, True, True))
+        js99('__input99("tireQ", "켄다")')
+        hl99d = js99('document.getElementById("tireList").innerHTML')
+        check99("v99: 검색 '켄다' → 15행 · 5그룹(700C·26·24·20·16) · 전체 접기 버튼 보임",
+                (hl99d.count('data-tire-row="'), hl99d.count('data-tgroup="'), 'data-tgroup="700C"' in hl99d, 'data-tgroup="26"' in hl99d,
+                 'data-tgroup="16"' in hl99d, 'data-tgroup="29"' not in hl99d, js99('document.getElementById("tireCollapseAll").textContent'),
+                 js99('document.getElementById("tireCollapseAll").hasAttribute("hidden")')), (15, 5, True, True, True, True, "전체 접기", False))
+        # 검색 중 전체 접기 → 검색어 유지한 채 5그룹 접힘, 다시 펼치기
+        js99('__click99("tireCollapseAll")')
+        h99j = js99('document.getElementById("view").innerHTML')
+        check99("v99: 검색 '켄다' 중 전체 접기 → 0행 · 5그룹 머리 · 검색창에 '켄다' 유지 · 버튼 '전체 펼치기'",
+                (h99j.count('data-tire-row="'), h99j.count('data-tgroup="'), 'value="켄다"' in h99j, '>전체 펼치기</button>' in h99j), (0, 5, True, True))
+        js99('__click99("tireCollapseAll")')
+        h99k = js99('document.getElementById("view").innerHTML')
+        check99("v99: 다시 전체 펼치기 → 검색 '켄다' 15행 복귀", (h99k.count('data-tire-row="'),), (15,))
+        js99('__input99("tireQ", "없는단어")')
+        hl99e = js99('document.getElementById("tireList").innerHTML')
+        check99("v99: 검색 '없는단어' → 0행 · '조건에 맞는 타이어가 없습니다' · 전체 접기 버튼 숨김",
+                (hl99e.count('data-tire-row="'), '조건에 맞는 타이어가 없습니다' in hl99e, js99('document.getElementById("tireCollapseAll").hasAttribute("hidden")')), (0, True, True))
+        js99('__input99("tireQ", "")')
+        js99('globalThis.setTimeout = function (fn) { return 0; };')
+        hl99f = js99('document.getElementById("tireList").innerHTML')
+        check99("v99: 검색 지우기 → 55행 · 11그룹 복귀", (hl99f.count('data-tire-row="'), hl99f.count('data-tgroup="')), (55, 11))
+        # 접힌 상태에서 수량 +1 — 헤더 숫자 갱신 · 접힘 유지 · 행 기능 그대로
+        js99('__click99("tireGroupToggle", {"data-group": "26"})')
+        js99('__click99("tireStep", {"data-key": "ts7", "data-d": "1"})')
+        h99l = js99('document.getElementById("view").innerHTML')
+        check99("v99: 26인치 접힌 채 ts7(텐비 29×2.1) +1 → 29 그룹 총 14개 · 부족 1종 · 요약 총 275개 · 부족 36종 · 26인치 접힘 유지(39행)",
+                (h99l.count('data-tire-row="'), 'class="tire-group collapsed" data-tgroup="26"' in h99l,
+                 '<b class="tg-name">29인치</b><span class="sg-badge sg-kinds">3종</span><span class="sg-badge sg-total">총 <b class="num">14</b>개</span><span class="sg-badge tg-short">부족 1종</span>' in h99l,
+                 'id="tireSumQty">275</b>' in h99l, 'id="tireSumShort">36</b>' in h99l,
+                 'id="tireBadge_ts7"' not in h99l), (39, True, True, True, True, True))
+        js99('__click99("tireStep", {"data-key": "ts7", "data-d": "-1"})')
+        js99('__click99("tireGroupToggle", {"data-group": "26"})')
+        h99m = js99('document.getElementById("view").innerHTML')
+        check99("v99: ts7 −1 되돌림 · 26인치 펼침 → 55행 · 요약 55종/274개/부족 37종 원래대로",
+                (h99m.count('data-tire-row="'), 'id="tireSumSpecs">55</b>' in h99m, 'id="tireSumQty">274</b>' in h99m, 'id="tireSumShort">37</b>' in h99m,
+                 json.loads(js99('JSON.stringify(window.__opsApp.tires().collapsed)'))), (55, True, True, True, []))
+        check99("v99: 타이어 오류 없음", js99("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v99 타이어 그룹화 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

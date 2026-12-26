@@ -3684,6 +3684,42 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 
 /* ==========================================================================
+   v99 · 타이어 인치수별 그룹화 · 칩 · 검색
+   헤더 톤은 v87 자전거 그룹 머리줄(.stock-ghead) 과 같은 민트 단색.
+   ========================================================================== */
+.tire-tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.tire-tools .search-wrap { flex: 1 1 200px; min-width: 150px; }
+.tire-collapse-all { flex: none; height: calc(34px * var(--ctl)); white-space: nowrap; }
+.tire-gchips { align-items: center; }
+.tire-gchips .chip { height: 30px; padding: 0 11px; font-size: 0.75rem; gap: 5px; }
+.tire-gchips .chip b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 800; opacity: .65; }
+.tire-gchips .chip.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 800; }
+.tire-gchips .chip.on b { opacity: 1; }
+.tire-gchips .tire-short-chip { margin-left: auto; }
+.tire-gchips .tire-short-chip.on { background: rgba(180, 67, 42, 0.12); border-color: rgba(180, 67, 42, 0.4); color: var(--red); }
+.tire-group { border-bottom: 1px solid var(--line-2); }
+.tire-group:last-child { border-bottom: 0; }
+.tire-ghead {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; width: 100%;
+  margin: 0; padding: 6px 10px; text-align: left; cursor: pointer;
+  background: var(--mint-soft); border: 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  font: inherit; color: var(--ink);
+}
+.tire-group:first-child .tire-ghead { border-top: 0; }
+.tire-ghead:active { background: var(--mint); }
+.tire-ghead.collapsed { border-bottom-color: transparent; }
+.tg-caret { flex: none; width: 10px; font-size: 0.6875rem; color: var(--ink-2); }
+.tg-name { font-family: var(--font-head); font-size: 0.8125rem; font-weight: 800; letter-spacing: -0.2px; color: var(--ink); }
+.tg-short { background: rgba(180, 67, 42, 0.14); color: var(--red); border: 1px solid rgba(180, 67, 42, 0.3); }
+.tire-group .tire-row { padding-left: 18px; }
+.tire-group .tire-row:last-child { border-bottom: 0; }
+@media (max-width: 560px) {
+  .tire-gchips .chip { height: 28px; padding: 0 9px; font-size: 0.71875rem; }
+  .tire-gchips .tire-short-chip { margin-left: 0; }
+}
+
+/* ==========================================================================
    v97 · 홈 하단 3칸 대시보드 — 정비 미진행 · 판매 미진행 · 재고 부족
    ========================================================================== */
 .hm-boards-sec .hm-recent-head { margin: 0 2px 8px; }

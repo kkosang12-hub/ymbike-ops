@@ -171,7 +171,7 @@
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true },
     saleInline: { q: "", page: 1 }, /* v78: 판매 등록 화면 왼쪽 아래 '판매 내역' 패널 검색어·페이지 */
     stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
-    tire: { shortOnly: false }, /* v95: 타이어 — 부족만 보기 필터 */
+    tire: { shortOnly: false, q: "", group: "", collapsed: {} }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 */
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -6749,14 +6749,78 @@
       "</div>" +
       "</article>";
   }
-  function viewStockTire() {
+  /* v99: 검색어 · 인치 그룹 · 부족만 보기 를 AND 로 걸어 그룹 목록으로 (0종 그룹은 빠짐) */
+  function tireShownGroups() {
     var all = tireList();
+    var group = UI.tire.group || "";
+    if (group && !K.tireGroupSummary(all).some(function (g) { return g.group === group; })) {
+      UI.tire.group = ""; group = "";
+    }
+    var rows = K.tireFilter(S.tires || [], { q: UI.tire.q || "", group: group, shortOnly: !!UI.tire.shortOnly });
+    return K.tireGrouped(rows);
+  }
+  /* v99: 인치수 빠른 필터 칩 — 전체 55 · 700C 5 · 29 3 … (0종 그룹은 숨김) */
+  function tireGroupChipsHtml() {
+    var all = tireList();
+    var list = K.tireGroupSummary(S.tires || []);
+    var sel = UI.tire.group || "";
+    var out = '<button type="button" class="chip tire-group-chip' + (sel ? "" : " on") + '" data-act="tireGroupChip" data-group="" aria-pressed="' + (sel ? "false" : "true") + '">전체 <b class="num">' + K.comma(all.length) + "</b></button>";
+    list.forEach(function (g) {
+      var on = sel === g.group;
+      out += '<button type="button" class="chip tire-group-chip' + (on ? " on" : "") + '" data-act="tireGroupChip" data-group="' + h(g.group) + '" aria-pressed="' + (on ? "true" : "false") + '" aria-label="' + h(g.label + " " + g.specs + "종") + '">' +
+        h(g.group) + ' <b class="num">' + K.comma(g.specs) + "</b></button>";
+    });
+    return out;
+  }
+  /* v99: 인치수 묶음 헤더 — 26인치 · 16종 · 총 95개 · 빨간 부족 13종 (v87 자전거 그룹 머리줄 톤) */
+  function tireGroupHeadHtml(g, collapsed) {
+    return '<button type="button" class="tire-ghead' + (collapsed ? " collapsed" : "") + '" data-act="tireGroupToggle" data-group="' + h(g.group) + '" aria-expanded="' + (collapsed ? "false" : "true") + '">' +
+      '<span class="tg-caret" aria-hidden="true">' + (collapsed ? "▸" : "▾") + "</span>" +
+      '<b class="tg-name">' + h(g.label) + "</b>" +
+      '<span class="sg-badge sg-kinds">' + K.comma(g.specs) + "종</span>" +
+      '<span class="sg-badge sg-total">총 <b class="num">' + K.comma(g.totalQty) + "</b>개</span>" +
+      (g.shortCount ? '<span class="sg-badge tg-short">부족 ' + K.comma(g.shortCount) + "종</span>" : "") +
+      "</button>";
+  }
+  function tireGroupHtml(g) {
+    var collapsed = !!(UI.tire.collapsed && UI.tire.collapsed[g.group]);
+    return '<section class="tire-group' + (collapsed ? " collapsed" : "") + '" data-tgroup="' + h(g.group) + '">' +
+      tireGroupHeadHtml(g, collapsed) +
+      (collapsed ? "" : g.rows.map(tireRowHtml).join("")) +
+      "</section>";
+  }
+  function tireEmptyHtml() {
+    var all = tireList();
+    if (!all.length) return '<div class="empty"><b>타이어가 없습니다</b>+ 타이어 추가 로 브랜드 · 규격을 넣어 보세요.</div>';
+    if (UI.tire.shortOnly && !String(UI.tire.q || "").trim() && !UI.tire.group) return '<div class="empty"><b>부족한 타이어가 없습니다</b>모든 타이어가 5개 이상 있습니다.</div>';
+    return '<div class="empty"><b>조건에 맞는 타이어가 없습니다</b>검색어나 필터를 바꿔 보세요.</div>';
+  }
+  function tireListHtml() {
+    var groups = tireShownGroups();
+    return groups.length ? groups.map(tireGroupHtml).join("") : tireEmptyHtml();
+  }
+  function tireAllCollapsed(groups) {
+    if (!groups || !groups.length) return false;
+    return groups.every(function (g) { return !!(UI.tire.collapsed && UI.tire.collapsed[g.group]); });
+  }
+  /* v99: 검색어가 바뀔 때 입력칸 포커스를 잃지 않도록 목록 카드만 다시 그린다 */
+  function refreshTireList() {
+    var groups = tireShownGroups();
+    var box = el("tireList");
+    if (box) box.innerHTML = groups.length ? groups.map(tireGroupHtml).join("") : tireEmptyHtml();
+    var cbtn = el("tireCollapseAll");
+    if (cbtn) {
+      var allCol = tireAllCollapsed(groups);
+      cbtn.textContent = allCol ? "전체 펼치기" : "전체 접기";
+      cbtn.setAttribute("aria-pressed", allCol ? "true" : "false");
+      if (groups.length) cbtn.removeAttribute("hidden"); else cbtn.setAttribute("hidden", "hidden");
+    }
+  }
+  function viewStockTire() {
     var sum = K.tireSummary(S.tires || []);
     var shortOnly = !!UI.tire.shortOnly;
-    var shown = shortOnly ? all.filter(function (t) { return K.tireShort(t) > 0; }) : all;
-    var empty = shortOnly
-      ? '<div class="empty"><b>부족한 타이어가 없습니다</b>모든 타이어가 5개 이상 있습니다.</div>'
-      : '<div class="empty"><b>타이어가 없습니다</b>+ 타이어 추가 로 브랜드 · 규격을 넣어 보세요.</div>';
+    var groups = tireShownGroups();
+    var allCol = tireAllCollapsed(groups);
     return '<div class="view-head thin stock-head tire-head">' +
         '<div class="tire-head-actions">' +
           '<button type="button" class="btn sm ghost tire-order-btn" data-act="tireCopyOrder">📋 주문 필요 목록 복사</button>' +
@@ -6768,13 +6832,19 @@
           '<div class="tire-sum-card"><span>총 재고 수량</span><b class="num" id="tireSumQty">' + K.comma(sum.totalQty) + "</b><small>개</small></div>" +
           '<div class="tire-sum-card' + (sum.shortCount ? " warn" : "") + '"><span>부족 (5개 미만)</span><b class="num" id="tireSumShort">' + K.comma(sum.shortCount) + "</b><small>종</small></div>" +
         "</div>" +
-        '<div class="tire-filter-row">' +
+        '<div class="tire-tools">' +
+          '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+            '<input id="tireQ" type="search" placeholder="브랜드 · 규격 · 메모 검색" autocomplete="off" value="' + h(UI.tire.q || "") + '" aria-label="타이어 검색" /></div>' +
+          '<button type="button" class="btn sm ghost tire-collapse-all" id="tireCollapseAll" data-act="tireCollapseAll" aria-pressed="' + (allCol ? "true" : "false") + '"' + (groups.length ? "" : " hidden") + '>' + (allCol ? "전체 펼치기" : "전체 접기") + "</button>" +
+        "</div>" +
+        '<div class="tire-filter-row tire-gchips" role="group" aria-label="인치수로 보기">' +
+          tireGroupChipsHtml() +
           '<button type="button" class="chip tire-short-chip' + (shortOnly ? " on" : "") + '" data-act="tireShortOnly" aria-pressed="' + (shortOnly ? "true" : "false") + '">부족만 보기 <b class="num" id="tireShortChipN">' + K.comma(sum.shortCount) + "</b></button>" +
         "</div>" +
       "</section>" +
       '<section class="card tire-list-card">' +
         '<div class="tire-thead" aria-hidden="true"><span>브랜드</span><span>규격</span><span>수량</span><span>메모</span><span></span></div>' +
-        '<div id="tireList" class="tire-rows">' + (shown.length ? shown.map(tireRowHtml).join("") : empty) + "</div>" +
+        '<div id="tireList" class="tire-rows">' + tireListHtml() + "</div>" +
       "</section>";
   }
   /* 타이어 — 변경 즉시 이 기기에 저장하고, 시트에 연결돼 있으면 대기열로 올린다 */
@@ -7201,6 +7271,12 @@
   }
 
   function bindStock() {
+    /* v99: 타이어 검색창 — 입력하는 대로 목록 카드만 다시 그린다 */
+    var tireQ = el("tireQ"), tireQTimer;
+    if (tireQ) tireQ.addEventListener("input", function () {
+      clearTimeout(tireQTimer);
+      tireQTimer = setTimeout(function () { UI.tire.q = tireQ.value; refreshTireList(); }, 110);
+    });
     var q = el("stockQ"), timer;
     if (q) q.addEventListener("input", function () {
       clearTimeout(timer);
@@ -9952,6 +10028,32 @@
     }
     if (act === "tireStep") { tireStep(key, +btn.getAttribute("data-d")); return; }
     if (act === "tireShortOnly") { UI.tire.shortOnly = !UI.tire.shortOnly; render(); return; }
+    /* v99: 인치수 빠른 필터 칩 — 같은 칩을 다시 누르면 해제 */
+    if (act === "tireGroupChip") {
+      var tgv = btn.getAttribute("data-group") || "";
+      UI.tire.group = (tgv && UI.tire.group === tgv) ? "" : tgv;
+      render();
+      return;
+    }
+    /* v99: 인치수 묶음 헤더 접기/펼치기 */
+    if (act === "tireGroupToggle") {
+      var tgg = btn.getAttribute("data-group") || "";
+      if (!tgg) return;
+      if (!UI.tire.collapsed) UI.tire.collapsed = {};
+      if (UI.tire.collapsed[tgg]) delete UI.tire.collapsed[tgg];
+      else UI.tire.collapsed[tgg] = true;
+      render();
+      return;
+    }
+    /* v99: 전체 접기 / 펼치기 */
+    if (act === "tireCollapseAll") {
+      var tgs = tireShownGroups();
+      if (!UI.tire.collapsed) UI.tire.collapsed = {};
+      var allCol = tireAllCollapsed(tgs);
+      tgs.forEach(function (g) { if (allCol) delete UI.tire.collapsed[g.group]; else UI.tire.collapsed[g.group] = true; });
+      render();
+      return;
+    }
     if (act === "tireAdd") { openTireAdd(); return; }
     if (act === "tireEdit") { openTireEdit(key); return; }
     if (act === "tireDel") { tireAskDelete(key); return; }
@@ -10452,13 +10554,15 @@
     tires: function () {
       return {
         init: !!S.tireInit, shortOnly: !!UI.tire.shortOnly, syncUnsupported: TIRE_SYNC.unsupported,
+        q: UI.tire.q || "", group: UI.tire.group || "", collapsed: Object.keys(UI.tire.collapsed || {}).filter(function (k) { return !!UI.tire.collapsed[k]; }),
         list: K.tireVisible(S.tires || []).map(function (t) {
           var n = K.tireNorm(t);
           return { __key: t.__key, 브랜드: n.브랜드, 규격: n.규격, 수량: n.수량, 메모: n.메모, row: Number(t._row) || 0, sync: t._sync || "" };
         }),
         all: (S.tires || []).map(function (t) { return { __key: t.__key, 브랜드: t.브랜드, 규격: t.규격, 원래크기: t.크기, 원래종류: t.종류, sync: t._sync || "" }; }),
         summary: K.tireSummary(S.tires || []),
-        order: K.tireOrderList(S.tires || [])
+        order: K.tireOrderList(S.tires || []),
+        groups: K.tireGroupSummary(S.tires || [])
       };
     },
     /* v26: 재고 드롭다운 목록 (인자 없으면 보기, 주면 넣기) */

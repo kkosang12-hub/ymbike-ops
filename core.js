@@ -918,6 +918,91 @@
     var text = "[유명바이크 타이어 발주 요청]\n" + body + "\n총 " + lines.length + "종 · " + total + "개";
     return { lines: lines, total: total, count: lines.length, text: text };
   }
+  /* ---------------------------------------------------------- v99 타이어 인치수 그룹
+     규격 맨 앞 숫자로 인치 그룹을 판별한다. 큰 인치 → 작은 인치 고정 순서. */
+  var TIRE_GROUPS = ["700C", "29", "27.5/27", "26", "24", "22", "20", "16", "14", "12", "10", "기타"];
+  function tireSizeGroup(spec) {
+    var s = String(spec === null || spec === undefined ? "" : spec)
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[．。]/g, ".")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!s) return "기타";
+    var m = /^([0-9]+)(?:[.,]([0-9]+))?/.exec(s);
+    if (!m) return "기타";
+    var whole = parseInt(m[1], 10);
+    var n = whole + (m[2] ? Number("0." + m[2]) : 0);
+    if (whole === 700) return "700C";
+    if (whole === 29) return "29";
+    if (n === 27.5 || whole === 27) return "27.5/27";
+    if (whole === 26) return "26";
+    if (whole === 24) return "24";
+    if (whole === 22) return "22";
+    if (whole === 20) return "20";
+    if (whole === 16) return "16";
+    if (whole === 14) return "14";
+    if (whole === 12) return "12";
+    if (whole === 10) return "10";
+    return "기타";
+  }
+  function tireGroupLabel(g) {
+    if (g === "700C") return "700C";
+    if (!g || g === "기타") return "기타";
+    return g + "인치";
+  }
+  /* 목록을 인치 그룹으로 묶는다 — 0종인 그룹은 빼고 TIRE_GROUPS 순서대로.
+     그룹마다 rows · specs(종) · totalQty(총 개수) · shortCount(부족 종) · shortTotal(부족 합) */
+  function tireGrouped(list) {
+    var vis = tireVisible(list);
+    var buckets = {};
+    for (var i = 0; i < TIRE_GROUPS.length; i++) buckets[TIRE_GROUPS[i]] = [];
+    for (var j = 0; j < vis.length; j++) {
+      var t = vis[j];
+      var g = tireSizeGroup(tireNorm(t).규격);
+      (buckets[g] || buckets["기타"]).push(t);
+    }
+    var out = [];
+    for (var k = 0; k < TIRE_GROUPS.length; k++) {
+      var grp = TIRE_GROUPS[k], rows = buckets[grp];
+      if (!rows.length) continue;
+      var totalQty = 0, shortCount = 0, shortTotal = 0;
+      for (var r = 0; r < rows.length; r++) {
+        var qty = tireNorm(rows[r]).수량;
+        totalQty += qty;
+        var need = TIRE_MIN_DEFAULT - qty;
+        if (need > 0) { shortCount++; shortTotal += need; }
+      }
+      out.push({ group: grp, label: tireGroupLabel(grp), rows: rows, specs: rows.length, totalQty: totalQty, shortCount: shortCount, shortTotal: shortTotal });
+    }
+    return out;
+  }
+  /* 칩·요약용 — rows 없이 그룹별 개수만 */
+  function tireGroupSummary(list) {
+    return tireGrouped(list).map(function (g) {
+      return { group: g.group, label: g.label, specs: g.specs, totalQty: g.totalQty, shortCount: g.shortCount, shortTotal: g.shortTotal };
+    });
+  }
+  /* v99: 검색 — 브랜드 · 규격 · 메모 에서 대소문자 무시, 띄어쓰기로 여러 낱말 모두 포함(AND) */
+  function tireMatch(t, q) {
+    var toks = String(q === null || q === undefined ? "" : q).trim().toLowerCase().split(/\s+/).filter(function (s) { return !!s; });
+    if (!toks.length) return true;
+    var n = tireNorm(t);
+    var hay = [n.브랜드, n.규격, n.메모].join(" ").toLowerCase();
+    for (var i = 0; i < toks.length; i++) if (hay.indexOf(toks[i]) < 0) return false;
+    return true;
+  }
+  /* v99: 검색어 · 인치 그룹 · 부족만 보기 를 AND 로 묶어 거른다 */
+  function tireFilter(list, opts) {
+    opts = opts || {};
+    var q = opts.q === null || opts.q === undefined ? "" : opts.q;
+    var group = opts.group ? String(opts.group) : "";
+    var shortOnly = !!opts.shortOnly;
+    return tireVisible(list).filter(function (t) {
+      if (shortOnly && tireShort(t) <= 0) return false;
+      if (group && tireSizeGroup(tireNorm(t).규격) !== group) return false;
+      return tireMatch(t, q);
+    });
+  }
   /* 시트 압축 응답 {cols, rows} → 타이어 목록. cols 가 없으면 null(응답에 tires 자체가 없던 예전 스크립트) */
   function tireFromCompact(src) {
     if (!src || !src.cols) return null;
@@ -2349,6 +2434,9 @@
     TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
     tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,
     tireOrderList: tireOrderList, tireFromCompact: tireFromCompact, tireMergeLocal: tireMergeLocal,
+    /* v99 타이어 인치수 그룹 · 검색 · 필터 */
+    TIRE_GROUPS: TIRE_GROUPS, tireSizeGroup: tireSizeGroup, tireGroupLabel: tireGroupLabel,
+    tireGrouped: tireGrouped, tireGroupSummary: tireGroupSummary, tireMatch: tireMatch, tireFilter: tireFilter,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
