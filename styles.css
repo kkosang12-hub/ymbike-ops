@@ -3600,3 +3600,88 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   #formSale .sale-goods,
   #formSale .money-block { padding: 9px 10px 10px; }
 }
+
+/* ==========================================================================
+   v95 · 재고조정 상단 `자전거` | `타이어` 탭 + 타이어 재고
+   - 규격 · 유형 · 수량 · 최소수량(기본 5) · 가격 · 메모 · 조정(−1/+1 · 수량 입력)
+   - 부족(수량 < 최소수량) 배지 · 상단 요약 카드 · 부족만 보기 칩 · 주문 필요 목록 복사
+   ========================================================================== */
+.stock-tabs {
+  display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 10px;
+  border-radius: 12px; background: var(--panel-3); border: 1px solid var(--line);
+}
+.stock-tab {
+  height: calc(34px * var(--ctl)); padding: 0 20px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--muted);
+  font-family: var(--font-head); font-size: 0.875rem; font-weight: 700; letter-spacing: -0.2px;
+}
+.stock-tab.on { background: var(--brand); color: var(--brand-ink); }
+.tire-head-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tire-summary { padding: 12px 14px; margin-bottom: 12px; }
+.tire-sum-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tire-sum-card {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px;
+  padding: 10px 12px; border-radius: 12px; background: var(--panel-3); min-width: 0;
+}
+.tire-sum-card span { width: 100%; font-size: 0.6875rem; font-weight: 700; color: var(--muted); }
+.tire-sum-card b { font-family: var(--font-num); font-size: 1.375rem; font-weight: 800; letter-spacing: -0.5px; line-height: 1.2; }
+.tire-sum-card small { font-size: 0.6875rem; color: var(--muted); }
+.tire-sum-card.warn { background: rgba(180, 67, 42, 0.1); }
+.tire-sum-card.warn b { color: var(--red); }
+.tire-filter-row { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.tire-short-chip.on { background: rgba(180, 67, 42, 0.12); border-color: rgba(180, 67, 42, 0.4); color: var(--red); }
+.tire-list-card { padding: 0; overflow: hidden; }
+.tire-thead, .tire-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 1.05fr) minmax(64px, 0.85fr) minmax(200px, 2fr) 74px 86px minmax(80px, 1.3fr) 112px;
+  align-items: center; gap: 8px; padding: 8px 12px;
+}
+.tire-thead {
+  font-size: 0.6875rem; font-weight: 700; color: var(--muted);
+  border-bottom: 1px solid var(--line); background: var(--bg-2);
+}
+.tire-row { border-bottom: 1px solid var(--line); }
+.tire-row:last-child { border-bottom: 0; }
+.tire-row.short { background: rgba(180, 67, 42, 0.045); }
+.tire-spec { font-family: var(--font-head); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.2px; }
+.tire-pend { display: inline-block; margin-left: 5px; font-size: 0.625rem; font-weight: 700; color: var(--amber); }
+.tr-type, .tr-memo { font-size: 0.8125rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.tr-qty { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.tire-step {
+  min-width: calc(44px * var(--ctl)); height: calc(40px * var(--ctl)); padding: 0 8px;
+  border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel);
+  font-family: var(--font-num); font-size: 0.9375rem; font-weight: 800; color: var(--ink);
+}
+.tire-step.plus { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
+.tire-step.minus { background: var(--panel-3); }
+.tire-step:disabled { opacity: 0.4; }
+.tire-step:active { transform: translateY(1px); }
+.tire-qty-inp {
+  width: calc(52px * var(--ctl)); height: calc(40px * var(--ctl)); padding: 0 4px;
+  text-align: center; font-family: var(--font-num); font-size: 1rem; font-weight: 800;
+}
+.tire-short-badge { background: rgba(180, 67, 42, 0.14); color: var(--red); white-space: nowrap; font-weight: 700; }
+.tire-min { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+.tire-min b { color: var(--ink-2); font-family: var(--font-num); }
+.tr-price { font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+.tr-actions { display: flex; gap: 4px; justify-content: flex-end; }
+.tr-actions .btn.sm { padding: 0 8px; height: 32px; }
+.tire-order-text { width: 100%; min-height: 180px; margin: 8px 0 4px; font-size: 0.875rem; line-height: 1.55; }
+@media (max-width: 900px) {
+  .tire-thead { display: none; }
+  .tire-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 12px; }
+  .tire-row .tr-cell { min-width: 0; }
+  .tr-spec { flex: 1 1 auto; }
+  .tr-actions { flex: 0 0 auto; }
+  .tr-type { flex: 1 1 100%; order: 2; font-size: 0.75rem; color: var(--muted); }
+  .tr-qty { flex: 1 1 100%; order: 3; }
+  .tr-min { order: 4; }
+  .tr-price { order: 5; }
+  .tr-memo { flex: 1 1 100%; order: 6; font-size: 0.75rem; }
+}
+@media (max-width: 560px) {
+  .tire-sum-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tire-sum-card { padding: 8px 9px; }
+  .tire-sum-card b { font-size: 1.1875rem; }
+  .stock-tab { padding: 0 16px; }
+}

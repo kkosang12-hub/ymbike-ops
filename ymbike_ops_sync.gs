@@ -116,6 +116,17 @@
  *          deletable: true 를 두어 action:"delete" type:"consent" 만 deleteRow 가 허용한다.
  *          expect 대조는 고객명=성명 · 전화번호=연락처 로 하며, expect 가 비었거나 시트 값과 다르면
  *          row_mismatch 로 거부한다. 일치할 때만 sheet.deleteRow(row) 후 doPost 가 flushCache().
+ *    · v31: 타이어 재고('타이어재고' 탭 — 규격 · 유형 · 수량 · 최소수량 · 가격 · 메모 · 수정일시) 지원 (2026-12-26).
+ *          - 완성차 재고('재고관리표 ver2')와 완전히 분리된 탭. 탭이 없으면 ensureTireSheet_() 가
+ *            머리글(굵게·고정 1행)과 함께 만들고, 있지만 머리글이 비어 있으면 머리글만 채운다.
+ *          - GET action=boot / recent / all / tab&tab=tire 응답에 tires 를 함께 돌려준다(작은 표라 fast 캐시에 포함).
+ *          - POST action: tire_add(규격 없으면 새 줄 · 이미 있으면 그 규격 줄 갱신) ·
+ *            tire_save(row 또는 expect.규격 대조 뒤 한 줄 갱신 · 없으면 추가) ·
+ *            tire_adjust(row/규격의 수량에 +delta 또는 수량 직접 설정) ·
+ *            tire_delete(row/규격 + expect.규격 대조 뒤 deleteRow).
+ *          - action:"add"|"update"|"delete" + type:"tire" 도 TYPE_ALIAS 로 함께 지원.
+ *          - 타이어 쓰기가 성공하면 flushCache() 로 다음 boot 가 새 목록을 바로 받는다.
+ *          CACHE_VER ymops19 → ymops20 (응답에 tires 추가).
  * ============================================================
  */
 
@@ -133,7 +144,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops19";
+var CACHE_VER = "ymops20";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -159,7 +170,12 @@ var TYPE_ALIAS = {
   agreements: "consent",
   stock_log: "stock_log",
   stocklog: "stock_log",
-  inventorylog: "stock_log"
+  inventorylog: "stock_log",
+  tire: "tire",
+  tires: "tire",
+  tire_stock: "tire",
+  타이어: "tire",
+  타이어재고: "tire"
 };
 
 /*
@@ -346,12 +362,38 @@ var TYPES = {
     keyCols: ["일시"],
     resid: null,
     readOnly: true
+  },
+
+  /* v31: 타이어 재고 — 완성차 재고(재고관리표 ver2)와 완전히 분리한 탭.
+     규격 · 유형 · 수량 · 최소수량 · 가격 · 메모 · 수정일시. 탭이 없으면 ensureTireSheet_ 가 만든다. */
+  tire: {
+    tab: "타이어재고",
+    cols: [
+      { k: "규격", h: ["규격"] },
+      { k: "유형", h: ["유형"] },
+      { k: "수량", h: ["수량", "재고"] },
+      { k: "최소수량", h: ["최소수량", "최소"] },
+      { k: "가격", h: ["가격"] },
+      { k: "메모", h: ["메모"] },
+      { k: "수정일시", h: ["수정일시", "수정 일시", "수정시간"] }
+    ],
+    date: [],
+    time: ["수정일시"],
+    need: ["규격"],
+    scanSkip: [],
+    bounds: ["규격"],
+    keyCols: ["규격"],
+    resid: null
   }
 };
 
 var STOCK_LOG_TAB = "재고이력";
 var STOCK_LOG_HEADERS = ["일시", "모델명", "수입사", "위치", "변경전", "변경후", "차이", "담당자", "비고", "색상", "사이즈"];
 var STOCK_LOG_READ = 300;
+/* v31: 타이어재고 탭 머리글 */
+var TIRE_TAB = "타이어재고";
+var TIRE_HEADERS = ["규격", "유형", "수량", "최소수량", "가격", "메모", "수정일시"];
+var TIRE_MIN_DEFAULT = 5;
 
 /* 예전 이름 (다른 코드에서 참고할 때) */
 var SHEETS = {};
@@ -407,7 +449,8 @@ function doGet(e) {
         repair: boot.repair,
         sales: boot.sales,
         tasks: boot.tasks,
-        consent: boot.consent
+        consent: boot.consent,
+        tires: boot.tires
       });
     }
     if (action === "recent") {
@@ -421,7 +464,8 @@ function doGet(e) {
         repair: rec.repair,
         sales: rec.sales,
         tasks: rec.tasks,
-        consent: rec.consent
+        consent: rec.consent,
+        tires: rec.tires
       });
     }
     if (action === "attendance") {
@@ -484,6 +528,7 @@ function doGet(e) {
         inventory: all.inventory,
         tasks: all.tasks,
         consent: all.consent,
+        tires: all.tires,
         rules: getStockRules().lists
       });
     }
@@ -498,6 +543,7 @@ function doGet(e) {
       inventory: legacyRows(all.inventory),
       tasks: legacyRows(all.tasks),
       consent: legacyRows(all.consent),
+      tires: legacyRows(all.tires),
       rules: getStockRules().lists
     });
   } catch (err) {
@@ -547,6 +593,27 @@ function doPost(e) {
       if (editRes && editRes.ok && editRes.updated > 0) flushCache();
       return out(editRes);
     }
+    /* v31: 타이어 재고 — tire_add / tire_save / tire_adjust / tire_delete */
+    if (action === "tire_add") {
+      var tireAddRes = tireAdd(body);
+      if (tireAddRes && tireAddRes.ok) flushCache();
+      return out(tireAddRes);
+    }
+    if (action === "tire_save") {
+      var tireSaveRes = tireSave(body);
+      if (tireSaveRes && tireSaveRes.ok) flushCache();
+      return out(tireSaveRes);
+    }
+    if (action === "tire_adjust") {
+      var tireAdjRes = tireAdjust(body);
+      if (tireAdjRes && tireAdjRes.ok) flushCache();
+      return out(tireAdjRes);
+    }
+    if (action === "tire_delete") {
+      var tireDelRes = tireDelete(body);
+      if (tireDelRes && tireDelRes.ok) flushCache();
+      return out(tireDelRes);
+    }
     if (action === "update") {
       var res = updateRow(body);
       if (res && res.ok) flushCache(); /* 고친 행이 다음 읽기에 바로 보이게 */
@@ -568,7 +635,8 @@ function doPost(e) {
     var def = TYPES[type];
     if (!def) return out({ ok: false, message: "알 수 없는 type: " + body.type });
     if (def.readOnly) return out({ ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab });
-    var sheet = tabOf(def);
+    /* v31: 타이어재고 탭은 없으면 머리글과 함께 만든다 (다른 탭은 만들지 않는다) */
+    var sheet = tabOf(def) || (def.tab === TIRE_TAB ? ensureTireSheet_() : null);
     if (!sheet) return out({ ok: false, message: "시트가 없습니다: " + def.tab });
 
     var ix = mapOf(sheet, def);           /* 앱 열 이름 → 시트 열 번호(0부터) */
@@ -1245,7 +1313,8 @@ function getAllCompact(fresh) {
     sales: readSheetCompact("sales"),
     inventory: readSheetCompact("inventory"),
     tasks: readSheetCompact("tasks"),
-    consent: readSheetCompact("consent")
+    consent: readSheetCompact("consent"),
+    tires: readSheetCompact("tire") /* v31: 타이어재고 */
   };
   cachePutJSON(cache, base, data);
   /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
@@ -1254,7 +1323,8 @@ function getAllCompact(fresh) {
     repair: sliceTail(data.repair, RECENT_REPAIR),
     sales: sliceTail(data.sales, RECENT_SALES),
     tasks: data.tasks,
-    consent: sliceTail(data.consent, RECENT_CONSENT)
+    consent: sliceTail(data.consent, RECENT_CONSENT),
+    tires: data.tires /* v31 */
   });
   return data;
 }
@@ -1273,7 +1343,8 @@ function getFastCompact(fresh) {
     repair: readTailCompact("repair", RECENT_REPAIR),
     sales: readTailCompact("sales", RECENT_SALES),
     tasks: readSheetCompact("tasks"),
-    consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT)
+    consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT),
+    tires: readSheetCompact("tire") /* v31: 타이어재고 — 규격 10~30줄이라 통째로 */
   };
   cachePutJSON(cache, base, data);
   return data;
@@ -1290,7 +1361,9 @@ function getBootCompact(fresh) {
     /* 최근 업무 30건 — 진행 중인 업무가 표 아래쪽에 있어 꼬리 30건이면 충분하다 */
     tasks: sliceTail(fast.tasks, BOOT_TASKS),
     /* 최근 동의서 25건만 — 앱 시작 속도를 지키면서 방금 QR 접수된 동의서를 바로 보여 준다 */
-    consent: sliceTail(fast.consent, BOOT_CONSENT)
+    consent: sliceTail(fast.consent, BOOT_CONSENT),
+    /* v31: 타이어 재고는 규격 수가 적어 boot 에 함께 내려준다 */
+    tires: fast.tires
     /* v17: 출퇴근은 앱 기기에만 저장하므로 boot/recent/all 어디에도 넣지 않는다 */
   };
 }
@@ -1702,6 +1775,165 @@ function appendStockLog(logs) {
 
 /* v17: 출퇴근 시트 연동 코드는 제거했다 — 출퇴근은 앱 기기(localStorage)에만 저장한다.
    기존 '출퇴근 관리'·'출퇴근기록' 탭은 삭제하지 않고 그대로 둔다. */
+
+/* ---------------------------------------------------------- 타이어 재고 (v31)
+   '타이어재고' 탭 — 열: 규격 | 유형 | 수량 | 최소수량 | 가격 | 메모 | 수정일시.
+   탭이 없으면 ensureTireSheet_ 가 머리글과 함께 만든다. 읽기(GET)는 탭을 만들지 않는다. */
+function ensureTireSheet_() {
+  var sh = tabOf(TYPES.tire);
+  if (sh) {
+    var head = sh.getRange(1, 1, 1, TIRE_HEADERS.length).getDisplayValues()[0];
+    var hasHead = false;
+    for (var i = 0; i < head.length; i++) {
+      if (String(head[i] == null ? "" : head[i]).trim() !== "") { hasHead = true; break; }
+    }
+    if (!hasHead) {
+      sh.getRange(1, 1, 1, TIRE_HEADERS.length).setValues([TIRE_HEADERS]);
+      try {
+        sh.setFrozenRows(1);
+        sh.getRange(1, 1, 1, TIRE_HEADERS.length).setFontWeight("bold");
+      } catch (ignore) { }
+    }
+    return sh;
+  }
+  sh = book().insertSheet(TIRE_TAB);
+  sh.getRange(1, 1, 1, TIRE_HEADERS.length).setValues([TIRE_HEADERS]);
+  try {
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, TIRE_HEADERS.length).setFontWeight("bold");
+  } catch (ignore2) { }
+  return sh;
+}
+function tireNow_() {
+  return Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+}
+function tireNum_(v, def) {
+  if (v === "" || v === null || v === undefined) return def;
+  var d = String(v).replace(/[^\d.-]/g, "");
+  var n = Number(d);
+  if (!isFinite(n) || n < 0) return def;
+  return Math.round(n);
+}
+/* 앱이 보내는 타이어 레코드를 시트 값으로 정리 (최소수량 빈값 → 5) */
+function tireRecordOf_(src) {
+  var r = src || {};
+  return {
+    규격: String(r["규격"] == null ? "" : r["규격"]).trim(),
+    유형: String(r["유형"] == null ? "" : r["유형"]).trim(),
+    수량: tireNum_(r["수량"], 0),
+    최소수량: tireNum_(r["최소수량"], TIRE_MIN_DEFAULT),
+    가격: tireNum_(r["가격"], 0),
+    메모: String(r["메모"] == null ? "" : r["메모"]).trim()
+  };
+}
+/* 규격으로 시트 행(1-based) 찾기 — 없으면 0 */
+function tireFindRow_(sh, ix, spec) {
+  var at = ix["규격"];
+  var last = Math.max(sh.getLastRow(), 1);
+  if (at === undefined || last < 2) return 0;
+  var want = String(spec == null ? "" : spec).trim();
+  if (!want) return 0;
+  var vals = sh.getRange(2, at + 1, last - 1, 1).getDisplayValues();
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][0] == null ? "" : vals[i][0]).trim() === want) return i + 2;
+  }
+  return 0;
+}
+function tireSetCell_(sh, ix, row, key, v) {
+  var at = ix[key];
+  if (at === undefined) return;
+  sh.getRange(row, at + 1).setValue(v);
+}
+function tireWrite_(sh, ix, row, rec) {
+  tireSetCell_(sh, ix, row, "규격", rec.규격);
+  tireSetCell_(sh, ix, row, "유형", rec.유형);
+  tireSetCell_(sh, ix, row, "수량", rec.수량);
+  tireSetCell_(sh, ix, row, "최소수량", rec.최소수량);
+  tireSetCell_(sh, ix, row, "가격", rec.가격);
+  tireSetCell_(sh, ix, row, "메모", rec.메모);
+  tireSetCell_(sh, ix, row, "수정일시", tireNow_());
+}
+function tireAppend_(sh, ix, rec) {
+  var last = findTableLastRow(sh, ix, TYPES.tire);
+  var row = Math.max((last || 1) + 1, 2);
+  tireWrite_(sh, ix, row, rec);
+  return row;
+}
+/* action:"tire_add" — 규격이 없으면 새 줄, 이미 있으면 그 규격 줄을 갱신(멱등) */
+function tireAdd(body) {
+  var sh = ensureTireSheet_();
+  var ix = mapOf(sh, TYPES.tire, true);
+  var rec = tireRecordOf_(body.record || body);
+  if (!rec.규격) return { ok: false, error: "missing_spec", message: "규격을 적어 주세요" };
+  var found = tireFindRow_(sh, ix, rec.규격);
+  if (found) {
+    tireWrite_(sh, ix, found, rec);
+    return { ok: true, row: found, existed: true, record: rec };
+  }
+  var row = tireAppend_(sh, ix, rec);
+  return { ok: true, row: row, existed: false, record: rec };
+}
+/* action:"tire_save" — row(시트 행) 또는 규격으로 한 줄을 갱신. 없으면 새로 추가(업서트) */
+function tireSave(body) {
+  var sh = ensureTireSheet_();
+  var ix = mapOf(sh, TYPES.tire, true);
+  var rec = tireRecordOf_(body.record || body.data || body);
+  if (!rec.규격) return { ok: false, error: "missing_spec", message: "규격을 적어 주세요" };
+  var row = Math.floor(Number(body.row)) || 0;
+  var expectSpec = body.expect && body.expect["규격"] !== undefined && body.expect["규격"] !== null ? String(body.expect["규격"]).trim() : "";
+  if (row >= 2 && row <= Math.max(sh.getLastRow(), 1)) {
+    var curAt = ix["규격"];
+    var cur = curAt === undefined ? "" : String(sh.getRange(row, curAt + 1).getDisplayValue() || "").trim();
+    if (!cur) return { ok: false, error: "row_not_found", message: "빈 행은 수정할 수 없습니다", row: row };
+    if (expectSpec && cur !== expectSpec) return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 수정하지 않았습니다 (규격)", row: row };
+    var dupAt = tireFindRow_(sh, ix, rec.규격);
+    if (dupAt && dupAt !== row) return { ok: false, error: "duplicate", message: "이미 있는 규격입니다: " + rec.규격, row: dupAt };
+    tireWrite_(sh, ix, row, rec);
+    return { ok: true, row: row, updated: 1, record: rec };
+  }
+  var found = tireFindRow_(sh, ix, rec.규격);
+  if (found) {
+    tireWrite_(sh, ix, found, rec);
+    return { ok: true, row: found, updated: 1, existed: true, record: rec };
+  }
+  var newRow = tireAppend_(sh, ix, rec);
+  return { ok: true, row: newRow, updated: 1, existed: false, record: rec };
+}
+/* action:"tire_adjust" — 수량을 +delta (또는 body.수량 으로 직접) 바꾼다. 0 아래로는 내리지 않는다 */
+function tireAdjust(body) {
+  var sh = ensureTireSheet_();
+  var ix = mapOf(sh, TYPES.tire, true);
+  var row = Math.floor(Number(body.row)) || 0;
+  var spec = String((body.record && body.record["규격"]) || body["규격"] || body.spec || (body.expect && body.expect["규격"]) || "").trim();
+  if (!row && spec) row = tireFindRow_(sh, ix, spec);
+  if (!row || row < 2 || row > Math.max(sh.getLastRow(), 1)) return { ok: false, error: "row_not_found", message: "타이어 규격을 찾지 못했습니다" + (spec ? ": " + spec : ""), row: row || 0 };
+  var qAt = ix["수량"];
+  if (qAt === undefined) return { ok: false, error: "missing_col", message: "수량 열이 없습니다" };
+  var cur = tireNum_(sh.getRange(row, qAt + 1).getDisplayValue(), 0);
+  var next;
+  if (body["수량"] !== undefined && body["수량"] !== null && body["수량"] !== "") next = tireNum_(body["수량"], cur);
+  else next = cur + (Number(body.delta) || 0);
+  if (next < 0) next = 0;
+  sh.getRange(row, qAt + 1).setValue(next);
+  tireSetCell_(sh, ix, row, "수정일시", tireNow_());
+  return { ok: true, row: row, "수량": next, before: cur };
+}
+/* action:"tire_delete" — row(또는 규격)로 찾아 지운다. expect.규격 이 있으면 대조한다 */
+function tireDelete(body) {
+  var sh = tabOf(TYPES.tire);
+  if (!sh) return { ok: false, error: "row_not_found", message: "타이어재고 탭이 없습니다" };
+  var ix = mapOf(sh, TYPES.tire, true);
+  var row = Math.floor(Number(body.row)) || 0;
+  var spec = String((body.expect && body.expect["규격"]) || body["규격"] || "").trim();
+  if (!row && spec) row = tireFindRow_(sh, ix, spec);
+  if (!row || row < 2 || row > Math.max(sh.getLastRow(), 1)) return { ok: false, error: "row_not_found", message: "지울 타이어 규격을 찾지 못했습니다", row: row || 0 };
+  var at = ix["규격"];
+  var cur = at === undefined ? "" : String(sh.getRange(row, at + 1).getDisplayValue() || "").trim();
+  if (!cur) return { ok: false, error: "row_not_found", message: "빈 행은 삭제할 수 없습니다", row: row };
+  if (spec && cur !== spec) return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 삭제하지 않았습니다 (규격)", row: row };
+  sh.deleteRow(row);
+  return { ok: true, deleted: row, row: row };
+}
 
 function sameNum(a, b) {
   var x = String(a == null ? "" : a).replace(/[,\s]/g, "").replace(/\.0+$/, "");

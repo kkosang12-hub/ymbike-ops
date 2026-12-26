@@ -728,6 +728,144 @@
     return parts.join(" · ");
   }
 
+  /* ---------------------------------------------------------- v95 타이어 재고
+     완성차 재고(재고관리표 ver2)와 완전히 분리한 '타이어재고' 목록의 순수 계산.
+     규격 · 유형 · 수량 · 최소수량(기본 5) · 가격 · 메모 */
+  var TIRE_MIN_DEFAULT = 5;
+  var TIRE_SEED_SIZES = ["16", "18", "20", "22", "24", "26", "27.5", "700×25C", "700×28C", "700×38C"];
+  /* 자주 쓰는 기본 규격 10개 — 시트에 타이어재고 데이터가 아직 없을 때 바로 쓰는 씨앗값 */
+  function tireSeed() {
+    return TIRE_SEED_SIZES.map(function (sz, i) {
+      return { __key: "ts" + (i + 1), 규격: sz, 유형: "", 수량: 0, 최소수량: TIRE_MIN_DEFAULT, 가격: 0, 메모: "" };
+    });
+  }
+  function tireNorm(t) {
+    t = t || {};
+    var minRaw = t.최소수량;
+    var 최소수량 = (minRaw === "" || minRaw === null || minRaw === undefined) ? TIRE_MIN_DEFAULT : Math.max(0, Math.floor(num(minRaw)));
+    return {
+      규격: String(t.규격 === null || t.규격 === undefined ? "" : t.규격).trim(),
+      유형: String(t.유형 === null || t.유형 === undefined ? "" : t.유형).trim(),
+      수량: Math.max(0, Math.floor(num(t.수량))),
+      최소수량: 최소수량,
+      가격: Math.max(0, num(t.가격)),
+      메모: String(t.메모 === null || t.메모 === undefined ? "" : t.메모).trim()
+    };
+  }
+  function tireClone(t) {
+    var n = tireNorm(t);
+    n.__key = t && t.__key ? t.__key : "";
+    if (t && t._row) n._row = Number(t._row);
+    if (t && t._sync) n._sync = t._sync;
+    if (t && t._delta) n._delta = num(t._delta);
+    if (t && t._orig규격 !== undefined && t._orig규격 !== null && t._orig규격 !== "") n._orig규격 = String(t._orig규격);
+    return n;
+  }
+  /* 화면에 보이는 목록 — 시트 삭제 대기(_sync:"delete")는 뺀다 */
+  function tireVisible(list) {
+    return (list || []).filter(function (t) { return t && t._sync !== "delete"; });
+  }
+  /* 부족 개수 — 현재 수량이 최소수량보다 적을 때만 (최소수량 − 현재수량), 아니면 0 */
+  function tireShort(t) {
+    var n = tireNorm(t);
+    var need = n.최소수량 - n.수량;
+    return need > 0 ? need : 0;
+  }
+  function tireShortBadge(t) {
+    var need = tireShort(t);
+    return need > 0 ? "부족 · " + need + "개 필요" : "";
+  }
+  /* 상단 요약 — 총 규격 수 · 총 재고 수량 · 부족(주문 필요) 규격 수 */
+  function tireSummary(list) {
+    var vis = tireVisible(list);
+    var totalQty = 0, shortCount = 0, shortTotal = 0;
+    for (var i = 0; i < vis.length; i++) {
+      var n = tireNorm(vis[i]);
+      totalQty += n.수량;
+      var need = n.최소수량 - n.수량;
+      if (need > 0) { shortCount++; shortTotal += need; }
+    }
+    return { specs: vis.length, totalQty: totalQty, shortCount: shortCount, shortTotal: shortTotal };
+  }
+  /* 카톡 발주용 문구 — 부족한 규격(수량 < 최소수량)만 추린다
+     [유명바이크 타이어 발주 요청]
+     - 26: 5개 (현재 0 / 최소 5)
+     총 1종 · 5개 */
+  function tireOrderList(list) {
+    var vis = tireVisible(list);
+    var lines = [], total = 0;
+    for (var i = 0; i < vis.length; i++) {
+      var n = tireNorm(vis[i]);
+      var need = n.최소수량 - n.수량;
+      if (need > 0) {
+        lines.push({ 규격: n.규격, need: need, 수량: n.수량, 최소수량: n.최소수량 });
+        total += need;
+      }
+    }
+    var rows = lines.map(function (l) {
+      return "- " + l.규격 + ": " + l.need + "개 (현재 " + l.수량 + " / 최소 " + l.최소수량 + ")";
+    });
+    var body = rows.length ? rows.join("\n") : "- 부족한 규격 없음";
+    var text = "[유명바이크 타이어 발주 요청]\n" + body + "\n총 " + lines.length + "종 · " + total + "개";
+    return { lines: lines, total: total, count: lines.length, text: text };
+  }
+  /* 시트 압축 응답 {cols, rows} → 타이어 목록. cols 가 없으면 null(응답에 tires 자체가 없던 예전 스크립트) */
+  function tireFromCompact(src) {
+    if (!src || !src.cols) return null;
+    var cols = src.cols, rows = src.rows || [], out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var o = {};
+      for (var c = 0; c < cols.length; c++) o[cols[c]] = rows[i][c];
+      var rowNo = Number(o._row);
+      var n = tireNorm(o);
+      n.__key = rowNo ? ("tr" + rowNo) : ("trx" + i);
+      if (rowNo) { n._row = rowNo; n._orig규격 = n.규격; }
+      out.push(n);
+    }
+    return out;
+  }
+  /* 시트에서 받은 목록 위에 이 기기의 대기 중 변경(_sync)을 다시 얹는다.
+     · 대기 없음 + 시트에 규격이 있음 → 시트 목록 그대로
+     · 대기 없음 + 시트는 비었는데 이 기기에 규격이 있음 → 아직 안 올라간 것 → 모두 _sync:"add" 로 올릴 대상 표시
+     · 대기 없음 + 시트도 이 기기도 빔 → 빈 목록 (사용자가 다 지운 상태를 되살리지 않는다) */
+  function tireMergeLocal(sheetList, local) {
+    var loc = (local || []).slice();
+    var pend = loc.filter(function (t) { return t && t._sync; });
+    if (!pend.length) {
+      if (sheetList && sheetList.length) return sheetList.map(tireClone);
+      if (loc.length) {
+        return loc.map(function (t) {
+          var c = tireClone(t);
+          c._sync = c._sync || "add";
+          delete c._row;
+          return c;
+        });
+      }
+      return [];
+    }
+    var out = (sheetList || []).map(tireClone);
+    var byRow = {};
+    for (var i = 0; i < out.length; i++) if (out[i]._row) byRow[out[i]._row] = out[i];
+    pend.forEach(function (p) {
+      var c = tireClone(p);
+      if (c._sync === "delete") {
+        out = out.filter(function (t) { return !(c._row && t._row === c._row) && t.__key !== c.__key; });
+        out.push(c); /* 시트에 지우기 요청이 나갈 때까지 숨은 톰스톤으로 둔다 */
+        return;
+      }
+      if (c._row && byRow[c._row]) {
+        var at = out.indexOf(byRow[c._row]);
+        if (at >= 0) out[at] = c;
+        return;
+      }
+      if (c._row) { delete c._row; c._sync = "add"; delete c._orig규격; }
+      var hit = -1;
+      for (var k = 0; k < out.length; k++) if (out[k].__key === c.__key) { hit = k; break; }
+      if (hit >= 0) out[hit] = c; else out.push(c);
+    });
+    return out;
+  }
+
   /* ---------------------------------------------------------- 집계 */
   function sumField(list, f) {
     var s = 0;
@@ -2096,6 +2234,10 @@
     sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
     /* v87 재고조정 같은 브랜드·모델명 그룹화 */
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
+    /* v95 타이어 재고 */
+    TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_SEED_SIZES: TIRE_SEED_SIZES, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
+    tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,
+    tireOrderList: tireOrderList, tireFromCompact: tireFromCompact, tireMergeLocal: tireMergeLocal,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,
     isBlankCell: isBlankCell, amountFromText: amountFromText, repairAmountOf: repairAmountOf, saleAmountOf: saleAmountOf,
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
