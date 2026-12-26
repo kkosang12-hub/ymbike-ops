@@ -178,23 +178,26 @@
     if (!isFinite(n) || n < 1) return 1;
     return Math.floor(n);
   }
-  /* 자전거 한 대의 순액 = 판매가 × 수량 − 할인 (할인은 순액을 넘지 않는다) */
+  /* 자전거 한 대의 순액 = 판매가 × 수량 − 할인 (할인은 순액을 넘지 않는다) + v92 용품 합계(용품)
+     goods(용품)는 자전거 금액과 따로 더해지고, 그 줄의 결제총액(total)에 포함된다. */
   function saleLineNet(o) {
     o = o || {};
     var base = Math.max(0, num(o.판매가)) * saleQtyNorm(o.수량);
     var disc = Math.min(Math.max(0, num(o.할인)), base);
-    return { base: base, discount: disc, total: base - disc };
+    var goods = Math.max(0, num(o.용품));
+    return { base: base, discount: disc, goods: goods, total: base - disc + goods };
   }
   /* 다건 합계 + 입금액 순차 배분 — 사용자가 넣은 총 입금액을 앞 행(1번 자전거)부터 채우고
      남은 금액을 다음 행에 넘긴다. 줄마다 { base, discount, total(순액), paid(배분된 입금), rest(잔금) }.
      합계 paid·rest 는 각 줄의 합과 항상 같고, 입금이 총액보다 크면 change(거스름돈)가 남는다. */
   function saleBatchPlan(items, paidTotal) {
     items = items || [];
-    var lines = [], total = 0, i, ln;
+    var lines = [], total = 0, goodsTotal = 0, i, ln;
     for (i = 0; i < items.length; i++) {
       ln = saleLineNet(items[i]);
       total += ln.total;
-      lines.push({ base: ln.base, discount: ln.discount, total: ln.total, paid: 0, rest: ln.total });
+      goodsTotal += ln.goods;
+      lines.push({ base: ln.base, discount: ln.discount, goods: ln.goods, total: ln.total, paid: 0, rest: ln.total });
     }
     var paid = Math.max(0, num(paidTotal));
     var left = paid, restSum = 0;
@@ -207,7 +210,7 @@
     }
     return {
       lines: lines, count: lines.length,
-      total: total, paid: paid, rest: restSum,
+      total: total, goodsTotal: goodsTotal, paid: paid, rest: restSum,
       change: Math.max(0, paid - total)
     };
   }
@@ -963,6 +966,64 @@
     var s = 0;
     (tags || []).forEach(function (t) { s += parsePartTagPrice(t, prices); });
     return s;
+  }
+  /* ---------------------------------------------------------- v92: 판매 등록 '용품 판매' 태그
+     - '헬멧 100000' / '헬멧100000' → '헬멧 100,000' (천 단위 콤마 자동, 합산 100,000원)
+     - '신지후미등 20000 free' → '신지후미등 20,000 free' (합산 0원)
+     - '물병 free' / '물병 FREE' → '물병 FREE' (합산 0원)
+     - 금액을 안 적었으면 goodsPrices 의 기본 단가를 붙인다(0이면 이름만). */
+  function goodsFreeSplit(raw) {
+    var s = String(raw == null ? "" : raw).trim();
+    if (!s) return { free: false, body: "" };
+    /* 공백 뒤 free/f · 숫자에 붙은 20000f · 한글 이름에 붙은 물병free 를 무료 표시로 본다 */
+    var m = /^(.*?)\s+(?:free|f)$/i.exec(s) || /^(.*\d)\s*(?:free|f)$/i.exec(s) || /^(.*[^\x00-\x7f])(?:free|f)$/i.exec(s);
+    if (!m) return { free: false, body: s };
+    var body = String(m[1] || "").trim();
+    if (!body) return { free: false, body: s };
+    return { free: true, body: body };
+  }
+  function goodsParse(tag, goodsPrices) {
+    var sp = goodsFreeSplit(tag);
+    var body = sp.body;
+    if (!body) return { name: "", amount: 0, free: false, total: 0, text: "" };
+    var inline = partInlineMatch(body);
+    var name = inline ? inline.name : body;
+    var amount = inline ? inline.amount : partPrice(goodsPrices, body);
+    if (!(amount > 0)) amount = 0;
+    if (sp.free) {
+      return { name: name, amount: amount, free: true, total: 0,
+        text: name + (amount > 0 ? " " + comma(amount) + " free" : " FREE") };
+    }
+    return { name: name, amount: amount, free: false, total: amount,
+      text: name + (amount > 0 ? " " + comma(amount) : "") };
+  }
+  function goodsText(tag, goodsPrices) {
+    return goodsParse(tag, goodsPrices).text;
+  }
+  function goodsTotal(tags, goodsPrices) {
+    var s = 0;
+    (tags || []).forEach(function (t) { s += goodsParse(t, goodsPrices).total; });
+    return s;
+  }
+  /* 시트 '진행메모' 에 적을 용품 줄 — 용품이 없으면 빈 배열.
+     맨 위 '자전거 {1번 자전거 판매가}' 줄 + 용품 줄들(무료는 '20,000 free' / 'FREE'). */
+  function goodsMemoLines(bikePrice, tags, goodsPrices) {
+    var list = tags || [];
+    if (!list.length) return [];
+    var out = ["자전거 " + comma(num(bikePrice))];
+    for (var i = 0; i < list.length; i++) {
+      var g = goodsParse(list[i], goodsPrices);
+      if (g.text) out.push(g.text);
+    }
+    return out;
+  }
+  /* 진행메모 = 용품 줄들 + (재고 차감·복구 기록이 있으면 줄바꿈으로 이어 붙임). 증정·메모는 넣지 않는다. */
+  function goodsProgressMemo(bikePrice, tags, goodsPrices, stockText) {
+    var lines = goodsMemoLines(bikePrice, tags, goodsPrices);
+    var rest = String(stockText == null ? "" : stockText).trim();
+    if (!lines.length) return rest;
+    if (rest) lines.push(rest);
+    return lines.join("\n");
   }
   /* 부품 단가 순서 (v49) — partOrder 에 적힌 이름을 먼저 그 순서대로, 빠진 이름은 단가 객체 순서대로 뒤에 붙인다 */
   function partOrderNames(prices, order) {
@@ -2040,6 +2101,9 @@
     tagsFrom: tagsFrom, tagsJoin: tagsJoin, rowOf: rowOf, mergeByRow: mergeByRow,
     partPrice: partPrice, parsePartTagPrice: parsePartTagPrice, partsTotal: partsTotal,
     partInlineMatch: partInlineMatch, partInlineAmount: partInlineAmount, partTagSheetText: partTagSheetText, partsSheetText: partsSheetText, repricePartTags: repricePartTags,
+    /* v92 판매 용품 판매 태그 */
+    goodsFreeSplit: goodsFreeSplit, goodsParse: goodsParse, goodsText: goodsText, goodsTotal: goodsTotal,
+    goodsMemoLines: goodsMemoLines, goodsProgressMemo: goodsProgressMemo,
     splitPayMemo: splitPayMemo, payMemoJoin: payMemoJoin, payTerms: payTerms,
     partOrderNames: partOrderNames, orderPartPrices: orderPartPrices, moveItem: moveItem, cleanNames: cleanNames,
     applyRowPatch: applyRowPatch, statusToSheet: statusToSheet, statusField: statusField, expectFields: expectFields,

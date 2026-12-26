@@ -1016,8 +1016,9 @@ document.getElementById("s_qty").value = "1";
         ctx4.eval('var __ss60 = document.getElementById("formSale").__on.submit || []; __ss60[__ss60.length - 1]({ preventDefault: function () { } });')
         flush4()
         sale60 = last_post('b.action === "add" && b.type === "sale"').get("record", {})
-        check4("v60: 판매 저장 비고='신한카드 · 번호키 증정'", sale60.get("비고"), "신한카드 · 번호키 증정")
-        check4("v60: 판매 저장 진행메모='번호키 증정'", sale60.get("진행메모"), "번호키 증정")
+        check4("v60/v92: 판매 저장 비고='신한카드 · 번호키 증정'", sale60.get("비고"), "신한카드 · 번호키 증정")
+        # v92: 진행메모·비고 역할 분리 — 증정·메모(saleMemo)는 비고에만, 진행메모는 용품 줄·재고 기록만
+        check4("v60/v92: 판매 저장 진행메모='' (증정·메모는 비고에만 넣는다)", sale60.get("진행메모"), "")
 
         # 6) 판매 수정 — 옛 기록: 진행메모와 비고가 다른 경우(비고=KB국민카드)
         js4('window.__opsApp.go("sale-list")')
@@ -3849,8 +3850,8 @@ __setSel78("s_pay", "카드");
 
         # 4) 왼쪽 아래 '판매 내역' 패널 — #formSale 바로 아래(.entry-formcol) · 검색 · 최신순 · 행 클릭 상세
         h78b = js78('document.getElementById("view").innerHTML')
-        check78("v78: 판매 내역 패널이 #formSale 바로 아래(.entry-formcol)에 있다",
-                'id="saleInline"' in h78b and h78b.index('</form>') < h78b.index('id="saleInline"') < h78b.index('id="entrySplit"') and 'class="card sale-inline"' in h78b, True)
+        check78("v78/v92: 판매 내역 패널이 #formSale 바로 아래(.entry-formcol)에 있다 — 정비 내역과 같은 rp-sheet 바",
+                'id="saleInline"' in h78b and h78b.index('</form>') < h78b.index('id="saleInline"') < h78b.index('id="entrySplit"') and 'class="card rp-sheet sale-inline' in h78b, True)
         check78("v78: 헤더 — 🧾 판매 내역 N건 · 전체 보기 →(#/sale-list) · 검색 입력창",
                 '🧾' in h78b and '판매 내역' in h78b and 'id="saleInlineCount"' in h78b and 'data-nav="sale-list">전체 보기 →</a>' in h78b
                 and 'id="saleInlineQ"' in h78b and '고객명 · 전화번호 · 모델명 · 브랜드 · 메모 검색' in h78b, True)
@@ -4706,8 +4707,8 @@ function __submit84() { var hs = __fs84.__on.submit || []; hs[hs.length - 1]({ p
         check84("v84: 묶음 메모 — 각 행 비고 '카드 · 헬멧 증정 · [묶음 i/3]'",
                 [r.get("비고") for r in adds84],
                 ["카드 · 헬멧 증정 · [묶음 1/3]", "카드 · 헬멧 증정 · [묶음 2/3]", "카드 · 헬멧 증정 · [묶음 3/3]"])
-        check84("v84: 재고 차감은 고른 행만(2번 테트라) 1층 2→1 · 3번은 v85 자동 출고 층으로 1층 1→0",
-                (adds84[0].get("진행메모"), adds84[1].get("진행메모"), adds84[2].get("진행메모")), ("헬멧 증정", "헬멧 증정 · 재고 -1 (1층)", "헬멧 증정 · 재고 -1 (1층)"))
+        check84("v84/v92: 재고 차감은 고른 행만(2번 테트라) 1층 2→1 · 3번은 v85 자동 출고 층으로 1층 1→0 / 진행메모엔 재고 기록만(증정·메모는 비고에만)",
+                (adds84[0].get("진행메모"), adds84[1].get("진행메모"), adds84[2].get("진행메모")), ("", "재고 -1 (1층)", "재고 -1 (1층)"))
         check84("v84: 재고 조정 전송(action=stock) — 2번 테트라 1층 1대 · 3번 클라라 1층 0대",
                 [p.get("locations", {}).get("1층") for p in json.loads(js84('JSON.stringify(__posts84.filter(function (b) { return b.action === "stock"; }))'))], [1, 0])
         check84("v84: 저장 토스트 '3건 판매 저장 완료 · 1,000,000원 (잔금 200,000원)'",
@@ -5985,6 +5986,246 @@ globalThis.fetch = function () {
     except Exception as e:
         import traceback
         print("  ✗ v91 툴바 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # v92 · 판매 등록 '용품 판매' 카드 + 판매 내역 접기/펼치기 · 자동 접기
+    # ============================================================
+    print("v92: 용품 판매 카드 — 빈 상자 숨김 · 자동 콤마 · free 0원 · 합산 · 진행메모/비고 분리 · 판매 내역 자동 접기")
+    try:
+        c92 = quickjs.Context()
+        c92.eval(PRELUDE)
+        c92.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c92.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c92.eval(r"""
+var __inv92 = [
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 3, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 5 },
+  { 제조사: "스마트", 모델명: "클라라", 색상: "화이트", 사이즈: "24", "1층": 2, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 385000, _row: 6 }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv92, tasks: [], consent: [], consentFull: true, repair: [], sales: [] }));
+var __posts92 = [];
+function __then92(v, err) {
+  return {
+    then: function (f) { if (err) return __then92(v, err); try { var r = f(v); return (r && r.then) ? r : __then92(r, null); } catch (e) { return __then92(null, e); } },
+    catch: function (f) { if (err) { try { return __then92(f(err), null); } catch (e) { return __then92(null, e); } } return __then92(v, null); }
+  };
+}
+function __resp92(obj) { var s = JSON.stringify(obj); return { text: function () { return __then92(s); }, json: function () { return __then92(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts92.push(b);
+    return __then92(__resp92({ ok: true, row: 30 + __posts92.length, record: b.record }), null);
+  }
+  return __then92(__resp92({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click92(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c92.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c92.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c92.eval(r"""
+var __fs92 = document.getElementById("formSale");
+function __e92(id) { return document.getElementById(id); }
+function __att92(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs92; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set92(id, v, eid, k, type, checked) {
+  var t = __e92(id);
+  __att92(t, eid, k);
+  if (checked !== undefined) t.checked = checked;
+  if (v !== undefined) t.value = v;
+  (__docOn[type || (k === "deduct" || k === "loc" ? "change" : "input")] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att92(__e92(id), null, null); });
+var __mainIds92 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo", "s_goods"];
+__fs92.reset = function () { __mainIds92.forEach(function (id) { __e92(id).value = ""; }); };
+function __submit92() { var hs = __fs92.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+function __typeGoods92(v) { __e92("s_goods").value = v; __click92("tagAdd", { "data-target": "s_goods" }); }
+""")
+
+        def js92(expr):
+            return c92.eval(expr)
+
+        def flush92():
+            while c92.execute_pending_job():
+                pass
+
+        def check92(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # 1) 화면 구조 + 빈 상태
+        js92('window.__opsApp.go("sale")')
+        h92 = js92('document.getElementById("view").innerHTML')
+        check92("v92: 판매 등록 — '+ 자전거 추가' 아래 · 금액 상자(.money-block) 위에 용품 판매 카드(#saleGoodsCard)",
+                ('id="saleGoodsCard"' in h92 and 'id="s_goods_tags"' in h92 and 'id="s_goods"' in h92
+                 and 'data-act="goodsPrices"' in h92 and 'id="s_goods_presets"' in h92
+                 and h92.index('id="saleExtraList"') < h92.index('id="saleGoodsCard"') < h92.index('class="money-block"')), True)
+        check92("v92: 기본 용품 칩 10종 — 단가 있는 칩은 '헬멧 · 50,000', 0원 칩은 '물병' (이름만)",
+                ('+ 페달 · 42,000' in h92 and '+ 헬멧 · 50,000' in h92 and '+ 후미등 · 20,000' in h92
+                 and '+ 물병</button>' in h92 and '+ 스탠드</button>' in h92 and '+ 물병 · 0' not in h92), True)
+        check92("v92: 빈 상태 — 용품 태그 상자 내용 없음 · has 클래스 없음 (v90 규칙으로 숨김)",
+                (js92('document.getElementById("s_goods_tags").innerHTML'), js92('document.getElementById("s_goods_tags").classList.contains("has")')), ("", False))
+
+        # 2) 직접 입력 — 자동 콤마 · free/FREE 0원
+        js92('__typeGoods92("헬멧 100000");')
+        check92("v92: '헬멧 100000' 입력 → 칩 '헬멧 100,000' 자동 콤마 · has 켜짐 · × 삭제 버튼",
+                (js92('JSON.stringify(window.__opsApp.saleGoods().tags)'),
+                 '<span class="tag goods-tag">헬멧 100,000' in js92('document.getElementById("s_goods_tags").innerHTML'),
+                 js92('document.getElementById("s_goods_tags").classList.contains("has")'),
+                 'data-act="tagDel" data-target="s_goods"' in js92('document.getElementById("s_goods_tags").innerHTML')),
+                ('["헬멧 100,000"]', True, True, True))
+        js92('__typeGoods92("신지후미등 20000 free"); __typeGoods92("물병 free");')
+        check92("v92: '신지후미등 20000 free' → '신지후미등 20,000 free' · '물병 free' → '물병 FREE' · 무료 칩은 is-free + 무료 표시",
+                (js92('JSON.stringify(window.__opsApp.saleGoods().tags)'), js92('JSON.stringify(window.__opsApp.saleGoods().free)'),
+                 'goods-tag is-free' in js92('document.getElementById("s_goods_tags").innerHTML'),
+                 'tag-free-mark">무료</span>' in js92('document.getElementById("s_goods_tags").innerHTML')),
+                ('["헬멧 100,000","신지후미등 20,000 free","물병 FREE"]', '[false,true,true]', True, True))
+        check92("v92: 유상 용품 합계 = 헬멧 100,000 (free/FREE 는 0원)", js92('window.__opsApp.saleGoods().total'), 100000)
+
+        # 3) 칩 클릭 — 단가 있으면 바로 추가 · 단가 0이면 입력칸에 이름만
+        js92('__click92("tagAdd", { "data-target": "s_goods", "data-val": "페달" });')
+        check92("v92: '페달 · 42,000' 칩 클릭 → '페달 42,000' 바로 추가 · 합계 142,000",
+                (js92('JSON.stringify(window.__opsApp.saleGoods().tags)'), js92('window.__opsApp.saleGoods().total')),
+                ('["헬멧 100,000","신지후미등 20,000 free","물병 FREE","페달 42,000"]', 142000))
+        js92('__click92("tagAdd", { "data-target": "s_goods", "data-val": "물병" });')
+        check92("v92: 단가 0인 '물병' 칩 클릭 → 추가하지 않고 입력칸에 '물병' 만 넣고 금액 입력 대기",
+                (js92('document.getElementById("s_goods").value'), js92('window.__opsApp.saleGoods().tags.length'), '금액을 적고 Enter' in js92('document.getElementById("toast").textContent')),
+                ("물병", 4, True))
+
+        # 4) 자전거 + 용품 합산 · 합산 식 · 입금 반영
+        js92('__set92("s_model", "테트라"); __set92("s_price", "450000");')
+        check92("v92: 1번 테트라 450,000 + 용품 142,000 → 결제총액 592,000원",
+                js92('document.getElementById("saleTotal").textContent'), "592,000원")
+        check92("v92: 합산 식 #saleSumLine = '1번 450,000원 + 용품 142,000원 = 592,000원' 표시",
+                (js92('document.getElementById("saleSumLine").textContent'), js92('document.getElementById("saleSumLine").hidden')),
+                ("1번 450,000원 + 용품 142,000원 = 592,000원", False))
+        js92('__click92("fillPaid", { "data-target": "s_paid" });')
+        check92("v92: '입금 반영 →' → 입금액 592,000 · 잔금 0원 (용품 포함)",
+                (js92('document.getElementById("s_paid").value'), js92('document.getElementById("saleRest").textContent')), ("592,000", "0원"))
+
+        # 5) 다건 자전거 + 용품 합산 식
+        js92('__click92("addSaleItem");')
+        e92 = js92('window.__opsApp.saleExtra()[0].id')
+        js92('__set92("sx_brand_%s", "스마트", "%s", "brand"); __set92("sx_model_%s", "클라라", "%s", "model"); __set92("sx_qty_%s", "1", "%s", "qty"); __set92("sx_price_%s", "385000", "%s", "price");' % (e92, e92, e92, e92, e92, e92, e92, e92))
+        check92("v92: 다건 — 합산 식 '1번 450,000원 + 2번 385,000원 + 용품 142,000원 = 977,000원' · 결제총액 977,000원",
+                (js92('document.getElementById("saleSumLine").textContent'), js92('document.getElementById("saleTotal").textContent')),
+                ("1번 450,000원 + 2번 385,000원 + 용품 142,000원 = 977,000원", "977,000원"))
+
+        # 6) 용품 단가 모달 · 태그 삭제 · 비우기
+        js92('__click92("goodsPrices");')
+        check92("v92: '⚙️ 단가 수정' → 용품 단가 수정 모달(#gpList · 저장 · 기본값 되돌리기)",
+                ('용품 단가 수정' in js92('document.getElementById("sheetContent").innerHTML')
+                 and 'id="gpList"' in js92('document.getElementById("sheetContent").innerHTML')
+                 and 'data-act="saveGoodsPrices"' in js92('document.getElementById("sheetContent").innerHTML')
+                 and 'data-act="gpReset"' in js92('document.getElementById("sheetContent").innerHTML')), True)
+        js92('__click92("tagDel", { "data-target": "s_goods", "data-val": "페달 42,000", "data-idx": "3" });')
+        check92("v92: 용품 칩 × 삭제 → 페달 42,000 빠짐 · 합계 100,000 · 결제총액 935,000원",
+                (js92('JSON.stringify(window.__opsApp.saleGoods().tags)'), js92('window.__opsApp.saleGoods().total'), js92('document.getElementById("saleTotal").textContent')),
+                ('["헬멧 100,000","신지후미등 20,000 free","물병 FREE"]', 100000, "935,000원"))
+        js92('__click92("resetSale"); window.__opsApp.confirmAnswer(true);')
+        flush92()
+        check92("v92: '비우기' 확인 → 용품 판매 태그 목록도 함께 초기화 · 태그 상자 다시 숨김 · 합산 식 숨김",
+                (js92('JSON.stringify(window.__opsApp.saleGoods().tags)'), js92('document.getElementById("s_goods_tags").innerHTML'),
+                 js92('document.getElementById("s_goods_tags").classList.contains("has")'),
+                 js92('document.getElementById("saleSumLine").hidden')), ('[]', '', False, True))
+
+        # 7) 저장 payload — 진행메모(용품 줄만) ↔ 비고(결제수단 · 증정·메모) 분리
+        js92('window.__opsApp.go("sale");')
+        js92('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234";')
+        js92('__set92("s_cust", "용품고객"); __set92("s_phone", "010-2222-3333"); __set92("s_brand", "스마트"); __set92("s_model", "테트라"); __set92("s_price", "1752000"); __set92("s_qty", "1"); __set92("s_status", "계약완료"); __set92("s_pay", "카드"); __set92("s_memo", "번호키 증정"); document.getElementById("s_deductLoc").value = "1층";')
+        js92('__typeGoods92("헬멧 100000"); __typeGoods92("신지후미등 20000 free"); __typeGoods92("물병 free"); __click92("tagAdd", { "data-target": "s_goods", "data-val": "페달" });')
+        check92("v92: 저장 직전 1대 — 결제총액 1,752,000 + 142,000 = 1,894,000원 · 합산 식",
+                (js92('document.getElementById("saleTotal").textContent'), js92('document.getElementById("saleSumLine").textContent')),
+                ("1,894,000원", "1번 1,752,000원 + 용품 142,000원 = 1,894,000원"))
+        js92('__submit92();')
+        flush92()
+        adds92 = json.loads(js92('JSON.stringify(__posts92.filter(function (b) { return b.action === "add" && b.type === "sale"; }).map(function (b) { return b.record; }))'))
+        check92("v92: 저장 1건 — 시트 1행(자전거 1대) 그대로 · 진행메모에 자전거 가격 + 용품 줄 + 재고 차감 줄바꿈",
+                (len(adds92), adds92[0].get("진행메모")),
+                (1, "자전거 1,752,000\n헬멧 100,000\n신지후미등 20,000 free\n물병 FREE\n페달 42,000\n재고 -1 (1층)"))
+        check92("v92: 저장 1건 — 비고='카드 · 번호키 증정' (용품·자전거 줄 없음) · 진행메모에 증정·메모 없음",
+                (adds92[0].get("비고"), '자전거' in adds92[0].get("비고") or '물병' in adds92[0].get("비고") or '헬멧' in adds92[0].get("비고"),
+                 '번호키 증정' in adds92[0].get("진행메모")),
+                ("카드 · 번호키 증정", False, False))
+        check92("v92: 저장 1건 — 판매가·결제총액에 유상 용품 합계 반영 (1,752,000 + 100,000 + 42,000 = 1,894,000)",
+                (adds92[0].get("판매가"), adds92[0].get("결제총액"), adds92[0].get("입금액")), (1894000, 1894000, 0))
+        check92("v92: 저장 뒤 용품 태그 초기화", js92('JSON.stringify(window.__opsApp.saleGoods().tags)'), '[]')
+
+        # 8) 다건 자전거 + 용품 저장 — 1번 행에만 용품 진행메모 · 비고는 묶음 표시
+        js92('window.__opsApp.go("sale");')
+        js92('__set92("s_cust", "다건용품"); __set92("s_phone", "010-4444-5555"); __set92("s_brand", "스마트"); __set92("s_model", "테트라"); __set92("s_price", "450000"); __set92("s_qty", "1"); __set92("s_status", "계약완료"); __set92("s_pay", "카드"); __set92("s_memo", "번호키 증정"); document.getElementById("s_deductLoc").value = "차감 안 함";')
+        js92('__click92("addSaleItem");')
+        e92b = js92('window.__opsApp.saleExtra()[0].id')
+        js92('__set92("sx_brand_%s", "스마트", "%s", "brand"); __set92("sx_model_%s", "클라라", "%s", "model"); __set92("sx_qty_%s", "1", "%s", "qty"); __set92("sx_price_%s", "385000", "%s", "price"); __set92("sx_loc_%s", "차감 안 함", "%s", "loc", "change");' % (e92b, e92b, e92b, e92b, e92b, e92b, e92b, e92b, e92b, e92b))
+        js92('__click92("tagAdd", { "data-target": "s_goods", "data-val": "헬멧" }); __typeGoods92("물병 FREE");')
+        js92('__submit92();')
+        flush92()
+        adds92b = json.loads(js92('JSON.stringify(__posts92.filter(function (b) { return b.action === "add" && b.type === "sale"; }).slice(1).map(function (b) { return b.record; }))'))
+        check92("v92: 다건 저장 2행 — 1번 행 진행메모='자전거 450,000 / 헬멧 50,000 / 물병 FREE' · 2번 행 진행메모=''",
+                (len(adds92b), adds92b[0].get("진행메모"), adds92b[1].get("진행메모")),
+                (2, "자전거 450,000\n헬멧 50,000\n물병 FREE", ""))
+        check92("v92: 다건 저장 — 비고는 기존 묶음 표시 그대로(용품 없음) · 결제총액 1번 500,000 + 2번 385,000",
+                ([r.get("비고") for r in adds92b], adds92b[0].get("결제총액"), adds92b[1].get("결제총액"), adds92b[0].get("판매가")),
+                (["카드 · 번호키 증정 · [묶음 1/2]", "카드 · 번호키 증정 · [묶음 2/2]"], 500000, 385000, 500000))
+
+        # 9) 판매 내역 접기/펼치기 + 자동 접기 (정비 내역과 같은 규칙)
+        js92('window.__opsApp.go("sale");')
+        h92b = js92('document.getElementById("view").innerHTML')
+        check92("v92: 판매 화면 — entry-layout.has-rp-sheet.has-sale-sheet · 접힌 판매 내역 바(펼치기 ▾ · 자동 접기 ON · 전체 보기 →)",
+                ('class="entry-layout has-rp-sheet has-sale-sheet" id="saleLayout"' in h92b and 'id="saleFormCard"' in h92b
+                 and 'id="saleSheetToggle" data-act="saleSheet"' in h92b and 'id="saleAutoBtn" data-act="saleAuto"' in h92b
+                 and 'aria-pressed="true"' in h92b and '펼치기 ▾' in h92b and 'data-nav="sale-list">전체 보기 →</a>' in h92b), True)
+        js92('__click92("saleSheet");')
+        check92("v92: '펼치기' → 판매 내역 open · 자동 접기 ON 이라 판매 등록 폼 접힘(is-folded) · 미진행 판매 패널 숨김 · 상태 '접기 ▴'",
+                (js92('JSON.stringify(window.__opsApp.saleFold())'), js92('document.getElementById("saleInline").classList.contains("open")'),
+                 js92('document.getElementById("saleFormCard").classList.contains("is-folded")'),
+                 js92('document.getElementById("saleLayout").classList.contains("is-sheet-open")'),
+                 js92('document.getElementById("pendingPanel").hidden'), js92('document.getElementById("saleSheetState").textContent')),
+                ('{"sheet":true,"form":false,"auto":true}', True, True, True, True, "접기 ▴"))
+        js92('__click92("saleSheet");')
+        check92("v92: 다시 '접기' → 판매 내역 닫힘 · 폼 다시 펴짐 · 미진행 판매 패널 다시 보임 · 상태 '펼치기 ▾'",
+                (js92('JSON.stringify(window.__opsApp.saleFold())'), js92('document.getElementById("saleInline").classList.contains("open")'),
+                 js92('document.getElementById("saleFormCard").classList.contains("is-folded")'),
+                 js92('document.getElementById("pendingPanel").hidden'), js92('document.getElementById("saleSheetState").textContent')),
+                ('{"sheet":false,"form":true,"auto":true}', False, False, False, "펼치기 ▾"))
+        js92('__click92("saleAuto");')
+        check92("v92: 자동 접기 OFF → 판매 전용 키 SET.saleSheetAutoFold=false 저장 · 정비 repairAutoFold 는 그대로 · 버튼 OFF",
+                (js92('window.__opsApp.saleFold().auto'), js92('window.__opsApp.settings().saleSheetAutoFold'),
+                 js92('window.__opsApp.settings().repairAutoFold === undefined'),
+                 js92('localStorage.getItem("ymbike.ops.settings.v1").indexOf("\\"saleSheetAutoFold\\":false") >= 0'),
+                 js92('document.getElementById("saleAutoBtn").__attrs["aria-pressed"]')), (False, False, True, True, "false"))
+        js92('__click92("saleSheet");')
+        check92("v92: 자동 접기 OFF 에서 판매 내역 펼침 → 폼은 펴 둔 채로 둘 다 보임",
+                (js92('JSON.stringify(window.__opsApp.saleFold())'), js92('document.getElementById("saleFormCard").classList.contains("is-folded")')),
+                ('{"sheet":true,"form":true,"auto":false}', False))
+        js92('__click92("saleAuto");')
+        check92("v92: 자동 접기 다시 ON — 펼친 판매 내역이 있으면 폼을 바로 접는다",
+                (js92('JSON.stringify(window.__opsApp.saleFold())'), js92('document.getElementById("saleFormCard").classList.contains("is-folded")')),
+                ('{"sheet":true,"form":false,"auto":true}', True))
+        js92('window.__opsApp.go("sale-list"); window.__opsApp.go("sale");')
+        check92("v92: 판매 등록 화면을 다시 열면 '폼 펴짐 + 판매 내역 접힘' 기본 상태",
+                js92('JSON.stringify(window.__opsApp.saleFold())'), '{"sheet":false,"form":true,"auto":true}')
+        check92("v92: 오류 없음", js92("JSON.stringify(window.__opsErrors)"), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v92 용품·판매내역 접기 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

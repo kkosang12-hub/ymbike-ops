@@ -166,7 +166,8 @@
     chart: "sales",
     /* v54: sheet = 하단 '정비 내역' 패널 펼침, form = 위 '정비 접수' 폼 펼침, panelPage = 패널 더 보기 */
     repair: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true, panelPage: 1 },
-    sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all" },
+    /* v92: 판매 등록도 정비와 같은 하단 '판매 내역' 접기/펼치기 — sheet = 판매 내역 펼침, form = 판매 등록 폼 펼침 */
+    sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true },
     saleInline: { q: "", page: 1 }, /* v78: 판매 등록 화면 왼쪽 아래 '판매 내역' 패널 검색어·페이지 */
     stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
@@ -221,9 +222,13 @@
   }
   function loadSettings() {
     var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", moneyBtns: {}, staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [], itemPresets: null };
+    o.goodsPrices = {}; o.goodsOrder = []; /* v92: 판매 등록 '용품 판매' 단가·순서 (기본값은 아래 config.js 에서) */
     /* 부품 단가 기본값 (config.js) */
     var defPP = CFG.partPrices || {};
     for (var pk in defPP) if (defPP.hasOwnProperty(pk)) o.partPrices[pk] = defPP[pk];
+    /* v92: 판매 등록 '용품 판매' 기본 단가 (config.js) */
+    var defGP = CFG.goodsPrices || {};
+    for (var gk in defGP) if (defGP.hasOwnProperty(gk)) o.goodsPrices[gk] = defGP[gk];
     try {
       var raw = localStorage.getItem(SKEY);
       if (raw) {
@@ -238,6 +243,11 @@
     if (!Array.isArray(o.partOrder)) o.partOrder = [];
     o.partOrder = K.partOrderNames(o.partPrices, o.partOrder);
     o.partPrices = K.orderPartPrices(o.partPrices, o.partOrder);
+    /* v92: 용품 단가·순서도 partPrices 와 같은 방식으로 정리 */
+    if (!o.goodsPrices || typeof o.goodsPrices !== "object") o.goodsPrices = {};
+    if (!Array.isArray(o.goodsOrder)) o.goodsOrder = [];
+    o.goodsOrder = K.partOrderNames(o.goodsPrices, o.goodsOrder);
+    o.goodsPrices = K.orderPartPrices(o.goodsPrices, o.goodsOrder);
     /* 이 기기에 빈 주소가 저장돼 있어도 config.js 의 연동 주소를 따라간다 */
     if (!o.sheetUrl && CFG.sheetApiUrl) o.sheetUrl = CFG.sheetApiUrl;
     if (!o.sheetToken && CFG.sheetToken) o.sheetToken = CFG.sheetToken;
@@ -1086,6 +1096,7 @@
     EDIT = { kind: kind, key: key, orig: snapshotRecord(rec), from: (UI.tab === "repair" && UI.repair.sheet) ? "panel" : "" };
     PREFILL.model = "";
     if (kind === "repair") { UI.repair.form = true; UI.repair.sheet = false; } /* v54: 수정은 접수 폼에서 */
+    if (kind === "sale") { UI.sale.form = true; UI.sale.sheet = false; } /* v92: 판매 수정도 폼을 펴 둔다 */
     closeSheet();
     UI.tab = kind === "repair" ? "repair" : kind === "sale" ? "sale" : "task";
     if (location.hash !== "#/" + UI.tab) history.replaceState(null, "", "#/" + UI.tab);
@@ -3670,6 +3681,8 @@
   }
   function pendingPanelHtml(kind, hidden) {
     PENDING_KIND = kind === "sale" ? "sale" : "repair";
+    /* v92: 판매 내역을 펼치면 미진행 판매 패널을 숨긴다 (kind 인자만 준 경우) */
+    if (hidden === undefined) hidden = kind === "sale" ? !!UI.sale.sheet : false;
     var isSale = kind === "sale";
     var list = pendingRowsOf(kind);
     var rows = list.length ? list.map(function (x) { return pendingRowHtml(x, isSale); }).join("") : '<p class="pp-empty">미진행 기록이 없습니다</p>';
@@ -4468,6 +4481,8 @@
     function isTagInput(id) { return tags.indexOf(id) >= 0 || /^rx_(item|part)_/.test(String(id || "")); }
     function addTagFrom(t) {
       if (!t.value) return;
+      /* v92: 판매 용품 판매 입력칸 — 정규 자동 콤마·free 0원으로 바꿔 태그로 쌓는다 */
+      if (t.id === "s_goods") { addGoodsTags(t.value); t.value = ""; return; }
       addTags(t.id, t.value);
       t.value = "";
       if (t.id === "f_part") onPartsChanged();
@@ -5024,6 +5039,144 @@
   var AUTO_DEDUCT_LOCS = ["1층", "복층", "2층조립"];
   var SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
 
+  /* ============================================================ v92 · 판매 등록 '용품 판매' 카드
+     '+ 자전거 추가' 아래 · 금액 상자 위에 자주 쓰는 용품 칩(페달·라이트·후미등…)과
+     입력칸(Enter / + 추가)을 둔다. 정비 접수 '처리결과' 와 같은 규칙 — 고른 용품은 태그 칩으로 쌓이고,
+     금액은 core.js K.goodsParse 로 천 단위 콤마를 붙이고 'free/FREE' 는 0원으로 본다.
+     유상 용품 합계는 1번 자전거 결제총액·입금 배분·#saleSumLine 에 자동 반영된다. */
+  var SALE_GOODS = []; /* 지금 고른 용품 표시 문자열 (예: "헬멧 100,000" · "물병 FREE") */
+  function saleGoodsList() { return SALE_GOODS; }
+  function saleGoodsTotalNow() { return K.goodsTotal(SALE_GOODS, SET.goodsPrices); }
+  function goodsPresetList() {
+    var prices = SET.goodsPrices || {};
+    return K.partOrderNames(prices, SET.goodsOrder).map(function (name) {
+      var pr = K.num(prices[name]);
+      return { v: name, label: name + (pr ? " · " + K.comma(pr) : "") };
+    });
+  }
+  function paintGoodsPresets() {
+    var box = el("s_goods_presets");
+    if (box) box.innerHTML = goodsPresetList().map(function (p) { return presetChipHtml("s_goods", p); }).join("");
+  }
+  /* 고른 용품 태그 칸 — 0개면 통째로 숨기고(.tag-box:not(.has) display:none), 1개부터 칩 + × + 무료 표시 */
+  function paintGoodsTags() {
+    var box = el("s_goods_tags");
+    if (!box) return;
+    box.innerHTML = SALE_GOODS.length
+      ? SALE_GOODS.map(function (v, i) {
+          var g = K.goodsParse(v, SET.goodsPrices);
+          return '<span class="tag goods-tag' + (g.free ? " is-free" : "") + '">' + h(g.text) +
+            (g.free ? '<span class="tag-free-mark">무료</span>' : '') +
+            '<button type="button" data-act="tagDel" data-target="s_goods" data-val="' + h(v) + '" data-idx="' + i + '" aria-label="' + h(g.text) + ' 지우기">×</button></span>';
+        }).join("")
+      : "";
+    box.classList.toggle("has", !!SALE_GOODS.length);
+  }
+  /* 입력칸·칩에서 온 글을 용품 태그로 추가한다 — "헬멧 100000" → "헬멧 100,000", "물병 free" → "물병 FREE" */
+  function addGoodsTags(raw) {
+    var added = 0;
+    String(raw == null ? "" : raw).replace(/(\d),(?=\d)/g, "$1\u0000").split(/[,，]/).forEach(function (v) {
+      v = v.replace(/\u0000/g, ",").trim();
+      if (!v) return;
+      var g = K.goodsParse(v, SET.goodsPrices);
+      if (g.text) { SALE_GOODS.push(g.text); added++; }
+    });
+    paintGoodsTags();
+    var form = el("formSale");
+    if (form) recalc(form);
+    return added;
+  }
+  function delGoodsTag(val, idx) {
+    var i = -1;
+    if (idx !== null && idx !== undefined && idx !== "") i = Number(idx);
+    if (!(i >= 0 && i < SALE_GOODS.length) || (val !== null && val !== undefined && SALE_GOODS[i] !== val)) i = SALE_GOODS.indexOf(val);
+    if (i >= 0) SALE_GOODS.splice(i, 1);
+    paintGoodsTags();
+    var form = el("formSale");
+    if (form) recalc(form);
+  }
+  /* 용품 단가 수정 모달 — 부품 단가 수정(openPartPrices)과 같은 줄 구조(↑/↓ · 이름 · 단가 · ×) */
+  function openGoodsPrices() {
+    var prices = SET.goodsPrices || {};
+    var names = K.partOrderNames(prices, SET.goodsOrder);
+    var rows = names.map(function (n) { return partPriceRowHtml(n, prices[n]); }).join("");
+    rows += partPriceRowHtml("", "");
+    openSheet(
+      '<h2 class="sheet-title">용품 단가 수정</h2>' +
+      '<p class="sheet-sub">단가 0이면 칩을 눌렀을 때 입력칸에 이름만 들어갑니다 · ↑ ↓ 로 순서를 바꾸면 판매등록 <b>용품 판매</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
+      '<div class="pp-scroll" id="gpList">' + rows + '</div>' +
+      '<div class="sheet-actions">' +
+        '<button class="btn lime" type="button" data-act="saveGoodsPrices">단가 저장</button>' +
+        '<button class="btn ghost" type="button" data-act="gpReset">기본값으로 되돌리기</button>' +
+        '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
+      '</div>',
+      function () { refreshPartPriceMoves(el("gpList")); }
+    );
+  }
+  function repaintGoodsAfterPriceChange(oldPrices) {
+    /* 단가가 바뀌면 저장된 용품 태그 중 옛 기본 단가와 같은 금액도 새 단가로 바꾼다(직접 적은 금액은 유지) */
+    SALE_GOODS = K.repricePartTags(SALE_GOODS, oldPrices || {}, SET.goodsPrices).map(function (t) { return K.goodsParse(t, SET.goodsPrices).text; });
+    paintGoodsPresets();
+    paintGoodsTags();
+    var form = el("formSale");
+    if (form) recalc(form);
+  }
+  function saveGoodsPrices() {
+    var box = el("gpList");
+    if (!box) return;
+    var order = [], next = {};
+    $$(".pp-row", box).forEach(function (row) {
+      var nEl = $(".pp-name", row), pEl = $(".pp-price", row);
+      var name = nEl ? nEl.value.trim() : "";
+      if (!name) return;
+      if (order.indexOf(name) < 0) order.push(name);
+      next[name] = pEl ? K.num(pEl.value) : 0;
+    });
+    var oldPrices = SET.goodsPrices || {};
+    var apply = function () {
+      SET.goodsOrder = order;
+      SET.goodsPrices = K.orderPartPrices(next, order);
+      saveSettings();
+      closeSheet();
+      repaintGoodsAfterPriceChange(oldPrices);
+      toast("용품 단가·순서를 저장했습니다");
+    };
+    var oldNames = K.partOrderNames(oldPrices, SET.goodsOrder);
+    var removed = oldNames.filter(function (n) { return order.indexOf(n) < 0; });
+    if (removed.length) {
+      var rmTxt = removed.slice(0, 3).join(", ") + (removed.length > 3 ? " 외 " + (removed.length - 3) + "개" : "");
+      confirmAction({
+        title: "용품 단가 항목 삭제",
+        summary: rmTxt,
+        message: "목록에서 뺀 용품을 저장하면 용품 칩 목록에서 사라집니다.",
+        note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+        okText: "삭제하고 저장"
+      }).then(function (ok) { if (ok) apply(); });
+      return;
+    }
+    apply();
+  }
+  function resetGoodsPrices() {
+    confirmAction({
+      title: "용품 단가 되돌리기",
+      summary: "수정한 용품 단가와 순서",
+      message: "용품 단가와 순서를 기본값으로 되돌립니다.",
+      note: "이 기기에만 저장되며 판매등록 용품 판매 칩도 기본값으로 바뀝니다.",
+      okText: "되돌리기"
+    }).then(function (ok) {
+      if (!ok) return;
+      var defGP = CFG.goodsPrices || {};
+      var oldPrices = SET.goodsPrices || {};
+      var order = K.partOrderNames(defGP, []);
+      SET.goodsOrder = order;
+      SET.goodsPrices = K.orderPartPrices(defGP, order);
+      saveSettings();
+      openGoodsPrices();
+      repaintGoodsAfterPriceChange(oldPrices);
+      toast("용품 단가·순서를 기본값으로 되돌렸습니다");
+    });
+  }
+
   function saleLocActive(loc) { return !!loc && loc !== NO_DEDUCT; }
   function saleSizeVariantsFor(model, brand) { return K.saleSizeVariants(BASE.inventory, S.stock, model || "", brand || ""); }
   function saleSizeMatchFor(model, brand, size) { return K.saleSizeMatch(BASE.inventory, S.stock, model || "", brand || "", size || ""); }
@@ -5414,20 +5567,25 @@
       if (sub) sub.textContent = K.won(lines[i + 1] ? lines[i + 1].total : 0);
     });
     var multi = SALE_EXTRA.length > 0;
+    var goodsSum = K.num(plan && plan.goodsTotal); /* v92: 유상 용품 합계 (free/FREE 는 0원) */
     /* v89: 추가 자전거가 있으면 1번 판매가·할인 칸에 '1번 자전거' 표시를 붙이고,
        결제총액 아래에 '1번 335,000원 + 2번 940,000원 = 1,275,000원' 합산 식을 한눈에 보여 준다.
-       (1번 판매가 칸은 1번 자전거 금액만 담는다 — 합산 금액이 아님을 라벨로 분명히) */
+       (1번 판매가 칸은 1번 자전거 금액만 담는다 — 합산 금액이 아님을 라벨로 분명히)
+       v92: 용품이 있으면 '1번 1,752,000원 + 용품 177,000원 = 1,929,000원' 처럼 용품 칸을 덧붙인다. */
     var tagP = el("sPriceMainTag"), tagD = el("sDiscMainTag");
     if (tagP) tagP.hidden = !multi;
     if (tagD) tagD.hidden = !multi;
     var sumLine = el("saleSumLine");
     if (sumLine) {
-      if (multi) {
+      if (multi || goodsSum > 0) {
         var sitems = saleFormItems();
-        sumLine.textContent = sitems.map(function (x, i) {
+        var sumLineTxt = sitems.map(function (x, i) {
           var q = saleQtyOf(x.qty);
-          return (i + 1) + "번 " + K.won(lines[i] ? lines[i].total : 0) + (q > 1 ? " (" + K.comma(x.price) + "×" + q + ")" : "");
-        }).join(" + ") + " = " + K.won(plan ? plan.total : 0);
+          var gl = lines[i] ? K.num(lines[i].goods) : 0;
+          return (i + 1) + "번 " + K.won((lines[i] ? lines[i].total : 0) - gl) + (q > 1 ? " (" + K.comma(x.price) + "×" + q + ")" : "");
+        });
+        if (goodsSum > 0) sumLineTxt.push("용품 " + K.won(goodsSum));
+        sumLine.textContent = sumLineTxt.join(" + ") + " = " + K.won(plan ? plan.total : 0);
         sumLine.hidden = false;
       } else {
         sumLine.textContent = "";
@@ -5552,7 +5710,8 @@
     return items;
   }
   function saleFormPlan() {
-    var items = saleFormItems().map(function (it) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc }; });
+    var goodsSum = saleGoodsTotalNow(); /* v92: 유상 용품 합계는 1번 자전거 줄에 더한다 */
+    var items = saleFormItems().map(function (it, i) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: i === 0 ? goodsSum : 0 }; });
     return K.saleBatchPlan(items, numOf("s_paid"));
   }
   function saleFormTotals() {
@@ -5638,11 +5797,18 @@
     var today = K.today();
     var editingSale = !!(EDIT && EDIT.kind === "sale");
     var mbS = moneyBtnsFor("sale"); /* v79: 판매등록 금액 버튼·할인율 칩 (기기에서 바꾼 값 반영) */
+    /* v92: 판매 내역도 정비 내역처럼 접기/펼치기 + 자동 접기 — 상태가 꼬여도 패널이 닫혀 있으면 폼은 펴 둔다 */
+    if (UI.sale.form === false && !(UI.sale.sheet && saleAutoFold())) UI.sale.form = true;
+    var saleSheetOpen = !!UI.sale.sheet;
+    var saleFormOpen = UI.sale.form !== false;
     VISIT.open = true;
-    return '<div class="entry-layout">' +
+    return '<div class="entry-layout has-rp-sheet has-sale-sheet' + (saleSheetOpen ? " is-sheet-open" : "") + '" id="saleLayout">' +
       '<div class="entry-bars">' + (editingSale ? "" : consentQuickCard("sale")) + '</div>' +
       '<div class="entry-body" id="entryBody"><div class="entry-formcol">' +
-      '<form id="formSale" class="card form-card" autocomplete="off">' +
+      '<section class="card form-card rp-form sale-form' + (saleFormOpen ? "" : " is-folded") + '" id="saleFormCard">' +
+        '<div class="rp-formhead"><span class="rp-formhead-t"><strong>' + (editingSale ? "판매 수정" : "판매 등록") + '</strong><small>' + (editingSale ? "등록된 기록을 고치는 중" : "새 판매 한 건을 적고 저장") + "</small></span></div>" +
+        '<div class="rp-formbody"' + (saleFormOpen ? "" : ' aria-hidden="true" inert') + '><div class="rp-forminner">' +
+      '<form id="formSale" class="rp-entry" autocomplete="off">' +
         '<div class="form-grid">' +
           field({ id: "s_date", key: "date", label: "계약일", type: "date", value: today }) +
           field({ id: "s_due", key: "due", label: "인수 예정일", type: "date", value: today }) +
@@ -5666,6 +5832,19 @@
           '<span class="sale-extra-count" id="saleExtraCount"></span>' +
         "</div>") +
         '<div class="sale-extra-list" id="saleExtraList"></div>' +
+
+        /* v92: 용품 판매 카드 — '+ 자전거 추가' 아래 · 금액 상자 위.
+           정비 접수 '처리결과' 와 같은 UX: 고른 용품은 태그 칩(0개면 상자 숨김) + 입력칸 Enter/+ 추가 + 단가 칩.
+           "헬멧 100000" → "헬멧 100,000" 자동 콤마, "물병 free" → "물병 FREE"(0원). */
+        '<div class="sale-goods" id="saleGoodsCard">' +
+          '<div class="field wide sale-goods-field"><div class="field-head"><label for="s_goods">용품 판매 <span class="opt">여러 개 · 이름 25000 / free 0원</span></label>' +
+            '<button type="button" class="tag-price-btn" data-act="goodsPrices" aria-label="용품 단가 수정">⚙️ 단가 수정</button></div>' +
+            '<div class="tag-box" id="s_goods_tags" data-tags="s_goods"></div>' +
+            '<div class="inp-wrap tag-input"><input class="inp" id="s_goods" type="text" placeholder="헬멧 100000 · 물병 free" autocomplete="off" />' +
+              '<button class="tag-add" type="button" data-act="tagAdd" data-target="s_goods">+ 추가</button></div>' +
+            '<div class="chip-row" id="s_goods_presets">' + goodsPresetList().map(function (p) { return presetChipHtml("s_goods", p); }).join("") + "</div>" +
+          "</div>" +
+        "</div>" +
 
         /* v77: 판매가 | 할인 | 입금액 세 열 각각의 입력칸 바로 아래에 그 칸의 버튼을 둔다 */
         /* v91: ⚙ 버튼 수정은 금액 상자 맨 위 전용 툴바 줄에 둔다 — 절대 위치로 띄우지 않아 어떤 입력칸·테두리와도 겹치지 않는다 */
@@ -5716,6 +5895,8 @@
           "</div>" +
         "</div>" +
       "</form>" +
+        "</div></div>" +
+      "</section>" +
       saleInlineSplitHtml() + /* v79: 판매 내역 세로 높이 조절 핸들(데스크톱) */
       saleInlinePanelHtml() +
       "</div>" +
@@ -5786,19 +5967,73 @@
      검색어는 고객명·전화번호·모델명(수입사 포함)·메모를 바로 거르고, 행을 누르면 상세 모달(openSale)이 열린다.
      목록은 30건씩 보여 주고 내부 스크롤(si-list)로 페이지가 길어지지 않게 한다. */
   var SALE_INLINE_PAGE = 30;
+  /* v92: 판매 내역도 정비 내역(rp-sheet)과 같은 접기/펼치기 + 자동 접기 ON/OFF (기본 ON, 이 기기에만 저장)
+     전용 설정 키 SET.saleSheetAutoFold — 정비의 SET.repairAutoFold 와 따로 저장된다. */
+  function saleAutoFold() { return SET.saleSheetAutoFold !== false; }
+  function saleFormFolded() { return UI.sale.form === false; }
+  /* 판매 등록 폼 카드·판매 내역 패널의 펼침 상태를 화면에 반영한다 (animate=true 면 부드럽게) */
+  function applySaleFold(animate) {
+    var card = el("saleFormCard"), sheet = el("saleInline");
+    if (card) {
+      var folded = UI.sale.form === false;
+      card.classList.toggle("is-folded", folded);
+      var fbody = $(".rp-formbody", card);
+      if (fbody) {
+        if (animate && !repairFoldReduce()) { if (folded) foldCloseBox(fbody); else foldOpenBox(fbody); }
+        else {
+          fbody.style.transition = "none"; fbody.style.maxHeight = folded ? "0px" : "none"; fbody.style.overflow = folded ? "hidden" : "visible";
+          if (folded) { fbody.setAttribute("aria-hidden", "true"); try { fbody.inert = true; } catch (e) { } }
+          else { fbody.removeAttribute("aria-hidden"); try { fbody.inert = false; } catch (e) { } }
+        }
+      }
+    }
+    if (sheet) {
+      var open = !!UI.sale.sheet;
+      sheet.classList.toggle("open", open);
+      /* 정비 내역과 같게: 판매 내역을 펼치면 오른쪽 미진행 판매 패널을 쉬게 한다 */
+      var pp = el("pendingPanel");
+      if (pp) pp.hidden = open;
+      var lay = el("saleLayout");
+      if (lay) lay.classList.toggle("is-sheet-open", open);
+      var tg = el("saleSheetToggle");
+      if (tg) tg.setAttribute("aria-expanded", open ? "true" : "false");
+      var st = el("saleSheetState");
+      if (st) st.textContent = open ? "접기 ▴" : "펼치기 ▾";
+      var sbody = el("saleSheetBody");
+      if (sbody) {
+        if (animate && !repairFoldReduce()) { if (open) foldOpenBox(sbody); else foldCloseBox(sbody); }
+        else {
+          sbody.style.transition = "none"; sbody.style.maxHeight = open ? "none" : "0px"; sbody.style.overflow = open ? "visible" : "hidden";
+          if (open) { sbody.removeAttribute("aria-hidden"); try { sbody.inert = false; } catch (e) { } }
+          else { sbody.setAttribute("aria-hidden", "true"); try { sbody.inert = true; } catch (e) { } }
+        }
+      }
+    }
+  }
   function saleInlinePanelHtml() {
-    return '<section class="card sale-inline" id="saleInline" aria-label="판매 내역">' +
-      '<div class="si-head">' +
-        '<span class="si-title"><span class="si-ic" aria-hidden="true">🧾</span><span class="si-t">판매 내역</span> ' +
-          '<b class="si-n num" id="saleInlineCount">' + K.comma(salesAll().length) + '</b><span class="si-unit">건</span></span>' +
+    var open = !!UI.sale.sheet;
+    var auto = saleAutoFold();
+    return '<section class="card rp-sheet sale-inline' + (open ? " open" : "") + '" id="saleInline" aria-label="판매 내역">' +
+      '<div class="rp-sheetbar sale-sheetbar">' +
+        '<button type="button" class="rp-sheet-toggle" id="saleSheetToggle" data-act="saleSheet" aria-expanded="' + (open ? "true" : "false") + '" aria-controls="saleSheetBody" title="판매 내역을 ' + (open ? "접습니다" : "펼칩니다") + '">' +
+          '<span class="rp-sheet-ic" aria-hidden="true">🧾</span>' +
+          '<span class="rp-sheet-t">판매 내역</span>' +
+          '<b class="rp-sheet-n num" id="saleInlineCount">' + K.comma(salesAll().length) + '</b><span class="rp-sheet-unit">건</span>' +
+          '<span class="rp-sheet-state" id="saleSheetState">' + (open ? "접기 ▴" : "펼치기 ▾") + "</span>" +
+        "</button>" +
+        '<button type="button" class="rp-auto' + (auto ? " on" : "") + '" id="saleAutoBtn" data-act="saleAuto" aria-pressed="' + (auto ? "true" : "false") + '" title="판매 내역을 펼치면 판매 등록 폼을 자동으로 접습니다">' +
+          '<span class="rp-auto-l">자동 접기</span><b>' + (auto ? "ON" : "OFF") + "</b>" +
+        "</button>" +
         '<a class="si-all" href="#/sale-list" data-nav="sale-list">전체 보기 →</a>' +
-      '</div>' +
-      '<div class="si-tools">' +
-        '<div class="search-wrap si-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-          '<input id="saleInlineQ" type="search" placeholder="고객명 · 전화번호 · 모델명 · 브랜드 · 메모 검색" autocomplete="off" value="' + h(UI.saleInline.q || "") + '" /></div>' +
-      '</div>' +
-      '<p class="si-status" id="saleInlineStatus"></p>' +
-      '<div class="si-list" id="saleInlineList"></div>' +
+      "</div>" +
+      '<div class="rp-sheetbody" id="saleSheetBody"' + (open ? "" : ' aria-hidden="true" inert') + '><div class="rp-sheetinner sale-inlineinner">' +
+        '<div class="si-tools">' +
+          '<div class="search-wrap si-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+            '<input id="saleInlineQ" type="search" placeholder="고객명 · 전화번호 · 모델명 · 브랜드 · 메모 검색" autocomplete="off" value="' + h(UI.saleInline.q || "") + '" /></div>' +
+        '</div>' +
+        '<p class="si-status" id="saleInlineStatus"></p>' +
+        '<div class="si-list" id="saleInlineList"></div>' +
+      "</div></div>" +
     '</section>';
   }
   function saleInlineRows() {
@@ -6010,6 +6245,8 @@
     SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
     if (!(EDIT && EDIT.kind === "sale") && el("s_deductLoc")) el("s_deductLoc").value = NO_DEDUCT;
     paintSaleExtra();
+    paintGoodsTags(); /* v92: 용품 판매 태그 칸·단가 칩을 지금 상태로 그린다 (용품 0개면 태그 상자 숨김) */
+    paintGoodsPresets();
     var cust = el("s_cust"), phone = el("s_phone"), brand = el("s_brand"), model = el("s_model"), size = el("s_size");
     suggest(cust, customerList, { onPick: function (it) { if (it && it.phone) phone.value = it.phone; } });
     suggest(brand, brandList);
@@ -6055,7 +6292,7 @@
     size.addEventListener("change", function () {
       if (model.value.trim()) saleApplySizeMain(size.value, {});
     });
-    bindEnterKeyGuard(form, []);
+    bindEnterKeyGuard(form, ["s_goods"]); /* v92: 용품 판매 입력칸 Enter → 용품 태그 추가 (사입 방지) */
     if (el("s_deductLoc")) el("s_deductLoc").addEventListener("change", function () {
       SALE_MAIN_SIZE.manualLoc = true;
       paintSaleStock(model.value.trim());
@@ -6254,7 +6491,12 @@
     });
     var n = items.length;
     var paidTotal = numOf("s_paid");
-    var plan = K.saleBatchPlan(items.map(function (it) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc }; }), paidTotal);
+    /* v92: 용품 판매 — 유상 용품 합계(free/FREE 는 0원)는 1번 자전거 줄의 결제총액·판매가에 더한다.
+       진행메모에는 '자전거 {1번 자전거 판매가}' + 용품 줄들만 적고, 증정·메모는 비고에만 넣는다. */
+    var goodsSum = saleGoodsTotalNow();
+    var goodsTags = SALE_GOODS.slice();
+    var mainBikePrice = items[0].price;
+    var plan = K.saleBatchPlan(items.map(function (it, ix) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: ix === 0 ? goodsSum : 0 }; }), paidTotal);
     var now = Date.now();
     var saleMemo = el("s_memo").value.trim();
     var salePay = el("s_pay").value;
@@ -6277,10 +6519,10 @@
         모델명: it.model + (it.size ? " " + it.size : ""),
         사이즈: it.size,
         수량: it.qty,
-        진행메모: saleMemo,
+        진행메모: K.goodsProgressMemo(mainBikePrice, (i === 0 ? goodsTags : []), SET.goodsPrices, ""),
         고객명: saleCust,
         전화번호: salePhone,
-        판매가: it.price,
+        판매가: it.price + (i === 0 ? goodsSum : 0),
         할인: ln.discount,
         결제총액: ln.total,
         입금액: ln.paid,
@@ -6297,7 +6539,7 @@
       var note = "";
       if (it.deduct) note = deductSaleStock(it.model, it.loc, saleCust, n > 1 ? it.num + "번 자전거" : "", it.brand, it.size, it.qty);
       if (note) {
-        rec.진행메모 = (rec.진행메모 ? rec.진행메모 + " · " : "") + note;
+        rec.진행메모 = rec.진행메모 ? rec.진행메모 + "\n" + note : note;
         if (stockNotes.indexOf(note) < 0) stockNotes.push(note);
       }
       recs.push(rec);
@@ -6307,8 +6549,10 @@
     saveData();
     form.reset();
     SALE_EXTRA = [];
+    SALE_GOODS = []; /* v92: 저장하면 고른 용품 태그도 비운다 */
     SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
     paintSaleExtra();
+    paintGoodsTags();
     recalc(form);
     UI.lastMoney = null;
     paintSaleStock("");
@@ -7587,6 +7831,12 @@
         '<div class="sheet-actions"><button class="btn lime block" type="button" data-act="partPrices">⚙️ 부품 단가 수정</button></div>' +
       "</div>" +
 
+      /* v92: 판매 등록 '용품 판매' 단가 — 부품 단가 수정과 따로 저장 */
+      '<div class="set-block"><h3>용품 단가 수정</h3><p>판매등록 용품 판매 칩 단가 · 0이면 입력칸에서 금액 입력 대기</p>' +
+        '<p class="hint">지금 단가 — ' + h(goodsPresetList().map(function (p) { return p.label; }).join(" · ")) + "</p>" +
+        '<div class="sheet-actions"><button class="btn sm block" type="button" data-act="goodsPrices">⚙️ 용품 단가 수정</button></div>' +
+      "</div>" +
+
       '<div class="set-block"><h3>접수 내용 목록 수정</h3><p>정비접수 접수 내용 미리쓰기 칩 · 순서 변경</p>' +
         '<p class="hint">지금 목록 — ' + h(itemPresetList().join(" · ")) + "</p>" +
         '<div class="sheet-actions"><button class="btn sm block" type="button" data-act="itemPresets">⚙️ 접수 내용 목록 수정</button></div>' +
@@ -8006,9 +8256,11 @@
     try { form.reset(); } catch (e) { }
     UI.salePct = null;
     SALE_EXTRA = []; /* v84: 추가 자전거 행도 모두 지우고 1대 기본 상태로 */
+    SALE_GOODS = []; /* v92: 용품 판매 태그 목록도 함께 초기화 */
     SALE_MAIN_SIZE = { modelKey: "", rowKey: "", manualLoc: false };
     if (el("s_deductLoc")) el("s_deductLoc").value = NO_DEDUCT;
     paintSaleExtra();
+    paintGoodsTags();
     recalc(form);
     UI.lastMoney = null;
     paintSaleStock("");
@@ -8970,8 +9222,9 @@
     if (tab !== "suppliers") UI.sup.edit = null; /* 거래처 수정 폼을 열어 둔 채 다른 탭으로 가면 닫는다 */
     /* v54: 정비 접수로 들어오면 '접수 폼 펼침 + 하단 정비 내역 접힘' 기본 화면으로 */
     if (tab === "repair" && UI.tab !== "repair") { UI.repair.sheet = false; UI.repair.form = true; }
-    /* v78: 판매 등록으로 들어오면 아래 '판매 내역' 패널 검색을 초기화 */
-    if (tab === "sale" && UI.tab !== "sale") { UI.saleInline.q = ""; UI.saleInline.page = 1; }
+    /* v78: 판매 등록으로 들어오면 아래 '판매 내역' 패널 검색을 초기화.
+       v92: 정비 접수와 같이 '판매 등록 폼 펼침 + 판매 내역 접힘' 기본 화면으로 */
+    if (tab === "sale" && UI.tab !== "sale") { UI.saleInline.q = ""; UI.saleInline.page = 1; UI.sale.sheet = false; UI.sale.form = true; }
     UI.tab = tab;
     if (location.hash !== "#/" + tab) history.replaceState(null, "", "#/" + tab);
     render();
@@ -9559,6 +9812,23 @@
     if (act === "tagAdd") {
       var tId = btn.getAttribute("data-target");
       var tInp = el(tId);
+      /* v92: 판매 용품 판매 — 단가 있는 칩은 '헬멧 50,000' 으로 바로 추가,
+         단가 0/미정 칩은 입력칸에 이름만 넣고 금액 입력 대기, 입력칸 글은 Enter 와 같은 규칙으로 추가 */
+      if (tId === "s_goods") {
+        if (btn.hasAttribute("data-val")) {
+          var gv = btn.getAttribute("data-val");
+          var gp = K.partPrice(SET.goodsPrices, gv);
+          if (gp > 0) addGoodsTags(gv);
+          else {
+            if (tInp) { tInp.value = gv; try { tInp.focus(); } catch (e) { } }
+            toast(gv + " 금액을 적고 Enter 또는 + 추가");
+          }
+        } else {
+          addGoodsTags(tInp ? tInp.value : "");
+          if (tInp) { tInp.value = ""; try { tInp.focus(); } catch (e) { } }
+        }
+        return;
+      }
       addTags(tId, btn.hasAttribute("data-val") ? btn.getAttribute("data-val") : (tInp ? tInp.value : ""));
       if (tInp && !btn.hasAttribute("data-val")) {
         tInp.value = ""; tInp.focus();
@@ -9570,9 +9840,41 @@
     }
     if (act === "tagDel") {
       var tDel = btn.getAttribute("data-target");
+      /* v92: 용품 태그 삭제 → 합제·합산식을 다시 그린다 */
+      if (tDel === "s_goods") { delGoodsTag(btn.getAttribute("data-val"), btn.getAttribute("data-idx")); return; }
       delTag(tDel, btn.getAttribute("data-val"), btn.getAttribute("data-idx"));
       if (tDel === "f_part") onPartsChanged();
       else if (/^rx_part_/.test(tDel)) onRepairExtraPartsChanged(tDel.slice(8));
+      return;
+    }
+    if (act === "goodsPrices") { openGoodsPrices(); return; }
+    if (act === "saveGoodsPrices") { saveGoodsPrices(); return; }
+    if (act === "gpReset") { resetGoodsPrices(); return; }
+    /* v92: 판매 등록 — 하단 '판매 내역' 접기/펼치기 · 자동 접기 ON/OFF (정비 내역과 같은 규칙) */
+    if (act === "saleSheet") {
+      var slOpen = !UI.sale.sheet;
+      UI.sale.sheet = slOpen;
+      if (saleAutoFold()) UI.sale.form = !slOpen; /* 자동 접기 ON: 펼 때 폼을 접고, 다시 접으면 폼을 편다 */
+      if (slOpen) { UI.saleInline.page = 1; refreshSaleInline(); }
+      applySaleFold(true);
+      if (slOpen) setTimeout(function () { scrollBoxIntoView(saleFormFolded() ? el("saleFormCard") : el("saleInline"), 54); }, RP_FOLD_MS + 40);
+      else setTimeout(function () { scrollBoxIntoView(el("saleFormCard"), 54); }, 40);
+      return;
+    }
+    if (act === "saleAuto") {
+      var slAuto = !saleAutoFold();
+      SET.saleSheetAutoFold = slAuto;
+      saveSettings();
+      var sab = el("saleAutoBtn");
+      if (sab) {
+        sab.classList.toggle("on", slAuto);
+        sab.setAttribute("aria-pressed", slAuto ? "true" : "false");
+        var sabt = $("b", sab);
+        if (sabt) sabt.textContent = slAuto ? "ON" : "OFF";
+      }
+      if (slAuto && UI.sale.sheet) { UI.sale.form = false; applySaleFold(true); }
+      else if (!slAuto) { UI.sale.form = true; applySaleFold(true); } /* OFF 로 바꾸면 폼을 다시 펴 둔다 */
+      toast(slAuto ? "자동 접기 ON · 판매 내역을 펼치면 판매 등록 폼이 접힙니다" : "자동 접기 OFF · 판매 등록 폼과 판매 내역을 함께 봅니다");
       return;
     }
     if (act === "partPrices") { openPartPrices(); return; }
@@ -9586,6 +9888,7 @@
       if (!prow || !pbox) return;
       var listId = pbox.id || "";
       var isItemRow = listId === "ipList";
+      var isGoodsRow = listId === "gpList"; /* v92: 판매 용품 단가 줄 */
       var isMoneyPct = listId === "mbPctList";
       var isMoneyRow = listId === "mbStepList" || listId === "mbQuickList" || isMoneyPct;
       var pNameEl = $(".pp-name", prow);
@@ -9594,10 +9897,13 @@
       if (!pName) { /* 빈 새 줄은 적은 내용이 없으므로 바로 뺀다 */ pbox.removeChild(prow); refreshPartPriceMoves(pbox); return; }
       var pPrice = pPriceEl ? String(pPriceEl.value || "").trim() : "";
       var mSummary = pName + (isMoneyPct ? "%" : (K.moneyAmountParse(pName) ? " (" + K.moneyBtnLabel(K.moneyAmountParse(pName)) + ")" : ""));
+      var delTitle = isMoneyRow ? (isMoneyPct ? "할인율 칩 줄 삭제" : "금액 버튼 줄 삭제") : (isItemRow ? "접수 내용 줄 삭제" : "부품 단가 줄 삭제");
+      var delMsg = isMoneyRow ? "이 항목을 버튼 목록에서 뺍니다." : (isItemRow ? "이 항목을 접수 내용 목록에서 뺍니다." : "이 부품을 단가 목록에서 뺍니다.");
+      if (isGoodsRow) { delTitle = "용품 단가 줄 삭제"; delMsg = "이 용품을 용품 단가 목록에서 뺍니다."; } /* v92: 판매 용품 단가 줄 */
       confirmAction({
-        title: isMoneyRow ? (isMoneyPct ? "할인율 칩 줄 삭제" : "금액 버튼 줄 삭제") : (isItemRow ? "접수 내용 줄 삭제" : "부품 단가 줄 삭제"),
+        title: delTitle,
         summary: isMoneyRow ? mSummary : pName + (pPrice ? " · " + pPrice + (pPrice.indexOf("원") >= 0 ? "" : "원") : ""),
-        message: isMoneyRow ? "이 항목을 버튼 목록에서 뺍니다." : (isItemRow ? "이 항목을 접수 내용 목록에서 뺍니다." : "이 부품을 단가 목록에서 뺍니다."),
+        message: delMsg,
         note: isMoneyRow ? "저장하지 않으면 반영되지 않습니다. '저장'을 눌러야 적용됩니다." : (isItemRow ? "저장하지 않으면 반영되지 않습니다. '목록 저장'을 눌러야 적용됩니다." : "저장하지 않으면 반영되지 않습니다. '단가 저장'을 눌러야 적용됩니다."),
         okText: "삭제"
       }).then(function (ok) {
@@ -9759,6 +10065,16 @@
     },
     /* v84: 판매 등록 추가 자전거 행 (스모크 테스트용) */
     saleExtra: function () { return SALE_EXTRA.map(function (x) { return { id: x.id, brand: x.brand, model: x.model, size: x.size, qty: x.qty, price: x.price, disc: x.disc, deduct: !!x.deduct, loc: x.loc }; }); },
+    /* v92: 판매 등록 용품 판매 태그·단가 목록 (스모크 테스트용) */
+    saleGoods: function () {
+      return { tags: SALE_GOODS.slice(), total: K.goodsTotal(SALE_GOODS, SET.goodsPrices),
+        presets: goodsPresetList().map(function (p) { return p.label; }),
+        free: SALE_GOODS.map(function (t) { return K.goodsParse(t, SET.goodsPrices).free; }) };
+    },
+    goodsPresets: function () { return goodsPresetList(); },
+    paintGoods: function () { paintGoodsTags(); paintGoodsPresets(); },
+    /* v92: 판매 등록 폼·판매 내역 접기 상태 (스모크 테스트용) */
+    saleFold: function () { return { sheet: !!UI.sale.sheet, form: UI.sale.form !== false, auto: saleAutoFold() }; },
     /* v87: 정비 접수 추가 자전거 카드 (스모크 테스트용) — v88: 태그 값·단가 합계 포함 */
     repairExtra: function () {
       return REPAIR_EXTRA.map(function (x) {

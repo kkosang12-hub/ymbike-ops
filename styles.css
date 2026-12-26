@@ -3511,3 +3511,60 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @media (min-width: 760px) {
   .tag-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; }
 }
+
+/* ==========================================================================
+   v92 · 판매 등록 '용품 판매' 카드 + 하단 '판매 내역' 접기/펼치기 · 자동 접기
+   - 용품 판매 카드(.sale-goods)는 '+ 자전거 추가' 아래 · 금액 상자(.money-block) 위.
+     정비 접수 '처리결과'(tagField)와 같은 태그 상자·입력칸+추가·단가 칩 구조이고,
+     고른 용품이 0개면 .tag-box:not(.has) 로 상자 자체를 숨긴다(v90 규칙).
+   - 판매 내역은 정비 내역(rp-sheet)과 같은 바(.rp-sheetbar)·접기/펼치기·자동 접기 ON/OFF.
+     .entry-layout 에 has-rp-sheet 를 함께 달아 v91 빈칸 방지 규칙을 그대로 따른다.
+   ========================================================================== */
+.sale-goods {
+  margin-top: 10px; padding: 10px 12px 11px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2);
+}
+.sale-goods-field { gap: 6px; min-width: 0; }
+.sale-goods-field .field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.sale-goods-field .field-head label { font-family: var(--font-head); font-size: 0.8125rem; font-weight: 800; color: var(--ink); letter-spacing: -0.2px; }
+.sale-goods-field .field-head .opt { font-size: 0.625rem; font-weight: 600; color: var(--muted); }
+.sale-goods .tag-box { min-height: 0; padding: 5px 6px; gap: 5px; border-radius: 10px; }
+.sale-goods .tag-box:not(.has) { padding: 0; }
+.goods-tag.is-free { background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.4); color: var(--brand-text); }
+.tag-free-mark {
+  margin-left: 3px; padding: 0 4px; border-radius: 6px; font-size: 0.5625rem; font-weight: 800;
+  background: #ffffff; border: 1px solid rgba(47, 169, 171, 0.35); color: var(--brand-text); line-height: 1.5;
+}
+.sale-goods .chip-row { margin-top: 6px; gap: 5px; flex-wrap: wrap; overflow-x: visible; }
+.sale-goods .chip { height: calc(28px * var(--ctl)); padding: 0 9px; font-size: 0.6875rem; }
+
+/* --- 판매 내역 패널: 정비 내역과 같은 접기/펼치기 바 (rp-sheet 공통 스타일 재사용) --- */
+.sale-inline { padding: 0; margin-top: 10px; border-radius: 12px; min-width: 0; }
+.sale-sheetbar { align-items: center; }
+.sale-sheetbar .si-all {
+  margin-left: 0; align-self: center; flex: none; height: 30px; padding: 0 10px;
+  border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel);
+  font-size: 0.6875rem; font-weight: 800; color: var(--brand-text); text-decoration: none; white-space: nowrap;
+}
+.sale-sheetbar .si-all:hover, .sale-sheetbar .si-all:active { background: var(--brand-soft); }
+.sale-inlineinner .si-tools { margin: 0 0 4px; }
+.sale-inline .si-list { padding-right: 2px; }
+.entry-layout.has-sale-sheet .sale-inline .si-list { max-height: none; }
+@media (min-width: 960px) {
+  .entry-layout.has-sale-sheet #saleInline { margin-top: 12px; }
+  .entry-layout.has-sale-sheet.is-sheet-open #saleInline { margin-top: 0; }
+  /* 접힌 판매 내역 바에는 세로 높이 조절 핸들을 보이지 않는다 (펼쳤을 때만) */
+  .entry-layout.has-sale-sheet:not(.is-sheet-open) .sale-inline-split { display: none; }
+}
+@media (min-width: 1000px) {
+  .entry-layout.has-sale-sheet #saleFormCard { margin-bottom: 0; flex: 1 1 auto; padding-top: 12px; padding-bottom: 12px; }
+  .entry-layout.has-sale-sheet .rp-formhead { margin: -2px 0 8px; }
+  .entry-layout.has-sale-sheet .sale-form.is-folded .rp-formhead { margin-bottom: 0; }
+}
+@media (max-width: 560px) {
+  .sale-goods { padding: 9px 10px 10px; }
+  .sale-sheetbar { flex-wrap: wrap; }
+  .sale-sheetbar .rp-sheet-toggle { flex: 1 1 100%; }
+  .sale-sheetbar .rp-auto { flex: 1 1 auto; justify-content: center; height: calc(30px * var(--ctl)); }
+  .sale-sheetbar .si-all { flex: 1 1 auto; justify-content: center; height: calc(30px * var(--ctl)); }
+}
