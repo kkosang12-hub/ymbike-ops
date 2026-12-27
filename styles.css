@@ -4068,3 +4068,50 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   #saleCheckoutCard .sale-check-total { height: calc(38px * var(--ctl)); }
   .sale-check-fillrow .calc-fill { height: calc(24px * var(--ctl)); }
 }
+
+/* ==========================================================================
+   v106 · 타이어 재고 PC 2단 분할
+   - PC(901px~): #tireList.tire-rows 를 2열 다단(column-count: 2)으로 —
+     인치 그룹(.tire-group)이 각각 독립 카드(테두리 1px · 둥근 모서리 12px)가 되어
+     좌/우 열에 높이 균형(행 수)에 맞게 나란히 선다. DOM 순서는 그대로라
+     모바일(≤900px)에서는 예전처럼 1열 · 원래 순서 그대로.
+   - 한 그룹만 남았을 때(#tireList.is-solo): 카드 하나가 전체 폭을 쓰고
+     그룹 안 행(.tire-grows > .tire-half 좌/우)을 반씩 2단으로 나눈다(얇은 세로 구분선).
+   - 한 행(반폭 약 685~805px) 컴팩트 그리드: 브랜드 · 규격 · − 수량 + · 부족 배지 · 기준 N · 메모 · 수정/삭제
+     줄바꿈·겹침·가로 스크롤 없이 한 줄(브랜드·규격·메모는 한 줄 말줄임).
+     카드가 한없이 좁아지면(수동 100% + 작은 창) @container 로 부족 배지·기준을 수량 아래로 접는다.
+   ========================================================================== */
+@media (min-width: 901px) {
+  .tire-list-card { padding: 0; background: transparent; border: 0; box-shadow: none; overflow: visible; }
+  .tire-thead { display: none; }
+  #tireList.tire-rows { column-count: 2; column-gap: 14px; column-fill: balance; }
+  #tireList.tire-rows > .empty { column-span: all; }
+  #tireList.tire-rows > .tire-group {
+    break-inside: avoid; -webkit-column-break-inside: avoid; page-break-inside: avoid;
+    margin: 0 0 14px; background: var(--panel);
+    border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 10px 26px -24px rgba(30, 41, 59, 0.4);
+    container-type: inline-size; container-name: tirecard;
+  }
+  .tire-group .tire-ghead { border-top: 0; border-bottom: 1px solid var(--line); padding: 7px 11px; }
+  .tire-group.collapsed .tire-ghead { border-bottom-color: transparent; }
+  .tire-group .tire-row {
+    display: grid;
+    grid-template-columns: minmax(44px, 0.62fr) minmax(56px, 0.8fr) auto minmax(0, 1fr) auto;
+    align-items: center; gap: 6px; padding: 7px 10px;
+  }
+  .tire-group .tire-row .tr-brand,
+  .tire-group .tire-row .tr-spec,
+  .tire-group .tire-row .tr-memo { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tire-group .tire-row .tr-qty { flex-wrap: nowrap; gap: 5px; min-width: 0; }
+  .tire-group .tire-row .tr-actions { gap: 3px; }
+  .tire-group .tire-row .tr-actions .btn.sm { padding: 0 7px; height: calc(28px * var(--ctl)); }
+  /* 한 그룹만 남았을 때 — 카드 하나 전체 폭 · 그룹 안 행을 좌/우 반씩 2단 */
+  #tireList.tire-rows.is-solo { column-count: 1; }
+  #tireList.tire-rows.is-solo .tire-grows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  #tireList.tire-rows.is-solo .tire-half { min-width: 0; container-type: inline-size; container-name: tirecard; }
+  #tireList.tire-rows.is-solo .tire-half + .tire-half { border-left: 1px solid var(--line); }
+}
+@container tirecard (max-width: 560px) {
+  .tire-row .tr-qty { flex-wrap: wrap; row-gap: 3px; }
+}

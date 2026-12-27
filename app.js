@@ -6916,11 +6916,18 @@
       (g.shortCount ? '<span class="sg-badge tg-short">부족 ' + K.comma(g.shortCount) + "종</span>" : "") +
       "</button>";
   }
-  function tireGroupHtml(g) {
+  /* v106: 그룹 안 행 묶음(.tire-grows). 한 그룹만 남았을 때(solo)는 반씩 잘라 좌/우 .tire-half 2단으로 나눈다 */
+  function tireGroupRowsHtml(g, solo) {
+    if (!solo || g.rows.length < 2) return g.rows.map(tireRowHtml).join("");
+    var half = Math.ceil(g.rows.length / 2);
+    return '<div class="tire-half">' + g.rows.slice(0, half).map(tireRowHtml).join("") + "</div>" +
+      '<div class="tire-half">' + g.rows.slice(half).map(tireRowHtml).join("") + "</div>";
+  }
+  function tireGroupHtml(g, solo) {
     var collapsed = !!(UI.tire.collapsed && UI.tire.collapsed[g.group]);
     return '<section class="tire-group' + (collapsed ? " collapsed" : "") + '" data-tgroup="' + h(g.group) + '">' +
       tireGroupHeadHtml(g, collapsed) +
-      (collapsed ? "" : g.rows.map(tireRowHtml).join("")) +
+      (collapsed ? "" : '<div class="tire-grows">' + tireGroupRowsHtml(g, solo) + "</div>") +
       "</section>";
   }
   function tireEmptyHtml() {
@@ -6931,7 +6938,8 @@
   }
   function tireListHtml() {
     var groups = tireShownGroups();
-    return groups.length ? groups.map(tireGroupHtml).join("") : tireEmptyHtml();
+    var solo = groups.length === 1;
+    return groups.length ? groups.map(function (g) { return tireGroupHtml(g, solo); }).join("") : tireEmptyHtml();
   }
   function tireAllCollapsed(groups) {
     if (!groups || !groups.length) return false;
@@ -6940,8 +6948,12 @@
   /* v99: 검색어가 바뀔 때 입력칸 포커스를 잃지 않도록 목록 카드만 다시 그린다 */
   function refreshTireList() {
     var groups = tireShownGroups();
+    var solo = groups.length === 1;
     var box = el("tireList");
-    if (box) box.innerHTML = groups.length ? groups.map(tireGroupHtml).join("") : tireEmptyHtml();
+    if (box) {
+      box.className = "tire-rows" + (solo ? " is-solo" : "");
+      box.innerHTML = groups.length ? groups.map(function (g) { return tireGroupHtml(g, solo); }).join("") : tireEmptyHtml();
+    }
     var cbtn = el("tireCollapseAll");
     if (cbtn) {
       var allCol = tireAllCollapsed(groups);
@@ -6978,8 +6990,9 @@
         "</div>" +
       "</section>" +
       '<section class="card tire-list-card">' +
+        /* v106: PC(≥901px) 2단 카드에서는 .tire-thead 를 CSS 로 숨긴다(모바일은 .tire-row 가 flex 로 줄바꿈) */
         '<div class="tire-thead" aria-hidden="true"><span>브랜드</span><span>규격</span><span>수량</span><span>메모</span><span></span></div>' +
-        '<div id="tireList" class="tire-rows">' + tireListHtml() + "</div>" +
+        '<div id="tireList" class="tire-rows' + (groups.length === 1 ? " is-solo" : "") + '">' + tireListHtml() + "</div>" +
       "</section>";
   }
   /* 타이어 — 변경 즉시 이 기기에 저장하고, 시트에 연결돼 있으면 대기열로 올린다 */
