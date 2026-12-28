@@ -6345,7 +6345,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx93), ("109", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx93), ("110", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6451,7 +6451,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx94), ("109", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx94), ("110", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6551,7 +6551,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx97), ("109", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx97), ("110", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7163,7 +7163,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx99), ("109", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx99), ("110", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7358,7 +7358,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx100), ("109", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx100), ("110", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7531,7 +7531,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx101), ("109", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx101), ("110", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8265,7 +8265,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx106), ("109", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx106), ("110", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8418,7 +8418,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx107), ("109", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx107), ("110", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8545,7 +8545,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx108), ("109", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx108), ("110", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8689,7 +8689,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v109<' in idx109), ("109", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx109), ("110", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8746,6 +8746,283 @@ function __click109(act, attrs) {
     except Exception as e:
         import traceback
         print("  ✗ v109 타이어 브랜드 색·클린쳐타이어 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # 53) v110: 폴드타이어 서브 탭 + 시트 분리 (FOLD_TIRE_SEED 33종·100개 · 클린쳐 독립)
+    print()
+    print("v110: 폴드타이어 탭 — 3개 서브 탭 · FOLD_TIRE_SEED 33종·100개 · 정렬·브랜드색·추가/수정/삭제·클린쳐 독립")
+    try:
+        c110 = quickjs.Context()
+        c110.eval(PRELUDE)
+        c110.eval('location.hash = "#/stock";')
+        c110.eval(r"""
+function __click110(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __input110(id, val) {
+  var n = document.getElementById(id); n.value = String(val);
+  (n.__on.input || []).forEach(function (fn) { fn({ target: n }); });
+}
+function __submit110() { var f = document.getElementById("formTireEdit"); var hs = f.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+function __submitBulk110() { var f = document.getElementById("formTireBulkMin"); var hs = f.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+var __copied110 = "";
+function __clip110() { globalThis.navigator.clipboard = { writeText: function (v) { __copied110 = v; return { then: function (f) { f(); return { then: function () { return this; }, catch: function () { } }; }, catch: function () { } }; } }; }
+function __fill110(brand, size, qty, memo, min) {
+  document.getElementById("tf_brand").value = brand;
+  document.getElementById("tf_size").value = size;
+  document.getElementById("tf_qty").value = String(qty);
+  document.getElementById("tf_memo").value = memo == null ? "" : memo;
+  if (min != null) document.getElementById("tf_min").value = String(min);
+}
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c110.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c110.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c110.eval('document.getElementById("cfCancel").focus = function () { document.activeElement = this; }; document.getElementById("cfOk").focus = function () { document.activeElement = this; };')
+        while c110.execute_pending_job():
+            pass
+
+        def js110(expr):
+            r = c110.eval(expr)
+            while c110.execute_pending_job():
+                pass
+            return r
+
+        def check110(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js110('globalThis.setTimeout = function (fn) { fn(); return 0; };')
+        js110('window.__opsApp.go("stock")')
+        idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check110("v110: 버전 110 (config.version · index.html railMeta)",
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v110<' in idx110), ("110", True))
+        check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
+                 (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
+                  js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
+                  js110('window.__opsApp.state().foldTireInit')),
+                 (55, 33, '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}', '{"specs":33,"totalQty":100,"shortCount":24,"shortTotal":83}', True))
+        hb110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 재고조정 서브 탭 3개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 (모두 data-act=stockTab · data-v bike/tire/fold)",
+                 ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb110,
+                  'data-act="stockTab" data-v="tire" aria-selected="false">클린쳐타이어</button>' in hb110,
+                  'data-act="stockTab" data-v="fold" aria-selected="false">폴드타이어</button>' in hb110,
+                  hb110.count('data-tire-row=')),
+                 (True, True, True, 0))
+        # 클린쳐타이어 탭 — 예전 그대로 55종
+        js110('__click110("stockTab", {"data-v": "tire"})')
+        h110c = js110('document.getElementById("view").innerHTML')
+        check110("v110: 클린쳐타이어 탭 그대로 — 55행 · 요약 55/274/37 · + 클린쳐타이어 추가 · 총 클린쳐타이어 · 3개 서브 탭",
+                 (h110c.count('data-tire-row="'), 'id="tireSumSpecs">55</b>' in h110c, 'id="tireSumQty">274</b>' in h110c, 'id="tireSumShort">37</b>' in h110c,
+                  '>+ 클린쳐타이어 추가</button>' in h110c, '<span>총 클린쳐타이어</span>' in h110c,
+                  'data-act="stockTab" data-v="fold" aria-selected="false">폴드타이어</button>' in h110c),
+                 (55, True, True, True, True, True, True))
+        # 폴드타이어 탭
+        js110('__click110("stockTab", {"data-v": "fold"})')
+        h110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 폴드타이어 탭(on) — + 폴드타이어 추가 · 총 폴드타이어 · aria 폴드타이어 검색 · 3개 서브 탭 한 줄 버튼",
+                 ('class="stock-tab on" data-act="stockTab" data-v="fold" aria-selected="true">폴드타이어</button>' in h110,
+                  '>+ 폴드타이어 추가</button>' in h110, '<span>총 폴드타이어</span>' in h110,
+                  'aria-label="폴드타이어 검색"' in h110, '기준 일괄 설정' in h110, '주문 필요 목록 복사' in h110,
+                  '>+ 클린쳐타이어 추가</button>' not in h110), (True, True, True, True, True, True, True))
+        check110("v110: 폴드타이어 33행 · 요약 33종 / 100개 / 부족 24종 · 검색창 #tireQ · 목록 #tireList",
+                 (h110.count('data-tire-row="'), 'id="tireSumSpecs">33</b>' in h110, 'id="tireSumQty">100</b>' in h110, 'id="tireSumShort">24</b>' in h110,
+                  'id="tireShortChipN">24</b>' in h110, 'id="tireQ"' in h110, 'id="tireList"' in h110, 'tire-sum-card warn' in h110),
+                 (33, True, True, True, True, True, True, True))
+        check110("v110: 인치 그룹 순서 700C → 29 → 27.5/27 → 26 · 각 5·6·12·10행 · 칩 전체 33",
+                 (re.findall(r'data-tgroup="([^"]+)"', h110), [len(x.split('data-tire-row="')) - 1 for x in re.findall(r'<section class="tire-group[^"]*" data-tgroup="[^"]+">(.*?)</section>', h110, re.S)],
+                  'tire-group-chip on" data-act="tireGroupChip" data-group="" aria-pressed="true">전체 <b class="num">33</b>' in h110),
+                 (["700C", "29", "27.5/27", "26"], [5, 6, 12, 10], True))
+        check110("v110: 4대 브랜드 색 — 슈발베 data-tbrand=schwalbe 11행(오렌지) · 켄다 kenda 3행(그린) · 나머지 19행 기본색",
+                 (h110.count('data-tbrand="schwalbe"'), h110.count('data-tbrand="kenda"'), h110.count('data-tbrand='), h110.count('<b class="tire-brand">')),
+                 (11, 3, 14, 19))
+        check110("v110: 대표 행 — 700C 첫 5줄(비토리아 렐리 · 제피로 프로 → 슈발베 프로1 → 에리슨 → 질러) · 29×2.1 슈발베 세 줄(레피드롭 · 로켓론 고급 · 로켓론 일반)",
+                 (bool(re.search(r'<b class="tire-brand">비토리아</b>.*?<b class="tire-spec">700×25</b>.*?<div class="tr-cell tr-memo" title="렐리">렐리</div>', h110, re.S)),
+                  bool(re.search(r'<b class="tire-brand" data-tbrand="schwalbe">슈발베</b>.*?<b class="tire-spec">29×2\.1</b>.*?title="레피드롭">레피드롭</div>.*?<b class="tire-brand" data-tbrand="schwalbe">슈발베</b>.*?<b class="tire-spec">29×2\.1</b>.*?title="로켓론 고급">로켓론 고급</div>.*?<b class="tire-brand" data-tbrand="schwalbe">슈발베</b>.*?<b class="tire-spec">29×2\.1</b>.*?title="로켓론 일반">로켓론 일반</div>', h110, re.S)),
+                  bool(re.search(r'<b class="tire-brand" data-tbrand="kenda">켄다</b>.*?<b class="tire-spec">27\.5×2\.1</b>.*?title="스몰블록">스몰블록</div>', h110, re.S)),
+                  bool(re.search(r'<b class="tire-brand">VEE</b></div><div class="tr-cell tr-spec"><b class="tire-spec">26×1\.75</b>', h110, re.S))),
+                 (True, True, True, True))
+        # 수량 스텝퍼 +1 — ft7 로켓론 고급 7→8
+        js110('__click110("tireStep", {"data-key": "ft7", "data-d": "1"})')
+        h110b = js110('document.getElementById("view").innerHTML')
+        check110("v110: 폴드 스텝퍼 +1 — ft7 7→8 · 총 101개 · 부족 24 그대로 · _sync adjust · 클린쳐 55종/274개 그대로",
+                 (js110('window.__opsApp.foldTires().list[6].수량'), js110('window.__opsApp.foldTires().list[6].sync'),
+                  'id="tireSumQty">101</b>' in h110b, 'id="tireSumShort">24</b>' in h110b,
+                  js110('window.__opsApp.tires().list.length'), js110('JSON.stringify(window.__opsApp.tires().summary)')),
+                 (8, "adjust", True, True, 55, '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}'))
+        check110("v110: localStorage 저장 — foldTires 33행(ft7 수량 8) · tires 55행(274개) 그대로 · foldTireInit true",
+                 js110('JSON.stringify((function(){var o=JSON.parse(localStorage.getItem("ymbike.ops.data.v1")); return [o.foldTires.length, o.foldTires[6].수량, o.foldTires[6]._fold, o.tires.length, o.tires.reduce(function(a,t){return a+t.수량;},0), o.foldTireInit];})())'),
+                 '[33,8,1,55,274,true]')
+        # 검색
+        js110('__input110("tireQ", "로켓론")')
+        hl110 = js110('document.getElementById("tireList").innerHTML')
+        check110("v110: 검색 '로켓론' → 폴드 4행(29×2.1 고급·일반 · 29×2.25 · 27.5×2.1) · 폴드 검색어만 바뀌고 클린쳐 검색어는 빈값",
+                 (hl110.count('data-tire-row="'), js110('window.__opsApp.foldTires().q'), js110('window.__opsApp.tires().q')),
+                 (4, "로켓론", ""))
+        js110('__input110("tireQ", "")')
+        # 인치 칩
+        js110('__click110("tireGroupChip", {"data-group": "29"})')
+        hg110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 인치 칩 29 → 폴드 6행 · 1440px 자동배율(본문 1680px)에서 solo 3등분(is-solo is-trio · .tire-half 3개) · 클린쳐 인치 필터는 빈값 그대로",
+                 (hg110.count('data-tire-row="'), 'id="tireList" class="tire-rows is-solo is-trio"' in hg110, hg110.count('class="tire-half"'),
+                  js110('window.__opsApp.foldTires().group'), js110('window.__opsApp.tires().group')),
+                 (6, True, 3, "29", ""))
+        js110('__click110("tireGroupChip", {"data-group": "29"})')
+        # 부족만 보기
+        js110('__click110("tireShortOnly")')
+        hs110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 부족만 보기 → 폴드 24행 · 클린쳐 shortOnly 는 false 그대로",
+                 (hs110.count('data-tire-row="'), js110('window.__opsApp.foldTires().shortOnly'), js110('window.__opsApp.tires().shortOnly')),
+                 (24, True, False))
+        js110('__click110("tireShortOnly")')
+        # 전체 접기/펼치기
+        js110('__click110("tireCollapseAll")')
+        check110("v110: 전체 접기 → 그룹만 남고 행 0 · 버튼 '전체 펼치기' · 클린쳐 접힘 상태는 비어 있음",
+                 (js110('document.getElementById("view").innerHTML').count('data-tire-row="'),
+                  '전체 펼치기' in js110('document.getElementById("view").innerHTML'), js110('JSON.stringify(window.__opsApp.tires().collapsed)')),
+                 (0, True, "[]"))
+        js110('__click110("tireCollapseAll")')
+        # 주문 필요 목록 복사
+        js110('__clip110()')
+        js110('__click110("tireCopyOrder")')
+        cp110 = js110('__copied110')
+        check110("v110: 주문 필요 목록 복사 — '[유명바이크 폴드타이어 발주 요청]' 로 시작 · 첫 줄 비토리아 렐리 · 스몰블록(모델명) 포함 · 총 24종 · 83개",
+                 (cp110.split("\n")[0], cp110.split("\n")[1], "스몰블록" in cp110, cp110.endswith("총 24종 · 83개")),
+                 ("[유명바이크 폴드타이어 발주 요청]", "- 비토리아 700×25 렐리: 2개 (현재 3 / 최소 5)", True, True))
+        # 기준 일괄 설정 — 0(알림 끔) → 폴드만 부족 0 · 클린쳐 37 그대로, 다시 5 → 24
+        js110('__click110("tireBulkOpen")')
+        sc110 = js110('document.getElementById("sheetContent").innerHTML')
+        check110("v110: 기준 일괄 설정 모달 — 제목 '부족 기준 일괄 설정' · 대상 '전체 폴드타이어 33종' · 현재 보이는 목록만",
+                 ('<h2 class="sheet-title" id="sheetTitle">부족 기준 일괄 설정</h2>' in sc110,
+                  '대상 폴드타이어의 부족 기준(최소 수량)을 한 번에 바꿉니다' in sc110,
+                  '전체 폴드타이어 <b class="num">33종</b>' in sc110, '현재 보이는 목록만 <b class="num">33종</b>' in sc110),
+                 (True, True, True, True))
+        js110('document.getElementById("tbm_min").value = "0";')
+        js110('__submitBulk110()')
+        check110("v110: 일괄 기준 0 적용 → 폴드 부족 0종 · 클린쳐 부족 37종 그대로",
+                 (js110('JSON.stringify(window.__opsApp.foldTires().summary)'), js110('window.__opsApp.tires().summary.shortCount')),
+                 ('{"specs":33,"totalQty":101,"shortCount":0,"shortTotal":0}', 37))
+        js110('__click110("tireBulkOpen")')
+        js110('document.getElementById("tbm_min").value = "5";')
+        js110('__submitBulk110()')
+        check110("v110: 일괄 기준 5 로 되돌림 → 폴드 부족 24종 · 클린쳐 부족 37종 그대로",
+                 (js110('JSON.stringify(window.__opsApp.foldTires().summary)'), js110('window.__opsApp.tires().summary.shortCount')),
+                 ('{"specs":33,"totalQty":101,"shortCount":24,"shortTotal":83}', 37))
+        # 추가 모달 — 폴드 브랜드 칩 5개
+        js110('__click110("tireAdd")')
+        sc110b = js110('document.getElementById("sheetContent").innerHTML')
+        check110("v110: + 폴드타이어 추가 모달 — 제목 '폴드타이어 추가' · 칩 5개(슈발베·켄다·비토리아·맥시스·미쉐린) · 저장 버튼 '폴드타이어 추가 저장'",
+                 ('<h2 class="sheet-title">폴드타이어 추가</h2>' in sc110b, sc110b.count('data-act="tireChip"') == 5,
+                  'data-val="비토리아">비토리아</button>' in sc110b, 'data-val="CST">CST</button>' not in sc110b,
+                  '폴드타이어 추가 저장</button>' in sc110b),
+                 (True, True, True, True, True))
+        js110('__fill110("슈발베", "29×2.1", 1, "테스트모델", 5)')
+        js110('__submit110()')
+        check110("v110: 폴드 추가 — 같은 브랜드·규격(슈발베 29×2.1)이라도 새 모델명이면 추가(34종) · _fold:1 · _sync add · 요약 34종/102개/부족 25 · 클린쳐 55 그대로",
+                 (js110('window.__opsApp.foldTires().list.length'), js110('JSON.stringify((function(){var t=window.__opsApp.foldTires().list.slice(-1)[0]; return [t.브랜드,t.규격,t.수량,t.메모,t.sync];})())'),
+                  js110('JSON.stringify(window.__opsApp.foldTires().all.slice(-1)[0])'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
+                  js110('window.__opsApp.tires().list.length'), js110('document.getElementById("sheet").hidden')),
+                 (34, '["슈발베","29×2.1",1,"테스트모델","add"]',
+                  '{"__key":"%s","브랜드":"슈발베","규격":"29×2.1","수량":1,"메모":"테스트모델","min":5,"sync":"add","fold":true}' % js110('window.__opsApp.foldTires().list.slice(-1)[0].__key'),
+                  '{"specs":34,"totalQty":102,"shortCount":25,"shortTotal":87}', 55, True))
+        kA110 = js110('window.__opsApp.foldTires().list.slice(-1)[0].__key')
+        # 같은 브랜드·규격·모델명(메모) 중복은 막힘
+        js110('__click110("tireAdd")')
+        js110('__fill110("슈발베", "29×2.1", 1, "테스트모델", 5)')
+        js110('__submit110()')
+        check110("v110: 같은 브랜드·규격·모델명(메모) 중복 → 막힘(34종 그대로 · 모달 유지)",
+                 (js110('window.__opsApp.foldTires().list.length'), js110('document.getElementById("sheet").hidden')), (34, False))
+        # 모델명만 다르면 추가
+        js110('document.getElementById("tf_memo").value = "테스트모델B";')
+        js110('__submit110()')
+        check110("v110: 모델명만 다르면 추가됨 — 35종 · 요약 103개 · 부족 26 · 클린쳐 55 그대로",
+                 (js110('window.__opsApp.foldTires().list.length'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'), js110('window.__opsApp.tires().list.length')),
+                 (35, '{"specs":35,"totalQty":103,"shortCount":26,"shortTotal":91}', 55))
+        kB110 = js110('window.__opsApp.foldTires().list.slice(-1)[0].__key')
+        # 수정 — 테스트모델B 수량 8 · 메모 테스트모델C
+        js110('__click110("tireEdit", {"data-key": "' + kB110 + '"})')
+        sc110c = js110('document.getElementById("sheetContent").innerHTML')
+        check110("v110: 수정 모달 — 제목 '폴드타이어 수정' · 기존 값(슈발베 · 29×2.1 · 1 · 테스트모델B) 채워짐",
+                 ('<h2 class="sheet-title">폴드타이어 수정</h2>' in sc110c,
+                  js110('document.getElementById("tf_brand").value'), js110('document.getElementById("tf_size").value'),
+                  js110('document.getElementById("tf_memo").value')),
+                 (True, "슈발베", "29×2.1", "테스트모델B"))
+        js110('document.getElementById("tf_qty").value = "8"; document.getElementById("tf_memo").value = "테스트모델C";')
+        js110('__submit110()')
+        check110("v110: 수정 저장 — [수량 8, 메모 테스트모델C] · 요약 110개 · 부족 25 · 클린쳐 55/274 그대로",
+                 (js110('JSON.stringify((function(){var t=window.__opsApp.foldTires().list.slice(-1)[0]; return [t.수량,t.메모];})())'),
+                  js110('JSON.stringify(window.__opsApp.foldTires().summary)'), js110('JSON.stringify(window.__opsApp.tires().summary)')),
+                 ('[8,"테스트모델C"]', '{"specs":35,"totalQty":110,"shortCount":25,"shortTotal":87}', '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}'))
+        # 삭제 확인 모달 — 폴드타이어 삭제 · 모델명 요약
+        js110('__click110("tireDel", {"data-key": "' + kB110 + '"})')
+        st110 = json.loads(js110('JSON.stringify(window.__opsApp.confirmState())'))
+        check110("v110: 폴드 삭제 확인 모달 — '폴드타이어 삭제' · 요약 '슈발베 29×2.1 테스트모델C · 수량 8개' · [취소] 기본",
+                 (st110.get("open"), st110.get("title"), st110.get("summary"), st110.get("cancelText")),
+                 (True, "폴드타이어 삭제", "슈발베 29×2.1 테스트모델C · 수량 8개", "취소"))
+        js110('window.__opsApp.confirmAnswer(false)')
+        check110("v110: 삭제 취소 → 35종 유지", js110('window.__opsApp.foldTires().list.length'), 35)
+        js110('__click110("tireDel", {"data-key": "' + kB110 + '"})')
+        js110('window.__opsApp.confirmAnswer(true)')
+        check110("v110: 삭제 확인 → 34종 · 총 102개 · 부족 25",
+                 (js110('window.__opsApp.foldTires().list.length'), js110('JSON.stringify(window.__opsApp.foldTires().summary)')),
+                 (34, '{"specs":34,"totalQty":102,"shortCount":25,"shortTotal":87}'))
+        js110('__click110("tireDel", {"data-key": "' + kA110 + '"})')
+        js110('window.__opsApp.confirmAnswer(true)')
+        check110("v110: 첫 테스트 행도 삭제 → 33종 · 101개(ft7 +1 유지) · 부족 24 · 클린쳐 55/274/37 그대로",
+                 (js110('window.__opsApp.foldTires().list.length'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'), js110('JSON.stringify(window.__opsApp.tires().summary)')),
+                 (33, '{"specs":33,"totalQty":101,"shortCount":24,"shortTotal":83}', '{"specs":55,"totalQty":274,"shortCount":37,"shortTotal":111}'))
+        # 빈 상태 — 폴드 목록을 비우고 다시 그리면 안내 + 바로 추가 버튼
+        js110('window.__opsApp.state().foldTires.length = 0; window.__opsApp.state().foldTireInit = true; window.__opsApp.go("home"); window.__opsApp.go("stock");')
+        he110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 폴드 빈 상태 — '아직 등록된 폴드타이어가 없어요' + 바로 + 폴드타이어 추가 버튼(data-act=tireAdd) · 요약 0/0/0",
+                 ('<b>아직 등록된 폴드타이어가 없어요</b>' in he110,
+                  'data-act="tireAdd">+ 폴드타이어 추가</button>' in he110,
+                  'id="tireSumSpecs">0</b>' in he110, 'id="tireSumQty">0</b>' in he110, 'id="tireSumShort">0</b>' in he110,
+                  he110.count('data-tire-row=')),
+                 (True, True, True, True, True, 0))
+        # 클린쳐타이어 탭으로 돌아가면 55종 그대로
+        js110('__click110("stockTab", {"data-v": "tire"})')
+        ht110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 클린쳐타이어 탭 복귀 — 55행 · 요약 55/274/37 · + 클린쳐타이어 추가 · 폴드 빈 상태 영향 없음",
+                 (ht110.count('data-tire-row="'), 'id="tireSumSpecs">55</b>' in ht110, 'id="tireSumQty">274</b>' in ht110,
+                  'id="tireSumShort">37</b>' in ht110, '>+ 클린쳐타이어 추가</button>' in ht110, '아직 등록된 폴드타이어' not in ht110),
+                 (55, True, True, True, True, True))
+        # 홈 재고 부족 칸은 클린쳐타이어 기준 그대로(37)
+        js110('window.__opsApp.go("home")')
+        hh110 = js110('document.getElementById("view").innerHTML')
+        check110("v110: 홈 재고 부족 칸 — 클린쳐타이어 기준 37건 그대로 (폴드타이어는 섞지 않음)",
+                 ('data-hb-cnt="tire">37</span>' in hh110, hh110.count('data-hb-row="tire"') == 37), (True, True))
+        check110("v110: 폴드타이어 오류 없음", js110("JSON.stringify(window.__opsErrors)"), "[]")
+
+        # 기존 저장소(localStorage)에 foldTires 가 없어도 안전하게 빈 배열에서 시작하고 클린쳐 데이터는 그대로
+        c110b = quickjs.Context()
+        c110b.eval(PRELUDE)
+        c110b.eval('location.hash = "#/stock";')
+        c110b.eval('localStorage.setItem("ymbike.ops.data.v1", JSON.stringify({tires:[{__key:"x1",브랜드:"켄다",규격:"700×25",수량:9,메모:"내것"}], tireInit:true}));')
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c110b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        while c110b.execute_pending_job():
+            pass
+        got110b = json.loads(c110b.eval('JSON.stringify((function(){var s=window.__opsApp.state(); return [s.tires.length, s.tires[0].브랜드, s.tires[0].수량, s.foldTires.length, s.foldTireInit, s.foldTires.reduce(function(a,t){return a+t.수량;},0)];})())'))
+        check110("v110: 기존 저장소에 foldTires 없음 → 빈 배열에서 안전하게 33종(100개) 씨앗 채움 · 기존 클린쳐 목록(1종)은 그대로 보존",
+                 got110b, [1, "켄다", 9, 33, True, 100])
+    except Exception as e:
+        import traceback
+        print("  ✗ v110 폴드타이어 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

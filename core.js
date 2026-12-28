@@ -738,6 +738,8 @@
   var TIRE_OLD_SEED_SIZES = ["16", "18", "20", "22", "24", "26", "27.5", "700×25C", "700×28C", "700×38C"];
   /* v97: 자주 쓰는 브랜드 칩 (자유 입력도 그대로 가능) */
   var TIRE_BRAND_CHIPS = ["슈발베", "켄다", "CST", "콘티넨탈", "맥시스"];
+  /* v110: 폴드타이어 추가·수정 모달의 빠른 브랜드 칩 (실사 33종에 있는 브랜드 중심) */
+  var FOLD_BRAND_CHIPS = ["슈발베", "켄다", "비토리아", "맥시스", "미쉐린"];
   /* v98: 시트 '타이어재고' 실사 55종 · 총 274개 (2026-12-26 · 시트 타이어재고!A2:D56 그대로) — [브랜드, 규격, 수량, 메모] */
   var TIRE_SEED = [
     ["켄다", "700×25", 23, "4층"],
@@ -802,6 +804,51 @@
       return { __key: "ts" + (i + 1), 브랜드: r[0], 규격: r[1], 수량: r[2], 메모: r[3] };
     });
   }
+  /* v110: 시트 '폴드타이어' 실사 33종 · 총 100개 (2026-12-28 · 사용자 실사 31줄을 33행으로 정규화 —
+     일반/고급 2건은 각 행으로 분리, 수량 생략 = 1개, 700x25c→700×25 · 2.10→2.1 · 2.80→2.8 · Dsi→DSI · x→×).
+     [브랜드, 규격, 수량, 메모] — 700C → 29 → 27.5 → 26 인치 큰 순 · 브랜드 이름순 · 규격 자연 숫자순 · 메모 순. */
+  var FOLD_TIRE_SEED = [
+    ["비토리아", "700×25", 3, "렐리"],
+    ["비토리아", "700×25", 2, "제피로 프로"],
+    ["슈발베", "700×25", 2, "프로1"],
+    ["에리슨", "700×25", 6, ""],
+    ["질러", "700×25", 13, ""],
+    ["슈발베", "29×2.1", 5, "레피드롭"],
+    ["슈발베", "29×2.1", 7, "로켓론 고급"],
+    ["슈발베", "29×2.1", 5, "로켓론 일반"],
+    ["슈발베", "29×2.25", 1, "로켓론"],
+    ["이노바프로", "29×1.75", 3, ""],
+    ["DSI", "29×2.1", 7, ""],
+    ["맥시스", "27.5×2.1", 2, "프리플로우"],
+    ["미쉐린", "27.5×2.1", 1, "레이서"],
+    ["비토리아", "27.5×2.1", 2, "xc-tral"],
+    ["슈발베", "27.5×2.1", 7, "레이싱랄프 고급"],
+    ["슈발베", "27.5×2.1", 1, "레이싱랄프 일반"],
+    ["슈발베", "27.5×2.1", 2, "레피드롭"],
+    ["슈발베", "27.5×2.1", 1, "로켓론"],
+    ["슈발베", "27.5×2.8", 1, ""],
+    ["이노바", "27.5×1.75", 1, ""],
+    ["이노바프로", "27.5×1.75", 7, ""],
+    ["켄다", "27.5×2.1", 1, "스몰블록"],
+    ["켄다", "27.5×2.35", 1, "네베갈"],
+    ["맥시스", "26×1.25", 2, "데토네이토르"],
+    ["맥시스", "26×1.5", 1, "데토네이토르"],
+    ["맥시스", "26×1.95", 2, "라이트310"],
+    ["슈발베", "26×2.1", 3, "레이싱랄프"],
+    ["차오양", "26×2.1", 1, ""],
+    ["켄다", "26×2.35", 1, "네베갈"],
+    ["파나소닉", "26×2.1", 1, ""],
+    ["허친슨", "26×2.1", 1, "코브라"],
+    ["DSI", "26×2.1", 1, ""],
+    ["VEE", "26×1.75", 6, ""]
+  ];
+  /* v110: 폴드타이어 씨앗값 — 시트 '폴드타이어'(foldTires)를 아직 받지 못했을 때 바로 쓰는 33종 · 100개.
+     각 레코드에 _fold: 1 을 붙여 클린쳐타이어(S.tires)와 저장·시트 대기열에서 섞이지 않게 한다. */
+  function foldTireSeed() {
+    return FOLD_TIRE_SEED.map(function (r, i) {
+      return { __key: "ft" + (i + 1), 브랜드: r[0], 규격: r[1], 수량: r[2], 메모: r[3], _fold: 1 };
+    });
+  }
   /* v98: v97 의 빈 기본 씨앗 10줄(브랜드 빈값 · 수량 0 · 메모 빈값 · _sync · _row 없음)만 그대로 남아 있는지.
      사용자가 하나라도 고치거나 추가했거나 시트에서 목록을 받아 온 경우면 false — 절대 덮어쓰지 않는다. */
   function tireIsOldSeed(list) {
@@ -859,15 +906,20 @@
     var m = tireMinOf(t);
     return m > 0 ? Math.max(0, m - tireQtyOf(t)) : 0;
   }
-  /* v97: 표시 이름 — 브랜드 + 규격 (빈 칸은 건너뜀) */
-  function tireLabel(t) {
+  /* v97: 표시 이름 — 브랜드 + 규격 (빈 칸은 건너뜀). v110: kind "fold" 면 모델명(메모)까지 붙인다 */
+  function tireLabel(t, kind) {
     var n = tireNorm(t);
-    return [n.브랜드, n.규격].filter(function (s) { return !!s; }).join(" ");
+    var parts = [n.브랜드, n.규격];
+    if (kind === "fold") parts.push(n.메모);
+    return parts.filter(function (s) { return !!s; }).join(" ");
   }
-  /* v97: 중복 판정 키 — 브랜드 + 규격 조합 (같은 27.5 라도 켄다와 슈발베는 따로) */
-  function tireIdentity(t) {
+  /* v97: 중복 판정 키 — 브랜드 + 규격 조합 (같은 27.5 라도 켄다와 슈발베는 따로).
+     v110: kind "fold" 는 같은 브랜드·규격이라도 모델명(메모)이 다르면 다른 폴드타이어이므로 메모까지 키에 넣는다. */
+  function tireIdentity(t, kind) {
     var n = tireNorm(t);
-    return [n.브랜드, n.규격].map(function (s) { return String(s).trim().toLowerCase(); }).join("|");
+    var parts = [n.브랜드, n.규격];
+    if (kind === "fold") parts.push(n.메모);
+    return parts.map(function (s) { return String(s).trim().toLowerCase(); }).join("|");
   }
   /* v97: v95/v96 형식(크기 · 종류 · 최소수량 · 가격)을 브랜드 · 규격 · 수량 · 메모 4칸으로 옮긴다.
      브랜드 · 수량 · 메모 값은 하나도 잃지 않고, 크기 → 규격 으로 옮긴다 */
@@ -895,8 +947,10 @@
     if (t && t._row) n._row = Number(t._row);
     if (t && t._sync) n._sync = t._sync;
     if (t && t._delta) n._delta = num(t._delta);
+    if (t && t._fold) n._fold = 1; /* v110: 폴드타이어 표시 */
     if (t && t._orig브랜드 !== undefined && t._orig브랜드 !== null) n._orig브랜드 = String(t._orig브랜드);
     if (t && t._orig규격 !== undefined && t._orig규격 !== null && t._orig규격 !== "") n._orig규격 = String(t._orig규격);
+    if (t && t._orig메모 !== undefined && t._orig메모 !== null) n._orig메모 = String(t._orig메모);
     return n;
   }
   /* 화면에 보이는 목록 — 시트 삭제 대기(_sync:"delete")는 뺀다 */
@@ -928,7 +982,9 @@
      - 슈발베 27.5: 3개 (현재 2 / 최소 5)
      - 26: 5개 (현재 0 / 최소 5)
      총 2종 · 8개 */
-  function tireOrderList(list) {
+  function tireOrderList(list, kind) {
+    var fold = kind === "fold";
+    var noun = fold ? "폴드타이어" : "클린쳐타이어";
     var vis = tireVisible(list);
     var lines = [], total = 0;
     for (var i = 0; i < vis.length; i++) {
@@ -936,16 +992,16 @@
       var m = tireMinOf(vis[i]);
       var need = tireNeed(vis[i]);
       if (tireIsLow(vis[i])) {
-        var label = [n.브랜드, n.규격].filter(function (s) { return !!s; }).join(" ");
-        lines.push({ 브랜드: n.브랜드, 규격: n.규격, label: label, need: need, 수량: n.수량, 최소수량: m });
+        var label = [n.브랜드, n.규격].concat(fold ? [n.메모] : []).filter(function (s) { return !!s; }).join(" ");
+        lines.push({ 브랜드: n.브랜드, 규격: n.규격, 메모: n.메모, label: label, need: need, 수량: n.수량, 최소수량: m });
         total += need;
       }
     }
     var rows = lines.map(function (l) {
       return "- " + l.label + ": " + l.need + "개 (현재 " + l.수량 + " / 최소 " + l.최소수량 + ")";
     });
-    var body = rows.length ? rows.join("\n") : "- 부족한 클린쳐타이어 없음";
-    var text = "[유명바이크 클린쳐타이어 발주 요청]\n" + body + "\n총 " + lines.length + "종 · " + total + "개";
+    var body = rows.length ? rows.join("\n") : "- 부족한 " + noun + " 없음";
+    var text = "[유명바이크 " + noun + " 발주 요청]\n" + body + "\n총 " + lines.length + "종 · " + total + "개";
     return { lines: lines, total: total, count: lines.length, text: text };
   }
   /* ---------------------------------------------------------- v99 타이어 인치수 그룹
@@ -1149,17 +1205,20 @@
     }
     return cnt;
   }
-  /* 시트 압축 응답 {cols, rows} → 타이어 목록. cols 가 없으면 null(응답에 tires 자체가 없던 예전 스크립트) */
-  function tireFromCompact(src) {
+  /* 시트 압축 응답 {cols, rows} → 타이어 목록. cols 가 없으면 null(응답에 tires 자체가 없던 예전 스크립트)
+     v110: kind "fold" — 폴드타이어 레코드에 _fold: 1 을 붙이고 수정 대조용 _orig메모 도 남긴다 */
+  function tireFromCompact(src, kind) {
     if (!src || !src.cols) return null;
     var cols = src.cols, rows = src.rows || [], out = [];
+    var fold = kind === "fold";
     for (var i = 0; i < rows.length; i++) {
       var o = {};
       for (var c = 0; c < cols.length; c++) o[cols[c]] = rows[i][c];
       var rowNo = Number(o._row);
       var n = tireNorm(o);
-      n.__key = rowNo ? ("tr" + rowNo) : ("trx" + i);
-      if (rowNo) { n._row = rowNo; n._orig브랜드 = n.브랜드; n._orig규격 = n.규격; }
+      n.__key = rowNo ? ((fold ? "ftr" : "tr") + rowNo) : ("trx" + i);
+      if (fold) n._fold = 1;
+      if (rowNo) { n._row = rowNo; n._orig브랜드 = n.브랜드; n._orig규격 = n.규격; if (fold) n._orig메모 = n.메모; }
       out.push(n);
     }
     return out;
@@ -1219,7 +1278,7 @@
         if (at >= 0) out[at] = c;
         return;
       }
-      if (c._row) { delete c._row; c._sync = "add"; delete c._orig브랜드; delete c._orig규격; }
+      if (c._row) { delete c._row; c._sync = "add"; delete c._orig브랜드; delete c._orig규격; delete c._orig메모; }
       var hit = -1;
       for (var k = 0; k < out.length; k++) if (out[k].__key === c.__key) { hit = k; break; }
       if (hit >= 0) out[hit] = c; else out.push(c);
@@ -2659,8 +2718,9 @@
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
     /* v97 타이어 재고 (브랜드 · 규격 · 수량 · 메모) */
     TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_OLD_SEED_SIZES: TIRE_OLD_SEED_SIZES, TIRE_SEED: TIRE_SEED, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
+    FOLD_TIRE_SEED: FOLD_TIRE_SEED, foldTireSeed: foldTireSeed,
     tireIsOldSeed: tireIsOldSeed, tireMinNum: tireMinNum, tireMinOf: tireMinOf, tireIsLow: tireIsLow, tireNeed: tireNeed, tireQtyOf: tireQtyOf,
-    TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
+    TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, FOLD_BRAND_CHIPS: FOLD_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
     tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,
     tireOrderList: tireOrderList, tireFromCompact: tireFromCompact, tireMergeLocal: tireMergeLocal,
     /* v99 타이어 인치수 그룹 · 검색 · 필터 */

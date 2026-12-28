@@ -4286,3 +4286,16 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .tire-row .tr-brand .tire-brand[data-tbrand="schwalbe"] { color: #ea580c; }
 .tire-row[data-bcont] .tire-brand[data-tbrand] { opacity: 0.75; font-weight: 700; }
 .stock-tab { white-space: nowrap; }
+
+/* ==========================================================================
+   v110 · 폴드타이어 서브 탭 (자전거 | 클린쳐타이어 | 폴드타이어) + 빈 상태 버튼
+   - 세 탭 모두 한 줄(nowrap) 유지 · 좁은 화면(≤480px)에서는 padding·글자를 살짝 줄여 390px 에서도 넘침 없음
+   - 폴드타이어 빈 상태: "아직 등록된 폴드타이어가 없어요" 아래 + 폴드타이어 추가 버튼
+   ========================================================================== */
+.stock-tabs { max-width: 100%; flex-wrap: nowrap; }
+.tire-empty-act { margin-top: 10px; }
+.tire-empty-act .btn { height: 36px; }
+@media (max-width: 480px) {
+  .stock-tabs { gap: 2px; padding: 3px; }
+  .stock-tab { padding: 0 12px; font-size: 0.8125rem; }
+}
