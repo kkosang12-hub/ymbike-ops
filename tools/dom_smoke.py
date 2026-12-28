@@ -6345,7 +6345,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx93), ("116", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx93), ("117", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6451,7 +6451,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx94), ("116", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx94), ("117", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6551,7 +6551,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx97), ("116", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx97), ("117", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7164,7 +7164,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx99), ("116", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx99), ("117", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7359,7 +7359,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx100), ("116", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx100), ("117", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7532,7 +7532,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx101), ("116", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx101), ("117", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8266,7 +8266,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx106), ("116", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx106), ("117", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8419,7 +8419,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx107), ("116", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx107), ("117", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8546,7 +8546,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx108), ("116", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx108), ("117", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8690,7 +8690,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx109), ("116", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx109), ("117", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8811,7 +8811,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx110), ("116", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx110), ("117", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9183,7 +9183,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx112), ("116", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx112), ("117", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9322,7 +9322,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx113), ("116", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx113), ("117", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9427,7 +9427,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v116<' in idx114), ("116", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v117<' in idx114), ("117", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -9654,10 +9654,10 @@ function __input115(id, val) {
                   h115.count('data-act="shoeDel"'), h115.count('class="sc-cell sc-price"'),
                   h115.count('class="tire-stepper"'), h115.count('data-act="shoeStep"'), 'sc-actions' in h115),
                  (93, 93, 0, 0, 93, 93, 186, False))
-        check115("v115: 슈즈 행 소비자가 — CT5 115,000 · 미확인은 – (35행) · RP3 135,000 · GAERNE HURRICANE 270,000",
+        check115("v115/v117: 슈즈 행 소비자가 — CT5 115,000 · 미확인(–) 0행(93/93 가격 완성) · RP3 135,000 · GAERNE HURRICANE 270,000",
                  ('<span class="shoe-price" title="소비자가">115,000</span>' in h115,
                   h115.count('class="shoe-price none">–</span>'), '>135,000</span>' in h115, '>270,000</span>' in h115),
-                 (True, 35, True, True))
+                 (True, 0, True, True))
 
         # CT5 행 클릭 → 상세 모달
         js115('__click115("shoeOpen", {"data-key": "sh27"})')
@@ -9701,12 +9701,12 @@ function __input115(id, val) {
                   '<span class="shoe-price" title="소비자가">120,000</span>' in js115('document.getElementById("view").innerHTML')),
                  (120000, "테스트 가격", True, True))
 
-        # 미확인 가격 상세 (GIAU)
+        # 참고 판매가 상세 (GIAU — v117: 215,000원 · 참고 비고)
         gau_key = js115('window.__opsApp.shoes().list.filter(function(t){ return t.모델명 === "GIAU"; })[0].__key')
         js115('__click115("shoeOpen", {"data-key": "' + gau_key + '"})')
         sc115u = js115('document.getElementById("sheetContent").innerHTML')
-        check115("v115: 미확인 가격 상세(GIAU) — 소비자가 '미확인' · 가격비고 '국내 가격 출처 없음' · unknown 스타일",
-                 ('>미확인</b>' in sc115u, '국내 가격 출처 없음' in sc115u, 'det-price unknown' in sc115u), (True, True, True))
+        check115("v115/v117: GIAU 상세 — 소비자가 215,000원 · 가격비고 '참고 · 2011 정상 판매가 (2014 시세 175k)' · unknown 스타일 아님",
+                 ('215,000원' in sc115u, '참고 · 2011 정상 판매가 (2014 시세 175k)' in sc115u, 'det-price unknown' in sc115u), (True, True, False))
         js115('__closeSheet115()')
         check115("v115: [닫기] → 시트 닫힘 · detail 비움", (js115('document.getElementById("sheet").hidden'), js115('window.__opsApp.shoes().detail')), (True, ""))
 
@@ -9813,6 +9813,111 @@ function __input115(id, val) {
     except Exception as e:
         import traceback
         print("  ✗ v115 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # 59) v117: 슈즈 93/93행 전 모델 소비자가 100% 완성 + 구버전 캐시 자동 승격
+    print()
+    print("v117: 슈즈 93/93행 전 모델 가격 완성 + 구버전 로컬 캐시 승격")
+    try:
+        c117 = quickjs.Context()
+        c117.eval(PRELUDE)
+        for f in ["config.js", "data.js", "core.js"]:
+            c117.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        # v115~v116 시절 기기 캐시를 심는다: 0+옛 비고 35행, GENIUS 5-FIT CARBON 230,000+옛 비고 4행
+        # + 사용자가 직접 고친 값 1행(GENIUS 7 99999 / '내 메모')은 그대로 남아야 한다
+        c117.eval(r"""
+var __K117 = window.OpsCore;
+var __old117 = __K117.shoesSeed();
+var __lm117 = {};
+__K117.SHOES_LEGACY.forEach(function (x) { __lm117[x[0] + '|' + x[1] + '|' + x[2]] = x; });
+__old117.forEach(function (t) {
+  var x = __lm117[t.브랜드 + '|' + t.구분 + '|' + t.모델명];
+  if (x) { t.소비자가 = x[3]; t.가격비고 = x[4]; }
+});
+__old117.forEach(function (t) { if (t.모델명 === 'GENIUS 7' && t.__key === 'sh82') { t.소비자가 = 99999; t.가격비고 = '내 메모'; } });
+localStorage.setItem('ymbike.ops.data.v1', JSON.stringify({ shoes: __old117, shoesInit: true }));
+""")
+        c117.eval('location.hash = "#/stock";')
+        c117.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c117.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        while c117.execute_pending_job():
+            pass
+
+        def js117(expr):
+            r = c117.eval(expr)
+            while c117.execute_pending_job():
+                pass
+            return r
+
+        def check117(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js117('window.__opsApp.go("stock")')
+        js117(r"""
+function __click117(act, attrs) {
+  attrs = attrs || {};
+  var btn = { tagName: "BUTTON", __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        # 옛 캐시가 initShoes() 의 K.shoeFillPrices 로 조용히 승격됐는지
+        st117 = json.loads(js117('JSON.stringify({ list: window.__opsApp.shoes().list, init: window.__opsApp.shoes().init })'))
+        lst117 = st117["list"]
+        by117 = {}
+        for t in lst117:
+            by117.setdefault(t["모델명"], []).append(t)
+        check117("v117: 옛 로컬 캐시 로드 — 93종/96켤레 유지 · 93/93 소비자가 > 0 · 미확인(0) 0행",
+                 (len(lst117), sum(t["수량"] for t in lst117), sum(1 for t in lst117 if t["소비자가"] > 0), sum(1 for t in lst117 if t["소비자가"] == 0)),
+                 (93, 96, 93, 0))
+        check117("v117: 옛 캐시 39행 자동 승격 — SH-XC30S 110000 '2015 썬바이크 소비자가 정가' · GIAU 215000 참고 · EAGLE 5-FIT 238000 · GENIUS 5-FIT CARBON 238000 'MEGA 238,000원 · WOMAN 230,000원' · G.TRAIL 180000 · G.ICE-STORM 500000",
+                 (by117["SH-XC30S"][0]["소비자가"], by117["SH-XC30S"][0]["가격비고"],
+                  by117["GIAU"][0]["소비자가"], by117["GIAU"][0]["가격비고"],
+                  by117["EAGLE 5-FIT"][0]["소비자가"],
+                  by117["GENIUS 5-FIT CARBON"][0]["소비자가"], by117["GENIUS 5-FIT CARBON"][0]["가격비고"],
+                  by117["G.TRAIL"][0]["소비자가"], by117["G.ICE-STORM MTB GORE-TEX"][0]["소비자가"],
+                  by117["G.ICE-STORM MTB 1.0 GORE-TEX"][0]["소비자가"], by117["G.FAST PLUS"][0]["소비자가"]),
+                 (110000, "2015 썬바이크 소비자가 정가",
+                  215000, "참고 · 2011 정상 판매가 (2014 시세 175k)",
+                  238000,
+                  238000, "MEGA 238,000원 · WOMAN 230,000원",
+                  180000, 500000, 500000, 330000))
+        check117("v117: 사용자가 직접 고친 GENIUS 7(99999 · '내 메모')은 덮어쓰지 않고 그대로 보존",
+                 (by117["GENIUS 7"][0]["소비자가"], by117["GENIUS 7"][0]["가격비고"]), (99999, "내 메모"))
+        check117("v117: 승격 결과가 기기 localStorage 에 저장됨 — 93/93 가격 · 0원 0행",
+                 (sum(1 for t in json.loads(js117('localStorage.getItem("ymbike.ops.data.v1")'))["shoes"] if t["소비자가"] > 0),
+                  sum(1 for t in json.loads(js117('localStorage.getItem("ymbike.ops.data.v1")'))["shoes"] if t["소비자가"] == 0)),
+                 (93, 0))
+
+        js117('__click117("stockTab", {"data-v": "shoes"})')
+        h117 = js117('document.getElementById("view").innerHTML')
+        check117("v117: 슈즈 탭 화면 — 행 93 · 소비자가 칸 93 · '–'(미확인) 0행 · 새 가격 표시(238,000 · 500,000 · 330,000 · 180,000 · 215,000 · 110,000)",
+                 (h117.count('data-shoe-row="'), h117.count('class="sc-cell sc-price"'), h117.count('class="shoe-price none">–</span>'),
+                  '>238,000</span>' in h117, '>500,000</span>' in h117, '>330,000</span>' in h117,
+                  '>180,000</span>' in h117, '>215,000</span>' in h117, '>110,000</span>' in h117),
+                 (93, 93, 0, True, True, True, True, True, True))
+
+        g5_key = js117('window.__opsApp.shoes().list.filter(function(t){ return t.모델명 === "GENIUS 5-FIT CARBON"; })[0].__key')
+        js117('__click117("shoeOpen", {"data-key": "' + g5_key + '"})')
+        sc117 = js117('document.getElementById("sheetContent").innerHTML')
+        check117("v117: GENIUS 5-FIT CARBON 상세 모달 — 소비자가 238,000원 · 가격비고 'MEGA 238,000원 · WOMAN 230,000원' · unknown 아님",
+                 ('238,000원' in sc117, 'MEGA 238,000원 · WOMAN 230,000원' in sc117, 'det-price unknown' in sc117), (True, True, False))
+        check117("v117: 오류 없음", js117('JSON.stringify(window.__opsErrors)'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v117 스모크 실패:", e)
         traceback.print_exc()
         return 1
 
