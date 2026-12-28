@@ -6871,6 +6871,52 @@
     }
     return best;
   }
+  /* v108: 타이어 3열이 들어가는 넓은 화면인지 — 1200px~ 이고 화면 크기(zoom) 반영 실제 본문 폭이 1600px 이상 */
+  function tireWide3() {
+    var w = (window && window.innerWidth) || 0;
+    if (w < 1200) return false;
+    var s = 1;
+    try { s = uiScaleFor(w); } catch (e) { s = 1; }
+    return (s > 0 ? w / s : w) >= 1600;
+  }
+  /* v108: 한 그룹만 남았을 때(solo) 넓은 PC(≥1200px · 본문 ≥1600px)에서 6행 이상이면 좌/중/우 3등분, 아니면 기존 반씩 2등분(1행은 나누지 않음) */
+  function tireSoloParts(g) {
+    var n = g && g.rows ? g.rows.length : 0;
+    if (n < 2) return 1;
+    if (n >= 6 && tireWide3()) return 3;
+    return 2;
+  }
+  /* v108: solo 3등분 자리 두 곳 — 브랜드 묶음 경계 중에서 세 칸의 행 수가 가장 고르게(n/3) 되는 조합.
+     같으면 가장 큰 칸이 작은 쪽, 그래도 같으면 앞 자리 우선. 브랜드가 한 묶음뿐이면 경계가 없으니 n/3 로 나눈다. */
+  function tireSplitCuts3(rows) {
+    var n = rows.length;
+    if (n < 3) return [];
+    var bounds = [];
+    for (var i = 1; i < n; i++) {
+      if (tireBrandKeyOf(rows[i]) !== tireBrandKeyOf(rows[i - 1])) bounds.push(i);
+    }
+    if (bounds.length < 2) {
+      var c1 = Math.ceil(n / 3);
+      var c2 = Math.ceil((2 * n) / 3);
+      if (c2 <= c1) c2 = c1 + 1;
+      if (c2 >= n) c2 = n - 1;
+      if (c1 < 1) c1 = 1;
+      return [c1, c2];
+    }
+    var target = n / 3, best = null, bestScore = Infinity, bestMax = Infinity;
+    for (var a = 0; a < bounds.length; a++) {
+      for (var b = a + 1; b < bounds.length; b++) {
+        var x = bounds[a], y = bounds[b];
+        var l1 = x, l2 = y - x, l3 = n - y;
+        var score = (l1 - target) * (l1 - target) + (l2 - target) * (l2 - target) + (l3 - target) * (l3 - target);
+        var mx = Math.max(l1, l2, l3);
+        if (score < bestScore - 1e-9 || (Math.abs(score - bestScore) <= 1e-9 && mx < bestMax)) {
+          bestScore = score; bestMax = mx; best = [x, y];
+        }
+      }
+    }
+    return best || [];
+  }
   function tireRowHtml(t, brandPos) {
     var n = K.tireNorm(t);
     var minv = K.tireMinOf(t);
@@ -6948,12 +6994,26 @@
       (g.shortCount ? '<span class="sg-badge tg-short">부족 ' + K.comma(g.shortCount) + "종</span>" : "") +
       "</button>";
   }
-  /* v106: 그룹 안 행 묶음(.tire-grows). 한 그룹만 남았을 때(solo)는 브랜드 묶음 경계에서 반씩 잘라 좌/우 .tire-half 2단으로 나눈다 (v107) */
+  /* v106: 그룹 안 행 묶음(.tire-grows). 한 그룹만 남았을 때(solo)는 브랜드 묶음 경계에서
+     반씩(2등분) 또는 6행 이상 넓은 PC 에서 셋(3등분 · tireSplitCuts3)으로 잘라 .tire-half 로 나눈다 (v107 · v108) */
   function tireGroupRowsHtml(g, solo) {
-    if (!solo || g.rows.length < 2) return tireRowsHtml(g.rows);
-    var cut = tireSplitIndex(g.rows);
-    return '<div class="tire-half">' + tireRowsHtml(g.rows.slice(0, cut)) + "</div>" +
-      '<div class="tire-half">' + tireRowsHtml(g.rows.slice(cut)) + "</div>";
+    if (!solo) return tireRowsHtml(g.rows);
+    var parts = tireSoloParts(g);
+    if (parts < 2) return tireRowsHtml(g.rows);
+    var cuts = parts === 3 ? tireSplitCuts3(g.rows) : [tireSplitIndex(g.rows)];
+    if (!cuts.length) return tireRowsHtml(g.rows);
+    var out = "", prev = 0;
+    for (var i = 0; i < cuts.length; i++) {
+      out += '<div class="tire-half">' + tireRowsHtml(g.rows.slice(prev, cuts[i])) + "</div>";
+      prev = cuts[i];
+    }
+    out += '<div class="tire-half">' + tireRowsHtml(g.rows.slice(prev)) + "</div>";
+    return out;
+  }
+  /* v108: #tireList 클래스 — 한 그룹만 남으면 is-solo, 그 안을 3등분(is-trio)했으면 is-trio */
+  function tireListClass(groups) {
+    if (!groups || groups.length !== 1) return "tire-rows";
+    return "tire-rows is-solo" + (tireSoloParts(groups[0]) === 3 ? " is-trio" : "");
   }
   function tireGroupHtml(g, solo) {
     var collapsed = !!(UI.tire.collapsed && UI.tire.collapsed[g.group]);
@@ -6983,7 +7043,7 @@
     var solo = groups.length === 1;
     var box = el("tireList");
     if (box) {
-      box.className = "tire-rows" + (solo ? " is-solo" : "");
+      box.className = tireListClass(groups);
       box.innerHTML = groups.length ? groups.map(function (g) { return tireGroupHtml(g, solo); }).join("") : tireEmptyHtml();
     }
     var cbtn = el("tireCollapseAll");
@@ -7024,7 +7084,7 @@
       '<section class="card tire-list-card">' +
         /* v107: 열 구성 — 브랜드 | 규격 | 수량 | 메모 | 기준 | 관리 (PC 에서는 열 머리줄 숨김) */
         '<div class="tire-thead" aria-hidden="true"><span>브랜드</span><span>규격</span><span>수량</span><span>메모</span><span>기준</span><span></span></div>' +
-        '<div id="tireList" class="tire-rows' + (groups.length === 1 ? " is-solo" : "") + '">' + tireListHtml() + "</div>" +
+        '<div id="tireList" class="' + tireListClass(groups) + '">' + tireListHtml() + "</div>" +
       "</section>";
   }
   /* 타이어 — 변경 즉시 이 기기에 저장하고, 시트에 연결돼 있으면 대기열로 올린다 */
@@ -8445,6 +8505,8 @@
       de.style.setProperty("--ui-vh", (s < 1 ? Math.round(h / s) : h) + "px");
       de.style.setProperty("--ui-vw", (s < 1 ? Math.round(w / s) : w) + "px");
     }
+    /* v108: 수동 100% + 1280~1440px 처럼 zoom 반영 본문 폭이 1600px 미만이면 타이어 목록은 2열로 */
+    if (de && de.classList) de.classList.toggle("tire-2col", w >= 1200 && (s > 0 ? w / s : w) < 1600);
     paintUiScaleUi(s);
     return s;
   }
@@ -8452,6 +8514,7 @@
     uiScalePref = K.uiScaleParse(v);
     try { localStorage.setItem(UI_SCALE_KEY, String(uiScalePref)); } catch (e) { }
     var s = applyUiScale();
+    if (UI.tab === "stock") refreshTireList(); /* v108: 배율에 따라 solo 3등분/2등분을 다시 그린다 */
     toast("화면 크기 · " + uiScaleBtnLabel(s));
     return s;
   }
@@ -10929,6 +10992,12 @@
     if (saved != null) setSplitSide(saved); else paintSplitAria();
   });
   window.addEventListener("resize", function () { applyUiScale(); }); /* v105: 화면 크기 (자동 1680px 기준 · 이 기기 저장) */
+  /* v108: 창 폭이 1200px 경계를 넘나들면 solo 타이어 목록의 3등분/2등분을 다시 그린다 */
+  window.addEventListener("resize", function () {
+    if (UI.tab !== "stock") return;
+    var box = el("tireList");
+    if (box) refreshTireList();
+  });
   window.addEventListener("online", function () { autoSyncFromSheet(true); });
   function parseHash() {
     var m = /^#\/([\w-]+)/.exec(location.hash || "");
@@ -11006,6 +11075,10 @@
         groups: K.tireGroupSummary(S.tires || [])
       };
     },
+    /* v108: solo 3등분 경계·넓은 화면 판별 (스모크 테스트용) */
+    tireSplitCuts3: function (rows) { return tireSplitCuts3(rows || []); },
+    tireSoloParts: function (n) { return tireSoloParts({ rows: new Array(Number(n) || 0) }); },
+    tireWide3: function () { return tireWide3(); },
     /* v26: 재고 드롭다운 목록 (인자 없으면 보기, 주면 넣기) */
     stockRules: function (rules) { if (rules) setStockRules(rules); return STOCKRULES.lists; },
     consent: function () { return { full: consentFull, busy: consentBusy, rows: (BASE.consent || []).slice(0, 3) }; },

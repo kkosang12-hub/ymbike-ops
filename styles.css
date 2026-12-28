@@ -4249,3 +4249,25 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .tire-row .tr-actions .btn.danger { color: var(--red); }
   .tire-row .tire-min-btn { height: calc(28px * var(--ctl)); padding: 0 7px; }
 }
+
+/* ==========================================================================
+   v108 · 타이어 재고 PC 3열 분할 + solo 3등분
+   - 1200px~: #tireList 3열 다단(column-count: 3) — 1920 본문 약 1670px · 카드 약 547px,
+     1280/1440 자동 배율(본문 1680px)에서는 카드 약 470px, 수동 배율로 본문이 1600px 미만이면 html.tire-2col 로 2열
+   - 901~1199px: v106의 2열 그대로
+   - 한 인치만 남았을 때(#tireList.is-solo.is-trio — 6행 이상 · 1200px~): 그룹 안 행을
+     브랜드 묶음 경계에서 좌/중/우 .tire-half 3등분(grid-template-columns: repeat(3, minmax(0, 1fr)))
+   - 3열 카드(1920 약 547px · 자동 배율 1280/1440 본문 약 470px)에서도 6열이 겹치지 않게
+     @container tirecard(≤600px) 의 열 폭을 조여(56·90·76·46·54px) — 규격 '12×1/2×2 1/4' 84.6px 수용,
+     메모에 1920 약 189px · 1280/1440 약 108px 확보(긴 메모 1건은 말줄임+title 툴팁)
+   - 모바일(≤900px)은 기존 1열 그대로
+   ========================================================================== */
+@media (min-width: 1200px) {
+  #tireList.tire-rows { column-count: 3; column-gap: 12px; }
+  html.tire-2col #tireList.tire-rows { column-count: 2; }
+  #tireList.tire-rows.is-solo, html.tire-2col #tireList.tire-rows.is-solo { column-count: 1; }
+  #tireList.tire-rows.is-solo.is-trio .tire-grows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container tirecard (max-width: 600px) {
+  .tire-group .tire-row { grid-template-columns: 56px 90px 76px minmax(0, 1fr) minmax(46px, auto) 54px; }
+}
