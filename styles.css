@@ -4492,3 +4492,49 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .inv-det .det-name { font-size: 1.25rem; }
   .inv-det-actions .btn { height: 42px; }
 }
+
+/* ==========================================================================
+   v116 · 재고 3열 폭·행 높이 100% 균일 정렬 (슈즈 · 클린쳐타이어 · 폴드타이어)
+   - 1200px~ 3열 다단(column-count: 3 · column-gap: 12px · column-fill: balance):
+     1·2·3열 카드 너비 = (본문폭 - 24px) / 3 로 세 열이 완전히 같다(실측 오차 0px).
+   - 901~1199px 2열(html.tire-2col 포함)도 카드 너비 차 0px · 12px 간격 · ≤900px 1열 그대로.
+   - 슈즈 PC 행: 높이 calc(34px * var(--ctl)) 고정(타이어 행과 같은 리듬) ·
+     padding 3px 10px 3px 12px · column-gap 6px — 첫 행도 빠짐없이 34px.
+   - 슈즈 내부 6열 템플릿을 901px~ 모든 카드에서 1px 오차 없이 동일하게:
+     모델 1.25fr | 사이즈 44px | 색상 1.15fr | 수량 auto | 메모 0.65fr | 가격 56px.
+     (전에는 가격 열이 minmax(44px, auto) 라 '–' 인 카드만 남는 폭을 더 챙겨
+      내부 fr 열이 0.13px 씩 달라졌다 — 가격 56px 고정으로 통일)
+   - 슈즈 사이즈 칸 44px + white-space: nowrap — '43-44' · '40.5' 가 절대 두 줄로 안 꺾긴다.
+   - 타이어 PC 행도 height 34px 고정 — 1·2·3열 행 높이 균일 · 헤더(.tire-ghead) 32px 동일.
+   ========================================================================== */
+@media (min-width: 901px) {
+  .shoe-row {
+    grid-template-columns: minmax(0, 1.25fr) 44px minmax(0, 1.15fr) auto minmax(0, 0.65fr) 56px;
+    column-gap: 6px;
+    height: calc(34px * var(--ctl));
+    min-height: calc(34px * var(--ctl));
+    padding: 3px 10px 3px 12px;
+    overflow: hidden;
+  }
+  .shoe-row .sc-size, .shoe-row .shoe-size { white-space: nowrap; }
+  .shoe-row .sc-price { white-space: nowrap; }
+  .shoe-group .tire-ghead { height: 32px; min-height: 32px; }
+  .tire-group .tire-ghead { height: 32px; }
+  .tire-group .tire-row { height: calc(34px * var(--ctl)); }
+  #shoeList.shoe-rows.is-solo .shoe-row {
+    grid-template-columns: minmax(0, 1.5fr) 44px minmax(0, 1.2fr) auto minmax(0, 0.7fr) 56px;
+    column-gap: 10px; padding: 3px 14px 3px 18px;
+  }
+  /* v116: solo 좌우 2열 행의 세로 구분선을 border-left 에서 inset box-shadow 로 —
+     오른쪽 열 행만 1px 좁아져 fr 열이 0.44px 어긋나던 것을 없애 좌우 행 폭을 맞춘다 */
+  #shoeList.shoe-rows.is-solo .shoe-grows > .shoe-row:nth-child(even) {
+    border-left: 0; box-shadow: inset 1px 0 0 var(--line);
+  }
+}
+@media (min-width: 1200px) {
+  #tireList.tire-rows { column-count: 3; column-gap: 12px; column-fill: balance; }
+  #shoeList.shoe-rows { column-count: 3; column-gap: 12px; column-fill: balance; }
+  html.tire-2col #tireList.tire-rows, html.tire-2col #shoeList.shoe-rows { column-count: 2; }
+  #tireList.tire-rows.is-solo, html.tire-2col #tireList.tire-rows.is-solo,
+  #shoeList.shoe-rows.is-solo, html.tire-2col #shoeList.shoe-rows.is-solo { column-count: 1; }
+}
