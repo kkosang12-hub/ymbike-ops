@@ -924,7 +924,7 @@
     return { specs: vis.length, totalQty: totalQty, shortCount: shortCount, shortTotal: shortTotal };
   }
   /* 카톡 발주용 문구 — 부족한 타이어(각자 정한 기준 미만)만 추린다
-     [유명바이크 타이어 발주 요청]
+     [유명바이크 클린쳐타이어 발주 요청]
      - 슈발베 27.5: 3개 (현재 2 / 최소 5)
      - 26: 5개 (현재 0 / 최소 5)
      총 2종 · 8개 */
@@ -944,8 +944,8 @@
     var rows = lines.map(function (l) {
       return "- " + l.label + ": " + l.need + "개 (현재 " + l.수량 + " / 최소 " + l.최소수량 + ")";
     });
-    var body = rows.length ? rows.join("\n") : "- 부족한 타이어 없음";
-    var text = "[유명바이크 타이어 발주 요청]\n" + body + "\n총 " + lines.length + "종 · " + total + "개";
+    var body = rows.length ? rows.join("\n") : "- 부족한 클린쳐타이어 없음";
+    var text = "[유명바이크 클린쳐타이어 발주 요청]\n" + body + "\n총 " + lines.length + "종 · " + total + "개";
     return { lines: lines, total: total, count: lines.length, text: text };
   }
   /* ---------------------------------------------------------- v99 타이어 인치수 그룹
@@ -1040,6 +1040,28 @@
     var qa = String(tireNorm(a).규격).trim(), qb = String(tireNorm(b).규격).trim();
     if (qa !== qb) return qa < qb ? -1 : 1;
     return 0;
+  }
+  /* v109: 타이어 4대 브랜드 이름 색상 — 텐비(블루) · 켄다(그린) · 식슬릭(퍼플) · 슈발베(오렌지).
+     브랜드 문자열에서 전각·공백·대소문자를 무시하고 포함 여부로 찾는다(영문 표기도 함께).
+     그 밖의 브랜드는 빈 문자열 → 기존 기본 어두운 색 그대로. */
+  var TIRE_BRAND_TONES = [
+    { key: "tenbi", label: "텐비", color: "#2563EB", names: ["텐비", "tenbi"] },
+    { key: "kenda", label: "켄다", color: "#059669", names: ["켄다", "kenda"] },
+    { key: "siclick", label: "식슬릭", color: "#7C3AED", names: ["식슬릭", "siclick"] },
+    { key: "schwalbe", label: "슈발베", color: "#EA580C", names: ["슈발베", "schwalbe"] }
+  ];
+  function tireBrandTone(brand) {
+    var s = String(brand === null || brand === undefined ? "" : brand);
+    if (s.normalize) s = s.normalize("NFKC");
+    s = s.replace(/\s+/g, "").toLowerCase();
+    if (!s) return "";
+    for (var i = 0; i < TIRE_BRAND_TONES.length; i++) {
+      var names = TIRE_BRAND_TONES[i].names;
+      for (var j = 0; j < names.length; j++) {
+        if (s.indexOf(names[j]) >= 0) return TIRE_BRAND_TONES[i].key;
+      }
+    }
+    return "";
   }
   /* v107: 그룹 안 행 정렬 — 브랜드 이름순 → 규격 자연 숫자순 → 메모 → 원래 순서(안정 정렬) */
   function tireSortRows(rows) {
@@ -2647,6 +2669,8 @@
     /* v107 타이어 그룹 안 정렬 — 같은 브랜드 묶음 → 규격 자연 숫자순 */
     tireBrandSortKey: tireBrandSortKey, tireBrandRank: tireBrandRank, tireBrandCompare: tireBrandCompare,
     tireSpecSortKey: tireSpecSortKey, tireSpecCompare: tireSpecCompare, tireSortRows: tireSortRows,
+    /* v109 타이어 4대 브랜드 이름 색상 키 */
+    TIRE_BRAND_TONES: TIRE_BRAND_TONES, tireBrandTone: tireBrandTone,
     /* v101 타이어 부족 기준 일괄 설정 */
     tireBulkTargets: tireBulkTargets, tireBulkMin: tireBulkMin,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,

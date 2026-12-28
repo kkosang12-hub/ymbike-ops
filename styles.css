@@ -4271,3 +4271,18 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @container tirecard (max-width: 600px) {
   .tire-group .tire-row { grid-template-columns: 56px 90px 76px minmax(0, 1fr) minmax(46px, auto) 54px; }
 }
+
+/* ==========================================================================
+   v109 · 타이어 4대 브랜드 이름 색상 + 서브 탭 이름 클린쳐타이어
+   - 재고조정 → 타이어 목록 브랜드 이름: 텐비 #2563EB · 켄다 #059669 · 식슬릭 #7C3AED · 슈발베 #EA580C
+     (부족 경고 빨강 #B91C1C 와 겹치지 않는 4색 · 나머지 브랜드는 기존 기본 어두운 색 그대로)
+   - 같은 브랜드가 이어지는 행(data-bcont)의 색 브랜드는 회색으로 덮지 않고
+     색을 유지한 채 opacity 0.75 로만 살짝 부드럽게 — 묶음은 색으로, 첫 행은 opacity 로 구분
+   - 서브 탭 이름 '클린쳐타이어' 가 좁은 화면에서도 한 줄로 보이게 nowrap
+   ========================================================================== */
+.tire-row .tr-brand .tire-brand[data-tbrand="tenbi"] { color: #2563eb; }
+.tire-row .tr-brand .tire-brand[data-tbrand="kenda"] { color: #059669; }
+.tire-row .tr-brand .tire-brand[data-tbrand="siclick"] { color: #7c3aed; }
+.tire-row .tr-brand .tire-brand[data-tbrand="schwalbe"] { color: #ea580c; }
+.tire-row[data-bcont] .tire-brand[data-tbrand] { opacity: 0.75; font-weight: 700; }
+.stock-tab { white-space: nowrap; }
