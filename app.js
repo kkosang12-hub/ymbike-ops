@@ -7461,6 +7461,18 @@
     });
     return out;
   }
+  /* v113: 슈즈 색상 칸 — 실제 신발 색 도트 1~3개 나란히 + 선명한 색상 라벨(긴 색상은 말줄임 · title 에 원문) */
+  function shoeColorCellHtml(color) {
+    var txt = String(color == null ? "" : color).trim();
+    if (!txt) return "";
+    var chips = K.shoeColorChips(txt);
+    if (!chips || !chips.length) return h(txt);
+    var dots = chips.map(function (c) {
+      return '<i class="shoe-dot" style="background:' + c.color + (c.border ? ";box-shadow:inset 0 0 0 1px " + c.border : "") + '"></i>';
+    }).join("");
+    return '<span class="shoe-colors"><span class="shoe-dots" aria-hidden="true">' + dots + '</span>' +
+      '<span class="shoe-color-txt" style="color:' + chips[0].text + '">' + h(txt) + "</span></span>";
+  }
   function shoeRowHtml(t) {
     var n = K.shoeNorm(t);
     var memo = String(n.메모 || "").trim();
@@ -7468,10 +7480,10 @@
     var conn = sheetConn();
     var linked = !!(conn.url && conn.token);
     return '<article class="shoe-row" data-shoe-row="' + h(t.__key) + '">' +
-      '<div class="sc-cell sc-model"><b class="shoe-model">' + h(n.모델명 || "모델명 없음") + "</b>" +
+      '<div class="sc-cell sc-model"' + (n.모델명 ? ' title="' + h(n.모델명) + '"' : "") + '><b class="shoe-model">' + h(n.모델명 || "모델명 없음") + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
       '<div class="sc-cell sc-size"><b class="shoe-size">' + (n.사이즈 ? h(n.사이즈) : '<span class="muted">–</span>') + "</b></div>" +
-      '<div class="sc-cell sc-color"' + (n.색상 ? ' title="' + h(n.색상) + '"' : "") + ">" + (n.색상 ? h(n.색상) : "") + "</div>" +
+      '<div class="sc-cell sc-color"' + (n.색상 ? ' title="' + h(n.색상) + '"' : "") + ">" + shoeColorCellHtml(n.색상) + "</div>" +
       '<div class="sc-cell sc-qty"><span class="tire-stepper">' +
         '<button type="button" class="tire-step minus" data-act="shoeStep" data-key="' + h(t.__key) + '" data-d="-1" aria-label="' + h(name) + ' 1켤레 빼기"' + (n.수량 <= 0 ? " disabled" : "") + ">−</button>" +
         '<input class="inp num tire-qty-inp" id="shoeQty_' + h(t.__key) + '" data-shoe-qty="' + h(t.__key) + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 수량" />' +

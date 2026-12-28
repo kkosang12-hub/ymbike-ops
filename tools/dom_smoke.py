@@ -6345,7 +6345,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx93), ("112", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx93), ("113", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6451,7 +6451,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx94), ("112", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx94), ("113", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6551,7 +6551,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx97), ("112", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx97), ("113", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7163,7 +7163,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx99), ("112", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx99), ("113", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7358,7 +7358,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx100), ("112", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx100), ("113", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7531,7 +7531,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx101), ("112", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx101), ("113", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8265,7 +8265,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx106), ("112", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx106), ("113", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8418,7 +8418,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx107), ("112", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx107), ("113", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8545,7 +8545,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx108), ("112", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx108), ("113", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8689,7 +8689,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx109), ("112", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx109), ("113", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8810,7 +8810,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx110), ("112", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx110), ("113", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9182,7 +9182,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v112<' in idx112), ("112", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx112), ("113", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9210,7 +9210,8 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
                   'id="shoeQty_sh1"' in h112),
                  (4, ["SHIMANO", "GAERNE", "SIDI MTB", "SIDI 로드"], 93, 93, 186, True))
         check112("v112: 슈즈 첫 행 — SHIMANO CT5 43 ORANGE · 셀 6칸(모델·사이즈·색상·수량·메모·관리) · 수정/삭제 버튼",
-                 ('<b class="shoe-model">CT5</b>' in h112 and '<b class="shoe-size">43</b>' in h112 and '>ORANGE</div>' in h112
+                 ('<b class="shoe-model">CT5</b>' in h112 and '<b class="shoe-size">43</b>' in h112
+                  and 'class="sc-cell sc-color" title="ORANGE"' in h112 and '>ORANGE</span>' in h112
                   and h112.count('class="sc-cell sc-model"') == 93 and h112.count('class="sc-cell sc-size"') == 93
                   and h112.count('data-act="shoeEdit"') == 93 and h112.count('data-act="shoeDel"') == 93), True)
         js112('__click112("shoeGroupChip", {"data-group": "SIDI MTB"})')
@@ -9267,6 +9268,107 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
     except Exception as e:
         import traceback
         print("  ✗ v112 슈즈 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # 56) v113: 슈즈 3열 + 실제 신발 색상 도트
+    print()
+    print("v113: 슈즈 색상 도트 — 실제 신발 색 둥근 도트 1~3개 · 색상 라벨 · 모델명 title 툴팁")
+    try:
+        c113 = quickjs.Context()
+        c113.eval(PRELUDE)
+        c113.eval('location.hash = "#/stock";')
+        c113.eval(r"""
+function __click113(act, attrs) {
+  attrs = attrs || {};
+  var btn = { __attrs: {}, classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } }, style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c113.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c113.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        while c113.execute_pending_job():
+            pass
+
+        def js113(expr):
+            r = c113.eval(expr)
+            while c113.execute_pending_job():
+                pass
+            return r
+
+        def check113(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js113('globalThis.setTimeout = function (fn) { fn(); return 0; };')
+        js113('window.__opsApp.go("stock")')
+        js113('__click113("stockTab", {"data-v": "shoes"})')
+        h113 = js113('document.getElementById("view").innerHTML')
+        idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+        check113("v113: 버전 113 (config.version · index.html railMeta)",
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v113<' in idx113), ("113", True))
+        seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
+        check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
+                 (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
+                  js113('document.getElementById("view").innerHTML').count('data-act="stockTab"')),
+                 (93, 93, seed_dots, seed_dots, 4))
+        rows113 = re.findall(r'<article class="shoe-row" data-shoe-row="([^"]+)">(.*?)</article>', h113)
+        check113("v113: 행 93개 · 모델명 칸 93개 모두 title 툴팁 · 색상 칸 93개 모두 title · 색상 라벨 .shoe-color-txt 93개",
+                 (len(rows113), h113.count('class="sc-cell sc-model" title="'), h113.count('class="sc-cell sc-color" title="'),
+                  h113.count('class="shoe-color-txt"')), (93, 93, 93, 93))
+        ct5 = [b for k, b in rows113 if '>CT5</b>' in b and '>43</b>' in b and 'ORANGE' in b]
+        check113("v113: CT5 43 ORANGE — 도트 1개(#EA580C) + 라벨 ORANGE(#C2410C) · 색상 title='ORANGE' · 모델명 title='CT5'",
+                 (len(ct5), ct5[0].count('class="shoe-dot"') if ct5 else -1,
+                  'background:#EA580C' in (ct5[0] if ct5 else ''),
+                  'class="shoe-color-txt" style="color:#C2410C">ORANGE</span>' in (ct5[0] if ct5 else ''),
+                  'class="sc-cell sc-model" title="CT5"' in (ct5[0] if ct5 else '')),
+                 (1, 1, True, True, True))
+        buvel = [b for k, b in rows113 if '>BUVEL</b>' in b and '>44</b>' in b]
+        check113("v113: BUVEL 44 BLACK/BLACK — 같은 검정은 도트 1개로 합침(#1E293B) · 라벨은 원문 BLACK/BLACK(#1E293B)",
+                 (len(buvel), buvel[0].count('class="shoe-dot"') if buvel else -1,
+                  'background:#1E293B' in (buvel[0] if buvel else ''),
+                  'class="shoe-color-txt" style="color:#1E293B">BLACK/BLACK</span>' in (buvel[0] if buvel else '')),
+                 (1, 1, True, True))
+        lvl = [b for k, b in rows113 if '>LEVEL</b>' in b and '>43</b>' in b and 'BLACK/RED/WHITE' in b]
+        check113("v113: LEVEL 43 BLACK/RED/WHITE — 도트 3개 나란히(검정 #1E293B → 빨강 #DC2626 → 흰색 #FFFFFF 테두리 #CBD5E1) · 라벨 검정",
+                 (len(lvl), lvl[0].count('class="shoe-dot"') if lvl else -1,
+                  'background:#1E293B' in (lvl[0] if lvl else '') and 'background:#DC2626' in (lvl[0] if lvl else ''),
+                  'background:#FFFFFF;box-shadow:inset 0 0 0 1px #CBD5E1' in (lvl[0] if lvl else ''),
+                  (lvl[0].find('#1E293B') < lvl[0].find('#DC2626') < lvl[0].find('#FFFFFF')) if lvl else False),
+                 (1, 3, True, True, True))
+        wwr = [b for k, b in rows113 if '>GENIUS 5-FIT CARBON</b>' in b and '>44</b>' in b and 'WHITE/WHITE/RED' in b]
+        check113("v113: GENIUS 5-FIT CARBON 44 WHITE/WHITE/RED — 흰색 중복 합침으로 도트 2개(흰색 #FFFFFF → 빨강 #DC2626) · 라벨 원문",
+                 (len(wwr), wwr[0].count('class="shoe-dot"') if wwr else -1,
+                  '>WHITE/WHITE/RED</span>' in (wwr[0] if wwr else '')),
+                 (1, 2, True))
+        yel = [b for k, b in rows113 if '>EAGLE 5-FIT</b>' in b and '>41</b>' in b]
+        check113("v113: EAGLE 5-FIT 41 BLACK/YELLOW FLUO — 도트 2개(검정 + 노랑 #EAB308) · 라벨 검정(#1E293B)",
+                 (len(yel), yel[0].count('class="shoe-dot"') if yel else -1,
+                  'background:#EAB308' in (yel[0] if yel else '')),
+                 (1, 2, True))
+        gtx = [b for k, b in rows113 if 'G.ICE-STORM MTB 1.0 GORE-TEX' in b]
+        check113("v113: 긴 모델명 G.ICE-STORM MTB 1.0 GORE-TEX 2행 — 모델명 칸 전체 title 툴팁에 원문 그대로 · 색상 BLACK 도트 1개",
+                 (len(gtx), all('title="G.ICE-STORM MTB 1.0 GORE-TEX"' in b for b in gtx),
+                  all(b.count('class="shoe-dot"') == 1 and 'background:#1E293B' in b for b in gtx)),
+                 (2, True, True))
+        check113("v113: 요약 93종·96켤레 그대로 · 오류 없음",
+                 ('id="shoeSumKinds">93</b>' in js113('document.getElementById("view").innerHTML'),
+                  js113('JSON.stringify(window.__opsErrors)')), (True, "[]"))
+    except Exception as e:
+        import traceback
+        print("  ✗ v113 슈즈 색상 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

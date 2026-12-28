@@ -4372,7 +4372,12 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 .shoe-row .shoe-model { font-family: var(--font-head); font-size: 0.8125rem; font-weight: 800; letter-spacing: -0.2px; color: var(--ink); }
 .shoe-row .sc-size { text-align: center; }
 .shoe-row .shoe-size { font-family: var(--font-num); font-size: 0.8125rem; font-weight: 800; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.shoe-row .sc-color { font-size: 0.75rem; color: var(--ink-2); }
+.shoe-row .sc-color { font-size: 0.75rem; color: var(--ink-2); min-width: 0; }
+/* v113 · 실제 신발 색 도트 1~3개 + 선명한 색상 라벨 */
+.shoe-colors { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
+.shoe-dots { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+.shoe-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18); }
+.shoe-color-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-head); font-size: 0.6875rem; font-weight: 800; letter-spacing: -0.1px; }
 .shoe-row .sc-qty { display: flex; align-items: center; }
 .shoe-row .tire-stepper { gap: 0; }
 .shoe-row .tire-step { width: calc(22px * var(--ctl)); height: calc(26px * var(--ctl)); border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 1rem; font-weight: 700; }
@@ -4403,6 +4408,18 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   }
   .shoe-group .tire-ghead { border-top: 0; border-bottom: 1px solid var(--line); min-height: 32px; padding: 4px 10px; gap: 6px; flex-wrap: nowrap; }
   .shoe-group.collapsed .tire-ghead { border-bottom-color: transparent; }
+}
+/* v113 · 슈즈 PC 3열 다단 — v108 타이어처럼 1200px~ 3열(카드 약 547px), 본문 1600px 미만(html.tire-2col)은 2열
+   · 901~1199px: 2열 그대로 · 모바일(≤900px): 1열 그대로
+   · 3열 카드에 맞춘 컴팩트 6열: 모델 1.3fr | 사이즈 34px | 색상(도트+라벨) 1.35fr | 수량 auto | 메모 0.6fr | 관리 auto */
+@media (min-width: 1200px) {
+  #shoeList.shoe-rows { column-count: 3; column-gap: 12px; }
+  html.tire-2col #shoeList.shoe-rows { column-count: 2; }
+  .shoe-row {
+    grid-template-columns: minmax(0, 1.3fr) 34px minmax(0, 1.35fr) auto minmax(0, 0.6fr) auto;
+    column-gap: 6px; padding: 8px 10px 8px 12px;
+  }
+  .shoe-row .sc-actions .btn.sm { padding: 0 4px; }
 }
 @media (max-width: 900px) {
   .shoe-row { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; padding: 8px 12px; border-top: 1px solid var(--line); }

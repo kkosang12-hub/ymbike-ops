@@ -1531,6 +1531,36 @@
       메모: String(t.메모 == null ? "" : t.메모).trim()
     };
   }
+  /* v113: 슈즈 색상 문자열 → 실제 신발 색 도트 칩 목록
+     '/' 구분 토큰마다 대소문자·공백 무시 부분문자열 매칭(1~3개 · 같은 색 도트는 한 번만).
+     반환: [{ label, key, color(도트 배경), text(글씨 색), border(흰색 도트 테두리) }] */
+  var SHOE_COLOR_TONES = [
+    { key: "black", re: /VERNICE|SHADOW\s*BLACK|MATT\s*BLACK|BLACK/, color: "#1E293B", text: "#1E293B", border: "" },
+    { key: "white", re: /MATT\s*WHITE|WHITE/, color: "#FFFFFF", text: "#64748B", border: "#CBD5E1" },
+    { key: "orange", re: /ORANGE/, color: "#EA580C", text: "#C2410C", border: "" },
+    { key: "yellow", re: /YELLOW|FLUO/, color: "#EAB308", text: "#A16207", border: "" },
+    { key: "red", re: /RED/, color: "#DC2626", text: "#DC2626", border: "" },
+    { key: "grey", re: /GREY|GRAY|SILVER|STEEL/, color: "#64748B", text: "#64748B", border: "" },
+    { key: "blue", re: /BLUE/, color: "#2563EB", text: "#2563EB", border: "" }
+  ];
+  function shoeColorChips(color) {
+    var raw = String(color == null ? "" : color).trim();
+    if (!raw) return [];
+    var toks = raw.split("/").map(function (s) { return String(s).replace(/\s+/g, " ").trim(); }).filter(function (s) { return !!s; });
+    var out = [], seen = {};
+    for (var i = 0; i < toks.length; i++) {
+      var up = toks[i].toUpperCase();
+      var tone = null;
+      for (var j = 0; j < SHOE_COLOR_TONES.length; j++) {
+        if (SHOE_COLOR_TONES[j].re.test(up)) { tone = SHOE_COLOR_TONES[j]; break; }
+      }
+      if (!tone) tone = { key: "other", color: "#E2E8F0", text: "#64748B", border: "#CBD5E1" };
+      if (seen[tone.color]) continue;
+      seen[tone.color] = 1;
+      out.push({ label: toks[i], key: tone.key, color: tone.color, text: tone.text, border: tone.border });
+    }
+    return out;
+  }
   /* v112: 시트 '슈즈' 실사 93종 · 96켤레 씨앗값 */
   function shoesSeed() {
     return SHOES_SEED.map(function (r, i) {
@@ -3144,6 +3174,7 @@
     /* v112 슈즈 재고 (브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모) */
     SHOES_SEED: SHOES_SEED, SHOES_HEADERS: SHOES_HEADERS, SHOE_GROUPS: SHOE_GROUPS, shoesSeed: shoesSeed, shoeGroupOf: shoeGroupOf, shoeGroupRank: shoeGroupRank,
     shoeNorm: shoeNorm, shoeClone: shoeClone, shoeVisible: shoeVisible, shoeSizeNum: shoeSizeNum, shoeSortRows: shoeSortRows, shoeMatch: shoeMatch,
+    SHOE_COLOR_TONES: SHOE_COLOR_TONES, shoeColorChips: shoeColorChips,
     shoeLabel: shoeLabel, shoeIdentity: shoeIdentity, shoeSummary: shoeSummary, shoeFilter: shoeFilter, shoeGrouped: shoeGrouped, shoeFromCompact: shoeFromCompact,
     shoeMergeLocal: shoeMergeLocal,
     tireIsOldSeed: tireIsOldSeed, tireMinNum: tireMinNum, tireMinOf: tireMinOf, tireIsLow: tireIsLow, tireNeed: tireNeed, tireQtyOf: tireQtyOf,
