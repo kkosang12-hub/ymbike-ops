@@ -532,18 +532,79 @@
     if (na !== null && nb !== null) return na - nb;
     return cmpText(sa, sb);
   }
-  /* 종류(상품분류) → 제조사 → 모델명 → 색상 → 사이즈 — 분류가 빈 상품은 맨 뒤로 */
+  /* v111: 자연 숫자 비교 — 자연 정렬용 키(stockNatKey)에서 전각/대소문자/공백을 무시하고,
+     숫자 덩어리는 값 크기대로(9 < 18 < 20 · R14 < R16) 비교한다.
+     · '700C 아팔란치아 R16' → '700c아팔란치아r16' = '700C 아팔란치아R16' (공백 무시)
+     · 숫자와 숫자 사이의 공백('레이다 6 105')은 '|' 로 남겨 6 과 105 가 6105 로 합쳐지지 않게 한다 */
+  function stockNatKey(s) {
+    var t = String(s == null ? "" : s);
+    if (t.normalize) { try { t = t.normalize("NFKC"); } catch (e) { } }
+    t = t.toLowerCase();
+    t = t.replace(/(\d)\s+(?=\d)/g, "$1|");
+    return t.replace(/\s+/g, "");
+  }
+  function stockNatCmp(a, b) {
+    var sa = stockNatKey(a), sb = stockNatKey(b);
+    if (sa === sb) return 0;
+    var ra = sa.match(/\d+|\D+/g) || [], rb = sb.match(/\d+|\D+/g) || [];
+    var n = Math.max(ra.length, rb.length);
+    for (var i = 0; i < n; i++) {
+      var xa = ra[i], xb = rb[i];
+      if (xa === undefined) return -1;
+      if (xb === undefined) return 1;
+      var da = /^\d/.test(xa), db = /^\d/.test(xb);
+      if (da && db) {
+        var na = parseFloat(xa), nb = parseFloat(xb);
+        if (na !== nb) return na - nb;
+        if (xa.length !== xb.length) return xa.length - xb.length;
+      } else {
+        var tc = cmpText(xa, xb);
+        if (tc) return tc;
+      }
+    }
+    return 0;
+  }
+  /* v111: 같은 모델 안 행 정렬 — 사이즈(숫자 크기 · XS<S<M<L<XL) → 색상 → 연식(자연 숫자) 순.
+     'XS 440' · 'L(530)' · '27.5(M)' · '440' 가 모두 같은 규칙으로 정렬된다. */
+  var STOCK_SIZE_RANK = { xxs: -2, xs: -1, s: 0, m: 1, l: 2, xl: 3, xxl: 4, xxxl: 5 };
+  function stockSizeRank(sz) {
+    var s = stockGroupNorm(sz);
+    if (!s) return null;
+    var m = /^(\d+(?:\.\d+)?)/.exec(s);
+    if (m) return { k: 0, v: parseFloat(m[1]) };
+    var w = (/^([a-z]+)/.exec(s) || [""])[0];
+    if (Object.prototype.hasOwnProperty.call(STOCK_SIZE_RANK, w)) return { k: 1, v: STOCK_SIZE_RANK[w] };
+    return { k: 2, s: s };
+  }
+  function stockSizeCmp(a, b) {
+    var ra = stockSizeRank(a), rb = stockSizeRank(b);
+    if (!ra && !rb) return 0;
+    if (!ra) return 1; /* 빈 사이즈는 뒤로 */
+    if (!rb) return -1;
+    if (ra.k !== rb.k) return ra.k - rb.k;
+    if (ra.k === 2) return stockNatCmp(ra.s, rb.s);
+    return ra.v - rb.v;
+  }
+  function stockYearCmp(a, b) {
+    var sa = stockGroupNorm(a), sb = stockGroupNorm(b);
+    if (!sa && !sb) return 0;
+    if (!sa) return 1; /* 빈 연식은 뒤로 */
+    if (!sb) return -1;
+    return stockNatCmp(a, b);
+  }
+  /* 종류(상품분류) → 제조사 → 모델명(자연 숫자) → 사이즈 → 색상 → 연식 — 분류가 빈 상품은 맨 뒤로 */
   function stockKindCmp(a, b) {
     var ca = stockTxt(a.카테고리), cb = stockTxt(b.카테고리);
     if (ca !== cb) {
       if (!ca) return 1;
       if (!cb) return -1;
-      return cmpText(ca, cb);
+      var cc = cmpText(ca, cb); if (cc) return cc;
     }
-    var c = cmpText(stockTxt(a.제조사), stockTxt(b.제조사)); if (c) return c;
-    c = cmpText(stockTxt(a.모델명), stockTxt(b.모델명)); if (c) return c;
-    c = cmpText(stockTxt(a.색상), stockTxt(b.색상)); if (c) return c;
-    c = stockVarCmp(a.사이즈, b.사이즈); if (c) return c;
+    var c = cmpText(stockGroupNorm(a.제조사), stockGroupNorm(b.제조사)); if (c) return c;
+    c = stockNatCmp(a.모델명, b.모델명); if (c) return c;
+    c = stockSizeCmp(a.사이즈, b.사이즈); if (c) return c;
+    c = cmpText(stockGroupNorm(a.색상), stockGroupNorm(b.색상)); if (c) return c;
+    c = stockYearCmp(a.연식, b.연식); if (c) return c;
     var ra = rowOf(a), rb = rowOf(b);
     if (ra !== null && rb !== null && ra !== rb) return ra - rb;
     return cmpText(stockTxt(a.__key), stockTxt(b.__key));
@@ -554,10 +615,11 @@
     function total(o) { return stockOf(o, d[String(o.__key != null ? o.__key : "")]).총재고; }
     if (mode === "name") {
       arr.sort(function (a, b) {
-        var c = cmpText(stockTxt(a.모델명), stockTxt(b.모델명)); if (c) return c;
-        c = cmpText(stockTxt(a.색상), stockTxt(b.색상)); if (c) return c;
-        c = stockVarCmp(a.사이즈, b.사이즈); if (c) return c;
-        c = cmpText(stockTxt(a.제조사), stockTxt(b.제조사)); if (c) return c;
+        var c = stockNatCmp(a.모델명, b.모델명); if (c) return c;
+        c = stockSizeCmp(a.사이즈, b.사이즈); if (c) return c;
+        c = cmpText(stockGroupNorm(a.색상), stockGroupNorm(b.색상)); if (c) return c;
+        c = stockYearCmp(a.연식, b.연식); if (c) return c;
+        c = cmpText(stockGroupNorm(a.제조사), stockGroupNorm(b.제조사)); if (c) return c;
         return stockKindCmp(a, b);
       });
     } else if (mode === "stock") {
@@ -684,14 +746,28 @@
 
   /* ---------------------------------------------------------- v87: 재고조정 같은 브랜드·모델명 그룹화
      재고 목록(정렬된 순서)을 같은 제조사(수입사·브랜드) + 모델명끼리 한 묶음으로 모은다.
-     — 대소문자·앞뒤 공백·연속 공백을 정규화해 비교한다('테트라 HD' = '테트라  hd').
+     v111: 그룹 키는 전각/하이픈 변형을 정규화(NFKC · 대시 통일)하고 모든 공백을 지운 뒤 영문 소문자로 만든다
+       → '700C 아팔란치아 R16' = '700C 아팔란치아R16', '700C xrs 14' = '700C XRS14'.
+     — 대표 표기(brand·model)는 그룹 안에서 가장 많이 쓴 원래 표기(같으면 더 짧고 먼저 나온 것)를 그대로 보여 준다.
      — 그룹 순서는 정렬 목록에서 처음 나온 자리, 그룹 안 행 순서는 원래 정렬 순서 그대로.
      — 각 그룹: 총 N대(total) · 층별 합산(byLoc) · 사이즈·규격 종류(sizes, sizeCount). */
   function stockGroupNorm(v) {
-    return String(v == null ? "" : v).replace(/\s+/g, " ").trim().toLowerCase();
+    var s = String(v == null ? "" : v);
+    if (s.normalize) { try { s = s.normalize("NFKC"); } catch (e) { } }
+    s = s.replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-");
+    return s.replace(/\s+/g, "").toLowerCase();
   }
   function stockGroupKey(r) {
     return stockGroupNorm(r && r.제조사) + "|" + stockGroupNorm(r && r.모델명);
+  }
+  function stockPickDisplay(counts) {
+    var best = "", bestN = -1;
+    for (var k in counts) {
+      if (!Object.prototype.hasOwnProperty.call(counts, k)) continue;
+      var n = counts[k];
+      if (n > bestN || (n === bestN && k.length < best.length)) { best = k; bestN = n; }
+    }
+    return best;
   }
   function stockGroups(list, deltas) {
     var rows = list || [], out = [], map = {}, i, li;
@@ -702,8 +778,8 @@
       var g = map[gk];
       if (!g) {
         g = {
-          key: gk, brand: stockTxt(r.제조사).replace(/\s+/g, " "), model: stockTxt(r.모델명).replace(/\s+/g, " "), rows: [],
-          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0
+          key: gk, brand: "", model: "", rows: [],
+          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0, _brands: {}, _models: {}
         };
         for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] = 0;
         map[gk] = g; out.push(g);
@@ -714,8 +790,17 @@
       for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] += s[LOCS[li]];
       var sz = stockTxt(r.사이즈), sk = stockGroupNorm(sz);
       if (sk && g.sizeKeys.indexOf(sk) < 0) { g.sizeKeys.push(sk); g.sizes.push(sz); }
+      var bd = stockTxt(r.제조사).replace(/\s+/g, " "), md = stockTxt(r.모델명).replace(/\s+/g, " ");
+      g._brands[bd] = (g._brands[bd] || 0) + 1;
+      g._models[md] = (g._models[md] || 0) + 1;
     }
-    for (i = 0; i < out.length; i++) out[i].sizeCount = out[i].sizes.length || (out[i].rows.length ? 1 : 0);
+    for (i = 0; i < out.length; i++) {
+      var gg = out[i];
+      gg.brand = stockPickDisplay(gg._brands);
+      gg.model = stockPickDisplay(gg._models);
+      delete gg._brands; delete gg._models;
+      gg.sizeCount = gg.sizes.length || (gg.rows.length ? 1 : 0);
+    }
     return out;
   }
   /* 그룹 머리줄 층별 요약 — 0인 층은 뺀다: '1층 3 · 복층 1 · 2층조립 2' */
@@ -2714,8 +2799,9 @@
     WHEEL_ORDER: WHEEL_ORDER, wheelFromSize: wheelFromSize, wheelFromModel: wheelFromModel, wheelDefault: wheelDefault,
     wheelInch: wheelInch, wheelKey: wheelKey, stockWheelMap: stockWheelMap, wheelRank: wheelRank,
     sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
-    /* v87 재고조정 같은 브랜드·모델명 그룹화 */
+    /* v87 재고조정 같은 브랜드·모델명 그룹화 · v111 자연 숫자 정렬·그룹 키 정규화 */
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
+    stockNatCmp: stockNatCmp, stockNatKey: stockNatKey, stockSizeRank: stockSizeRank, stockSizeCmp: stockSizeCmp, stockYearCmp: stockYearCmp, stockPickDisplay: stockPickDisplay,
     /* v97 타이어 재고 (브랜드 · 규격 · 수량 · 메모) */
     TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_OLD_SEED_SIZES: TIRE_OLD_SEED_SIZES, TIRE_SEED: TIRE_SEED, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
     FOLD_TIRE_SEED: FOLD_TIRE_SEED, foldTireSeed: foldTireSeed,

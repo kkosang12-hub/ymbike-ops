@@ -4299,3 +4299,50 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .stock-tabs { gap: 2px; padding: 3px; }
   .stock-tab { padding: 0 12px; font-size: 0.8125rem; }
 }
+
+/* ==========================================================================
+   v111 · 재고조정 자전거 — 그룹 카드 경계 · 단독 행 분리 · 자연 정렬 · 반응형 가드
+   - 2행 이상 묶인 모델(.stock-group)만 연한 테두리 + 둥근 모서리 카드 박스로 감싼다
+   - 1행짜리 단독 모델(.stock-rows > .stock-tr · #stockListM > .stock-row)은 박스 바깥 별도 행
+   - 우측 상세 패널·목록 패널에 min-width: 0 · overflow-x 가드 (1280/1440/1920 가로 스크롤 0)
+   ========================================================================== */
+.stock-group {
+  margin: 6px 8px 8px;
+  border: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--panel);
+  overflow: hidden;
+  min-width: 0;
+}
+.stock-group:last-child { border-bottom: 1px solid var(--line-2); }
+.stock-group .stock-ghead {
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  padding-left: 12px;
+}
+.stock-group .stock-tr { padding-left: 16px; }
+.stock-group .stock-row { padding-left: 20px; }
+/* 그룹 카드 바깥 단독 행 — 카드와 같은 좌우 여백에 따로 놓인 보통 행 */
+.stock-rows > .stock-tr {
+  margin-left: 8px; margin-right: 8px;
+  width: calc(100% - 16px);
+  border-bottom: 1px solid var(--line);
+}
+.stock-rows > .stock-tr:last-child { border-bottom: 0; }
+#stockListM > .stock-row { margin-left: 8px; margin-right: 8px; }
+.stock-rows > .stock-tr + .stock-group,
+.stock-rows > .stock-group + .stock-tr { margin-top: 2px; }
+/* 반응형 가드 — 데스크톱 분할 그리드·상세 패널이 좁아져도 가로로 넘치지 않게 */
+.stock-split { min-width: 0; }
+.stock-split > * { min-width: 0; }
+.stock-table-pane { min-width: 0; }
+.stock-rows { min-width: 0; }
+.stock-detail { min-width: 0; overflow-x: hidden; }
+.stock-tr, .stock-ghead { min-width: 0; }
+.sg-title { flex-wrap: nowrap; }
+@media (max-width: 900px) {
+  .stock-group { margin: 5px 6px 7px; }
+  .stock-rows > .stock-tr { width: calc(100% - 12px); margin-left: 6px; margin-right: 6px; }
+  #stockListM > .stock-row { margin-left: 6px; margin-right: 6px; }
+}

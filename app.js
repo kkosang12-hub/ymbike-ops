@@ -7506,10 +7506,11 @@
       '<span class="stc-qty num' + (s.총재고 ? "" : " z") + '">' + s.총재고 + '</span>' +
       '<span class="stc-price num">' + (price ? K.won(price) : "–") + '</span></button>';
   }
-  /* v87: 같은 브랜드·모델명 묶음 머리줄 — 브랜드 · 모델명 · 총 N대 · M종(2종 이상) · 층별 요약(0인 층 생략) */
+  /* v87: 같은 브랜드·모델명 묶음 머리줄 — 브랜드 · 모델명 · 총 N대 · M종(그룹 행 수, 2행 이상) · 층별 요약(0인 층 생략)
+     v111: '종' 배지 기준을 모든 그룹에 똑같이 그룹 안 행 수(rows.length)로 통일 — 사이즈가 모두 같아도 3줄이면 3종 */
   function stockGroupHeadHtml(g) {
     var locTxt = K.stockGroupLocText(g.byLoc);
-    var kinds = g.sizeCount >= 2 ? '<span class="sg-badge sg-kinds">' + g.sizeCount + "종</span>" : "";
+    var kinds = g.rows.length >= 2 ? '<span class="sg-badge sg-kinds">' + g.rows.length + "종</span>" : "";
     return '<div class="stock-ghead" data-group-head="' + h(g.key) + '">' +
       '<div class="sg-title"><b class="sg-name">' + (g.brand ? '<span class="sg-brand">' + h(g.brand) + " · </span>" : "") + h(g.model || "이름 없음") + '</b>' +
         '<span class="sg-badge sg-total">총 <b class="num">' + K.comma(g.total) + "</b>대</span>" + kinds + "</div>" +
