@@ -4538,3 +4538,54 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   #tireList.tire-rows.is-solo, html.tire-2col #tireList.tire-rows.is-solo,
   #shoeList.shoe-rows.is-solo, html.tire-2col #shoeList.shoe-rows.is-solo { column-count: 1; }
 }
+
+/* ==========================================================================
+   v118 · 판매 등록 한 화면(노스크롤) — PC(901px~) 에서 세로 스크롤 없이 모두 보이게
+   글씨(font-size)는 1px도 바꾸지 않는다 — 여백(padding·margin)과 입력칸·버튼 높이만 조인다.
+   v104/v105 정렬(자전거 금액|할인|자전거 합계 3열 · 용품 판매 2열 · 판매가 박스 = 입금액 입력칸
+   1:1 · 입금 반영 → = 입금 퀵버튼 첫 줄 · 자전거 합계 = 용품 합계 x/w)은 그대로.
+   판매 등록(#saleLayout) 전용 · 모바일(≤900px)과 다른 탭은 건드리지 않는다.
+   ========================================================================== */
+@media (min-width: 901px) {
+  .view:has(#saleLayout) { padding-top: 10px; padding-bottom: 10px; }
+  .entry-layout.has-sale-sheet #saleFormCard { padding-top: 10px; padding-bottom: 10px; }
+  .entry-layout.has-sale-sheet .rp-formhead { margin: -2px 0 6px; }
+
+  /* 세 카드(자전거 판매 · 용품 판매 · 최종 결제) 공통 — 위 여백 10→8 · 안쪽 패딩 10/11→8/9 · 머리줄 아래 8→6 */
+  #formSale .sale-bike-card,
+  #formSale .sale-goods,
+  #formSale .money-block { margin-top: 8px; padding: 8px 12px 9px; }
+  #formSale .sale-card-head { margin-bottom: 6px; }
+  #formSale .sale-extra-tools { margin-top: 4px; }
+
+  /* 입력칸 — 글씨 크기 그대로, 높이만 42→38px (1280×800 조임 규칙과 같은 높이) */
+  #formSale .inp, #formSale select.inp { height: calc(38px * var(--ctl)); }
+  #formSale .form-grid-bottom textarea.inp { height: calc(44px * var(--ctl)); min-height: calc(44px * var(--ctl)); padding: 6px 9px; }
+
+  /* 자전거 판매 카드 — 금액 줄: 여백 10→8 · 퀵버튼 26→24px · 위 여백 5→4 */
+  #formSale .sale-bike-money { margin-top: 8px; padding-top: 8px; }
+  #formSale .sale-money-grid .quick,
+  #formSale .sale-checkout .money-col-paid .quick { margin-top: 4px; }
+  #formSale .sale-money-grid .pct-wrap { margin-top: 4px; }
+  #formSale .sale-money-grid .quick button,
+  #formSale .sale-checkout .money-col-paid .quick button { height: calc(24px * var(--ctl)); }
+
+  /* 최종 결제 — 판매가 박스 높이 = 입금액 입력칸 높이(38px) · 입금 반영 → 버튼은 입금액 퀵버튼 첫 줄과 같은 높이/윗선 */
+  #saleCheckoutCard .sale-check-total { height: calc(38px * var(--ctl)); }
+  .sale-check-fillrow { margin-top: 1px; }
+  .sale-check-fillrow .calc-fill { height: calc(24px * var(--ctl)); }
+  #formSale .sale-check-calc { margin-top: 8px; padding-top: 6px; }
+
+  /* 용품 판매 카드 — 머리 아래·칩 줄 여백 · 단가 칩 28→26px */
+  #formSale .sale-goods-field .field-head { margin-bottom: 0; }
+  #formSale .sale-goods .chip-row { margin-top: 4px; gap: 4px; }
+  #formSale .sale-goods .chip { height: calc(26px * var(--ctl)); }
+
+  /* 하단 상태·결제수단·메모 줄 + 저장 줄(판매 저장·비우기 버튼 높이는 38px 그대로) */
+  #formSale .form-grid-bottom { margin-top: 8px; }
+  #formSale .form-foot { margin-top: 6px; padding-top: 6px; }
+
+  /* 하단 '판매 내역' 바 — 위 여백 12→10 · 바 안쪽 여백 7→5 */
+  .entry-layout.has-sale-sheet #saleInline { margin-top: 10px; }
+  .entry-layout.has-sale-sheet .sale-sheetbar { padding: 5px 8px; }
+}
