@@ -1409,104 +1409,107 @@
 
   /* ---------------------------------------------------------- v112 슈즈 재고
      시트 '슈즈' 탭(gid 1724677372) 확정 실사 93종 · 96켤레 — 완성차·타이어와 완전히 분리한 목록(S.shoes / UI.shoe).
-     [브랜드, 구분, 모델명, 사이즈, 색상, 수량, 메모] 7칸.
+     [브랜드, 구분, 모델명, 사이즈, 색상, 수량, 메모] 7칸 → v115 에서 [소비자가, 가격비고] 2칸을 더한 9칸.
      SHIMANO 28행·29켤레 · GAERNE 31행·31켤레 · SIDI MTB 18행·19켤레(빨간 박스) · SIDI 로드 16행·17켤레(검은 박스). */
+  /* v115: 소비자가(정가) · 가격비고 2칸 추가 — 9칸 [브랜드, 구분, 모델명, 사이즈, 색상, 수량, 메모, 소비자가, 가격비고].
+     확인된 국내 정가만 숫자(원), 미확인은 0 + 가격비고에 사유·해외 정가 참고.
+     가격은 가격 조사 보고서(2026-12-28 · nnxsports · MBS/엘파마 · 에이벡 바이크 · KEVIN) 기준. */
   var SHOES_SEED = [
-    ["SHIMANO", "", "RP3", "43", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP3 WIDE", "43", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP3", "42", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP3", "41", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP3", "40", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP3", "43", "WHITE", 1, ""],
-    ["SHIMANO", "", "RP3", "42", "WHITE", 2, ""],
-    ["SHIMANO", "", "ME5", "44", "BLACK", 1, ""],
-    ["SHIMANO", "", "ME5", "43", "BLACK", 1, ""],
-    ["SHIMANO", "", "ME5(SH-ME501)", "43", "BLACK", 1, ""],
-    ["SHIMANO", "", "ME5", "41", "BLACK", 1, ""],
-    ["SHIMANO", "", "SH-M163L", "43", "BLACK", 1, ""],
-    ["SHIMANO", "", "SH-M163L", "42", "BLACK", 1, ""],
-    ["SHIMANO", "", "SH-M163L", "41", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP2", "42", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP2", "40", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP2 WOMEN", "42", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP5", "41", "BLACK", 1, ""],
-    ["SHIMANO", "", "RP5", "41", "WHITE", 1, ""],
-    ["SHIMANO", "", "ME2", "43", "BLACK/WHITE", 1, ""],
-    ["SHIMANO", "", "SH-XC51N", "43", "BLACK", 1, ""],
-    ["SHIMANO", "", "SH-XC30S", "44", "SILVER/BLACK", 1, ""],
-    ["SHIMANO", "", "SH-M064L", "44", "BLACK", 1, ""],
-    ["SHIMANO", "", "SH-XC31W", "40", "WHITE", 1, ""],
-    ["SHIMANO", "", "SH-XC70LE", "40", "BLACK", 1, ""],
-    ["SHIMANO", "", "SH-R321L", "42", "BLACK", 1, ""],
-    ["SHIMANO", "", "CT5", "43", "ORANGE", 1, ""],
-    ["SHIMANO", "", "SD5", "43-44", "GREY", 1, ""],
-    ["GAERNE", "", "CARBON G.KOBRA", "43", "ORANGE", 1, ""],
-    ["GAERNE", "", "CARBON G.KOBRA", "43", "YELLOW", 1, ""],
-    ["GAERNE", "", "CARBON G.KOBRA", "39", "BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.KOBRA PLUS", "40", "BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.SINCRO", "43", "BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.SINCRO", "42", "BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.SINCRO", "40", "WHITE", 1, ""],
-    ["GAERNE", "", "G.LASER", "44", "ORANGE", 1, ""],
-    ["GAERNE", "", "G.LASER", "42", "YELLOW", 1, ""],
-    ["GAERNE", "", "G.LASER", "42", "BLACK", 1, ""],
-    ["GAERNE", "", "G.LASER", "40", "ORANGE", 1, ""],
-    ["GAERNE", "", "G.SPRINT WIDE", "44", "BLACK", 1, ""],
-    ["GAERNE", "", "G.SPRINT WIDE", "43", "BLACK", 1, ""],
-    ["GAERNE", "", "G.SPRINT WIDE", "42", "BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.HURRICANE", "43", "MATT BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.HURRICANE", "40", "MATT BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.TORNADO", "40", "MATT BLACK", 1, ""],
-    ["GAERNE", "", "CARBON G.TORNADO", "42", "MATT WHITE", 1, ""],
-    ["GAERNE", "", "G.ICE-STORM MTB GORE-TEX", "42", "BLACK", 1, ""],
-    ["GAERNE", "", "G.ICE-STORM MTB GORE-TEX", "41", "BLACK", 1, ""],
-    ["GAERNE", "", "G.ICE-STORM MTB 1.0 GORE-TEX", "44", "BLACK", 1, ""],
-    ["GAERNE", "", "G.ICE-STORM MTB 1.0 GORE-TEX", "43", "BLACK", 1, ""],
-    ["GAERNE", "", "G.TRAIL", "44", "MATT BLACK", 1, ""],
-    ["GAERNE", "", "G.TRAIL LADY", "38", "MATT BLACK", 1, ""],
-    ["GAERNE", "", "G.TRAIL LADY", "37", "MATT BLACK", 1, ""],
-    ["GAERNE", "", "G.TRAIL WIDE", "41", "BLACK", 1, ""],
-    ["GAERNE", "", "G.TRAIL WIDE", "40", "BLACK", 1, ""],
-    ["GAERNE", "", "G.TASER", "43", "GREY/ORANGE", 1, ""],
-    ["GAERNE", "", "G.RECORD WIDE", "43", "BLACK", 1, ""],
-    ["GAERNE", "", "G.FAST PLUS", "42", "BLACK", 1, "A/S 메모"],
-    ["GAERNE", "", "CARBON G.VIPER", "44", "WHITE", 1, ""],
-    ["SIDI", "MTB", "BUVEL", "44", "BLACK/BLACK", 1, "빨간 박스"],
-    ["SIDI", "MTB", "BUVEL", "43", "BLACK/BLACK", 1, "빨간 박스"],
-    ["SIDI", "MTB", "CAPE", "42", "BLACK/BLACK", 1, "빨간 박스"],
-    ["SIDI", "MTB", "CAPE", "41", "FLUORESCENT YELLOW", 1, "빨간 박스"],
-    ["SIDI", "MTB", "TRACE", "43", "BLACK/RED", 1, "빨간 박스"],
-    ["SIDI", "MTB", "TRACE", "42", "BLACK/BLACK", 2, "빨간 박스"],
-    ["SIDI", "MTB", "TRACE", "42", "WHITE/BLACK/RED", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 5-FIT", "45", "STEEL/BLACK/BLUE", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 5-FIT", "43", "STEEL/BLACK/BLUE", 1, "빨간 박스 · 로드 레드 43"],
-    ["SIDI", "MTB", "EAGLE 5-FIT", "41", "BLACK/YELLOW FLUO", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 5-FIT", "40.5", "BLACK/BLACK", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 7", "41", "BLACK/BLACK/RED", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 7-SR", "44", "WHITE/BLACK/RED", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 7-SR", "42", "WHITE/BLACK/RED", 1, "빨간 박스"],
-    ["SIDI", "MTB", "EAGLE 7-SR", "41", "SHADOW BLACK", 1, "빨간 박스"],
-    ["SIDI", "MTB", "LOGO XC", "44", "BLACK/BLACK VERNICE", 1, "빨간 박스"],
-    ["SIDI", "MTB", "LOGO XC", "43", "BLACK/BLACK VERNICE", 1, "빨간 박스"],
-    ["SIDI", "MTB", "GIAU", "40", "RED/SILVER", 1, "빨간 박스"],
-    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "44", "WHITE/WHITE/RED", 1, "검은 박스"],
-    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "42", "WHITE/WHITE/RED", 1, "검은 박스"],
-    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "40", "BLACK/BLACK", 1, "검은 박스"],
-    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "39", "WHITE/WHITE/RED", 1, "검은 박스"],
-    ["SIDI", "로드", "GENIUS 7", "42", "WHITE/BLACK/RED", 1, "검은 박스"],
-    ["SIDI", "로드", "GENIUS 7", "41", "BLACK/BLACK/RED", 1, "검은 박스"],
-    ["SIDI", "로드", "KAOS", "41", "BLACK/BLACK", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "43", "BLACK/BLACK", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "43", "WHITE/WHITE", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "43", "BLACK/RED/WHITE", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "42", "BLACK/RED/WHITE", 2, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "41", "BLACK/BLACK", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "41", "BLACK/RED/WHITE", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "41", "WHITE/WHITE", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "40", "BLACK/BLACK", 1, "검은 박스"],
-    ["SIDI", "로드", "LEVEL", "39", "ORANGE FLUO/BLACK", 1, "검은 박스"]
+    ["SHIMANO", "", "RP3", "43", "BLACK", 1, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "RP3 WIDE", "43", "BLACK", 1, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "RP3", "42", "BLACK", 1, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "RP3", "41", "BLACK", 1, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "RP3", "40", "BLACK", 1, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "RP3", "43", "WHITE", 1, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "RP3", "42", "WHITE", 2, "", 135000, "nnxsports 정가 · 135,000"],
+    ["SHIMANO", "", "ME5", "44", "BLACK", 1, "", 170000, "nnxsports 정가 · 170,000"],
+    ["SHIMANO", "", "ME5", "43", "BLACK", 1, "", 170000, "nnxsports 정가 · 170,000"],
+    ["SHIMANO", "", "ME5(SH-ME501)", "43", "BLACK", 1, "", 170000, "nnxsports 정가 · 170,000"],
+    ["SHIMANO", "", "ME5", "41", "BLACK", 1, "", 170000, "nnxsports 정가 · 170,000"],
+    ["SHIMANO", "", "SH-M163L", "43", "BLACK", 1, "", 168000, "nnxsports SH-M163 정가 · 168,000"],
+    ["SHIMANO", "", "SH-M163L", "42", "BLACK", 1, "", 168000, "nnxsports SH-M163 정가 · 168,000"],
+    ["SHIMANO", "", "SH-M163L", "41", "BLACK", 1, "", 168000, "nnxsports SH-M163 정가 · 168,000"],
+    ["SHIMANO", "", "RP2", "42", "BLACK", 1, "", 105000, "nnxsports SH-RP2 정가 · 105,000 (여성 그레이 95,000)"],
+    ["SHIMANO", "", "RP2", "40", "BLACK", 1, "", 105000, "nnxsports SH-RP2 정가 · 105,000 (여성 그레이 95,000)"],
+    ["SHIMANO", "", "RP2 WOMEN", "42", "BLACK", 1, "", 105000, "nnxsports SH-RP2 정가 · 105,000 (여성 그레이 95,000)"],
+    ["SHIMANO", "", "RP5", "41", "BLACK", 1, "", 170000, "nnxsports SH-RP5 정가 · 170,000 (구 색상 165,000)"],
+    ["SHIMANO", "", "RP5", "41", "WHITE", 1, "", 170000, "nnxsports SH-RP5 정가 · 170,000 (구 색상 165,000)"],
+    ["SHIMANO", "", "ME2", "43", "BLACK/WHITE", 1, "", 105000, "nnxsports SH-ME2 정가 · 105,000 (여성 그레이 95,000)"],
+    ["SHIMANO", "", "SH-XC51N", "43", "BLACK", 1, "", 168000, "nnxsports SH-XC51N 정가 · 168,000"],
+    ["SHIMANO", "", "SH-XC30S", "44", "SILVER/BLACK", 1, "", 0, "국내 수입사 DB 없음 · 해외(일본 2014) ¥12,320 · 후속 SH-XC31 110,000"],
+    ["SHIMANO", "", "SH-M064L", "44", "BLACK", 1, "", 95000, "nnxsports SH-M064 정가 · 95,000"],
+    ["SHIMANO", "", "SH-XC31W", "40", "WHITE", 1, "", 110000, "nnxsports SH-XC31 정가 · 110,000"],
+    ["SHIMANO", "", "SH-XC70LE", "40", "BLACK", 1, "", 280000, "nnxsports SH-XC70 와이드 정가 · 280,000 (단종)"],
+    ["SHIMANO", "", "SH-R321L", "42", "BLACK", 1, "", 390000, "nnxsports SH-R321 정가 · 390,000"],
+    ["SHIMANO", "", "CT5", "43", "ORANGE", 1, "", 115000, "nnxsports SH-CT5 정가 · 115,000 (이후 색상 130,000 · 단종)"],
+    ["SHIMANO", "", "SD5", "43-44", "GREY", 1, "", 115000, "nnxsports SH-SD5 그레이 정가 · 115,000 (후속 SD501 블랙 140,000)"],
+    ["GAERNE", "", "CARBON G.KOBRA", "43", "ORANGE", 1, "", 490000, "MBS(국내 수입원) 2012 런칭 정가 · 490,000"],
+    ["GAERNE", "", "CARBON G.KOBRA", "43", "YELLOW", 1, "", 490000, "MBS(국내 수입원) 2012 런칭 정가 · 490,000"],
+    ["GAERNE", "", "CARBON G.KOBRA", "39", "BLACK", 1, "", 490000, "MBS(국내 수입원) 2012 런칭 정가 · 490,000"],
+    ["GAERNE", "", "CARBON G.KOBRA PLUS", "40", "BLACK", 1, "", 430000, "MBS 2017 라인업 정가 · 430,000"],
+    ["GAERNE", "", "CARBON G.SINCRO", "43", "BLACK", 1, "", 500000, "MBS 2016 정가 · 500,000 (2017 싱크로+ 520,000)"],
+    ["GAERNE", "", "CARBON G.SINCRO", "42", "BLACK", 1, "", 500000, "MBS 2016 정가 · 500,000 (2017 싱크로+ 520,000)"],
+    ["GAERNE", "", "CARBON G.SINCRO", "40", "WHITE", 1, "", 500000, "MBS 2016 정가 · 500,000 (2017 싱크로+ 520,000)"],
+    ["GAERNE", "", "G.LASER", "44", "ORANGE", 1, "", 150000, "MBS 2016·2017 정가 · 150,000"],
+    ["GAERNE", "", "G.LASER", "42", "YELLOW", 1, "", 150000, "MBS 2016·2017 정가 · 150,000"],
+    ["GAERNE", "", "G.LASER", "42", "BLACK", 1, "", 150000, "MBS 2016·2017 정가 · 150,000"],
+    ["GAERNE", "", "G.LASER", "40", "ORANGE", 1, "", 150000, "MBS 2016·2017 정가 · 150,000"],
+    ["GAERNE", "", "G.SPRINT WIDE", "44", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90"],
+    ["GAERNE", "", "G.SPRINT WIDE", "43", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90"],
+    ["GAERNE", "", "G.SPRINT WIDE", "42", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90"],
+    ["GAERNE", "", "CARBON G.HURRICANE", "43", "MATT BLACK", 1, "", 270000, "MBS 2017 정가 · 270,000"],
+    ["GAERNE", "", "CARBON G.HURRICANE", "40", "MATT BLACK", 1, "", 270000, "MBS 2017 정가 · 270,000"],
+    ["GAERNE", "", "CARBON G.TORNADO", "40", "MATT BLACK", 1, "", 270000, "MBS 2017 정가 · 270,000"],
+    ["GAERNE", "", "CARBON G.TORNADO", "42", "MATT WHITE", 1, "", 270000, "MBS 2017 정가 · 270,000"],
+    ["GAERNE", "", "G.ICE-STORM MTB GORE-TEX", "42", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 국내 동계 G.아틱스 260,000 (2016)"],
+    ["GAERNE", "", "G.ICE-STORM MTB GORE-TEX", "41", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 국내 동계 G.아틱스 260,000 (2016)"],
+    ["GAERNE", "", "G.ICE-STORM MTB 1.0 GORE-TEX", "44", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €269.90 · 일본 정가 ¥50,600"],
+    ["GAERNE", "", "G.ICE-STORM MTB 1.0 GORE-TEX", "43", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €269.90 · 일본 정가 ¥50,600"],
+    ["GAERNE", "", "G.TRAIL", "44", "MATT BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90 (G.TRAIL+ 포함)"],
+    ["GAERNE", "", "G.TRAIL LADY", "38", "MATT BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90 (G.TRAIL+ 포함)"],
+    ["GAERNE", "", "G.TRAIL LADY", "37", "MATT BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90 (G.TRAIL+ 포함)"],
+    ["GAERNE", "", "G.TRAIL WIDE", "41", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90 (G.TRAIL+ 포함)"],
+    ["GAERNE", "", "G.TRAIL WIDE", "40", "BLACK", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €139.90 (G.TRAIL+ 포함)"],
+    ["GAERNE", "", "G.TASER", "43", "GREY/ORANGE", 1, "", 0, "국내 가격 출처 없음 · 해외 GAERNE 공식 €159.90 (2020 출시)"],
+    ["GAERNE", "", "G.RECORD WIDE", "43", "BLACK", 1, "", 150000, "MBS 2016·2017 G.RECORD 정가 · 150,000 (WIDE 별도가 미확인 · 해외 €109.90)"],
+    ["GAERNE", "", "G.FAST PLUS", "42", "BLACK", 1, "A/S 메모", 0, "국내 가격 출처 없음"],
+    ["GAERNE", "", "CARBON G.VIPER", "44", "WHITE", 1, "", 430000, "MBS 2012 런칭 정가 · 430,000"],
+    ["SIDI", "MTB", "BUVEL", "44", "BLACK/BLACK", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 192,000 (20% Sale)"],
+    ["SIDI", "MTB", "BUVEL", "43", "BLACK/BLACK", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 192,000 (20% Sale)"],
+    ["SIDI", "MTB", "CAPE", "42", "BLACK/BLACK", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 280,000 (20% Sale) · 2016 미소바이크 133,000"],
+    ["SIDI", "MTB", "CAPE", "41", "FLUORESCENT YELLOW", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 280,000 (20% Sale) · 2016 미소바이크 133,000"],
+    ["SIDI", "MTB", "TRACE", "43", "BLACK/RED", 1, "빨간 박스", 0, "국내 소비자가 미확인 · 후속 TRACE 2 판매가 192,000 (KEVIN) · 에누리 최저 160,840"],
+    ["SIDI", "MTB", "TRACE", "42", "BLACK/BLACK", 2, "빨간 박스", 0, "국내 소비자가 미확인 · 후속 TRACE 2 판매가 192,000 (KEVIN) · 에누리 최저 160,840"],
+    ["SIDI", "MTB", "TRACE", "42", "WHITE/BLACK/RED", 1, "빨간 박스", 0, "국내 소비자가 미확인 · 후속 TRACE 2 판매가 192,000 (KEVIN) · 에누리 최저 160,840"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "45", "STEEL/BLACK/BLUE", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale, 여성용 동일)"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "43", "STEEL/BLACK/BLUE", 1, "빨간 박스 · 로드 레드 43", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale, 여성용 동일)"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "41", "BLACK/YELLOW FLUO", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale, 여성용 동일)"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "40.5", "BLACK/BLACK", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale, 여성용 동일)"],
+    ["SIDI", "MTB", "EAGLE 7", "41", "BLACK/BLACK/RED", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 228,000 (20% Sale) · 에누리 최저 109,000 (이월)"],
+    ["SIDI", "MTB", "EAGLE 7-SR", "44", "WHITE/BLACK/RED", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale)"],
+    ["SIDI", "MTB", "EAGLE 7-SR", "42", "WHITE/BLACK/RED", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale)"],
+    ["SIDI", "MTB", "EAGLE 7-SR", "41", "SHADOW BLACK", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 224,000 (20% Sale)"],
+    ["SIDI", "MTB", "LOGO XC", "44", "BLACK/BLACK VERNICE", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 로드 LOGO 판매가 200,000 (20% Sale)"],
+    ["SIDI", "MTB", "LOGO XC", "43", "BLACK/BLACK VERNICE", 1, "빨간 박스", 0, "국내 소비자가 미확인 · KEVIN 로드 LOGO 판매가 200,000 (20% Sale)"],
+    ["SIDI", "MTB", "GIAU", "40", "RED/SILVER", 1, "빨간 박스", 0, "국내 가격 출처 없음"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "44", "WHITE/WHITE/RED", 1, "검은 박스", 230000, "에이벡 바이크 정가 · 230,000 (WOMAN) / 238,000 (MEGA) · KEVIN 판매가 196,000 (30% Sale)"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "42", "WHITE/WHITE/RED", 1, "검은 박스", 230000, "에이벡 바이크 정가 · 230,000 (WOMAN) / 238,000 (MEGA) · KEVIN 판매가 196,000 (30% Sale)"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "40", "BLACK/BLACK", 1, "검은 박스", 230000, "에이벡 바이크 정가 · 230,000 (WOMAN) / 238,000 (MEGA) · KEVIN 판매가 196,000 (30% Sale)"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "39", "WHITE/WHITE/RED", 1, "검은 박스", 230000, "에이벡 바이크 정가 · 230,000 (WOMAN) / 238,000 (MEGA) · KEVIN 판매가 196,000 (30% Sale)"],
+    ["SIDI", "로드", "GENIUS 7", "42", "WHITE/BLACK/RED", 1, "검은 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 199,500 (30% Sale) · MEGA·WOMAN 224,000 (20% Sale) · 에누리 최저 206,100 (이월)"],
+    ["SIDI", "로드", "GENIUS 7", "41", "BLACK/BLACK/RED", 1, "검은 박스", 0, "국내 소비자가 미확인 · KEVIN 판매가 199,500 (30% Sale) · MEGA·WOMAN 224,000 (20% Sale) · 에누리 최저 206,100 (이월)"],
+    ["SIDI", "로드", "KAOS", "41", "BLACK/BLACK", 1, "검은 박스", 260000, "에이벡 바이크 정가 · 260,000 · 11번가 261,250"],
+    ["SIDI", "로드", "LEVEL", "43", "BLACK/BLACK", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "43", "WHITE/WHITE", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "43", "BLACK/RED/WHITE", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "42", "BLACK/RED/WHITE", 2, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "41", "BLACK/BLACK", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "41", "BLACK/RED/WHITE", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "41", "WHITE/WHITE", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "40", "BLACK/BLACK", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"],
+    ["SIDI", "로드", "LEVEL", "39", "ORANGE FLUO/BLACK", 1, "검은 박스", 185000, "에이벡 바이크 정가 · 185,000 · 에누리 최저 71,550"]
   ];
-  var SHOES_HEADERS = ["브랜드", "구분", "모델명", "사이즈", "색상", "수량", "메모"];
+  var SHOES_HEADERS = ["브랜드", "구분", "모델명", "사이즈", "색상", "수량", "메모", "소비자가", "가격비고"];
   /* 브랜드별 카드 순서 — SHIMANO → GAERNE → SIDI MTB → SIDI 로드 */
   var SHOE_GROUPS = ["SHIMANO", "GAERNE", "SIDI MTB", "SIDI 로드"];
   function shoeGroupOf(t) {
@@ -1535,7 +1538,9 @@
       사이즈: String(t.사이즈 == null ? "" : t.사이즈).trim(),
       색상: String(t.색상 == null ? "" : t.색상).trim(),
       수량: Math.max(0, Math.floor(num(t.수량))),
-      메모: String(t.메모 == null ? "" : t.메모).trim()
+      메모: String(t.메모 == null ? "" : t.메모).trim(),
+      소비자가: Math.max(0, Math.floor(num(t.소비자가))), /* v115: 국내 소비자가(정가) — 미확인은 0 */
+      가격비고: String(t.가격비고 == null ? "" : t.가격비고).trim() /* v115: 정가 연도·출처·해외 참고·미확인 사유 */
     };
   }
   /* v113: 슈즈 색상 문자열 → 실제 신발 색 도트 칩 목록
@@ -1574,11 +1579,31 @@
     }
     return out;
   }
-  /* v112: 시트 '슈즈' 실사 93종 · 96켤레 씨앗값 */
+  /* v112: 시트 '슈즈' 실사 93종 · 96켤레 씨앗값 (v115: 소비자가 · 가격비고 9칸) */
   function shoesSeed() {
     return SHOES_SEED.map(function (r, i) {
-      return { __key: "sh" + (i + 1), 브랜드: r[0], 구분: r[1], 모델명: r[2], 사이즈: r[3], 색상: r[4], 수량: r[5], 메모: r[6] };
+      return { __key: "sh" + (i + 1), 브랜드: r[0], 구분: r[1], 모델명: r[2], 사이즈: r[3], 색상: r[4], 수량: r[5], 메모: r[6], 소비자가: r[7], 가격비고: r[8] };
     });
+  }
+  /* v115: 예전 기기에 저장된 7칸 슈즈(소비자가·가격비고 없음)와 7열 시트 응답에
+     씨앗의 소비자가·가격비고를 조용히 채워 넣는다. 같은 이름(브랜드+구분+모델명+사이즈+색상)만,
+     비어 있는 칸만 채우고 사용자가 적어 둔 값은 건드리지 않는다. 채운 게 있으면 true. */
+  function shoeFillPrices(list) {
+    var byId = {};
+    for (var i = 0; i < SHOES_SEED.length; i++) {
+      var r = SHOES_SEED[i];
+      var id = shoeIdentity({ 브랜드: r[0], 구분: r[1], 모델명: r[2], 사이즈: r[3], 색상: r[4] });
+      byId[id] = { price: r[7], note: r[8] };
+    }
+    var changed = false;
+    (list || []).forEach(function (t) {
+      if (!t || typeof t !== "object") return;
+      var hit = byId[shoeIdentity(t)];
+      if (!hit) return;
+      if (num(t.소비자가) === 0 && hit.price > 0) { t.소비자가 = hit.price; changed = true; }
+      if (String(t.가격비고 == null ? "" : t.가격비고).trim() === "" && hit.note) { t.가격비고 = hit.note; changed = true; }
+    });
+    return changed;
   }
   function shoeClone(t) {
     var n = shoeNorm(t);
@@ -3189,7 +3214,7 @@
     shoeNorm: shoeNorm, shoeClone: shoeClone, shoeVisible: shoeVisible, shoeSizeNum: shoeSizeNum, shoeSortRows: shoeSortRows, shoeMatch: shoeMatch,
     SHOE_COLOR_TONES: SHOE_COLOR_TONES, shoeColorChips: shoeColorChips, shoeRowTone: shoeRowTone,
     shoeLabel: shoeLabel, shoeIdentity: shoeIdentity, shoeSummary: shoeSummary, shoeFilter: shoeFilter, shoeGrouped: shoeGrouped, shoeFromCompact: shoeFromCompact,
-    shoeMergeLocal: shoeMergeLocal,
+    shoeMergeLocal: shoeMergeLocal, shoeFillPrices: shoeFillPrices,
     tireIsOldSeed: tireIsOldSeed, tireMinNum: tireMinNum, tireMinOf: tireMinOf, tireIsLow: tireIsLow, tireNeed: tireNeed, tireQtyOf: tireQtyOf,
     TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, FOLD_BRAND_CHIPS: FOLD_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
     tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,

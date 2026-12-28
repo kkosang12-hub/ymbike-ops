@@ -173,9 +173,9 @@
     sale: { q: "", status: "", brand: "", sort: "new", page: 1, range: "all", sheet: false, form: true },
     saleInline: { q: "", page: 1 }, /* v78: 판매 등록 화면 왼쪽 아래 '판매 내역' 패널 검색어·페이지 */
     stock: { q: "", cat: "", brand: "", loc: "", inch: "", status: "in", sel: null, sort: "kind", page: 1 },
-    tire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "" }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 · v100: 인라인 기준 수정 중인 키 · v101: 일괄 설정 모달 상태 */
-    foldTire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "" }, /* v110: 폴드타이어 — 클린쳐타이어와 완전히 분리된 화면 상태 */
-    shoe: { q: "", group: "", collapsed: {} }, /* v112: 슈즈 — 브랜드별 카드 · 검색어 · 브랜드 칩 · 접힘. 타이어와 완전히 분리 */
+    tire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "", detail: "" }, /* v95: 타이어 — 부족만 보기 · v99: 검색어 · 인치 그룹 · 접힌 그룹 · v100: 인라인 기준 수정 중인 키 · v101: 일괄 설정 모달 상태 · v115: 상세 모달 키 */
+    foldTire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "", detail: "" }, /* v110: 폴드타이어 — 클린쳐타이어와 완전히 분리된 화면 상태 · v115: 상세 모달 키 */
+    shoe: { q: "", group: "", collapsed: {}, detail: "" }, /* v112: 슈즈 — 브랜드별 카드 · 검색어 · 브랜드 칩 · 접힘. 타이어와 완전히 분리 · v115: 상세 모달 키 */
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
@@ -264,10 +264,15 @@
      · 클린쳐타이어(S.tires)·폴드타이어(S.foldTires)는 건드리지 않는다. */
   function initShoes() {
     if (!Array.isArray(S.shoes)) S.shoes = [];
-    if (S.shoesInit) return;
-    if (!S.shoes.length) S.shoes = K.shoesSeed();
-    S.shoesInit = true;
-    saveData();
+    var dirty = false;
+    if (!S.shoesInit) {
+      if (!S.shoes.length) S.shoes = K.shoesSeed();
+      S.shoesInit = true;
+      dirty = true;
+    }
+    /* v115: 예전 기기에 저장된 7칸 슈즈에 씨앗 소비자가·가격비고를 조용히 채운다 */
+    if (K.shoeFillPrices(S.shoes)) dirty = true;
+    if (dirty) saveData();
   }
   function loadSettings() {
     var o = { pin: (CFG.lock && CFG.lock.demoPin) || "", lock: !!(CFG.lock && CFG.lock.enabled), sheetUrl: CFG.sheetApiUrl || "", sheetToken: CFG.sheetToken || "", moneyBtns: {}, staff: (DEF && DEF.staff) || "고상일", lastSync: "", fontScale: 1, partPrices: {}, partOrder: [], itemPresets: null };
@@ -6876,6 +6881,76 @@
   }
   function tireList() { return K.tireVisible(tireAll()); }
   function tireFind(key) { return tireAll().filter(function (t) { return t && t.__key === key; })[0] || null; }
+  /* v115: 클린쳐타이어 · 폴드타이어 행 클릭 → 상세 모달.
+     브랜드(고유 색) · 규격 · 인치 · 현재 수량(−/+ 즉시 조절) · 부족 기준 · 메모 · 하단 [닫기] [삭제] [수정]. */
+  function tireDetailHtml(t) {
+    var n = K.tireNorm(t);
+    var fold = !!(t._fold || tireIsFold());
+    var kind = fold ? "fold" : "tire";
+    var noun = fold ? "폴드타이어" : "클린쳐타이어";
+    var minv = K.tireMinOf(t);
+    var low = K.tireIsLow(t);
+    var need = K.tireNeed(t);
+    var memo = String(n.메모 || "").trim();
+    var inch = K.tireGroupLabel(K.tireSizeGroup(n.규격));
+    var tone = K.tireBrandTone(n.브랜드);
+    var toneAttr = tone ? ' data-tbrand="' + tone + '"' : "";
+    var name = K.tireLabel(n, kind) || "규격 없음";
+    var key = h(t.__key);
+    var conn = sheetConn();
+    var linked = !!(conn.url && conn.token);
+    return '<h2 class="sheet-title" id="sheetTitle">' + noun + " 상세</h2>" +
+      '<p class="sheet-sub">재고조정 · ' + noun + "</p>" +
+      '<div class="inv-det tire-det">' +
+        '<div class="det-badges">' +
+          '<b class="tire-brand det-tire-brand"' + toneAttr + '>' + (n.브랜드 ? h(n.브랜드) : "브랜드 없음") + "</b>" +
+          '<span class="badge grey">' + h(inch) + "</span>" +
+          '<span class="badge det-short" id="tireDetBadge_' + key + '"' + (low ? "" : " hidden") + '>' + (low ? "부족 · " + need + "개 필요" : "") + "</span>" +
+          (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") +
+        "</div>" +
+        '<div class="det-name">' + h(n.규격 || "규격 없음") + "</div>" +
+        '<div class="det-list">' +
+          '<div class="det-row"><span class="det-k">규격</span><div class="det-v det-strong">' + (n.규격 ? h(n.규격) : "–") + "</div></div>" +
+          '<div class="det-row"><span class="det-k">인치</span><div class="det-v">' + h(inch) + "</div></div>" +
+          '<div class="det-row"><span class="det-k">현재 수량</span><div class="det-v"><span class="tire-stepper">' +
+            '<button type="button" id="tireDetMinus_' + key + '" class="tire-step minus" data-act="tireStep" data-key="' + key + '" data-d="-1" aria-label="' + h(name) + ' 1개 빼기"' + (n.수량 <= 0 ? " disabled" : "") + '>−</button>' +
+            '<input class="inp num tire-qty-inp" id="tireDetQty_' + key + '" data-tire-qty="' + key + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 현재 수량" />' +
+            '<button type="button" class="tire-step plus" data-act="tireStep" data-key="' + key + '" data-d="1" aria-label="' + h(name) + ' 1개 더하기">+</button>' +
+          '</span><span class="det-unit">개</span></div></div>' +
+          '<div class="det-row"><span class="det-k">부족 기준</span><div class="det-v">' + (minv === 0 ? "알림 끔" : "기준 " + minv + "개") + "</div></div>" +
+          '<div class="det-row"><span class="det-k">메모</span><div class="det-v det-memo">' + (memo ? h(memo) : "–") + "</div></div>" +
+        "</div>" +
+      "</div>" +
+      '<div class="detail-actions inv-det-actions">' +
+        '<button type="button" class="btn ghost" data-close="1">닫기</button>' +
+        '<button type="button" class="btn danger" data-act="tireDel" data-key="' + key + '">삭제</button>' +
+        '<button type="button" class="btn lime" data-act="tireEdit" data-key="' + key + '">수정</button>' +
+      "</div>";
+  }
+  function openTireDetail(key) {
+    var t = tireFind(key);
+    if (!t) return;
+    tireUi().detail = key;
+    setPageTitle(tireNoun() + " 상세");
+    openSheet(tireDetailHtml(t), null);
+  }
+  /* v115: 상세 모달을 열어 둔 채 수량만 바뀌면 모달 안 숫자·부족 배지·− 버튼 상태를 맞춘다 */
+  function syncTireDetailQty(key) {
+    if (tireUi().detail !== key) return;
+    var t = tireFind(key);
+    if (!t) return;
+    var n = K.tireNorm(t);
+    var inp = el("tireDetQty_" + key);
+    if (inp) inp.value = n.수량;
+    var minus = el("tireDetMinus_" + key);
+    if (minus) minus.disabled = n.수량 <= 0;
+    var badge = el("tireDetBadge_" + key);
+    if (badge) {
+      var low = K.tireIsLow(t), need = K.tireNeed(t);
+      badge.hidden = !low;
+      badge.textContent = low ? "부족 · " + need + "개 필요" : "";
+    }
+  }
   /* v96: 추가·수정 모달의 빠른 칩 (누르면 그 칸에 채워지고, 한 번 더 누르면 비워진다) */
   function tireChipRow(list, target) {
     return '<div class="chip-row tire-chips">' + list.map(function (v) {
@@ -6983,7 +7058,9 @@
     /* v109: 4대 브랜드(텐비·켄다·식슬릭·슈발베) 이름에만 색상 키 속성 — 나머지는 속성 없음(기본 어두운 색) */
     var tone = K.tireBrandTone(n.브랜드);
     var toneAttr = tone ? ' data-tbrand="' + tone + '"' : "";
-    return '<article class="tire-row' + (low ? " short" : "") + '" data-tire-row="' + h(t.__key) + '"' + bAttr + '>' +
+    /* v115: 행 전체(규격·브랜드·메모 등)를 누르면 상세 모달(tireOpen) · 수량 스텝퍼는 stopPropagation 으로 수량만 조절
+       · 수정/삭제 버튼은 상세 모달 안으로 이동해 행의 관리 열을 없앴다 */
+    return '<article class="tire-row' + (low ? " short" : "") + '" data-tire-row="' + h(t.__key) + '"' + bAttr + ' data-act="tireOpen" data-key="' + h(t.__key) + '">' +
       '<div class="tr-cell tr-brand"><b class="tire-brand"' + toneAttr + '>' + (n.브랜드 ? h(n.브랜드) : '<span class="muted">–</span>') + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
       '<div class="tr-cell tr-spec"><b class="tire-spec">' + h(n.규격 || "규격 없음") + "</b></div>" +
@@ -6998,10 +7075,6 @@
       "</div>" +
       '<div class="tr-cell tr-memo"' + (memo ? ' title="' + h(memo) + '"' : "") + ">" + (memo ? h(memo) : "") + "</div>" +
       '<div class="tr-cell tr-min">' + minCtl + "</div>" +
-      '<div class="tr-cell tr-actions">' +
-        '<button type="button" class="btn sm ghost" data-act="tireEdit" data-key="' + h(t.__key) + '" aria-label="' + h(name) + ' 수정">수정</button>' +
-        '<button type="button" class="btn sm danger" data-act="tireDel" data-key="' + h(t.__key) + '" aria-label="' + h(name) + ' 삭제">삭제</button>' +
-      "</div>" +
       "</article>";
   }
   /* v99: 검색어 · 인치 그룹 · 부족만 보기 를 AND 로 걸어 그룹 목록으로 (0종 그룹은 빠짐) */
@@ -7156,6 +7229,7 @@
     }
     saveData();
     if (UI.tab === "stock") render();
+    syncTireDetailQty(key); /* v115: 상세 모달을 열어 둔 채 −/+ 해도 모달 숫자·부족 배지가 따라온다 */
     autoPushPending(tireNoun() + " · " + K.tireLabel(t, tireKind()) + " " + (d > 0 ? "+1" : "−1") + " → " + next + "개");
   }
   function tireSetQty(key, raw) {
@@ -7163,11 +7237,12 @@
     if (!t) return;
     var before = K.tireNorm(t).수량;
     var next = Math.max(0, Math.floor(K.num(raw)));
-    if (next === before) { if (UI.tab === "stock") render(); return; }
+    if (next === before) { if (UI.tab === "stock") render(); syncTireDetailQty(key); return; }
     t.수량 = next;
     if (t._sync !== "add") { t._sync = "save"; delete t._delta; }
     saveData();
     if (UI.tab === "stock") render();
+    syncTireDetailQty(key); /* v115 */
     autoPushPending(tireNoun() + " · " + K.tireLabel(t, tireKind()) + " 수량 → " + next + "개");
   }
   /* v100: 부족 기준(t.min) 변경 — 이 기기(localStorage)에만 저장하고 즉시 재계산. 시트 4열은 그대로 둔다 */
@@ -7311,12 +7386,14 @@
     if (s && s.focus) s.focus();
   }
   function openTireAdd() {
+    tireUi().detail = "";
     setPageTitle(tireNoun() + " 추가");
     openSheet(tireFormHtml("add", {}), function () { bindTireForm("add", ""); });
   }
   function openTireEdit(key) {
     var t = tireFind(key);
     if (!t) return;
+    tireUi().detail = ""; /* v115: 상세 모달 → 수정 모달로 넘어간다 */
     setPageTitle(tireNoun() + " 수정");
     openSheet(tireFormHtml("edit", t), function () { bindTireForm("edit", key); });
   }
@@ -7393,10 +7470,12 @@
     var t = tireFind(key);
     if (!t) return;
     var label = K.tireLabel(t, tireKind());
+    var hadDetail = tireUi().detail === key;
     if (t._row) { t._sync = "delete"; delete t._delta; }
     else tireSetAll(tireAll().filter(function (x) { return x.__key !== key; }));
     saveData();
     if (UI.tab === "stock") render();
+    if (hadDetail) closeSheet(); /* v115: 상세 모달에서 삭제했으면 모달도 닫는다 */
     autoPushPending(tireNoun() + " 삭제 · " + label);
   }
   function tireOrderFallback(text, why) {
@@ -7482,7 +7561,11 @@
     /* v114: 행 색상 통일 — 첫 번째 색 토큰(대표 색)의 글씨 톤을 모델명 · 사이즈 · 색상 라벨에 똑같이 입힌다 */
     var tone = K.shoeRowTone(n.색상);
     var toneStyle = tone ? ' style="color:' + tone.text + '"' : "";
-    return '<article class="shoe-row" data-shoe-row="' + h(t.__key) + '">' +
+    /* v115: 행 전체(모델명·사이즈·색상·메모·가격 등)를 누르면 상세 모달(shoeOpen) · 수량 스텝퍼는 stopPropagation 으로 수량만 조절
+       · 관리(수정/삭제) 버튼 열을 없애고 그 자리에 소비자가를 컴팩트하게(115,000) 둔다 — 미확인은 – */
+    var price = n.소비자가;
+    var priceHtml = price > 0 ? '<span class="shoe-price" title="소비자가">' + K.comma(price) + '</span>' : '<span class="shoe-price none">–</span>';
+    return '<article class="shoe-row" data-shoe-row="' + h(t.__key) + '" data-act="shoeOpen" data-key="' + h(t.__key) + '">' +
       '<div class="sc-cell sc-model"' + (n.모델명 ? ' title="' + h(n.모델명) + '"' : "") + '><b class="shoe-model"' + toneStyle + '>' + h(n.모델명 || "모델명 없음") + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
       '<div class="sc-cell sc-size"><b class="shoe-size"' + toneStyle + '>' + (n.사이즈 ? h(n.사이즈) : '<span class="muted">–</span>') + "</b></div>" +
@@ -7493,10 +7576,67 @@
         '<button type="button" class="tire-step plus" data-act="shoeStep" data-key="' + h(t.__key) + '" data-d="1" aria-label="' + h(name) + ' 1켤레 더하기">+</button>' +
       "</span></div>" +
       '<div class="sc-cell sc-memo"' + (memo ? ' title="' + h(memo) + '"' : "") + ">" + (memo ? h(memo) : "") + "</div>" +
-      '<div class="sc-cell sc-actions">' +
-        '<button type="button" class="btn sm ghost" data-act="shoeEdit" data-key="' + h(t.__key) + '" aria-label="' + h(name) + ' 수정">수정</button>' +
-        '<button type="button" class="btn sm danger" data-act="shoeDel" data-key="' + h(t.__key) + '" aria-label="' + h(name) + ' 삭제">삭제</button>' +
-      "</div></article>";
+      '<div class="sc-cell sc-price">' + priceHtml + "</div>" +
+      "</article>";
+  }
+  /* v115: 슈즈 행 클릭 → 상세 모달.
+     브랜드·구분 뱃지 · 모델명 · 사이즈 · 색상(도트+라벨) · 소비자가/가격비고 · 현재 수량(−/+ 즉시 조절) · 메모 · [닫기] [삭제] [수정]. */
+  function shoeDetailHtml(t) {
+    var n = K.shoeNorm(t);
+    var memo = String(n.메모 || "").trim();
+    var name = K.shoeLabel(n) || "슈즈";
+    var tone = K.shoeRowTone(n.색상);
+    var toneStyle = tone ? ' style="color:' + tone.text + '"' : "";
+    var price = n.소비자가;
+    var note = String(n.가격비고 || "").trim();
+    var key = h(t.__key);
+    var conn = sheetConn();
+    var linked = !!(conn.url && conn.token);
+    return '<h2 class="sheet-title" id="sheetTitle">슈즈 상세</h2>' +
+      '<p class="sheet-sub">재고조정 · 슈즈</p>' +
+      '<div class="inv-det shoe-det">' +
+        '<div class="det-badges">' +
+          '<span class="badge det-badge"' + toneStyle + '>' + h(n.브랜드 || "브랜드 없음") + "</span>" +
+          (n.구분 ? '<span class="badge grey">' + h(n.구분) + "</span>" : "") +
+          (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") +
+        "</div>" +
+        '<div class="det-name"' + toneStyle + '>' + h(n.모델명 || "모델명 없음") + "</div>" +
+        '<div class="det-price' + (price > 0 ? "" : " unknown") + '"><span>소비자가</span><b class="num" id="shoeDetPrice_' + key + '">' + (price > 0 ? K.won(price) : "미확인") + "</b></div>" +
+        (note ? '<p class="det-note"><b>가격비고</b> ' + h(note) + "</p>" : "") +
+        '<div class="det-list">' +
+          '<div class="det-row"><span class="det-k">사이즈</span><div class="det-v det-size">' + (n.사이즈 ? h(n.사이즈) : "–") + "</div></div>" +
+          '<div class="det-row"><span class="det-k">색상</span><div class="det-v">' + (n.색상 ? shoeColorCellHtml(n.색상) : "–") + "</div></div>" +
+          '<div class="det-row"><span class="det-k">현재 수량</span><div class="det-v"><span class="tire-stepper">' +
+            '<button type="button" id="shoeDetMinus_' + key + '" class="tire-step minus" data-act="shoeStep" data-key="' + key + '" data-d="-1" aria-label="' + h(name) + ' 1켤레 빼기"' + (n.수량 <= 0 ? " disabled" : "") + '>−</button>' +
+            '<input class="inp num tire-qty-inp" id="shoeDetQty_' + key + '" data-shoe-qty="' + key + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 수량" />' +
+            '<button type="button" class="tire-step plus" data-act="shoeStep" data-key="' + key + '" data-d="1" aria-label="' + h(name) + ' 1켤레 더하기">+</button>' +
+          '</span><span class="det-unit">켤레</span></div></div>' +
+          '<div class="det-row"><span class="det-k">메모</span><div class="det-v det-memo">' + (memo ? h(memo) : "–") + "</div></div>" +
+        "</div>" +
+      "</div>" +
+      '<div class="detail-actions inv-det-actions">' +
+        '<button type="button" class="btn ghost" data-close="1">닫기</button>' +
+        '<button type="button" class="btn danger" data-act="shoeDel" data-key="' + key + '">삭제</button>' +
+        '<button type="button" class="btn lime" data-act="shoeEdit" data-key="' + key + '">수정</button>' +
+      "</div>";
+  }
+  function openShoeDetail(key) {
+    var t = shoeFind(key);
+    if (!t) return;
+    UI.shoe.detail = key;
+    setPageTitle("슈즈 상세");
+    openSheet(shoeDetailHtml(t), null);
+  }
+  /* v115: 상세 모달을 열어 둔 채 수량만 바뀌면 모달 안 숫자·− 버튼 상태를 맞춘다 */
+  function syncShoeDetailQty(key) {
+    if (UI.shoe.detail !== key) return;
+    var t = shoeFind(key);
+    if (!t) return;
+    var n = K.shoeNorm(t);
+    var inp = el("shoeDetQty_" + key);
+    if (inp) inp.value = n.수량;
+    var minus = el("shoeDetMinus_" + key);
+    if (minus) minus.disabled = n.수량 <= 0;
   }
   function shoeGroupHtml(g) {
     var collapsed = !!(UI.shoe.collapsed && UI.shoe.collapsed[g.group]);
@@ -7582,6 +7722,7 @@
     }
     saveData();
     if (UI.tab === "stock") render();
+    syncShoeDetailQty(key); /* v115: 상세 모달을 열어 둔 채 −/+ 해도 모달 숫자가 따라온다 */
     autoPushPending("슈즈 · " + K.shoeLabel(t) + " " + (d > 0 ? "+1" : "−1") + " → " + next + "켤레");
   }
   function shoeSetQty(key, raw) {
@@ -7589,18 +7730,19 @@
     if (!t) return;
     var before = K.shoeNorm(t).수량;
     var next = Math.max(0, Math.floor(K.num(raw)));
-    if (next === before) { if (UI.tab === "stock") render(); return; }
+    if (next === before) { if (UI.tab === "stock") render(); syncShoeDetailQty(key); return; }
     t.수량 = next;
     if (t._sync !== "add") { t._sync = "save"; delete t._delta; }
     saveData();
     if (UI.tab === "stock") render();
+    syncShoeDetailQty(key); /* v115 */
     autoPushPending("슈즈 · " + K.shoeLabel(t) + " 수량 → " + next + "켤레");
   }
   function shoeFormHtml(mode, t) {
     var isAdd = mode === "add";
     var n = K.shoeNorm(t || {});
-    return '<h2 class="sheet-title">' + (isAdd ? "슈즈 추가" : "슈즈 수정") + "</h2>" +
-      '<p class="sheet-sub">' + (isAdd ? "브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량을 적으면 됩니다. 모델명과 사이즈는 꼭 적어 주세요." : "브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모를 고칩니다.") + "</p>" +
+    return '<h2 class="sheet-title" id="sheetTitle">' + (isAdd ? "슈즈 추가" : "슈즈 수정") + "</h2>" +
+      '<p class="sheet-sub">' + (isAdd ? "브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량과 소비자가를 적으면 됩니다. 모델명과 사이즈는 꼭 적어 주세요." : "브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모 · 소비자가 · 가격비고를 고칩니다.") + "</p>" +
       '<form id="formShoeEdit" class="sf-form" data-mode="' + mode + '" data-key="' + h((t && t.__key) || "") + '" autocomplete="off">' +
         '<div class="sf-grid">' +
           field({ id: "shf_brand", label: "브랜드", req: true, value: n.브랜드, ph: "예: SHIMANO · GAERNE · SIDI", after: shoeChipRow(SHOE_BRAND_CHIPS, "shf_brand") }) +
@@ -7609,6 +7751,8 @@
           field({ id: "shf_size", label: "사이즈", req: true, value: n.사이즈, ph: "예: 42 · 43" }) +
           field({ id: "shf_color", label: "색상", value: n.색상, ph: "예: BLACK · WHITE/BLACK" }) +
           field({ id: "shf_qty", label: "수량 (켤레)", type: "number", inputmode: "numeric", value: String(isAdd ? 1 : n.수량), ph: "1" }) +
+          field({ id: "shf_price", label: "소비자가 (원)", type: "number", inputmode: "numeric", value: (n.소비자가 > 0 ? String(n.소비자가) : ""), ph: "예: 115000 · 모르면 비우기" }) +
+          field({ id: "shf_pricenote", label: "가격비고", value: n.가격비고, ph: "예: nnxsports 정가 · 2026 · 해외 €139.90", wide: true }) +
           field({ id: "shf_memo", label: "메모", value: n.메모, ph: "예: 빨간 박스 · 검은 박스", wide: true }) +
         "</div>" +
         '<div class="sheet-actions">' +
@@ -7630,12 +7774,14 @@
     if (m && m.focus) m.focus();
   }
   function openShoeAdd() {
+    UI.shoe.detail = "";
     setPageTitle("슈즈 추가");
     openSheet(shoeFormHtml("add", {}), function () { bindShoeForm("add", ""); });
   }
   function openShoeEdit(key) {
     var t = shoeFind(key);
     if (!t) return;
+    UI.shoe.detail = ""; /* v115: 상세 모달 → 수정 모달로 넘어간다 */
     setPageTitle("슈즈 수정");
     openSheet(shoeFormHtml("edit", t), function () { bindShoeForm("edit", key); });
   }
@@ -7647,7 +7793,9 @@
       사이즈: el("shf_size") ? el("shf_size").value : "",
       색상: el("shf_color") ? el("shf_color").value : "",
       수량: el("shf_qty") ? el("shf_qty").value : 1,
-      메모: el("shf_memo") ? el("shf_memo").value : ""
+      메모: el("shf_memo") ? el("shf_memo").value : "",
+      소비자가: el("shf_price") ? el("shf_price").value : "",
+      가격비고: el("shf_pricenote") ? el("shf_pricenote").value : ""
     });
   }
   function shoeDup(v, exceptKey) {
@@ -7663,7 +7811,7 @@
     if (!v.모델명) { toast("모델명을 적어 주세요", true); var m = el("shf_model"); if (m && m.focus) m.focus(); return; }
     if (!v.사이즈) { toast("사이즈를 적어 주세요", true); var s = el("shf_size"); if (s && s.focus) s.focus(); return; }
     if (shoeDup(v, "")) { toast("이미 있는 슈즈입니다 · " + K.shoeLabel(v), true); return; }
-    var rec = { __key: uid("sh"), 브랜드: v.브랜드, 구분: v.구분, 모델명: v.모델명, 사이즈: v.사이즈, 색상: v.색상, 수량: v.수량, 메모: v.메모, _sync: "add" };
+    var rec = { __key: uid("sh"), 브랜드: v.브랜드, 구분: v.구분, 모델명: v.모델명, 사이즈: v.사이즈, 색상: v.색상, 수량: v.수량, 메모: v.메모, 소비자가: v.소비자가, 가격비고: v.가격비고, _sync: "add" };
     shoeAll().push(rec);
     S.shoesInit = true;
     saveData();
@@ -7679,7 +7827,7 @@
     if (!v.모델명) { toast("모델명을 적어 주세요", true); var m = el("shf_model"); if (m && m.focus) m.focus(); return; }
     if (!v.사이즈) { toast("사이즈를 적어 주세요", true); var s = el("shf_size"); if (s && s.focus) s.focus(); return; }
     if (shoeDup(v, key)) { toast("이미 있는 슈즈입니다 · " + K.shoeLabel(v), true); return; }
-    t.브랜드 = v.브랜드; t.구분 = v.구분; t.모델명 = v.모델명; t.사이즈 = v.사이즈; t.색상 = v.색상; t.수량 = v.수량; t.메모 = v.메모;
+    t.브랜드 = v.브랜드; t.구분 = v.구분; t.모델명 = v.모델명; t.사이즈 = v.사이즈; t.색상 = v.색상; t.수량 = v.수량; t.메모 = v.메모; t.소비자가 = v.소비자가; t.가격비고 = v.가격비고;
     if (t._sync !== "add") { t._sync = "save"; delete t._delta; }
     saveData();
     closeSheet();
@@ -7703,10 +7851,12 @@
     var t = shoeFind(key);
     if (!t) return;
     var label = K.shoeLabel(t);
+    var hadDetail = UI.shoe.detail === key;
     if (t._row) { t._sync = "delete"; delete t._delta; }
     else S.shoes = shoeAll().filter(function (x) { return x.__key !== key; });
     saveData();
     if (UI.tab === "stock") render();
+    if (hadDetail) closeSheet(); /* v115: 상세 모달에서 삭제했으면 모달도 닫는다 */
     autoPushPending("슈즈 삭제 · " + label);
   }
 
@@ -8455,6 +8605,8 @@
     CUST_OPEN_KEY = "";
     /* v101: 타이어 부족 기준 일괄 설정 모달을 닫으면 대상·입력값을 비운다 (v110: 클린쳐·폴드 모두) */
     [UI.tire, UI.foldTire].forEach(function (tu) { if (tu && tu.bulkOpen) { tu.bulkOpen = false; tu.bulkTarget = ""; tu.bulkMin = ""; } });
+    /* v115: 타이어·슈즈 상세 모달을 닫으면 상세 상태도 비운다 */
+    [UI.tire, UI.foldTire, UI.shoe].forEach(function (tu) { if (tu) tu.detail = ""; });
     setPageTitle(pageTitleFor(UI.tab));
   }
 
@@ -10109,6 +10261,7 @@
     var sheetList = K.shoeFromCompact(src) || [];
     var before = JSON.stringify(S.shoes || []);
     S.shoes = K.shoeMergeLocal(sheetList, S.shoes || []);
+    K.shoeFillPrices(S.shoes); /* v115: 7열 시트·예전 저장분에도 씨앗 소비자가·가격비고를 채운다 */
     S.shoesInit = true;
     var changed = JSON.stringify(S.shoes) !== before;
     if (changed) saveData();
@@ -10128,7 +10281,7 @@
   /* v112: 슈즈 대기 항목을 시트로 보낼 본문 — shoe_add / shoe_save / shoe_adjust / shoe_delete */
   function shoePayload(t, token) {
     var n = K.shoeNorm(t);
-    var rec = { 브랜드: n.브랜드, 구분: n.구분, 모델명: n.모델명, 사이즈: n.사이즈, 색상: n.색상, 수량: n.수량, 메모: n.메모 };
+    var rec = { 브랜드: n.브랜드, 구분: n.구분, 모델명: n.모델명, 사이즈: n.사이즈, 색상: n.색상, 수량: n.수량, 메모: n.메모, 소비자가: n.소비자가, 가격비고: n.가격비고 }; /* v115: 소비자가·가격비고 포함 */
     var og = shoeOrig(t);
     if (t._sync === "delete") {
       var bd = { action: "shoe_delete", expect: og, token: token || "" };
@@ -10606,6 +10759,22 @@
       if (e.stopPropagation) e.stopPropagation();
       return;
     }
+    /* v115: 재고 행(타이어·슈즈) 안의 수량 스텝퍼(− · 숫자칸 · +)와 인라인 입력칸을 누르면
+       행 상세 모달을 열지 않는다 — stopPropagation 으로 행 클릭을 막고 수량만 즉시 조절한다 */
+    if (e.target.closest && (e.target.closest(".tire-row") || e.target.closest(".shoe-row"))) {
+      var inRow = e.target.closest(".tire-row") || e.target.closest(".shoe-row");
+      var tagName = String(e.target.tagName || "").toUpperCase();
+      if (e.target.closest(".tire-stepper") || tagName === "INPUT" || tagName === "SELECT" || tagName === "TEXTAREA") {
+        if (e.stopPropagation) e.stopPropagation();
+        var stBtn = e.target.closest("[data-act]");
+        if (stBtn && stBtn !== inRow) {
+          var stAct = stBtn.getAttribute("data-act");
+          if (stAct === "tireStep") { tireStep(stBtn.getAttribute("data-key"), +stBtn.getAttribute("data-d")); return; }
+          if (stAct === "shoeStep") { shoeStep(stBtn.getAttribute("data-key"), +stBtn.getAttribute("data-d")); return; }
+        }
+        return;
+      }
+    }
     var btn = e.target.closest("[data-act]");
     if (!btn) return;
     var act = btn.getAttribute("data-act");
@@ -10923,6 +11092,7 @@
       try { if (tcInp.focus) tcInp.focus(); } catch (eChip) { }
       return;
     }
+    if (act === "tireOpen") { openTireDetail(key); return; } /* v115: 행 클릭 → 상세 모달 */
     if (act === "tireStep") { tireStep(key, +btn.getAttribute("data-d")); return; }
     if (act === "tireMinEdit") {
       if (!key) return;
@@ -11016,6 +11186,7 @@
       try { if (scInp.focus) scInp.focus(); } catch (eShoeChip) { }
       return;
     }
+    if (act === "shoeOpen") { openShoeDetail(key); return; } /* v115: 행 클릭 → 상세 모달 */
     if (act === "shoeStep") { shoeStep(key, +btn.getAttribute("data-d")); return; }
     if (act === "shoeGroupChip") {
       var sgv = btn.getAttribute("data-group") || "";
@@ -11569,7 +11740,7 @@
       return {
         init: !!S.tireInit, shortOnly: !!UI.tire.shortOnly, syncUnsupported: TIRE_SYNC.unsupported,
         q: UI.tire.q || "", group: UI.tire.group || "", collapsed: Object.keys(UI.tire.collapsed || {}).filter(function (k) { return !!UI.tire.collapsed[k]; }),
-        minEdit: UI.tire.minEdit || "",
+        minEdit: UI.tire.minEdit || "", detail: UI.tire.detail || "",
         bulkOpen: !!UI.tire.bulkOpen, bulkTarget: UI.tire.bulkTarget || "", bulkMin: UI.tire.bulkMin === null || UI.tire.bulkMin === undefined ? "" : String(UI.tire.bulkMin),
         list: K.tireVisible(S.tires || []).map(function (t) {
           var n = K.tireNorm(t);
@@ -11586,7 +11757,7 @@
       return {
         init: !!S.foldTireInit, shortOnly: !!UI.foldTire.shortOnly, syncUnsupported: TIRE_SYNC.unsupported,
         q: UI.foldTire.q || "", group: UI.foldTire.group || "", collapsed: Object.keys(UI.foldTire.collapsed || {}).filter(function (k) { return !!UI.foldTire.collapsed[k]; }),
-        minEdit: UI.foldTire.minEdit || "",
+        minEdit: UI.foldTire.minEdit || "", detail: UI.foldTire.detail || "",
         bulkOpen: !!UI.foldTire.bulkOpen, bulkTarget: UI.foldTire.bulkTarget || "", bulkMin: UI.foldTire.bulkMin === null || UI.foldTire.bulkMin === undefined ? "" : String(UI.foldTire.bulkMin),
         list: K.tireVisible(S.foldTires || []).map(function (t) {
           var n = K.tireNorm(t);
@@ -11601,14 +11772,14 @@
     /* v112: 슈즈 재고 상태 목록 (스모크 테스트용) — 완성차·타이어와 분리된 S.shoes / UI.shoe */
     shoes: function () {
       return {
-        init: !!S.shoesInit, q: UI.shoe.q || "", group: UI.shoe.group || "",
+        init: !!S.shoesInit, q: UI.shoe.q || "", group: UI.shoe.group || "", detail: UI.shoe.detail || "",
         collapsed: Object.keys(UI.shoe.collapsed || {}).filter(function (k) { return !!UI.shoe.collapsed[k]; }),
         syncUnsupported: SHOE_SYNC.unsupported,
         list: K.shoeVisible(S.shoes || []).map(function (t) {
           var n = K.shoeNorm(t);
-          return { __key: t.__key, 브랜드: n.브랜드, 구분: n.구분, 모델명: n.모델명, 사이즈: n.사이즈, 색상: n.색상, 수량: n.수량, 메모: n.메모, group: K.shoeGroupOf(n), row: Number(t._row) || 0, sync: t._sync || "" };
+          return { __key: t.__key, 브랜드: n.브랜드, 구분: n.구분, 모델명: n.모델명, 사이즈: n.사이즈, 색상: n.색상, 수량: n.수량, 메모: n.메모, 소비자가: n.소비자가, 가격비고: n.가격비고, group: K.shoeGroupOf(n), row: Number(t._row) || 0, sync: t._sync || "" };
         }),
-        all: (S.shoes || []).map(function (t) { return { __key: t.__key, 브랜드: t.브랜드, 구분: t.구분, 모델명: t.모델명, 사이즈: t.사이즈, 색상: t.색상, 수량: t.수량, 메모: t.메모, sync: t._sync || "" }; }),
+        all: (S.shoes || []).map(function (t) { return { __key: t.__key, 브랜드: t.브랜드, 구분: t.구분, 모델명: t.모델명, 사이즈: t.사이즈, 색상: t.색상, 수량: t.수량, 메모: t.메모, 소비자가: t.소비자가, 가격비고: t.가격비고, sync: t._sync || "" }; }),
         summary: K.shoeSummary(S.shoes || []),
         groups: K.shoeGrouped(S.shoes || []).map(function (g) { return { group: g.group, kinds: g.kinds, qty: g.qty }; })
       };
