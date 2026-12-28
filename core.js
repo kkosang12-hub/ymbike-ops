@@ -757,8 +757,36 @@
     s = s.replace(/[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g, "-");
     return s.replace(/\s+/g, "").toLowerCase();
   }
+  /* v112: 시리즈(패밀리) 묶음 — 세부 모델명(R14·R16·디스크 6 105 …)이 아니라
+     앞의 휠사이즈 접두사(700C · 29 · 27.5 · 26 · 24 · 22 · 20 · 18 · 16 · 14 · 12)를 건너뛰고
+     첫 번째 한글/영문 모델 시리즈 단어만 뽑는다.
+     · '700C 아팔란치아 R14' · '700C 아팔란치아R16' → '아팔란치아'
+     · '700C xrs 14' · '700C XRS16' → 'XRS' · '인피자 이노사이클 9' → '인피자'
+     · '자비스 14D' → '자비스' · '레이다 디스크 8 울테그라' → '레이다'
+     영문 시리즈는 대문자로 보여 주고(키는 stockGroupNorm 이 소문자로 통일), 뽑을 글자가 없으면 첫 토막을 그대로 쓴다. */
+  function stockSeriesName(model) {
+    var s = String(model == null ? "" : model);
+    if (s.normalize) { try { s = s.normalize("NFKC"); } catch (e) { } }
+    s = s.replace(/\s+/g, " ").trim();
+    if (!s) return "";
+    var toks = s.split(" "), i = 0;
+    var wheelRe = /^(?:700c|650b|29|27\.5|27|26|24|22|20|18|16|14|12)(?:인치|["″]|cm)?(?:\([^)]*\))?$/i;
+    while (i < toks.length - 1 && wheelRe.test(toks[i])) i++;
+    var tok = String(toks[i] || "").split("(")[0].trim();
+    /* 한 토막에 붙은 등급 꼬리(숫자를 포함한 꼬리: R16 · 16 · 14D …)는 떼고 글자 부분만 남긴다 — '아팔란치아R16'→'아팔란치아' · 'XRS16'→'XRS' · '로드A' 는 그대로 */
+    var lead = tok.replace(/[A-Za-z]*\d[\dA-Za-z\-]*$/, "");
+    if (!lead) lead = tok;
+    var word;
+    if (/^[가-힣A-Za-z]+$/.test(lead)) word = lead;
+    else {
+      var m = /^([가-힣]+|[A-Za-z]+)/.exec(lead);
+      word = m ? m[1] : ((/[가-힣]+|[A-Za-z]+/.exec(lead) || [lead])[0] || lead);
+    }
+    if (/^[A-Za-z]+$/.test(word)) return word.toUpperCase();
+    return word;
+  }
   function stockGroupKey(r) {
-    return stockGroupNorm(r && r.제조사) + "|" + stockGroupNorm(r && r.모델명);
+    return stockGroupNorm(r && r.제조사) + "|" + stockGroupNorm(stockSeriesName(r && r.모델명));
   }
   function stockPickDisplay(counts) {
     var best = "", bestN = -1;
@@ -778,8 +806,8 @@
       var g = map[gk];
       if (!g) {
         g = {
-          key: gk, brand: "", model: "", rows: [],
-          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0, _brands: {}, _models: {}
+          key: gk, brand: "", model: "", series: "", rows: [],
+          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0, _brands: {}, _series: {}
         };
         for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] = 0;
         map[gk] = g; out.push(g);
@@ -790,15 +818,16 @@
       for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] += s[LOCS[li]];
       var sz = stockTxt(r.사이즈), sk = stockGroupNorm(sz);
       if (sk && g.sizeKeys.indexOf(sk) < 0) { g.sizeKeys.push(sk); g.sizes.push(sz); }
-      var bd = stockTxt(r.제조사).replace(/\s+/g, " "), md = stockTxt(r.모델명).replace(/\s+/g, " ");
+      var bd = stockTxt(r.제조사).replace(/\s+/g, " "), sd = stockSeriesName(r.모델명);
       g._brands[bd] = (g._brands[bd] || 0) + 1;
-      g._models[md] = (g._models[md] || 0) + 1;
+      g._series[sd] = (g._series[sd] || 0) + 1;
     }
     for (i = 0; i < out.length; i++) {
       var gg = out[i];
       gg.brand = stockPickDisplay(gg._brands);
-      gg.model = stockPickDisplay(gg._models);
-      delete gg._brands; delete gg._models;
+      gg.series = stockPickDisplay(gg._series);
+      gg.model = gg.series;
+      delete gg._brands; delete gg._series;
       gg.sizeCount = gg.sizes.length || (gg.rows.length ? 1 : 0);
     }
     return out;
@@ -1364,6 +1393,313 @@
         return;
       }
       if (c._row) { delete c._row; c._sync = "add"; delete c._orig브랜드; delete c._orig규격; delete c._orig메모; }
+      var hit = -1;
+      for (var k = 0; k < out.length; k++) if (out[k].__key === c.__key) { hit = k; break; }
+      if (hit >= 0) out[hit] = c; else out.push(c);
+    });
+    return out;
+  }
+
+  /* ---------------------------------------------------------- v112 슈즈 재고
+     시트 '슈즈' 탭(gid 1724677372) 확정 실사 93종 · 96켤레 — 완성차·타이어와 완전히 분리한 목록(S.shoes / UI.shoe).
+     [브랜드, 구분, 모델명, 사이즈, 색상, 수량, 메모] 7칸.
+     SHIMANO 28행·29켤레 · GAERNE 31행·31켤레 · SIDI MTB 18행·19켤레(빨간 박스) · SIDI 로드 16행·17켤레(검은 박스). */
+  var SHOES_SEED = [
+    ["SHIMANO", "", "RP3", "43", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP3 WIDE", "43", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP3", "42", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP3", "41", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP3", "40", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP3", "43", "WHITE", 1, ""],
+    ["SHIMANO", "", "RP3", "42", "WHITE", 2, ""],
+    ["SHIMANO", "", "ME5", "44", "BLACK", 1, ""],
+    ["SHIMANO", "", "ME5", "43", "BLACK", 1, ""],
+    ["SHIMANO", "", "ME5(SH-ME501)", "43", "BLACK", 1, ""],
+    ["SHIMANO", "", "ME5", "41", "BLACK", 1, ""],
+    ["SHIMANO", "", "SH-M163L", "43", "BLACK", 1, ""],
+    ["SHIMANO", "", "SH-M163L", "42", "BLACK", 1, ""],
+    ["SHIMANO", "", "SH-M163L", "41", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP2", "42", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP2", "40", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP2 WOMEN", "42", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP5", "41", "BLACK", 1, ""],
+    ["SHIMANO", "", "RP5", "41", "WHITE", 1, ""],
+    ["SHIMANO", "", "ME2", "43", "BLACK/WHITE", 1, ""],
+    ["SHIMANO", "", "SH-XC51N", "43", "BLACK", 1, ""],
+    ["SHIMANO", "", "SH-XC30S", "44", "SILVER/BLACK", 1, ""],
+    ["SHIMANO", "", "SH-M064L", "44", "BLACK", 1, ""],
+    ["SHIMANO", "", "SH-XC31W", "40", "WHITE", 1, ""],
+    ["SHIMANO", "", "SH-XC70LE", "40", "BLACK", 1, ""],
+    ["SHIMANO", "", "SH-R321L", "42", "BLACK", 1, ""],
+    ["SHIMANO", "", "CT5", "43", "ORANGE", 1, ""],
+    ["SHIMANO", "", "SD5", "43-44", "GREY", 1, ""],
+    ["GAERNE", "", "CARBON G.KOBRA", "43", "ORANGE", 1, ""],
+    ["GAERNE", "", "CARBON G.KOBRA", "43", "YELLOW", 1, ""],
+    ["GAERNE", "", "CARBON G.KOBRA", "39", "BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.KOBRA PLUS", "40", "BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.SINCRO", "43", "BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.SINCRO", "42", "BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.SINCRO", "40", "WHITE", 1, ""],
+    ["GAERNE", "", "G.LASER", "44", "ORANGE", 1, ""],
+    ["GAERNE", "", "G.LASER", "42", "YELLOW", 1, ""],
+    ["GAERNE", "", "G.LASER", "42", "BLACK", 1, ""],
+    ["GAERNE", "", "G.LASER", "40", "ORANGE", 1, ""],
+    ["GAERNE", "", "G.SPRINT WIDE", "44", "BLACK", 1, ""],
+    ["GAERNE", "", "G.SPRINT WIDE", "43", "BLACK", 1, ""],
+    ["GAERNE", "", "G.SPRINT WIDE", "42", "BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.HURRICANE", "43", "MATT BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.HURRICANE", "40", "MATT BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.TORNADO", "40", "MATT BLACK", 1, ""],
+    ["GAERNE", "", "CARBON G.TORNADO", "42", "MATT WHITE", 1, ""],
+    ["GAERNE", "", "G.ICE-STORM MTB GORE-TEX", "42", "BLACK", 1, ""],
+    ["GAERNE", "", "G.ICE-STORM MTB GORE-TEX", "41", "BLACK", 1, ""],
+    ["GAERNE", "", "G.ICE-STORM MTB 1.0 GORE-TEX", "44", "BLACK", 1, ""],
+    ["GAERNE", "", "G.ICE-STORM MTB 1.0 GORE-TEX", "43", "BLACK", 1, ""],
+    ["GAERNE", "", "G.TRAIL", "44", "MATT BLACK", 1, ""],
+    ["GAERNE", "", "G.TRAIL LADY", "38", "MATT BLACK", 1, ""],
+    ["GAERNE", "", "G.TRAIL LADY", "37", "MATT BLACK", 1, ""],
+    ["GAERNE", "", "G.TRAIL WIDE", "41", "BLACK", 1, ""],
+    ["GAERNE", "", "G.TRAIL WIDE", "40", "BLACK", 1, ""],
+    ["GAERNE", "", "G.TASER", "43", "GREY/ORANGE", 1, ""],
+    ["GAERNE", "", "G.RECORD WIDE", "43", "BLACK", 1, ""],
+    ["GAERNE", "", "G.FAST PLUS", "42", "BLACK", 1, "A/S 메모"],
+    ["GAERNE", "", "CARBON G.VIPER", "44", "WHITE", 1, ""],
+    ["SIDI", "MTB", "BUVEL", "44", "BLACK/BLACK", 1, "빨간 박스"],
+    ["SIDI", "MTB", "BUVEL", "43", "BLACK/BLACK", 1, "빨간 박스"],
+    ["SIDI", "MTB", "CAPE", "42", "BLACK/BLACK", 1, "빨간 박스"],
+    ["SIDI", "MTB", "CAPE", "41", "FLUORESCENT YELLOW", 1, "빨간 박스"],
+    ["SIDI", "MTB", "TRACE", "43", "BLACK/RED", 1, "빨간 박스"],
+    ["SIDI", "MTB", "TRACE", "42", "BLACK/BLACK", 2, "빨간 박스"],
+    ["SIDI", "MTB", "TRACE", "42", "WHITE/BLACK/RED", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "45", "STEEL/BLACK/BLUE", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "43", "STEEL/BLACK/BLUE", 1, "빨간 박스 · 로드 레드 43"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "41", "BLACK/YELLOW FLUO", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 5-FIT", "40.5", "BLACK/BLACK", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 7", "41", "BLACK/BLACK/RED", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 7-SR", "44", "WHITE/BLACK/RED", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 7-SR", "42", "WHITE/BLACK/RED", 1, "빨간 박스"],
+    ["SIDI", "MTB", "EAGLE 7-SR", "41", "SHADOW BLACK", 1, "빨간 박스"],
+    ["SIDI", "MTB", "LOGO XC", "44", "BLACK/BLACK VERNICE", 1, "빨간 박스"],
+    ["SIDI", "MTB", "LOGO XC", "43", "BLACK/BLACK VERNICE", 1, "빨간 박스"],
+    ["SIDI", "MTB", "GIAU", "40", "RED/SILVER", 1, "빨간 박스"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "44", "WHITE/WHITE/RED", 1, "검은 박스"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "42", "WHITE/WHITE/RED", 1, "검은 박스"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "40", "BLACK/BLACK", 1, "검은 박스"],
+    ["SIDI", "로드", "GENIUS 5-FIT CARBON", "39", "WHITE/WHITE/RED", 1, "검은 박스"],
+    ["SIDI", "로드", "GENIUS 7", "42", "WHITE/BLACK/RED", 1, "검은 박스"],
+    ["SIDI", "로드", "GENIUS 7", "41", "BLACK/BLACK/RED", 1, "검은 박스"],
+    ["SIDI", "로드", "KAOS", "41", "BLACK/BLACK", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "43", "BLACK/BLACK", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "43", "WHITE/WHITE", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "43", "BLACK/RED/WHITE", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "42", "BLACK/RED/WHITE", 2, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "41", "BLACK/BLACK", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "41", "BLACK/RED/WHITE", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "41", "WHITE/WHITE", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "40", "BLACK/BLACK", 1, "검은 박스"],
+    ["SIDI", "로드", "LEVEL", "39", "ORANGE FLUO/BLACK", 1, "검은 박스"]
+  ];
+  var SHOES_HEADERS = ["브랜드", "구분", "모델명", "사이즈", "색상", "수량", "메모"];
+  /* 브랜드별 카드 순서 — SHIMANO → GAERNE → SIDI MTB → SIDI 로드 */
+  var SHOE_GROUPS = ["SHIMANO", "GAERNE", "SIDI MTB", "SIDI 로드"];
+  function shoeGroupOf(t) {
+    var n = t || {};
+    var b = String(n.브랜드 == null ? "" : n.브랜드).trim();
+    var d = String(n.구분 == null ? "" : n.구분).trim();
+    if (b.toUpperCase() === "SIDI" && d) {
+      var du = d.toUpperCase();
+      if (du === "MTB") return "SIDI MTB";
+      if (du === "로드" || du === "ROAD") return "SIDI 로드";
+      return "SIDI " + d;
+    }
+    return b;
+  }
+  function shoeGroupRank(g) {
+    var i = SHOE_GROUPS.indexOf(String(g == null ? "" : g));
+    return i < 0 ? SHOE_GROUPS.length : i;
+  }
+  /* v112: 슈즈 7칸 정규화 — 브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모 */
+  function shoeNorm(t) {
+    t = t || {};
+    return {
+      브랜드: String(t.브랜드 == null ? "" : t.브랜드).trim(),
+      구분: String(t.구분 == null ? "" : t.구분).trim(),
+      모델명: String(t.모델명 == null ? "" : t.모델명).trim(),
+      사이즈: String(t.사이즈 == null ? "" : t.사이즈).trim(),
+      색상: String(t.색상 == null ? "" : t.색상).trim(),
+      수량: Math.max(0, Math.floor(num(t.수량))),
+      메모: String(t.메모 == null ? "" : t.메모).trim()
+    };
+  }
+  /* v112: 시트 '슈즈' 실사 93종 · 96켤레 씨앗값 */
+  function shoesSeed() {
+    return SHOES_SEED.map(function (r, i) {
+      return { __key: "sh" + (i + 1), 브랜드: r[0], 구분: r[1], 모델명: r[2], 사이즈: r[3], 색상: r[4], 수량: r[5], 메모: r[6] };
+    });
+  }
+  function shoeClone(t) {
+    var n = shoeNorm(t);
+    n.__key = t && t.__key ? t.__key : "";
+    if (t && t._row) n._row = Number(t._row);
+    if (t && t._sync) n._sync = t._sync;
+    if (t && t._orig브랜드 !== undefined && t._orig브랜드 !== null) n._orig브랜드 = String(t._orig브랜드);
+    if (t && t._orig구분 !== undefined && t._orig구분 !== null) n._orig구분 = String(t._orig구분);
+    if (t && t._orig모델명 !== undefined && t._orig모델명 !== null) n._orig모델명 = String(t._orig모델명);
+    if (t && t._orig사이즈 !== undefined && t._orig사이즈 !== null) n._orig사이즈 = String(t._orig사이즈);
+    if (t && t._orig색상 !== undefined && t._orig색상 !== null) n._orig색상 = String(t._orig색상);
+    return n;
+  }
+  function shoeVisible(list) {
+    return (list || []).filter(function (t) { return t && t._sync !== "delete"; });
+  }
+  /* 사이즈 숫자 — '43' · '40.5' · '43-44'(범위는 가운데 값) */
+  function shoeSizeNum(s) {
+    var m = /^(\d+(?:\.\d+)?)(?:\s*[-~]\s*(\d+(?:\.\d+)?))?/.exec(String(s == null ? "" : s).trim());
+    if (!m) return null;
+    var a = Number(m[1]);
+    if (m[2]) return (a + Number(m[2])) / 2;
+    return a;
+  }
+  /* v112: 정렬 — 브랜드 순서(SHIMANO → GAERNE → SIDI MTB → SIDI 로드) → 모델명 자연 정렬 → 사이즈 내림차순 → 색상 */
+  function shoeSortRows(rows) {
+    var arr = (rows || []).map(function (t, i) { return { t: t, i: i }; });
+    arr.sort(function (A, B) {
+      var na = shoeNorm(A.t), nb = shoeNorm(B.t);
+      var ga = shoeGroupOf(na), gb = shoeGroupOf(nb);
+      var c = shoeGroupRank(ga) - shoeGroupRank(gb);
+      if (c) return c;
+      c = cmpText(ga.toLowerCase(), gb.toLowerCase()); if (c) return c;
+      c = stockNatCmp(na.모델명, nb.모델명); if (c) return c;
+      var sa = shoeSizeNum(na.사이즈), sb = shoeSizeNum(nb.사이즈);
+      if (sa !== null && sb !== null && sa !== sb) return sb - sa; /* 큰 사이즈 먼저 */
+      if (sa === null && sb !== null) return 1;
+      if (sa !== null && sb === null) return -1;
+      c = stockNatCmp(na.색상, nb.색상); if (c) return c;
+      return A.i - B.i;
+    });
+    return arr.map(function (x) { return x.t; });
+  }
+  /* v112: 검색 — 브랜드·구분·모델명·사이즈·색상·메모 (대소문자 무시, AND) */
+  function shoeMatch(t, q) {
+    var toks = String(q == null ? "" : q).trim().toLowerCase().split(/\s+/).filter(function (s) { return !!s; });
+    if (!toks.length) return true;
+    var n = shoeNorm(t);
+    var hay = [n.브랜드, n.구분, n.모델명, n.사이즈, n.색상, n.메모].join(" ").toLowerCase();
+    for (var i = 0; i < toks.length; i++) if (hay.indexOf(toks[i]) < 0) return false;
+    return true;
+  }
+  /* v112: 한 켤레의 이름 — 브랜드 구분 모델명 사이즈 색상 */
+  function shoeLabel(t) {
+    var n = shoeNorm(t);
+    return [n.브랜드, n.구분, n.모델명, n.사이즈, n.색상].filter(function (s) { return !!s; }).join(" ");
+  }
+  /* v112: 중복 판정 키 — 브랜드+구분+모델명+사이즈+색상 (메모는 키에 넣지 않는다) */
+  function shoeIdentity(t) {
+    var n = shoeNorm(t);
+    return [n.브랜드, n.구분, n.모델명, n.사이즈, n.색상].map(function (s) { return String(s).trim().toLowerCase(); }).join("|");
+  }
+  /* v112: 요약 — 총 종수(kinds) · 총 수량(totalQty) · 브랜드별(qty) */
+  function shoeSummary(list) {
+    var vis = shoeVisible(list);
+    var totalQty = 0, byGroup = {}; 
+    for (var i = 0; i < vis.length; i++) {
+      var n = shoeNorm(vis[i]); totalQty += n.수량;
+      var g = shoeGroupOf(n);
+      if (!byGroup[g]) byGroup[g] = { group: g, kinds: 0, qty: 0 };
+      byGroup[g].kinds++; byGroup[g].qty += n.수량;
+    }
+    var groups = SHOE_GROUPS.filter(function (g) { return !!byGroup[g]; }).map(function (g) { return byGroup[g]; });
+    Object.keys(byGroup).forEach(function (g) { if (SHOE_GROUPS.indexOf(g) < 0) groups.push(byGroup[g]); });
+    var brandParts = [];
+    var shimano = 0, gaerne = 0, sidi = 0;
+    groups.forEach(function (g) {
+      if (g.group === "SHIMANO") shimano += g.qty;
+      else if (g.group === "GAERNE") gaerne += g.qty;
+      else if (g.group.indexOf("SIDI") === 0) sidi += g.qty;
+    });
+    if (byGroup["SHIMANO"]) brandParts.push("SHIMANO " + shimano);
+    if (byGroup["GAERNE"]) brandParts.push("GAERNE " + gaerne);
+    if (sidi) brandParts.push("SIDI " + sidi);
+    Object.keys(byGroup).forEach(function (g) {
+      if (g !== "SHIMANO" && g !== "GAERNE" && g.indexOf("SIDI") !== 0) brandParts.push(g + " " + byGroup[g].qty);
+    });
+    return { kinds: vis.length, totalQty: totalQty, byGroup: byGroup, groups: groups, brandText: brandParts.join(" · ") };
+  }
+  /* v112: 검색어 · 브랜드 칩(전체 | SHIMANO | GAERNE | SIDI MTB | SIDI 로드) 으로 거른 목록 */
+  function shoeFilter(list, opts) {
+    opts = opts || {};
+    var q = opts.q == null ? "" : opts.q;
+    var group = opts.group ? String(opts.group) : "";
+    return shoeVisible(list).filter(function (t) {
+      if (group && shoeGroupOf(shoeNorm(t)) !== group) return false;
+      return shoeMatch(t, q);
+    });
+  }
+  /* v112: 브랜드별 카드 그룹 — SHOE_GROUPS 순서, 그룹 안은 shoeSortRows */
+  function shoeGrouped(list) {
+    var vis = shoeVisible(list);
+    var buckets = {};
+    for (var i = 0; i < vis.length; i++) {
+      var g = shoeGroupOf(shoeNorm(vis[i]));
+      if (!buckets[g]) buckets[g] = [];
+      buckets[g].push(vis[i]);
+    }
+    var order = SHOE_GROUPS.filter(function (g) { return !!buckets[g]; });
+    Object.keys(buckets).forEach(function (g) { if (order.indexOf(g) < 0) order.push(g); });
+    return order.map(function (g) {
+      var rows = shoeSortRows(buckets[g]);
+      var qty = 0;
+      for (var r = 0; r < rows.length; r++) qty += shoeNorm(rows[r]).수량;
+      return { group: g, rows: rows, kinds: rows.length, qty: qty };
+    });
+  }
+  /* v112: 시트 압축 응답 {cols, rows} → 슈즈 목록. cols 가 없으면 null */
+  function shoeFromCompact(src) {
+    if (!src || !src.cols) return null;
+    var cols = src.cols, rows = src.rows || [], out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var o = {};
+      for (var c = 0; c < cols.length; c++) o[cols[c]] = rows[i][c];
+      var rowNo = Number(o._row);
+      var n = shoeNorm(o);
+      n.__key = rowNo ? ("shr" + rowNo) : ("shx" + i);
+      if (rowNo) { n._row = rowNo; n._orig브랜드 = n.브랜드; n._orig구분 = n.구분; n._orig모델명 = n.모델명; n._orig사이즈 = n.사이즈; n._orig색상 = n.색상; }
+      out.push(n);
+    }
+    return out;
+  }
+  /* v112: 시트에서 받은 목록 위에 이 기기의 대기 중 변경(_sync)을 다시 얹는다 (타이어와 같은 규칙) */
+  function shoeMergeLocal(sheetList, local) {
+    var loc = (local || []).slice();
+    var pend = loc.filter(function (t) { return t && t._sync; });
+    if (!pend.length) {
+      if (sheetList && sheetList.length) return sheetList.map(shoeClone);
+      if (loc.length) {
+        return loc.map(function (t) {
+          var c = shoeClone(t);
+          c._sync = c._sync || "add";
+          delete c._row;
+          return c;
+        });
+      }
+      return [];
+    }
+    var out = (sheetList || []).map(shoeClone);
+    var byRow = {};
+    for (var i = 0; i < out.length; i++) if (out[i]._row) byRow[out[i]._row] = out[i];
+    pend.forEach(function (p) {
+      var c = shoeClone(p);
+      if (c._sync === "delete") {
+        out = out.filter(function (t) { return !(c._row && t._row === c._row) && t.__key !== c.__key; });
+        out.push(c);
+        return;
+      }
+      if (c._row && byRow[c._row]) {
+        var at = out.indexOf(byRow[c._row]);
+        if (at >= 0) out[at] = c;
+        return;
+      }
+      if (c._row) { delete c._row; c._sync = "add"; delete c._orig브랜드; delete c._orig구분; delete c._orig모델명; delete c._orig사이즈; delete c._orig색상; }
       var hit = -1;
       for (var k = 0; k < out.length; k++) if (out[k].__key === c.__key) { hit = k; break; }
       if (hit >= 0) out[hit] = c; else out.push(c);
@@ -2800,11 +3136,16 @@
     wheelInch: wheelInch, wheelKey: wheelKey, stockWheelMap: stockWheelMap, wheelRank: wheelRank,
     sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
     /* v87 재고조정 같은 브랜드·모델명 그룹화 · v111 자연 숫자 정렬·그룹 키 정규화 */
-    stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText,
+    stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText, stockSeriesName: stockSeriesName,
     stockNatCmp: stockNatCmp, stockNatKey: stockNatKey, stockSizeRank: stockSizeRank, stockSizeCmp: stockSizeCmp, stockYearCmp: stockYearCmp, stockPickDisplay: stockPickDisplay,
     /* v97 타이어 재고 (브랜드 · 규격 · 수량 · 메모) */
     TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_OLD_SEED_SIZES: TIRE_OLD_SEED_SIZES, TIRE_SEED: TIRE_SEED, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,
     FOLD_TIRE_SEED: FOLD_TIRE_SEED, foldTireSeed: foldTireSeed,
+    /* v112 슈즈 재고 (브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모) */
+    SHOES_SEED: SHOES_SEED, SHOES_HEADERS: SHOES_HEADERS, SHOE_GROUPS: SHOE_GROUPS, shoesSeed: shoesSeed, shoeGroupOf: shoeGroupOf, shoeGroupRank: shoeGroupRank,
+    shoeNorm: shoeNorm, shoeClone: shoeClone, shoeVisible: shoeVisible, shoeSizeNum: shoeSizeNum, shoeSortRows: shoeSortRows, shoeMatch: shoeMatch,
+    shoeLabel: shoeLabel, shoeIdentity: shoeIdentity, shoeSummary: shoeSummary, shoeFilter: shoeFilter, shoeGrouped: shoeGrouped, shoeFromCompact: shoeFromCompact,
+    shoeMergeLocal: shoeMergeLocal,
     tireIsOldSeed: tireIsOldSeed, tireMinNum: tireMinNum, tireMinOf: tireMinOf, tireIsLow: tireIsLow, tireNeed: tireNeed, tireQtyOf: tireQtyOf,
     TIRE_BRAND_CHIPS: TIRE_BRAND_CHIPS, FOLD_BRAND_CHIPS: FOLD_BRAND_CHIPS, tireLabel: tireLabel, tireIdentity: tireIdentity, tireMigrate: tireMigrate,
     tireVisible: tireVisible, tireShort: tireShort, tireShortBadge: tireShortBadge, tireSummary: tireSummary,

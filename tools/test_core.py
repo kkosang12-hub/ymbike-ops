@@ -369,11 +369,11 @@ check("gs boot 정비 50행", "var BOOT_REPAIR = 50;" in GS, True)
 check("gs boot 판매 30행", "var BOOT_SALES = 30;" in GS, True)
 check("gs boot 업무 30행", "var BOOT_TASKS = 30;" in GS, True)
 check("gs boot 동의서 25행", "var BOOT_CONSENT = 25;" in GS, True)
-check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops23";' in GS, True)
+check("gs 캐시 버전 ymops15", 'var CACHE_VER = "ymops24";' in GS, True)
 check("gs 연결 시트 새 ID(1hCmwv6Q…)", 'var BOOK_ID = "1hCmwv6QSTEP6OQeyYXBnT0encOOr36WBHTpW4Ywy15w";' in GS and "1EwW4cT69" not in GS, True)
 check("app.js boot 시간제한(8초)", "sheetBootUrl(conn), 8000" in APP, True)
-check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v111";' in SW, True)
-check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX, True)
+check("sw.js 캐시 v49", 'var VERSION = "ymbike-ops-v112";' in SW, True)
+check("index.html 자산 v49", "?v=39" not in IDX and "?v=42" not in IDX and "?v=43" not in IDX and "?v=44" not in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX, True)
 
 print("4) 홈: 오늘 금액 버그 수정 · 홈 간편 개편 · 홈 편집")
 # --- 시트 표시 날짜 형식
@@ -655,7 +655,7 @@ check("같은 날 오래된순: _row 작은 쪽 먼저", js("K.sortList(U1,'old'
 ctx.eval("var U2=[{날짜:'2026-12-16',고객명:'A',_row:9},{날짜:'2026-12-16',고객명:'B',_row:10,타임스탬프:'2026-12-16 09:00:00'},{날짜:'2026-12-16',고객명:'C',_row:11,타임스탬프:'2026-12-16 18:00:00'}];")
 check("같은 날 타임스탬프가 _row 보다 우선", js("K.sortList(U2,'new',{date:'날짜'}).map(function(x){return x.고객명}).join('')"), "CBA")
 check("시트에 방금 저장한 기록(_row 없음)이 맨 앞", js("K.newestCompare('2026-12-16',{_row:null},'2026-12-16',{_row:1012}) < 0"), True)
-check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops23";' in GS, True)
+check("gs v21 캐시 버전 ymops15", 'var CACHE_VER = "ymops24";' in GS, True)
 check("gs 정비·판매 bottomAdd", GS.count("bottomAdd: true") == 2 and "topAdd" not in GS, True)
 check("gs doPost add 맨 아래(nextRow)", "var target = nextRow(sheet, ix, def);" in GS and "sheet.insertRowAfter(1);" not in GS and "target = 2;" not in GS, True)
 check("gs 이전 기록 줄 서식 복사", "sheet.getRange(target - 1, 1, 1, fmtCols).copyFormatToRange(sheet, 1, fmtCols, target, target)" in GS, True)
@@ -664,7 +664,7 @@ check("gs boot 정비 50·판매 30 꼬리", "sliceTail(fast.repair, BOOT_REPAIR
 check("gs getFastCompact 정비·판매 tail", 'readTailCompact("repair", RECENT_REPAIR)' in GS and 'readTailCompact("sales", RECENT_SALES)' in GS, True)
 check("gs readTopCompact·sliceHead 제거", "readTopCompact" not in GS and "sliceHead" not in GS, True)
 check("gs stock_log 는 boot/fast/all 밖", "stock_log" not in GS[GS.index("function getBootCompact"):GS.index("function getRecentCompact")] and "stock_log" not in GS[GS.index("function getFastCompact"):GS.index("function getBootCompact")] and "stock_log" not in GS[GS.index("function getAllCompact"):GS.index("function getFastCompact")], True)
-check("app v49 캐시", 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX, True)
+check("app v49 캐시", 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX, True)
 # 중간에 빈 줄이 있어도 실제 마지막 기록 줄 바로 아래에 붙인다
 ctx.eval("function mkSheet(rows){return {getLastRow:function(){return rows.length;},getRange:function(r,c,nr,nc){return {getDisplayValues:function(){var out=[];for(var i=0;i<nr;i++){var row=rows[r-1+i]||[];var seg=[];for(var j=0;j<nc;j++)seg.push(row[c-1+j]==null?'':row[c-1+j]);out.push(seg);}return out;}};}};}")
 ctx.eval("var GR=[['h','h','h','모델명','접수내용'],['','','','A','a'],['','','','',''],['','','','B','b'],['','','','',''],['','','','','']];")
@@ -674,8 +674,8 @@ print()
 print("13) v42: 대기 동기화 건 확인·비우기 · 전송 실패 안내")
 CFGJS = open(os.path.join(ROOT, "config.js"), encoding="utf-8").read()
 MAN = open(os.path.join(ROOT, "manifest.json"), encoding="utf-8").read()
-check("config CFG.version 49", 'version: "111"' in CFGJS, True)
-check("manifest 자산 v49", "icon-192.png?v=111" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("config CFG.version 49", 'version: "112"' in CFGJS, True)
+check("manifest 자산 v49", "icon-192.png?v=112" in MAN and "?v=42" not in MAN and "?v=43" not in MAN and "?v=44" not in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
 check("대기 목록 함수 있음", "function pendingItems()" in APP and "function pendingInnerHtml()" in APP and "function paintPendingList()" in APP, True)
 check("대기 비우기 함수 있음", "function clearPending()" in APP and 'data-act="clearPending"' in APP and "대기 기록 비우기" in APP, True)
 check("대기 종류 5가지 표시", all(('kind: "' + k + '"') in APP for k in ["정비", "판매", "업무", "수정", "재고조정"]), True)
@@ -695,7 +695,7 @@ check("홈 KPI 강조 단색 민트", ".hm-kpi.hl { background: var(--mint);" in
 check("버튼 단색 틸", ".btn.lime { background: var(--brand);" in CSS, True)
 check("동의서 카드 민트소프트·고객검색 살구", "background: var(--mint-soft);" in CSS and "background: var(--apricot);" in CSS, True)
 check("필수 입력칸 강조 유지", ".field.req.need .inp { border-color: var(--coral); background-color: #fff4ee; }" in CSS and ".field.req.ok .inp { border-color: var(--mint); background-color: #f4fbf9; }" in CSS, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v111";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v112";' in SW and "?v=42" not in SW and "?v=43" not in SW and "?v=44" not in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("15) v44: 정비·판매 실제 삭제 (시트 행 삭제 + 행 번호 보정)")
@@ -758,10 +758,10 @@ check("app v70: 재고조정 상단 수입사·거래처 주문 배너 제거됨
 check("app 내역·업무에 수입사·거래처 항목", 'href: "#/suppliers", nav: "suppliers", ic: "suppliers", title: "수입사·거래처"' in APP, True)
 check("app 홈 빠른 실행에 수입사·거래처", '{ id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" }' in APP and 'suppliers: \'<path d="M10 13' in APP, True)
 check("styles 수입사·거래처 스타일", all(c in CSS for c in ['.sup-head', '.sup-tools', '.sup-row', '.sup-hit', '.sup-actions', '.sup-btn', '.sup-add-grid', '.sup-empty']) and '.stock-order-btn' not in CSS, True)
-check("config v49", 'version: "111"' in CFGJS, True)
-check("index.html v49 자산", "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
-check("manifest v49", "icon-192.png?v=111" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
-check("sw v49", 'var VERSION = "ymbike-ops-v111";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("config v49", 'version: "112"' in CFGJS, True)
+check("index.html v49 자산", "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and "?v=45" not in IDX and "?v=46" not in IDX and "?v=47" not in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX, True)
+check("manifest v49", "icon-192.png?v=112" in MAN and "?v=45" not in MAN and "?v=46" not in MAN and "?v=47" not in MAN and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN, True)
+check("sw v49", 'var VERSION = "ymbike-ops-v112";' in SW and "?v=45" not in SW and "?v=46" not in SW and "?v=47" not in SW and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("17) v46: 사이드바·하단 탭에 수입사·거래처 정식 탭 추가")
@@ -774,7 +774,7 @@ check("레일 수입사·거래처 아이콘 있음", 'data-nav="suppliers" href
 check("하단 탭 거래처 아이콘 있음", 'data-nav="suppliers" href="#/suppliers">\n      <svg viewBox="0 0 24 24"' in tabbar, True)
 check("navKey: suppliers 는 suppliers 탭 활성", 'if (tab === "suppliers") return "hub";' not in APP and 'return tab;' in APP[APP.index('function navKey'):APP.index('function navKey') + 500], True)
 check("v62: .tabbar 8열 그리드 제거", "grid-template-columns: repeat(8, minmax(0, 1fr));" not in CSS and "flex: 1 0 calc((100% - 8px) / 6);" in CSS, True)
-check("v46: config·manifest·sw·index 버전 49", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX, True)
+check("v46: config·manifest·sw·index 버전 49", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX, True)
 
 print()
 print("18) v47: 수입사·거래처 89곳 확장 · 분류 6종 · 분류순 가나다 정렬")
@@ -792,7 +792,7 @@ check("app 거래처 분류 목록 6종", 'var SUP_CATS = ["수입·유통", "�
 check("app 분류순 가나다 정렬 함수", 'function supCatRank(cat)' in APP and 'function supCompare(a, b)' in APP and 'return out.sort(supCompare);' in APP and 'localeCompare(nb, "ko")' in APP, True)
 check("app 목록 분류 머리글·개수 표시", 'class=\"sup-group sup-group-all\"' in APP and 'class=\"sup-group-head\"' in APP and 'id=\"supSummary\"' in APP and 'function refreshSuppliersList()' in APP, True)
 check("styles 분류 머리글·개수 스타일", all(c in CSS for c in ['.sup-summary', '.sup-group', '.sup-group-head']), True)
-check("v47 버전 49", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v47 버전 49", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 
 print()
 print("19) v48: ★ 주수입사 별도 목록 · 셀프 수정(주수입사 토글 · 거래처 수정 · 초기화)")
@@ -802,7 +802,7 @@ check("★ 주수입사 15곳은 계정관리 15곳 그대로", js("YMBIKE_OPS_C
 check("main 값은 true 만", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main!==undefined && s.main!==true}).length"), 0)
 check("주수입사는 4개 분류에 걸쳐 있음(수입·유통 4 · 제조·완성차 3 · 부품·도매 6 · 기타 2)", js("(function(){var c={};YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).forEach(function(s){c[s.cat]=(c[s.cat]||0)+1});return [c['수입·유통'],c['제조·완성차'],c['부품·도매'],c['기타']].join(',')})()"), "4,3,6,2")
 check("주수입사 15곳 모두 http(s) 공개 주소", js("YMBIKE_OPS_CONFIG.suppliers.filter(function(s){return s.main===true}).every(function(s){return /^https?:\/\//.test(s.url)})"), True)
-check("config v49 버전", 'version: "111"' in CFGJS, True)
+check("config v49 버전", 'version: "112"' in CFGJS, True)
 check("app ★ 주수입사 상수", 'var SUP_MAIN_KEY = "__main";' in APP and 'var SUP_MAIN_LABEL = "★ 주수입사";' in APP, True)
 check("app UI.sup.edit 상태", 'sup: { q: "", cat: "", add: false, edit: null }' in APP, True)
 check("app 기본 거래처 main 값 읽기 + 이 기기 수정(edits) 적용", 'main: !!s.main, builtin: true' in APP and 'var e = (SUP.edits && SUP.edits[s.id]) || null;' in APP and 's.edited = true;' in APP, True)
@@ -829,7 +829,7 @@ check("app 수정 폼 전용 목록 재그리기(paintSuppliers)", 'function pai
 check("styles v48: ★ 주수입사 민트/틸 헤더·★ 토글·수정 폼", all(c in CSS for c in ['.sup-group-main .sup-group-head', 'background: var(--mint);', '.sup-btn.star', '.sup-btn.star.on', '.sup-row-edit', '.sup-edit-form', '.sup-check', '.sup-cat.sup-edited', '.sup-cat.sup-mine']), True)
 check("styles 민트/틸 강조 헤더 색(주수입사 행 민트소프트)", '.sup-group-main .sup-row { background: var(--mint-soft); }' in CSS, True)
 check("styles 그라데이션 없음 유지", "gradient" not in CSS, True)
-check("v48 검증 뒤 버전 49", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v48 검증 뒤 버전 49", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 
 print()
 print("20) v49: 부품 단가 목록 순서 변경(↑/↓) · partOrder 저장 · 쓰는 부품 칩 순서")
@@ -876,7 +876,7 @@ check("app: 모달 안내에 순서·칩 안내 문구", '↑ ↓ 로 순서를 
 check("styles v49: ↑/↓ 버튼 파스텔 틸 스타일", all(c in CSS for c in ['.pp-ord {', '.pp-move {', '.pp-move:active:not(:disabled)', '.pp-move:disabled {', 'background: var(--brand-soft);', 'background: var(--mint);']), True)
 check("styles v49: 모바일 폭에서 줄 안 깨짐", '.pp-row { display: flex; align-items: center; gap: 5px;' in CSS and '.pp-row .pp-price { flex: 0 0 30%; min-width: 0; text-align: right; }' in CSS and '@media (max-width: 380px) {\n  .pp-row { gap: 4px; }\n  .pp-row .pp-price { flex-basis: 28%; }\n  .pp-move { width: 24px; }\n  .pp-ord { flex-basis: 24px; }\n}' in CSS, True)
 check("styles 그라데이션 없음 유지(v49)", "gradient" not in CSS, True)
-check("v49 버전 49", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v49 버전 49", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and "?v=48" not in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=48" not in MAN and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=48" not in SW and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 
 print()
 print("21) v49: 수입사·거래처 분류 드롭다운 · 가나다순 정렬")
@@ -946,7 +946,7 @@ check("styles: 넓은 화면 좌우 여백 없이 꽉 채움", '.view { padding:
 check("styles: 홈 빠른 실행 한 줄 타일", '.hm-q { flex-direction: row; align-items: center; justify-content: flex-start;' in CSS and '.hm-qgrid { gap: 5px; }' in CSS, True)
 check("styles: 거래처 행 한 줄", '.sup-main { flex-direction: row; align-items: center; gap: 6px; overflow: hidden; }' in CSS and '.sup-row { padding: 5px 8px; gap: 5px; align-items: center; }' in CSS, True)
 check("styles: 그라데이션 없음 유지(v50)", "gradient" not in CSS, True)
-check("v50 버전 50", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
+check("v50 버전 50", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and "?v=49" not in IDX and "?v=50" not in IDX and "?v=51" not in IDX and "?v=52" not in IDX and "?v=49" not in MAN and "?v=50" not in MAN and "?v=51" not in MAN and "?v=52" not in MAN and "?v=49" not in SW and "?v=50" not in SW and "?v=51" not in SW and "?v=52" not in SW, True)
 # --- 상세 모달 가시성
 check("app: 상세 모달 3칸 금액 요약(결제예정·선금·잔액 / 결제총액·입금액·잔금)", APP.count('class="kv-amt"') == 2 and APP.count('class="kv-amt-i main"') == 2 and '<span>결제예정</span>' in APP and '<span>선금</span>' in APP and '<span>잔액</span>' in APP and '<span>결제총액</span>' in APP and '<span>입금액</span>' in APP and '<span>잔금</span>' in APP, True)
 check("app: 상세 모달 행 구분선용 kv-detail", APP.count('class="kv kv-detail"') == 2 and '.kv-detail dt, .kv-detail dd { padding: 7px 0; border-top: 1px solid var(--line-2); }' in CSS, True)
@@ -982,7 +982,7 @@ check("styles v52: 홈 최근 내역 행 간격", '.hm-recent { padding: 14px 16
 # --- 왼쪽 동의서 위젯
 check("styles v52: 동의서 위젯 위쪽 여백·행 간격", '.rail-consent { margin-top: 16px; padding: 12px 11px 10px; gap: 8px; max-height: 420px; border-radius: 14px; }' in CSS and '.rc-row { padding: 7px 8px; border-radius: 8px; }' in CSS, True)
 # --- 버전
-check("v52 버전 52", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v52 버전 52", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 
 print()
 print("24) v52: 재고 상세 '최근 입출고 이력' — 선택한 상품만 엄격 필터 + 중복 제거")
@@ -1014,7 +1014,7 @@ check("gs v23: stock_log 정의에 색상·사이즈", 'stock_log:' in GS and '{
 check("gs v23: 예전 9열 머리글에 색상·사이즈 머리글 추가", 'sh.getRange(1, 10).setValue("색상")' in GS and 'sh.getRange(1, 11).setValue("사이즈")' in GS, True)
 check("gs v23: appendStockLog 색상·사이즈 기록", 'String(l.색상 || ""), String(l.사이즈 || "")' in GS, True)
 check("gs v23: appendStockLog 중복 건 스킵", 'function stockLogRowKey(v)' in GS and 'if (seen[rowKey]) { accepted++; continue; }' in GS and 'var tailN = Math.min(lastRow - 1, 50);' in GS, True)
-check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops23";' in GS, True)
+check("gs v23: 캐시 버전 ymops16", 'var CACHE_VER = "ymops24";' in GS, True)
 
 print()
 print("25) v53: 재고 반영 어긋남 — 시트 행 지정·충돌 방지·조정(delta) 재기준화·시트 직접 수정 즉시 반영")
@@ -1121,7 +1121,7 @@ check("styles v54: 접수 폼 머리 (v83 접기 버튼 스타일 제거)", all(
 check("styles v54: 하단 패널 바·접힘", all(c in CSS for c in ['.rp-sheetbar', '.rp-sheet-toggle', '.rp-sheet.open .rp-sheet-toggle', '.rp-auto.on', '.rp-sheet:not(.open) .rp-sheetbody', '.rp-sheetcount']), True)
 check("styles v54: 좁은 화면 두 줄 바", '@media (max-width: 560px)' in CSS and '.rp-auto { flex: 1 1 100%; justify-content: center;' in CSS, True)
 # --- 버전
-check("v55 버전 55", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v55 버전 55", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print("27) v55: 정비접수 '쓰는 부품' — 같은 부품 여러 번 선택·입력·합산·개별 삭제")
@@ -1144,7 +1144,7 @@ check("v55: 저장 값(tagValue)도 부품은 입력칸의 같은 부품을 한 
 check("v55: 합산 미리보기(livePartTags)도 같은 부품을 한 번 더 센다", '쓰는 부품은 같은 이름이 이미 있어도 한 번 더 센다(v55)' in APP and '        if (v) l.push(v);' in APP, True)
 check("v55/v60: 저장 문자열은 쉼표로 이은 태그를 단가와 함께(partSheetValue)", 'K.partsSheetText(K.tagsFrom(tagValue("f_part")), SET.partPrices)' in APP and 'partText' in APP, True)
 # --- 버전
-check("v55 버전 55", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v55 버전 55", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v55: 옛 자산 주소 남지 않음", "?v=53" not in IDX and "?v=53" not in MAN and "?v=53" not in SW and "?v=54" not in IDX and "?v=54" not in MAN and "?v=54" not in SW, True)
 
 print()
@@ -1177,7 +1177,7 @@ check("v56: 누적 합산·초기화·재계산 규칙", 'if (amount === 0) targ
 # --- styles
 check("styles v56: 입금액 빠른 버튼 줄·라벨·민트 강조", all(c in CSS for c in ['.quick.quick-paid {', '.quick.quick-paid .quick-label {', '.quick.quick-paid button {', 'background: var(--mint-soft); border-color: rgba(47, 169, 171, 0.35);', '.quick.quick-paid button:active { background: var(--mint); color: var(--ink); }']), True)
 # --- 버전
-check("v56 버전 56", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v56 버전 56", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v56: 옛 자산 주소 남지 않음", "?v=55" not in IDX and "?v=55" not in MAN and "?v=55" not in SW, True)
 
 print()
@@ -1236,7 +1236,7 @@ check("v57 app: 테스트 노출 — stock() · inventory()", "stock: function (
 # --- styles
 check("styles v57: 상단 실행 묶음·상품 수정 줄·상품 모달 칸", all(c in CSS for c in ['.stock-head-actions {', '.stock-add-btn {', '.sd-toolrow {', '.sf-form {', '.sf-grid {', '.sf-qtygrid {', '.sf-qf {', '.sf-qtynow {']), True)
 # --- Apps Script v25: 상품 추가 · 정보 수정
-check("gs v25: CACHE_VER ymops17", 'var CACHE_VER = "ymops23";' in GS, True)
+check("gs v25: CACHE_VER ymops17", 'var CACHE_VER = "ymops24";' in GS, True)
 check("gs v25: doPost 가 stock_add · stock_edit 를 받는다", 'if (action === "stock_add") {' in GS and 'if (action === "stock_edit") {' in GS, True)
 check("gs v25: addStock · editStock · stockCellValue · stockAddLogs", "function addStock(body)" in GS and "function editStock(body)" in GS and "function stockCellValue(k, v)" in GS and "function stockAddLogs(rec, staff)" in GS, True)
 check("gs v25: 고칠 수 있는 정보 열 목록(수량 열은 제외)", 'var STOCK_EDIT_KEYS = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "권장소비자가격", "프레임", "변속", "브레이크", "무게", "권장키", "비고", "관련링크"];' in GS and 'var STOCK_QTY_KEYS = ["1층", "복층", "2층조립", "4층박스"];' in GS, True)
@@ -1367,7 +1367,7 @@ check("gs v28: 정비 결제수단 열 매핑 없음", '{ k: "결제수단"' not
 check("gs v28: 결제수단 매핑 항목 0곳", GS.count('{ k: "결제수단"') == 0, True)
 check("gs v28: 머리 주석", "· v28: 결제수단 전용 열 매핑을 되돌린다 (2026-12-19)." in GS, True)
 check("gs v27: 머리 주석(이력)", "· v27: 결제수단(현금·카드·계좌이체) 열을 읽고 쓴다." in GS, True)
-check("gs v28: CACHE_VER ymops23", 'var CACHE_VER = "ymops23";' in GS, True)
+check("gs v28: CACHE_VER ymops23", 'var CACHE_VER = "ymops24";' in GS, True)
 # --- 모의 시트 머리글로 mapOf 실행: 원상복구한 머리글(P·O열 빈) — 결제수단 열은 없고 기존 열만 잡는다
 ctx.eval(r"""
 var __scMap = scriptCache;
@@ -1404,7 +1404,7 @@ check("app v58: 이 자전거 채우기 버튼에 전화번호·고객명 싣는
 check("app v58: 이 자전거 채우기가 전화번호·고객명도 채운다", 'function fillBikeFromVisit(kind, brand, model, size, phone, name)' in APP and 'if (tel && telInp) telInp.value = K.phone(tel);' in APP and 'if (who && custInp) custInp.value = who;' in APP, True)
 check("app v58: visitBike 클릭이 data-phone·data-name 전달", 'btn.getAttribute("data-phone") || "", btn.getAttribute("data-name") || "")' in APP, True)
 check("app v58: 고객 불러오기도 tel 없으면 phone 사용", 'if (g.tel || g.phone) p.value = K.phone(g.tel || g.phone);' in APP and 'PREFILL.phone = g.tel || g.phone || "";' in APP, True)
-check("v58 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v58 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 
 # ============================================================
 # v59 · 정비접수 '쓰는 부품' → 시트 '견적 / 처리결과' 열 반영
@@ -1433,7 +1433,7 @@ check("core v59 실행: 옛 견적 글을 쓰는 부품 칩 1개로 복원", js(
 check("core v59 실행: 숫자 콤마는 칩 구분자로 나누지 않는다", js("K.tagsFrom('타이어 25,000, 튜브 15,000').join('|')"), "타이어 25,000|튜브 15,000")
 check("core v59 실행: 견적 글 금액과 쓰는 부품 합산이 같은 금액", js("K.partsTotal({}, K.tagsFrom('타이어 25,000, 튜브 15,000'))"), 40000)
 # --- version
-check("v59 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v59 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v59: 옛 자산 주소(?v=58) 남지 않음", "?v=58" not in IDX and "?v=58" not in MAN and "?v=58" not in SW, True)
 
 # ============================================================
@@ -1481,7 +1481,7 @@ check("app v60: 판매 수정 비고는 항상 새 결제수단 반영(보존 �
 check("app v60: 상세 화면 결제·비고는 recPayMemoText", APP.count('recPayMemoText(r)') >= 2 and '[r.결제수단, r.비고]' not in APP, True)
 check("app v60: 단가 수정 시 칩 금액도 새 단가로(repricePartTags)", 'function repricePartTags(oldPrices, newPrices)' in APP and APP.count('repricePartTags(oldPrices, SET.partPrices);') == 2, True)
 # --- version
-check("v60 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v60 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v60: 옛 자산 주소(?v=59) 남지 않음", "?v=59" not in IDX and "?v=59" not in MAN and "?v=59" not in SW, True)
 
 # ============================================================
@@ -1539,7 +1539,7 @@ check("app v61: 첫 클릭·키 입력에 AudioContext 잠금 해제", 'document
 check("app v61: 버튼 — 왼쪽 동의서 패널 + 상단 바", 'data-act="consentAlertToggle"' in IDX and 'data-act="consentAlertTest"' in IDX and "🔊 알림 ON" in IDX and "테스트" in IDX and 'id="topAlertToggle"' in IDX, True)
 check("app v61: 버튼 CSS", ".chip.alert-chip" in CSS and ".rc-alert" in CSS, True)
 # --- version
-check("v61 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v61 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v61: 옛 자산 주소(?v=60) 남지 않음", "?v=60" not in IDX and "?v=60" not in MAN and "?v=60" not in SW, True)
 
 # ============================================================
@@ -1594,7 +1594,7 @@ check("index v62: 레일 '매출현황'은 차트 아이콘 · 내역·업무 �
 check("css v62: 레일 스크롤·항목 여백·순서 버튼 스타일", 'overflow-y: auto;' in CSS and '.rail-order {' in CSS and '.rail-order:hover {' in CSS and '.rail-item { padding: 5px 9px; border-radius: 9px; font-size: 0.78125rem; gap: 8px; }' in CSS, True)
 check("css v62: 순서 편집 시트 스타일", '.nav-ord-list {' in CSS and '.nav-ord-row {' in CSS and '.nav-ord-name {' in CSS and '.nav-ord-ctl .hm-ed-arrow {' in CSS, True)
 # --- version
-check("v62 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX, True)
+check("v62 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX, True)
 check("v62: 옛 자산 주소(?v=61) 남지 않음", "?v=61" not in IDX and "?v=61" not in MAN and "?v=61" not in SW, True)
 
 # ============================================================
@@ -1651,7 +1651,7 @@ check("index v66: 기본 표시 🔊 100% 부스트", IDX.count('🔊 100% 부�
 check("css v64: 슬라이더·표시·상단/레일/동의서 바 스타일", all(c in CSS for c in ['.vol-range {', '.vol-range::-webkit-slider-thumb', '.vol-out {', '.top-vol {', '.rc-vol {', '.consent-alert {', '.ca-btn {', '.consent-vol {', '.set-vol-row .vol-range']), True)
 check("css v64: 좁은 화면에서 상단 바 슬라이더 숨김", '@media (max-width: 639px) {\n  .top-vol { display: none; }\n}' in CSS, True)
 # --- version
-check("v64 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v64 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v64: 옛 자산 주소(?v=63) 남지 않음", "?v=63" not in IDX and "?v=63" not in MAN and "?v=63" not in SW, True)
 
 # ============================================================
@@ -1742,7 +1742,7 @@ check("app v65: baseline 동의서 키도 당김", 'if (consentWatch && consentW
 check("app v65: 성공 뒤 목록·건수 즉시 갱신 및 전체 재수신", 'var returnCust = UI.tab === "customers" ? CUST_OPEN_KEY : "";\n        closeSheet();\n        refreshAfterConsentDelete(returnCust);\n        updateSync();\n        toast("삭제했습니다 · 시트에서도 지웠습니다");' in APP and 'return pullConsentTab(conn, true).then(function () {' in APP, True)
 check("app v65: 두 번 눌러 두 번 지우기 방지", "var CONSENT_DELETING = {};" in APP and "if (CONSENT_DELETING[key]) return;" in APP, True)
 # --- version
-check("v65 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v65 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v65: 옛 자산 주소(?v=64) 남지 않음", "?v=64" not in IDX and "?v=64" not in MAN and "?v=64" not in SW, True)
 
 
@@ -1767,7 +1767,7 @@ check("core v66: 0%는 TTS·차임 모두 0(무음)", js("K.consentTtsVol(0) + '
 check("core v66: 범위 밖·잘못된 값도 안전(음수 0, 100 초과 100)", js("K.consentTtsVol(-10) + '/' + K.consentChimeGain(-10) + '/' + K.consentTtsVol(250) + '/' + K.consentChimeGain(250) + '/' + K.consentTtsVol('abc')"), "0/0/1/5/1")
 check("core v66: 음성 문구에 고객명·건수 없음", js("['홍길동 님','외 1건','2건'].some(function(s){return K.consentAlertSpeech([{__key:'cr9', _row:9, 고객명:'홍길동'}, {__key:'cr8', _row:8, 고객명:'김철수'}]).indexOf(s) >= 0})"), False)
 # --- version
-check("v66 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v66 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v66: 옛 자산 주소(?v=65) 남지 않음", "?v=65" not in IDX and "?v=65" not in MAN and "?v=65" not in SW, True)
 
 # ============================================================
@@ -1794,7 +1794,7 @@ check("index v67: 하단 탭에도 정비동의서", 'class="tab" data-nav="cons
 check("index v67: 레일·하단 탭 순서 — 업무리포트 다음 정비동의서 다음 통합조회", rail.index('data-nav="task"') < rail.index('data-nav="consent"') < rail.index('data-nav="customers"') and tabbar.index('data-nav="task"') < tabbar.index('data-nav="consent"') < tabbar.index('data-nav="customers"'), True)
 check("css v67: 통합조회 동의서 줄 스타일", '.tl-body.tl-consent-body {' in CSS and '.tl-open {' in CSS and '.tl-del {' in CSS, True)
 # --- version
-check("v67 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v67 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v67: 옛 자산 주소(?v=67) 남지 않음", "?v=68" not in IDX and "?v=68" not in MAN and "?v=68" not in SW, True)
 
 # ============================================================
@@ -1823,7 +1823,7 @@ check("css v68: 오른쪽 금액·상태 — flex-shrink 0·말줄임", '.hm-ite
 check("css v68: 좁은 화면(≤640px) 세로 정렬에서도 폭 제한", '@media (max-width: 640px) {' in v68css and '.hm-item-main { flex-direction: column; align-items: stretch; gap: 0; overflow: hidden; }' in v68css and '.hm-item-main b, .hm-item-main small { width: 100%; }' in v68css, True)
 check("css v68: 접힌 카드 표시(is-collapsed)", 'hm-recent' in APP and '.hm-recent-toggle:active { background: var(--brand-soft); }' in v68css, True)
 # --- version
-check("v68 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v68 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v68: 옛 자산 주소(?v=67) 남지 않음", "?v=68" not in IDX and "?v=68" not in MAN and "?v=68" not in SW, True)
 check("v68: README 에 v68 항목", "앱 v68" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -1878,9 +1878,9 @@ if m_norm:
           ctx_gs.eval("normFast('첫줄\\n둘째줄\\n셋째줄')"), "첫줄\n둘째줄\n셋째줄")
     check("gs v69: cellVal(tasks) 는 앞뒤 공백만 제거하고 내부 줄바꿈 보존",
           ctx_gs.eval("cellVal({tab:'업무리포트'}, ['  첫줄\\n둘째줄  '], 0, '진행업무')"), "첫줄\n둘째줄")
-check("gs v69: Apps Script 캐시 버전·시트 버전 그대로(수정 없음)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("gs v69: Apps Script 캐시 버전·시트 버전 그대로(수정 없음)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 # --- version
-check("v69 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v69 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v69: 옛 자산 주소(?v=68) 남지 않음", "?v=68" not in IDX and "?v=68" not in MAN and "?v=68" not in SW, True)
 check("v69: README 에 v69 항목", "앱 v69" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -1942,9 +1942,9 @@ check("app v70: 업무리포트 목록(group-head·taskRow) 구조 그대로",
       and 'items.map(taskRow).join("")' in APP, True)
 # --- 시트/Apps Script 변경 없음
 check("gs v70: 업무리포트 TYPES.tasks 매핑·캐시 버전 그대로(수정 없음)",
-      'tab: "업무리포트"' in GS and 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+      'tab: "업무리포트"' in GS and 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 # --- version
-check("v70 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v70 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v70: 옛 자산 주소(?v=69) 남지 않음", "?v=69" not in IDX and "?v=69" not in MAN and "?v=69" not in SW, True)
 check("v70: README 에 v70 항목", "앱 v70" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2017,12 +2017,12 @@ check("app v71: 설정 화면에 접수 내용 목록 수정 블록",
 check("app v71: 이름 칸 넓이 — 기존 pp-row .pp-name 규칙 그대로",
       '.pp-row .pp-name { flex: 1 1 auto; min-width: 0; }' in CSS, True)
 check("gs v71: Apps Script 변경 없음(시트 스키마 그대로)",
-      'tab: "업무리포트"' in GS and 'var CACHE_VER = "ymops23";' in GS, True)
+      'tab: "업무리포트"' in GS and 'var CACHE_VER = "ymops24";' in GS, True)
 # --- version
 check("v71 버전: config·manifest·sw·index",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX
-      and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX
+      and 'id="railMeta">v112<' in IDX, True)
 check("v71: 옛 자산 주소(?v=70) 남지 않음", "?v=70" not in IDX and "?v=70" not in MAN and "?v=70" not in SW, True)
 check("v71: README 에 v71 항목", "앱 v71" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2060,9 +2060,9 @@ check("core v72: 결제수단 빈값 + 메모 빈값이면 빈 문자열", js("K
 check("core v72: 상태 접수중 → 시트 표기 그대로", js("K.statusToSheet('repair', '접수중')"), "1.매장보유/발주")
 # --- version
 check("v72 버전: config·manifest·sw·index",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX
-      and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX
+      and 'id="railMeta">v112<' in IDX, True)
 check("v72: 옛 자산 주소(?v=71) 남지 않음", "?v=71" not in IDX and "?v=71" not in MAN and "?v=71" not in SW, True)
 check("v72: README 에 v72 항목", "앱 v72" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2128,7 +2128,7 @@ check("app v73: 건수 표시에 '· 20인치만'", '(UI.stock.inch ? " · " + K
 check("app v73: 필터 초기화(상품 추가 뒤)에 UI.stock.inch 도 비운다",
       'UI.stock.q = ""; UI.stock.cat = ""; UI.stock.brand = ""; UI.stock.loc = ""; UI.stock.inch = "";' in APP, True)
 check("app v73: 테스트 노출 stock() 에 inch", 'inch: UI.stock.inch,' in APP, True)
-check("app v73: 시트·Apps Script 변경 없음", 'var CACHE_VER = "ymops23";' in GS and 'tab: "업무리포트"' in GS, True)
+check("app v73: 시트·Apps Script 변경 없음", 'var CACHE_VER = "ymops24";' in GS and 'tab: "업무리포트"' in GS, True)
 # --- CSS
 check("css v73: 인치 칩 바 — 필터 바 아래 둘째 줄 · flex-wrap · 활성은 파스텔 틸 #55CBCD(--brand) 단색",
       '.stock-inches { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 1px; }' in CSS
@@ -2137,9 +2137,9 @@ check("css v73: 인치 칩 바 — 필터 바 아래 둘째 줄 · flex-wrap · 
 check("css v73: 모바일 560px 이하 인치 칩 축소", '@media (max-width: 560px) {\n  .stock-inches .chip { height: 28px; padding: 0 9px; font-size: 0.71875rem; }' in CSS, True)
 # --- version
 check("v73 버전: config·manifest·sw·index",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX
-      and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX
+      and 'id="railMeta">v112<' in IDX, True)
 check("v73: 옛 자산 주소(?v=73) 남지 않음", "?v=73" not in IDX and "?v=73" not in MAN and "?v=73" not in SW, True)
 check("v73: README 에 v73 항목", "앱 v73" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2202,9 +2202,9 @@ check("css v74: 2단 전체 max-width 1800px(넓은 화면만) · 1920 에서는
 check("css v74: 그라데이션 없음 · #55CBCD 단색", 'gradient' not in CSS and '#55CBCD' in CSS, True)
 # --- version
 check("v74 버전: config·manifest·sw·index",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX
-      and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX
+      and 'id="railMeta">v112<' in IDX, True)
 check("v74: 옛 자산 주소(?v=73) 남지 않음", "?v=73" not in IDX and "?v=73" not in MAN and "?v=73" not in SW, True)
 check("v74: README 에 v74 항목", "앱 v74" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2266,9 +2266,9 @@ check("v75: 정비 폼 비우기 확인 뒤 clearRepairForm",
 check("v75: 테스트 노출 — confirmState · confirmAnswer", "confirmState: function () {" in APP and "confirmAnswer: function (ok)" in APP, True)
 # --- version · README
 check("v75 버전: config·manifest·sw·index",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX
-      and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX
+      and 'id="railMeta">v112<' in IDX, True)
 check("v75: 옛 자산 주소(?v=74) 남지 않음", "?v=74" not in IDX and "?v=74" not in MAN and "?v=74" not in SW, True)
 check("v75: README 에 v75 항목", "앱 v75" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2397,9 +2397,9 @@ check("css v76: 새 규칙에도 그라데이션 없음", 'gradient' not in CSS[
 
 # --- version · README
 check("v76 버전: config·manifest·sw·index",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX
-      and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX
+      and 'id="railMeta">v112<' in IDX, True)
 check("v76: 옛 자산 주소(?v=75) 남지 않음", "?v=75" not in IDX and "?v=75" not in MAN and "?v=75" not in SW, True)
 check("v76: README 에 v76 항목", "앱 v76" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2421,7 +2421,7 @@ check("v78/v79: 기본 버튼 목록 — 위줄 4(+초기화) · 아래줄 4 · 
 check("css v77/v104: 판매 등록 금액 그리드 — 모바일 1열 · 760px 이상 자전거 금액|할인 2열 · 최종 결제 판매가|입금액 2열", '.sale-money-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; min-width: 0; }' in CSS and '.sale-money-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }' in CSS and '.sale-check-grid { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: stretch; }' in CSS, True)
 check("css v77/v104: 칸 안 버튼 줄·라벨 숨김·할인 힌트 아래 줄", all(x in CSS for x in ['.sale-money-grid .quick button { flex: 1 1 auto; min-width: 0; padding: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }', '.sale-money-grid .quick-label { display: none; }', '.sale-money-grid .pct-hint { display: block; margin-left: 0; min-height: 0; line-height: 1.3; }']), True)
 check("css v77/v104: 새 규칙에도 그라데이션 없음", 'gradient' not in CSS[CSS.index('v104 · 판매 등록 3카드 재편'):], True)
-check("v77 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v77 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v77: 옛 자산 주소(?v=76) 남지 않음", "?v=76" not in IDX and "?v=76" not in MAN and "?v=76" not in SW, True)
 check("v77: README 에 v77 항목", "앱 v77" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2488,7 +2488,7 @@ check("css v78: 정비 하단 바 sticky + 펼침 시 미진행 숨김·오른�
       and '.entry-layout.has-rp-sheet .entry-body { padding-bottom: 0; align-items: stretch; }' in CSS, True)
 check("css v78: 새 규칙에도 그라데이션 없음", 'gradient' not in CSS[CSS.index('v78 · 판매 등록'):], True)
 check("v78: README 에 v78 항목", "앱 v78" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
-check("v78 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v78 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v78: 옛 자산 주소(?v=77) 남지 않음", "?v=77" not in IDX and "?v=77" not in MAN and "?v=77" not in SW, True)
 
 # ============================================================
@@ -2545,9 +2545,9 @@ check("v79 css: ⚙ 버튼 수정 툴바(v91 static) · mb 모달 줄 · 세로 
 check("v79 css: 세로 핸들은 기본 숨김(모바일) · 960px 이상에서만 표시", '.sale-inline-split { display: none; }' in CSS and '@media (min-width: 901px) {' in CSS[CSS.index("v79 · 사이드바"):], True)
 check("v79 css: 미진행 패널 .pp-row 를 .pending-panel 안으로 한정 — 모달 줄 가로 배치 복원", '.pending-panel .pp-row { display: flex; flex-direction: column;' in CSS and '\n.pp-row { display: flex; flex-direction: column;' not in CSS and '.pending-panel .pp-name {' in CSS, True)
 # --- Apps Script · 구글 시트 변경 없음
-check("v79: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("v79: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 # --- 버전 · README
-check("v79 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v79 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v79: 옛 자산 주소(?v=78) 남지 않음", "?v=78" not in IDX and "?v=78" not in MAN and "?v=78" not in SW, True)
 check("v79: README 에 v79 항목", "앱 v79" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2584,8 +2584,8 @@ check("v80 css: 아담한 높이 · 줄바꿈 금지 · 호버/눌림/포커스 
       'white-space: nowrap;' in v80css and '.calc-fill:hover' in v80css and '.calc-fill:active' in v80css and '.calc-fill:focus-visible' in v80css
       and '@media (max-width: 759px)' in v80css, True)
 check("v80 css: 그라데이션 없음", 'gradient' not in v80css, True)
-check("v80: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
-check("v80 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v80: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
+check("v80 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v80: 옛 자산 주소(?v=79) 남지 않음", "?v=79" not in IDX and "?v=79" not in MAN and "?v=79" not in SW, True)
 check("v80: README 에 v80 항목", "앱 v80" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2639,8 +2639,8 @@ check("index v81: 사이드바 내역·업무(hub) 제거 · 매출현황(revenu
 check("app v81: NAV_LABELS·페이지 제목 매출현황", 'revenue: "매출현황"' in APP, True)
 check("app v81: 저장된 옛 순서의 hub → revenue 자리 교체", 'saved.indexOf("revenue") < 0 && saved.indexOf("hub") >= 0' in APP and 'return id === "hub" ? "revenue" : id;' in APP, True)
 check("app v81: 내역·업무 라우트(viewHub)는 그대로 유지", 'hub: viewHub' in APP and 'function viewHub()' in APP, True)
-check("v81: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
-check("v81 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v81: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
+check("v81 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v82: 옛 자산 주소(?v=81) 남지 않음", "?v=81" not in IDX and "?v=81" not in MAN and "?v=81" not in SW, True)
 check("v81: README 에 v81 항목", "앱 v81" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
@@ -2662,8 +2662,8 @@ check("core v82: 명시 결제수단이 카드·현금·무상이어도 뒤 메�
       js("[K.payCategoryOf({비고:'카드 · 나중에 현금으로 변경'}, YMBIKE_DATA.suggest.pay), K.payCategoryOf({비고:'현금 · 카드 결제 예정'}, YMBIKE_DATA.suggest.pay), K.payCategoryOf({비고:'무상 · 나중에 계좌이체 예정'}, YMBIKE_DATA.suggest.pay)].join('|')"), "카드|현금|무상")
 check("core v82: sp.pay 없이 메모에만 섞인 결제 키워드는 기존처럼 미분류",
       js("K.payCategoryOf({비고:'현금1,700,000 계좌이체300,000'}, YMBIKE_DATA.suggest.pay) + '|' + K.payCategoryOf({비고:'현금이체'}, YMBIKE_DATA.suggest.pay)"), "미분류|미분류")
-check("v82: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
-check("v82 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v82: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
+check("v82 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v82: README 에 v82 항목", "앱 v82" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ============================================================
@@ -2678,8 +2678,8 @@ check("v83: 정비 내역 펼치면 미진행 패널 숨김 유지", 'var pp = e
 check("v83: 하단 바 펼치기/접기 · 자동 접기 버튼 유지", 'data-act="repairSheet"' in APP and 'id="rpSheetState"' in APP and 'data-act="repairAuto"' in APP and 'id="rpAutoBtn"' in APP, True)
 check("v83: UI.repair.form 안전 처리 — 패널이 닫혀 있으면 폼을 다시 연다", 'if (UI.repair.form === false && !(UI.repair.sheet && repairAutoFold())) UI.repair.form = true;' in APP, True)
 check("v83: 수정·불러오기·탭 진입 시 폼 펴짐 유지", 'UI.repair.form = true; UI.repair.sheet = false;' in APP and 'if (tab === "repair" && UI.tab !== "repair") { UI.repair.sheet = false; UI.repair.form = true; }' in APP, True)
-check("v83: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
-check("v83 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v83: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
+check("v83 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v83: README 에 v83 항목", "앱 v83" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 
@@ -2796,8 +2796,8 @@ check("v84: updateSync — 연결 중… 이면 헤더·사이드바 칩 모두 
 check("v84: 설정에 '연결 확인' 버튼(data-act=connCheck) + 지금 동기화·연결 확인 모두 syncNow 로",
       'data-act="connCheck">연결 확인</button>' in APP and 'if (act === "connCheck") { syncNow(btn); return; }' in APP
       and 'data-act="syncNow">지금 동기화</button>' in APP, True)
-check("v84: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
-check("v84 버전: config·manifest·sw·index", 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+check("v84: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
+check("v84 버전: config·manifest·sw·index", 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v84: README 에 v84 항목", "앱 v84" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # v85 · 판매등록 사이즈·규격 선택 — 사이즈별 가격·재고 연동
@@ -2860,8 +2860,8 @@ check("v86 css: .sale-three·.sx-three 3열(사이즈·수량·출고 층) 그�
       and 'grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.55fr) minmax(0, 0.8fr)' in CSS
       and '.sale-three { grid-column: span 2;' in CSS and '.sale-three-chips { grid-column: 1 / -1;' in CSS
       and '.sale-stock-hint { margin: 6px 2px 0;' in CSS, True)
-check("v86: config·sw 버전 86", 'version: "111"' in CFGJS and 'ymbike-ops-v111' in SW and 'id="railMeta">v111<' in IDX, True)
-check("v85: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("v86: config·sw 버전 86", 'version: "112"' in CFGJS and 'ymbike-ops-v112' in SW and 'id="railMeta">v112<' in IDX, True)
+check("v85: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v85: README 에 v85 항목", "앱 v85" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 
@@ -2884,7 +2884,7 @@ js("var G87=["
    "var GG87=K.stockGroups(G87, null);")
 check("core v87/v111: 정렬 순서를 지키며 같은 브랜드·모델명끼리 묶음 — 그룹 3개(테트라 HD → 빅마운틴 → 아팔란치아) · 그룹 키는 모든 공백을 지운 소문자",
       js("GG87.map(function(g){return g.key}).join('||')"),
-      "스마트|테트라hd||삼천리|빅마운틴||삼천리|아팔란치아")
+      "스마트|테트라||삼천리|빅마운틴||삼천리|아팔란치아")
 check("core v87: 테트라 HD 그룹 — 행 2개 · 총 10대(1층 3 · 복층 1 · 2층조립 2 · 4층박스 4) · 사이즈 2종",
       js("var g=GG87[0]; [g.rows.length, g.total, g.byLoc['1층'], g.byLoc['복층'], g.byLoc['2층조립'], g.byLoc['4층박스'], g.sizeCount, g.sizes.join(',')].join('|')"),
       "2|10|3|1|2|4|2|27.5,24")
@@ -2900,7 +2900,7 @@ check("core v87: 재고 조정(delta) 반영 — 1층 -3 → 테트라 HD 총 7�
       "7|복층 1 · 2층조립 2 · 4층박스 4")
 check("core v87: 그룹 순서는 정렬 결과에서 처음 나온 자리 — 이름순 정렬 목록을 넣으면 그 순서대로 묶임 · 표시 이름은 공백 정리",
       js("K.stockGroups([G87[1],G87[3],G87[0],G87[2],G87[4]], null).map(function(g){return g.model}).join(',')"),
-      "빅마운틴,테트라 HD,아팔란치아")
+      "빅마운틴,테트라,아팔란치아")
 
 # --- 재고 그룹화 (app 화면) ---
 check("app v87/v111: 그룹 머리줄 — 브랜드 · 모델명(굵게) · 총 N대 배지 · M종 배지(그룹 행 수 rows.length >= 2 기준) · 층별 요약",
@@ -2989,9 +2989,9 @@ check("v87 css: .repair-extra-grid 2열(모바일) → 12열(데스크톱, 금�
       and '.repair-extra-grid { grid-template-columns: repeat(12, minmax(0, 1fr));' in V87CSS
       and '.repair-extra-grid .rx-price, .repair-extra-grid .rx-disc { grid-column: span 3; }' in V87CSS, True)
 check("v87: config·manifest·sw·index 버전 88",
-      'version: "111"' in CFGJS and 'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
-check("v87: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+      'version: "112"' in CFGJS and 'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
+check("v87: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v87: README 에 v87 항목", "앱 v87" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ============================================================
@@ -3062,9 +3062,9 @@ check("v88 판매: 모델 변경 경로 전부 saleExtraPriceSet 사용 (변경�
       'saleExtraPriceSet(it, price);' in APP and 'saleExtraPriceSet(it, v2.price);' in APP and 'saleExtraPriceSet(it, v.price);' in APP
       and APP.count('saleExtraPriceSet(it, 0);') == 2, True)
 check("v88: config·manifest·sw·index 버전 88",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
-check("v88: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
+check("v88: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v88: README 에 v88 항목", "앱 v88" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ============================================================
@@ -3098,9 +3098,9 @@ check("v89 css: .sale-main-tag · .sale-sum-line 파스텔 단색 스타일 · [
 check("v89/v92: saveSale·K.saleBatchPlan·시트 열 구조 변경 없음(용품은 1번 줄 용품으로 더함)",
       'var plan = K.saleBatchPlan(items.map(function (it, ix) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: ix === 0 ? goodsSum : 0 }; }), paidTotal);' in APP, True)
 check("v89: config·manifest·sw·index 버전 89",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
-check("v89: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
+check("v89: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v89: README 에 v89 항목", "앱 v89" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ============================================================
@@ -3131,9 +3131,9 @@ check("v90 css: .tag-pair 기본 1열 → @media (min-width: 760px) 2열(1fr 1fr
       and '.repair-extra-grid .tag-pair { grid-column: 1 / -1; }' in V90CSS
       and '.repair-extra-grid .tag-pair > .field { grid-column: auto; }' in V90CSS, True)
 check("v90: config·manifest·sw·index 버전 90",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
-check("v90: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
+check("v90: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v90: README 에 v90 항목", "앱 v90" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ============================================================
@@ -3179,10 +3179,10 @@ check("v91 css: 정비 내역 펼침(is-sheet-open) 때 오른쪽 칸 contain �
 check("v91 css: 정비 외(판매 등록) 2단 레이아웃 규칙은 그대로",
       '.entry-layout .entry-side { display: flex; flex-direction: column; gap: 10px; height: calc(100vh - 62px); max-height: calc(100vh - 62px); }' in CSS, True)
 check("v91: config·manifest·sw·index 버전 91",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v91: 옛 자산 주소(?v=90) 남지 않음", "?v=90" not in IDX and "?v=90" not in MAN and "?v=90" not in SW, True)
-check("v91: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("v91: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v91: README 에 v91 항목", "앱 v91" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ============================================================
@@ -3281,10 +3281,10 @@ check("v92 css: 용품 판매 카드 · 판매 내역 패널(접힘 12px 간격 
       and '.entry-layout.has-sale-sheet.is-sheet-open #saleInline { margin-top: 0; }' in CSS
       and '.entry-layout.has-sale-sheet:not(.is-sheet-open) .sale-inline-split { display: none; }' in CSS, True)
 check("v92: config·manifest·sw·index 버전 92",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v92: 옛 자산 주소(?v=91) 남지 않음", "?v=91" not in IDX and "?v=91" not in MAN and "?v=91" not in SW, True)
-check("v92: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("v92: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v92: README 에 앱 v92 항목", "앱 v92" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ==========================================================================
@@ -3322,10 +3322,10 @@ check("v93 css: 세 카드(자전거 판매 · 용품 판매 · 금액) 박스 �
 check("v93 css: 모바일(≤560px)에도 세 카드 padding 완전히 같게 (9px 10px 10px)",
       '@media (max-width: 560px) {\n  #formSale .sale-bike-card,\n  #formSale .sale-goods,\n  #formSale .money-block { padding: 9px 10px 10px; }\n}' in CSS, True)
 check("v93: config·manifest·sw·index 버전 93",
-      'version: "111"' in CFGJS and "icon-192.png?v=111" in MAN and 'var VERSION = "ymbike-ops-v111";' in SW
-      and "app.js?v=111" in IDX and "core.js?v=111" in IDX and "styles.css?v=111" in IDX and "config.js?v=111" in IDX and 'id="railMeta">v111<' in IDX, True)
+      'version: "112"' in CFGJS and "icon-192.png?v=112" in MAN and 'var VERSION = "ymbike-ops-v112";' in SW
+      and "app.js?v=112" in IDX and "core.js?v=112" in IDX and "styles.css?v=112" in IDX and "config.js?v=112" in IDX and 'id="railMeta">v112<' in IDX, True)
 check("v93: 옛 자산 주소(?v=92) 남지 않음", "?v=92" not in IDX and "?v=92" not in MAN and "?v=92" not in SW, True)
-check("v93: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("v93: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 check("v93: README 에 앱 v93 항목", "앱 v93" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 
 # ==========================================================================
@@ -3357,7 +3357,7 @@ check("v94 app: recalc 정비에서 % 연동 호출 없음 · 입력 리스너 f
       'applyRepairDiscPct' not in APP and 'paintRepairPct' not in APP and 'repairPctOn' not in APP, True)
 check("v94: README 에 앱 v94 항목", "앱 v94" in open(os.path.join(ROOT, "README.md"), encoding="utf-8").read(), True)
 check("v94: 옛 자산 주소(?v=93) 남지 않음", "?v=93" not in IDX and "?v=93" not in MAN and "?v=93" not in SW, True)
-check("v94: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops23";' in GS and 'v33:' in GS, True)
+check("v94: Apps Script 변경 없음(캐시 ymops23 · v30)", 'var CACHE_VER = "ymops24";' in GS and 'v33:' in GS, True)
 
 # ==========================================================================
 # ==========================================================================
@@ -3451,7 +3451,7 @@ V97TIREVIEW = APP[APP.index("function viewStockTire()"):APP.index("function tire
 V97TIREOPS = APP[APP.index("function tireStep(key, d)"):APP.index("function viewStock()")]
 V97SYNC = APP[APP.index("function tireOrig(t)"):APP.index("function removeEdit(id)")]
 check("v97 app: 버전 97 (config.version · sw · index railMeta)",
-      ('version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and 'app.js?v=111' in IDX), True)
+      ('version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and 'app.js?v=112' in IDX), True)
 check("v97 app: 재고조정 상단 자전거 | 타이어 탭 — 기본은 자전거(UI.stock.tab = 'bike')",
       'UI.stock.tab = "bike";' in APP and 'function stockTabBarHtml()' in APP
       and 'tabBtn("bike", "자전거") + tabBtn("tire", "클린쳐타이어")' in APP
@@ -3626,7 +3626,7 @@ check("v97 gs: doPost tire_add · tire_save · tire_adjust · tire_delete + 성�
                             'if (tireDelRes && tireDelRes.ok) flushCache();']), True)
 check("v97 gs: 타이어 함수 4개 · 머리 주석 v33 · CACHE_VER ymops23",
       "function tireAdd(body)" in GS and "function tireSave(body)" in GS and "function tireAdjust(body)" in GS and "function tireDelete(body)" in GS
-      and "· v33: 타이어재고 탭을 4열로 단순화" in GS and 'var CACHE_VER = "ymops23";' in GS, True)
+      and "· v33: 타이어재고 탭을 4열로 단순화" in GS and 'var CACHE_VER = "ymops24";' in GS, True)
 check("v97 gs: 브랜드+규격 조합 찾기 · expect 대조 · 이름 뽑기 도우미",
       "function tireFindRow_(sh, ix, want)" in GS and "function tireExpectNorm_(e)" in GS and "function tireExpectOk_(cur, expect)" in GS
       and "function tirePickKey_(body)" in GS and "function tireRowKey_(sh, ix, row)" in GS and "function tireLabel_(k)" in GS
@@ -3787,7 +3787,7 @@ check("v98 core: v95/v96 8칸 빈 씨앗 10줄도 tireMigrate 뒤 tireIsOldSeed 
 R98 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v98: README 에 앱 v98 항목 · 55종 · 274개 · 부족 37", ("앱 v98" in R98 and "55종" in R98 and "274" in R98 and "37종" in R98), True)
 check("v98: 옛 자산 주소(?v=97) 남지 않음", "?v=97" not in IDX and "?v=97" not in MAN and "?v=97" not in SW, True)
-check("v98: 버전 98 (config.version · sw · index railMeta)", 'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX, True)
+check("v98: 버전 98 (config.version · sw · index railMeta)", 'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX, True)
 
 # v99 · 타이어 인치수별 그룹화 · 검색 · 칩 필터
 print("v99 · 타이어 인치수별 그룹화(tireSizeGroup · tireGrouped) · 검색 · 필터 검사")
@@ -3836,7 +3836,7 @@ check("v99 core: tireFilter — 시트 삭제 대기(_sync:delete) 행은 검색
 R99 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v99: README 에 앱 v99 항목 · tireSizeGroup · 27.5/27 · 전체 접기 · 부족 13종", ("앱 v99" in R99 and "tireSizeGroup" in R99 and "27.5/27" in R99 and "전체 접기" in R99 and "부족 13종" in R99), True)
 check("v99: 옛 자산 주소(?v=98) 남지 않음", "?v=98" not in IDX and "?v=98" not in MAN and "?v=98" not in SW, True)
-check("v99: 버전 99 (config.version · sw · index railMeta · manifest)", 'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+check("v99: 버전 99 (config.version · sw · index railMeta · manifest)", 'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 
 # ==========================================================================
 # v100 · 타이어별 부족 기준 개별 설정 — min(0~999) · tireMinOf/tireIsLow/tireNeed
@@ -3925,7 +3925,7 @@ check("v100: README 에 앱 v100 항목 · 부족 기준 (개) · 알림 끔 · 
       ("앱 v100" in R100 and "부족 기준 (개)" in R100 and "알림 끔" in R100 and "부족 (개별 기준)" in R100 and "tireMergeLocal" in R100), True)
 check("v100: 옛 자산 주소(?v=99) 남지 않음", "?v=99" not in IDX and "?v=99" not in MAN and "?v=99" not in SW, True)
 check("v100: 버전 100 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 
 # ==========================================================================
 # v101 · 타이어 부족 기준 일괄 설정 — tireBulkTargets / tireBulkMin
@@ -3995,7 +3995,7 @@ check("v101: README 에 앱 v101 항목 · 기준 일괄 설정 · 현재 보이
       ("앱 v101" in R101 and "기준 일괄 설정" in R101 and "현재 보이는 목록만" in R101 and "tireBulkMin" in R101 and "0 (알림 끔)" in R101), True)
 check("v101: 옛 자산 주소(?v=100) 남지 않음", "?v=100" not in IDX and "?v=100" not in MAN and "?v=100" not in SW, True)
 check("v101: 버전 101 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 
 
 # --- v102: 용품 판매 합산 시트 저장 버그 수정 (수정 저장의 용품 합산 · 진행메모 용품 줄 유지 · 수정 폼 용품 태그 복원)
@@ -4077,7 +4077,7 @@ check("v102 app: 새 판매 등록(submitSale) — 용품 합계 판매가·결�
        and '진행메모: K.goodsProgressMemo(mainBikePrice, (i === 0 ? goodsTags : []), SET.goodsPrices, ""),' in APP
        and 'var plan = K.saleBatchPlan(items.map(function (it, ix) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: ix === 0 ? goodsSum : 0 }; }), paidTotal);' in APP), True)
 check("v102: Apps Script 변경 없음 (캐시 ymops23 · v33 — 시트 sales 탭 열 구조 그대로)",
-      'var CACHE_VER = "ymops23";' in GS and "v33:" in GS
+      'var CACHE_VER = "ymops24";' in GS and "v33:" in GS
       and '{ k: "결제총액", h: ["결제총액"] }' in GS and '{ k: "입금액", h: ["입금액"] }' in GS
       and 'resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }' in GS, True)
 R102 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
@@ -4085,7 +4085,7 @@ check("v102: README 에 앱 v102 항목 · 수정 저장 용품 합산 · saleMe
       ("앱 v102" in R102 and "saveSaleEdit" in R102 and "saleMemoGoodsSplit" in R102 and "진행메모" in R102), True)
 check("v102: 옛 자산 주소(?v=101) 남지 않음", "?v=101" not in IDX and "?v=101" not in MAN and "?v=101" not in SW, True)
 check("v102: 버전 102 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 
 # ==========================================================================
 # v103 · 타이어 수량 스텝퍼 가독성 개편 — 숫자 칸이 주인공 · −/+ 는 작은 보조 버튼
@@ -4157,9 +4157,9 @@ check("v103: README 에 앱 v103 항목 · 수량 스텝퍼 · tire-stepper · #
       ("앱 v103" in R103 and "수량 스텝퍼" in R103 and "tire-stepper" in R103 and "#c25d4a" in R103), True)
 check("v103: 옛 자산 주소(?v=102) 남지 않음", "?v=102" not in IDX and "?v=102" not in MAN and "?v=102" not in SW, True)
 check("v103: 버전 103 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v103: Apps Script 변경 없음 (캐시 ymops23 · v33 — 시트 타이어재고 4열 그대로)",
-      'var CACHE_VER = "ymops23";' in GS and "v33:" in GS and 'var TIRE_HEADERS = ["브랜드", "규격", "수량", "메모"];' in GS, True)
+      'var CACHE_VER = "ymops24";' in GS and "v33:" in GS and 'var TIRE_HEADERS = ["브랜드", "규격", "수량", "메모"];' in GS, True)
 
 # ==========================================================================
 # v104 · 판매 등록 3카드 재편 — 자전거 판매(자전거 금액 · 할인 · 자전거 합계) /
@@ -4237,9 +4237,9 @@ check("v104: README 에 앱 v104 항목 · saleBikeSummary · saleGoodsSummary �
       ("앱 v104" in R104 and "saleBikeSummary" in R104 and "saleGoodsSummary" in R104 and "sale-sum" in R104), True)
 check("v104: 옛 자산 주소(?v=103) 남지 않음", "?v=103" not in IDX and "?v=103" not in MAN and "?v=103" not in SW, True)
 check("v104: 버전 104 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v104: Apps Script 변경 없음 (캐시 ymops23 · v33 — 시트 판매 열·결제총액 규칙 그대로)",
-      'var CACHE_VER = "ymops23";' in GS and "v33:" in GS and '{ k: "결제총액", h: ["결제총액"] }' in GS and 'resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }' in GS, True)
+      'var CACHE_VER = "ymops24";' in GS and "v33:" in GS and '{ k: "결제총액", h: ["결제총액"] }' in GS and 'resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }' in GS, True)
 check("v105 반응형 app: uiScaleFor — 자동은 1680px 기준(901px 이상 1680px 미만) 화면 폭/1680 (0.70~1.0) · 수동은 70~100% · ≤900px 은 1 · resize 때 applyUiScale · 시작 때 호출",
       ('var UI_SCALE_KEY = "ymbike.ops.uiScale.v1";' in APP and 'function uiScaleFor(w) { return K.uiScaleResolve(w, uiScalePref); }' in APP
        and 'localStorage.getItem(UI_SCALE_KEY)' in APP and 'localStorage.setItem(UI_SCALE_KEY, String(uiScalePref))' in APP
@@ -4339,9 +4339,9 @@ check("v105: README 에 앱 v105 항목 · ymops_ui_scale/ymbike.ops.uiScale.v1 
       ("앱 v105" in R105 and "ymbike.ops.uiScale.v1" in R105 and "1680px" in R105 and "sale-sum-box" in R105), True)
 check("v105: 옛 자산 주소(?v=104) 남지 않음", "?v=104" not in IDX and "?v=104" not in MAN and "?v=104" not in SW, True)
 check("v106: 버전 106 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v105: Apps Script 변경 없음 (캐시 ymops23 · v33 — 시트 판매 열·결제총액 규칙 그대로)",
-      'var CACHE_VER = "ymops23";' in GS and "v33:" in GS and '{ k: "결제총액", h: ["결제총액"] }' in GS and 'resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }' in GS, True)
+      'var CACHE_VER = "ymops24";' in GS and "v33:" in GS and '{ k: "결제총액", h: ["결제총액"] }' in GS and 'resid: { k: "잔금", a: "결제총액", b: "입금액", guard: true }' in GS, True)
 check("v105: v104 3카드 계산 로직 보존 — saleBatchPlan · saveSaleEdit · saleBikeSumExprText · saleGoodsSumExprText 그대로",
       ('var plan = K.saleBatchPlan(items.map(function (it, ix) { return { 판매가: it.price, 수량: it.qty, 할인: it.disc, 용품: ix === 0 ? goodsSum : 0 }; }), paidTotal);' in APP
        and 'var editPlan = K.saleBatchPlan([{ 판매가: bikePrice, 수량: qty, 할인: numOf("s_disc"), 용품: goodsSum }], numOf("s_paid"));' in APP
@@ -4392,12 +4392,12 @@ check("v106 css: 모바일(≤900px)은 손대지 않음 — 새 규칙은 모�
 R106 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v106: README 에 앱 v106 항목 · is-solo · column-count: 2 · @container tirecard · 현재 상태 v107",
       ("앱 v106" in R106 and "is-solo" in R106 and "column-count: 2" in R106 and "@container tirecard" in R106
-       and "### 현재 상태 (2026-12-28 · 시트 연동 v34 · 앱 v111)" in R106), True)
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R106), True)
 check("v106: 옛 자산 주소(?v=105) 남지 않음", "?v=105" not in IDX and "?v=105" not in MAN and "?v=105" not in SW, True)
 check("v106: 버전 106 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v106: 데이터·시트 변경 없음 — TIRE_SEED 55종 · Apps Script v33/ymops23 그대로",
-      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops23";' in GS and "v33:" in GS), True)
+      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops24";' in GS and "v33:" in GS), True)
 
 # ==========================================================================
 # v107 · 타이어 재고 같은 이름순 정렬 + 컴팩트 테이블 UI
@@ -4459,7 +4459,7 @@ check("v107 css: 컴팩트 6열 그리드(72px 92px 88px 1fr 52px 68px) · 행 �
        and '.tire-group .tire-ghead { border-top: 0; border-bottom: 1px solid var(--line); min-height: 32px;' in V107CSS
        and '.tire-ghead .tg-caret { order: 9; margin-left: auto; width: auto; }' in V107CSS
        and '.tire-group .tire-row[data-bstart] { border-top-color: rgba(30, 41, 59, 0.16); }' in V107CSS
-       and '.tire-group .tire-row[data-bcont] .tire-brand { color: #94a3b8; font-weight: 700; }' in V107CSS), True)
+       and '.tire-group .tire-row[data-bcont] .tire-brand { color: #94a3b8; font-weight: 700; }' not in V107CSS), True)
 check("v107 css: 부족은 수량 숫자/바탕만 #fee2e2 · #b91c1c 강조(부족 배지는 스크린리더 전용) · 기준·수정·삭제는 고스트 텍스트 버튼(hover 강조) · 빈 메모 숨김(모바일)",
       ('.tire-row.short .tire-qty-inp { background: #fee2e2; color: #b91c1c; border-color: transparent; }' in V107CSS
        and '.tire-row .tire-short-badge {' in V107CSS and 'clip: rect(0 0 0 0);' in V107CSS
@@ -4477,12 +4477,12 @@ check("v107 css: 절제된 스텝퍼(22×26px 무테두리 · 수량 칸 34×26p
 R107 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v107: README 에 앱 v107 항목 · tireSortRows · data-bstart · #FEE2E2 · 34px · 2026-12-28 현재 상태",
       ("앱 v107" in R107 and "tireSortRows" in R107 and "data-bstart" in R107 and "#FEE2E2" in R107 and "34px" in R107
-       and "### 현재 상태 (2026-12-28 · 시트 연동 v34 · 앱 v111)" in R107), True)
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R107), True)
 check("v107: 옛 자산 주소(?v=106) 남지 않음", "?v=106" not in IDX and "?v=106" not in MAN and "?v=106" not in SW, True)
 check("v107: 버전 107 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v107: 데이터·시트 변경 없음 — TIRE_SEED 55종 · Apps Script v33/ymops23 그대로",
-      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops23";' in GS and "v33:" in GS), True)
+      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops24";' in GS and "v33:" in GS), True)
 
 # ==========================================================================
 # v108 · 타이어 재고 PC 3열 분할 + solo 브랜드 경계 3등분
@@ -4519,8 +4519,8 @@ check("v108 app: 화면 크기·리사이즈 — applyUiScale 이 html.tire-2col
 V108CSS = CSS[CSS.index("v108 · 타이어 재고 PC 3열 분할"):]
 check("v108 css: @media (min-width: 1200px) 에서 #tireList.tire-rows column-count: 3 · column-gap: 12px · html.tire-2col 이면 2열 · is-solo 는 1열 · is-solo.is-trio .tire-grows 는 3등분 그리드",
       ('@media (min-width: 1200px) {\n  #tireList.tire-rows { column-count: 3; column-gap: 12px; }\n  html.tire-2col #tireList.tire-rows { column-count: 2; }\n  #tireList.tire-rows.is-solo, html.tire-2col #tireList.tire-rows.is-solo { column-count: 1; }\n  #tireList.tire-rows.is-solo.is-trio .tire-grows { grid-template-columns: repeat(3, minmax(0, 1fr)); }\n}' in V108CSS), True)
-check("v108 css: 3열 카드용 @container tirecard(≤600px) 6열 폭 56·90·76·1fr·46·54px (규격 12×1/2×2 1/4 84.6px 수용 · 메모 약 107~187px)",
-      ('@container tirecard (max-width: 600px) {\n  .tire-group .tire-row { grid-template-columns: 56px 90px 76px minmax(0, 1fr) minmax(46px, auto) 54px; }\n}' in V108CSS), True)
+check("v108/v112 css: 3열 카드용 @container tirecard(≤600px) 6열 폭 70·90·76·1fr·46·54px (브랜드 70px 로 이노바프로 수용 · 규격 12×1/2×2 1/4 84.6px 수용)",
+      ('@container tirecard (max-width: 600px) {\n  .tire-group .tire-row { grid-template-columns: 70px 90px 76px minmax(0, 1fr) minmax(46px, auto) 54px; }\n}' in V108CSS), True)
 check("v108 css: 3열·3등분 규칙은 1200px~ 미디어 쿼리 안에만 — 901~1199px 는 v106 2열 그대로, 모바일 ≤900px 1열 유지",
       ('column-count: 3' not in CSS[:CSS.index('v108 · 타이어 재고 PC 3열 분할')]
        and V108CSS.count('column-count: 3;') == 1
@@ -4529,12 +4529,12 @@ R108 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v108: README 에 앱 v108 항목 · column-count: 3 · is-trio · tireSplitCuts3 · 5·6·4 · 7·6·3 · 현재 상태 v108",
       ("앱 v108" in R108 and "column-count: 3" in R108 and "is-trio" in R108 and "tireSplitCuts3" in R108
        and "5·6·4" in R108 and "7·6·3" in R108
-       and "### 현재 상태 (2026-12-28 · 시트 연동 v34 · 앱 v111)" in R108), True)
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R108), True)
 check("v108: 옛 자산 주소(?v=107) 남지 않음", "?v=107" not in IDX and "?v=107" not in MAN and "?v=107" not in SW, True)
 check("v108: 버전 108 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v108: 데이터·시트 변경 없음 — TIRE_SEED 55종 · Apps Script v33/ymops23 그대로",
-      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops23";' in GS and "v33:" in GS), True)
+      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops24";' in GS and "v33:" in GS), True)
 
 
 # ==========================================================================
@@ -4556,16 +4556,17 @@ check("v109 app: tireRowHtml — 4대 브랜드 이름에만 data-tbrand 속성(
        and 'var toneAttr = tone ? \' data-tbrand="\' + tone + \'"\' : "";' in V97TIREROW
        and '\'<div class="tr-cell tr-brand"><b class="tire-brand"\' + toneAttr + \'>\'' in V97TIREROW), True)
 V109CSS = CSS[CSS.index("v109 · 타이어 4대 브랜드 이름 색상"):]
-check("v109 css: 4대 브랜드 색 — 텐비 #2563eb · 켄다 #059669 · 식슬릭 #7c3aed · 슈발베 #ea580c · bcont 색 브랜드는 opacity 0.75 로만 부드럽게(회색 덮어쓰기 없음)",
+check("v109/v112 css: 4대 브랜드 색 — 텐비 #2563eb · 켄다 #059669 · 식슬릭 #7c3aed · 슈발베 #ea580c · bcont opacity 0.75 규칙은 v112 에서 제거(전 브랜드 100% 동일 진한 색)",
       ('.tire-row .tr-brand .tire-brand[data-tbrand="tenbi"] { color: #2563eb; }' in V109CSS
        and '.tire-row .tr-brand .tire-brand[data-tbrand="kenda"] { color: #059669; }' in V109CSS
        and '.tire-row .tr-brand .tire-brand[data-tbrand="siclick"] { color: #7c3aed; }' in V109CSS
        and '.tire-row .tr-brand .tire-brand[data-tbrand="schwalbe"] { color: #ea580c; }' in V109CSS
-       and '.tire-row[data-bcont] .tire-brand[data-tbrand] { opacity: 0.75; font-weight: 700; }' in V109CSS
+       and '.tire-row[data-bcont] .tire-brand[data-tbrand]' not in CSS
+       and 'opacity: 0.75' not in CSS
        and 'gradient' not in V109CSS), True)
-check("v109 css: 색 브랜드 규칙이 v107 bcont 회색 규칙보다 뒤에 와서 이긴다(선택자 동률 · 뒤 규칙 우선) · 서브 탭 클린쳐타이어 한 줄 nowrap",
-      (CSS.index('.tire-row .tr-brand .tire-brand[data-tbrand="tenbi"]') > CSS.index('.tire-row[data-bcont] .tire-brand { color: #94a3b8; font-weight: 700; }')
-       and CSS.index('.tire-row .tr-brand .tire-brand[data-tbrand="tenbi"]') > CSS.index('.tire-group .tire-row[data-bcont] .tire-brand { color: #94a3b8; font-weight: 700; }')
+check("v109/v112 css: data-bcont 회색 #94a3b8 덮어쓰기 규칙이 CSS 어디에도 없다(첫 행·이어지는 행 모두 같은 색·굵기) · 서브 탭 클린쳐타이어 한 줄 nowrap",
+      ('#94a3b8' not in CSS
+       and '.tire-row[data-bcont] .tire-brand' not in CSS
        and '.stock-tab { white-space: nowrap; }' in V109CSS), True)
 check("v109 app: 재고조정 서브 탭 이름 — 자전거 | 클린쳐타이어 (data-v=tire 내부 값 그대로)",
       ('tabBtn("bike", "자전거") + tabBtn("tire", "클린쳐타이어")' in APP
@@ -4589,18 +4590,18 @@ check("v109 app: 내부 코드·저장·연동 이름은 그대로 — UI.stock.
       ('UI.stock.tab === "tire"' in APP and 'UI.stock.tab = "tire"' in APP
        and 'id="tireQ"' in APP and 'id="tireList"' in APP
        and 'tab: "클린쳐타이어"' in GS and 'var TIRE_TAB = "클린쳐타이어";' in GS and 'fallbacks: ["타이어재고"]' in GS
-       and 'var CACHE_VER = "ymops23";' in GS and "v33:" in GS), True)
+       and 'var CACHE_VER = "ymops24";' in GS and "v33:" in GS), True)
 R109 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v109: README 에 앱 v109 항목 · tireBrandTone · data-tbrand · #2563EB · #059669 · #7C3AED · #EA580C · 클린쳐타이어 · opacity: 0.75 · 현재 상태 v109",
       ("앱 v109" in R109 and "tireBrandTone" in R109 and "data-tbrand" in R109
        and "#2563EB" in R109 and "#059669" in R109 and "#7C3AED" in R109 and "#EA580C" in R109
        and "클린쳐타이어" in R109 and "opacity: 0.75" in R109
-       and "### 현재 상태 (2026-12-28 · 시트 연동 v34 · 앱 v111)" in R109), True)
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R109), True)
 check("v109: 옛 자산 주소(?v=108) 남지 않음", "?v=108" not in IDX and "?v=108" not in MAN and "?v=108" not in SW, True)
 check("v109: 버전 109 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v109: 데이터·시트 변경 없음 — TIRE_SEED 55종 · Apps Script v33/ymops23 그대로",
-      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops23";' in GS and "v33:" in GS), True)
+      (js("K.TIRE_SEED.length") == 55 and 'var CACHE_VER = "ymops24";' in GS and "v33:" in GS), True)
 
 
 # ==========================================================================
@@ -4661,14 +4662,14 @@ check("v110 core: 클린쳐 데이터 그대로 — TIRE_SEED 55종·274개·부
       [55, {"specs": 55, "totalQty": 274, "shortCount": 37, "shortTotal": 111}, "ts1", "ts55"])
 
 check("v110 app: 상태 분리 — S.foldTires/foldTireInit · UI.foldTire · base 기본값 · loadData 안전 초기화 (S.tires 그대로)",
-      ('foldTires: [], foldTireInit: false };' in APP
+      ('foldTires: [], foldTireInit: false, shoes: [], shoesInit: false };' in APP
        and 'base.foldTires = Array.isArray(o.foldTires) ? o.foldTires : [];' in APP
        and 'base.foldTireInit = !!o.foldTireInit;' in APP
        and 'base.tires = Array.isArray(o.tires) ? o.tires : [];' in APP
        and 'base.tireInit = !!o.tireInit;' in APP
        and 'foldTire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "" }' in APP
        and 'initTires(); /* v95: 타이어 재고' in APP and 'initFoldTires(); /* v110: 폴드타이어' in APP), True)
-V110INIT = APP[APP.index("function initFoldTires()"):APP.index("function loadSettings()")]
+V110INIT = APP[APP.index("function initFoldTires()"):APP.index("/* v112: 슈즈 기본값")]
 check("v110 app: initFoldTires — Array 보장 · 이미 채웠으면(foldTireInit) 유지 · 비어 있으면 K.foldTireSeed() · S.tires 안 건드림",
       ('if (!Array.isArray(S.foldTires)) S.foldTires = [];' in V110INIT and 'if (S.foldTireInit) return;' in V110INIT
        and 'if (!S.foldTires.length) S.foldTires = K.foldTireSeed();' in V110INIT
@@ -4684,9 +4685,9 @@ check("v110 app: 타이어 범위 도우미 — tireIsFold · tireKind · tireNo
                               'function tireMarkInit() { if (tireIsFold()) S.foldTireInit = true; else S.tireInit = true; }']), True)
 check("v110 app: 재고조정 서브 탭 3개 — tabBtn(bike 자전거) + tabBtn(tire 클린쳐타이어) + tabBtn(fold 폴드타이어) · tab 판별 bike/tire/fold",
       ('tabBtn("bike", "자전거") + tabBtn("tire", "클린쳐타이어") + tabBtn("fold", "폴드타이어")' in APP
-       and 'var tab = UI.stock.tab === "tire" ? "tire" : (UI.stock.tab === "fold" ? "fold" : "bike");' in APP
+       and 'var tab = UI.stock.tab === "tire" ? "tire" : (UI.stock.tab === "fold" ? "fold" : (UI.stock.tab === "shoes" ? "shoes" : "bike"));' in APP
        and 'var stV = btn.getAttribute("data-v");' in APP
-       and 'UI.stock.tab = (stV === "tire" || stV === "fold") ? stV : "bike";' in APP
+       and 'UI.stock.tab = (stV === "tire" || stV === "fold" || stV === "shoes") ? stV : "bike";' in APP
        and 'if (UI.stock.tab === "tire" || UI.stock.tab === "fold") return stockTabBarHtml() + viewStockTire();' in APP), True)
 check("v110 app: 폴드 빈 상태 — '아직 등록된 폴드타이어가 없어요' + 바로 + 폴드타이어 추가 버튼(data-act=tireAdd) · 클린쳐 빈 상태 문구는 그대로",
       ('<b>아직 등록된 폴드타이어가 없어요</b>' in APP
@@ -4706,7 +4707,7 @@ check("v110 app: 동기화 — applyTireData(src, kind) foldTires/foldTires · b
        and 'if (j.foldTires !== undefined) { if (applyTireData(j.foldTires, "fold")) any = true; }' in APP
        and 'if (!TIRE_SYNC.unsupported && S.foldTires) S.foldTires.forEach(function (t) { if (t && t._sync) n++; });' in APP
        and 'if (!TIRE_SYNC.unsupported && S.foldTires) S.foldTires.forEach(function (t) { if (t && t._sync) pend.push({ tire: t }); });' in APP
-       and 'S.stock, S.tires, S.foldTires]));' in APP), True)
+       and 'S.stock, S.tires, S.foldTires, S.shoes]));' in APP), True)
 V110SYNC = APP[APP.index("function tireOrig(t)"):APP.index("function tireUnsupported(j)")]
 check("v110 app: 시트 본문 — 폴드타이어(_fold)는 tab:'fold' + expect 메모 · adjust 메모 · _orig메모 갱신 · 대기열 목록 tireListKeyOf(_fold)",
       ("if (t._fold) out.메모 = t._orig메모 !== undefined ? String(t._orig메모) : n.메모;" in V110SYNC
@@ -4733,7 +4734,7 @@ check("v110 gs: TYPES.tire 클린쳐타이어 + fallbacks 타이어재고 · TYP
       ('tab: "클린쳐타이어",' in GS and 'fallbacks: ["타이어재고"],' in GS
        and 'tab: "폴드타이어",' in GS and 'memoKey: true,' in GS
        and 'var FOLD_TIRE_TAB = "폴드타이어";' in GS and 'var TIRE7_HEADERS = ["인치", "브랜드", "규격", "총수량", "1층", "4층", "메모"];' in GS
-       and 'var CACHE_VER = "ymops23";' in GS and "· v34: 타이어 탭 분리" in GS
+       and 'var CACHE_VER = "ymops24";' in GS and "· v34: 타이어 탭 분리" in GS
        and 'foldtire: "foldtire",' in GS and '폴드타이어: "foldtire"' in GS), True)
 check("v110 gs: boot·recent·all 응답과 fast/all 캐시에 foldTires 포함 (tires 는 클린쳐타이어)",
       all(s in GS for s in ['tires: boot.tires,', 'foldTires: boot.foldTires', 'tires: rec.tires,', 'foldTires: rec.foldTires',
@@ -4831,23 +4832,26 @@ R110 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
 check("v110: README 에 앱 v110 항목 · FOLD_TIRE_SEED · 33종 · 100개 · 폴드타이어 · foldTires · 클린쳐타이어 · 현재 상태 v34·v110",
       ("앱 v110" in R110 and "FOLD_TIRE_SEED" in R110 and "33종" in R110 and "100개" in R110
        and "폴드타이어" in R110 and "foldTires" in R110 and "클린쳐타이어" in R110
-       and "### 현재 상태 (2026-12-28 · 시트 연동 v34 · 앱 v111)" in R110), True)
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R110), True)
 check("v110: 옛 자산 주소(?v=109) 남지 않음", "?v=109" not in IDX and "?v=109" not in MAN and "?v=109" not in SW, True)
 check("v110: 버전 110 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
 check("v110: 클린쳐 데이터·클린쳐 시드 변경 없음 — TIRE_SEED 55종 · FOLD_TIRE_SEED 33종 · Apps Script v34/ymops23",
-      (js("K.TIRE_SEED.length") == 55 and js("K.FOLD_TIRE_SEED.length") == 33 and 'var CACHE_VER = "ymops23";' in GS and "v34:" in GS), True)
+      (js("K.TIRE_SEED.length") == 55 and js("K.FOLD_TIRE_SEED.length") == 33 and 'var CACHE_VER = "ymops24";' in GS and "v34:" in GS), True)
 
 
 # ============================================================
-# v111 · 재고조정 자전거 — 그룹 키 정규화 · 자연 숫자 정렬 · M종 뱃지 통일 · 그룹 카드 분리
+# v111/v112 · 재고조정 자전거 — 그룹 키 정규화 · 브랜드+시리즈 묶음 · 자연 숫자 정렬 · M종 뱃지 통일
 # ============================================================
-print("v111 · 재고조정 자전거 — 그룹 키 정규화 · 자연 숫자 정렬 · M종 뱃지 통일")
+print("v111/v112 · 재고조정 자전거 — 그룹 키 정규화 · 시리즈 묶음 · 자연 숫자 정렬 · M종 뱃지 통일")
 check("core v111: 그룹 키 — 모든 공백 제거 + 영문 소문자 ('700C 아팔란치아 R16' == '700C 아팔란치아R16')",
       js("K.stockGroupNorm('700C 아팔란치아 R16') + '|' + K.stockGroupNorm('700C 아팔란치아R16')"), "700c아팔란치아r16|700c아팔란치아r16")
-check("core v111: 그룹 키 — '700C xrs 14' == '700C XRS14' · XRS16 과는 다른 그룹",
-      js("(K.stockGroupKey({제조사:'삼천리',모델명:'700C xrs 14'}) === K.stockGroupKey({제조사:'삼천리',모델명:'700C XRS14'})) + '|' + (K.stockGroupKey({제조사:'삼천리',모델명:'700C xrs 14'}) !== K.stockGroupKey({제조사:'삼천리',모델명:'700C XRS16'}))"), "true|true")
+check("core v111/v112: 시리즈 키 — '700C xrs 14' = '700C XRS16'(같은 XRS 시리즈) · '700C 아팔란치아R16' 과는 다른 그룹",
+      js("(K.stockGroupKey({제조사:'삼천리',모델명:'700C xrs 14'}) === K.stockGroupKey({제조사:'삼천리',모델명:'700C XRS16'})) + '|' + (K.stockGroupKey({제조사:'삼천리',모델명:'700C xrs 14'}) !== K.stockGroupKey({제조사:'삼천리',모델명:'700C 아팔란치아R16'}))"), "true|true")
 check("core v111: 그룹 키 — 전각(NFKC)·하이픈 변형 정규화", js("K.stockGroupNorm('ＸＲＳ　１４') + '|' + K.stockGroupNorm('MTB–100')"), "xrs14|mtb-100")
+check("core v111/v112: 시리즈 추출 — 휠사이즈 접두사(700C·29·27.5·26…)를 건너뛰고 첫 한글/영문 시리즈 단어 · 영문은 대문자 표기",
+      json.loads(js("JSON.stringify(['700C 아팔란치아 R14','700C 아팔란치아R16','700C xrs 14','700C XRS16','29 인피자 이노사이클 9','27.5 자비스 18','26 레이다 디스크 8 울테그라','아팔란치아R16'].map(K.stockSeriesName))")),
+      ["아팔란치아", "아팔란치아", "XRS", "XRS", "인피자", "자비스", "레이다", "아팔란치아"])
 check("core v111: 자연 숫자 비교 — 9 < 18 < 20 · R14 < R16 · 자비스 14D < 16 < 18",
       js("[K.stockNatCmp('인피자 이노사이클 9','인피자 이노사이클 18')<0, K.stockNatCmp('인피자 이노사이클 18','인피자 이노사이클 20')<0, K.stockNatCmp('700C 아팔란치아R14','700C 아팔란치아R16')<0, K.stockNatCmp('자비스 14D','자비스 16')<0, K.stockNatCmp('자비스 16','자비스 18')<0].join(',')"), "true,true,true,true,true")
 check("core v111: 자연 숫자 비교 — 공백 무시('700C 아팔란치아 R16' = '700C 아팔란치아R16') · '레이다 6 105' < '레이다 7 울테그라' (숫자 사이 공백을 6105 로 합치지 않음)",
@@ -4878,25 +4882,31 @@ js("var S111=["
    "{__key:'r37',_row:37,카테고리:'로드',제조사:'엘파마',모델명:'레이다 7 울테그라',색상:'블랙',사이즈:'L',연식:'22.2','1층':0,'복층':0,'2층조립':1,'4층박스':0},"
    "{__key:'r38',_row:38,카테고리:'로드',제조사:'엘파마',모델명:'레이다 7 울테그라',색상:'그레이',사이즈:'M',연식:'21.1','1층':0,'복층':1,'2층조립':0,'4층박스':0}];"
    "var S111S=K.stockSort(S111,'kind',{});var G111=K.stockGroups(S111S,null);"
-   "function G111f(m){for(var i=0;i<G111.length;i++) if(G111[i].model===m) return G111[i]; return null;}")
-check("core v111: '700C 아팔란치아 R16'(띄어쓰기) + '700C 아팔란치아R16' 3줄 → 한 그룹 총 6대 · 4줄 · 대표 표기 '700C 아팔란치아R16' · 층별 1층 3 · 복층 1 · 2층조립 1 · 4층박스 1",
-      js("(function(){var g=G111f('700C 아팔란치아R16'); return [g.key, g.rows.length, g.total, g.sizeCount, K.stockGroupLocText(g.byLoc)].join('|');})()"),
-      "삼천리|700c아팔란치아r16|4|6|1|1층 3 · 복층 1 · 2층조립 1 · 4층박스 1")
-check("core v111: 그룹 대표 표기 — 가장 많이 쓴 원래 표기(3회 '700C 아팔란치아R16' > 1회 '700C 아팔란치아 R16') · 그룹 안 행은 사이즈→색상→연식 순 (매트블랙 → 블랙 23.12 → 블랙 25.12 → 화이트)",
-      js("G111f('700C 아팔란치아R16').rows.map(function(r){return r.색상+'/'+r.연식}).join(',')"),
-      "매트블랙/25MY,블랙/23.12(24my),블랙/25.12,화이트/25.8(25my)")
-check("core v111: '700C xrs 14' 는 XRS16 과 다른 그룹(1대) · XRS16 은 2대 · 2줄 · 대표 '700C XRS16'",
-      js("(function(){var a=G111f('700C xrs 14'), b=G111f('700C XRS16'); return [a.rows.length,a.total,b.rows.length,b.total,b.key].join('|');})()"),
-      "1|1|2|2|삼천리|700cxrs16")
-check("core v111: 같은 브랜드 안 자연 숫자 순 — 인피자 이노사이클 9 → 18 → 20 · 자비스 14D → 16 → 18(그룹)",
-      js("S111S.filter(function(r){return r.제조사==='알톤'}).map(function(r){return r.모델명}).filter(function(m,i,a){return i===0||a[i-1]!==m}).join(' → ')"),
-      "인피자 이노사이클 9 → 인피자 이노사이클 18 → 인피자 이노사이클 20 → 자비스 14D → 자비스 16 → 자비스 18")
-check("core v111: '레이다 6 105' → '레이다 7 울테그라'(4줄 4대 · 대표 표기) · 레이다 7 그룹 안 사이즈 순 XS → M(그레이) → M(블랙) → L(블랙)",
-      js("(function(){var a=S111S.filter(function(r){return r.제조사==='엘파마'}).map(function(r){return r.모델명}).filter(function(m,i,x){return i===0||x[i-1]!==m}).join(' → '); var g=G111f('레이다 7 울테그라'); return a+'|'+g.rows.length+'|'+g.total+'|'+g.rows.map(function(r){return r.사이즈}).join(',');})()"),
-      "레이다 6 105 → 레이다 7 울테그라|4|4|XS,M,M,L")
-check("core v111: 자비스 18 그룹 — 2줄 → 총 4대(1층 2 · 2층조립 2) · 같은 사이즈·연식이면 색상 가나다(무광 블랙 → 유광 블랙)",
-      js("(function(){var g=G111f('자비스 18'); return [g.rows.length,g.total,K.stockGroupLocText(g.byLoc),g.rows.map(function(r){return r.색상}).join(',')].join('|');})()"),
-      "2|4|1층 2 · 2층조립 2|무광 블랙,유광 블랙")
+   "function G111f(m){for(var i=0;i<G111.length;i++) if(G111[i].series===m) return G111[i]; return null;}")
+check("core v112: 시리즈 묶음 — 삼천리 아팔란치아 5줄(총 7대) · XRS 3줄(총 3대) · 알톤 인피자 3줄(총 5대) · 자비스 4줄(총 6대) · 엘파마 레이다 5줄(총 5대) · 6그룹 20줄",
+      js("G111.map(function(g){return [g.key, g.rows.length, g.total].join(':');}).sort().join(' | ')"),
+      "삼천리|xrs:3:3 | 삼천리|아팔란치아:5:7 | 알톤|인피자:3:5 | 알톤|자비스:4:6 | 엘파마|레이다:5:5")
+check("core v112: 아팔란치아 박스 — R14·R16·아팔란치아R16 세 표기가 한 박스 · 대표 표기 '아팔란치아' · 층별 1층 3 · 복층 1 · 2층조립 1 · 4층박스 1",
+      js("(function(){var g=G111f('아팔란치아'); return [g.brand, g.series, g.model, g.rows.length, g.total, K.stockGroupLocText(g.byLoc)].join('|');})()"),
+      "삼천리|아팔란치아|아팔란치아|5|7|1층 4 · 복층 1 · 2층조립 1 · 4층박스 1")
+check("core v112: 아팔란치아 박스 안 정렬 — 모델명 자연 숫자(R14 → R16) → 사이즈(380 → 440) → 색상 가나다(매트블랙 → 블랙 → 화이트)",
+      js("G111f('아팔란치아').rows.map(function(r){return r.모델명+'/'+r.사이즈+'/'+r.색상;}).join(',');"),
+      "700C 아팔란치아R14/380/카키그레이,700C 아팔란치아 R16/440/매트블랙,700C 아팔란치아R16/440/블랙,700C 아팔란치아R16/440/블랙,700C 아팔란치아R16/440/화이트")
+check("core v112: XRS 박스 — '700C xrs 14' 와 '700C XRS16' 2표기가 한 박스 · 대표 표기 'XRS' · 3줄 3대",
+      js("(function(){var g=G111f('XRS'); return [g.key, g.series, g.rows.length, g.total, g.rows.map(function(r){return r.모델명;}).join(',')].join('|');})()"),
+      "삼천리|xrs|XRS|3|3|700C xrs 14,700C XRS16,700C XRS16")
+check("core v112: 알톤 인피자 박스 — 이노사이클 9 → 18 → 20 자연 정렬 · 3줄 5대",
+      js("(function(){var g=G111f('인피자'); return [g.rows.map(function(r){return r.모델명;}).join(','), g.rows.length, g.total].join('|');})()"),
+      "인피자 이노사이클 9,인피자 이노사이클 18,인피자 이노사이클 20|3|5")
+check("core v112: 알톤 자비스 박스 — 14D → 16 → 18(무광 블랙 → 유광 블랙) · 4줄 6대 · 1층 2 · 2층조립 2",
+      js("(function(){var g=G111f('자비스'); return [g.rows.map(function(r){return r.모델명+'/'+r.색상;}).join(','), g.rows.length, g.total, K.stockGroupLocText(g.byLoc)].join('|');})()"),
+      "자비스 14D/블랙,자비스 16/다크 그레이,자비스 18/무광 블랙,자비스 18/유광 블랙|4|6|1층 3 · 2층조립 3")
+check("core v112: 엘파마 레이다 박스 — 6 105 → 7 울테그라(XS → M 그레이 → M 블랙 → L 블랙) · 5줄 5대 · 한 박스",
+      js("(function(){var g=G111f('레이다'); return [g.rows.map(function(r){return r.모델명+'/'+r.사이즈+'/'+r.색상;}).join(','), g.rows.length, g.total].join('|');})()"),
+      "레이다 6 105/L/블랙,레이다 7 울테그라/XS/블랙,레이다 7 울테그라/M/그레이,레이다 7 울테그라/M/블랙,레이다 7 울테그라/L/블랙|5|5")
+check("core v112: 같은 제조사 안 시리즈 순서 — 삼천리 XRS → 아팔란치아 · 알톤 인피자 → 자비스 · 엘파마 레이다 (정렬 목록 순서 그대로)",
+      js("G111.map(function(g){return g.series;}).join(' → ')"),
+      "XRS → 아팔란치아 → 인피자 → 자비스 → 레이다")
 check("app v111: 뱃지 기준 통일 — g.sizeCount >= 2 대신 그룹 행 수 g.rows.length >= 2 · g.rows.length + '종'",
       ('g.rows.length >= 2 ?' in APP and 'g.rows.length + "종</span>"' in APP and 'g.sizeCount >= 2 ?' not in APP), True)
 check("app v111: 그룹 머리줄은 stockGroupHeadHtml / 2행 이상만 stock-group 카드(1행은 기존 한 줄 그대로) — 구조 유지",
@@ -4910,14 +4920,201 @@ check("v111 css: 반응형 가드 — .stock-split > * min-width: 0 · .stock-de
       ('.stock-split > * { min-width: 0; }' in V111CSS and '.stock-detail { min-width: 0; overflow-x: hidden; }' in V111CSS
        and '.stock-table-pane { min-width: 0; }' in V111CSS and '.stock-tr, .stock-ghead { min-width: 0; }' in V111CSS), True)
 R111 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
-check("v111: README 에 앱 v111 항목 · stockGroupNorm · stockNatCmp · rows.length · 현재 상태 v34·v111",
+check("v111: README 에 앱 v111 항목 · stockGroupNorm · stockNatCmp · rows.length · 현재 상태 v35·v112",
       ("앱 v111" in R111 and "stockGroupNorm" in R111 and "stockNatCmp" in R111 and "g.rows.length >= 2" in R111
-       and "### 현재 상태 (2026-12-28 · 시트 연동 v34 · 앱 v111)" in R111), True)
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R111), True)
 check("v111: 옛 자산 주소(?v=110) 남지 않음", "?v=110" not in IDX and "?v=110" not in MAN and "?v=110" not in SW, True)
-check("v111: 버전 111 (config.version · sw · index railMeta · manifest)",
-      'version: "111"' in CFGJS and 'var VERSION = "ymbike-ops-v111";' in SW and 'id="railMeta">v111<' in IDX and "icon-192.png?v=111" in MAN, True)
-check("v111: 구글 시트·Apps Script·타이어 데이터 변경 없음 — TIRE_SEED 55종 · FOLD_TIRE_SEED 33종 · Apps Script v34/ymops23",
-      (js("K.TIRE_SEED.length") == 55 and js("K.FOLD_TIRE_SEED.length") == 33 and 'var CACHE_VER = "ymops23";' in GS and "v34:" in GS), True)
+
+
+# ============================================================
+# v112 · 슈즈 탭(93종·96켤레) · 타이어 전 브랜드 동일 진한 색 · 이노바프로 폭 · 시리즈 묶음 · Apps Script v35
+# ============================================================
+print()
+print("v112 · 슈즈 탭 93종·96켤레 · 타이어 전 브랜드 동일 색 · 이노바프로 폭 · Apps Script v35")
+check("v112 core: SHOES_SEED 93행 · [브랜드, 구분, 모델명, 사이즈, 색상, 수량, 메모] 7칸 · 수량 합 96켤레",
+      json.loads(js("JSON.stringify((function(){var s=K.SHOES_SEED; return [s.length, s.reduce(function(a,r){return a+r[5];},0), s.every(function(r){return r.length===7 && typeof r[5]==='number';}), s[0].join('|'), s[92].join('|')];})())")),
+      [93, 96, True, "SHIMANO||RP3|43|BLACK|1|", "SIDI|로드|LEVEL|39|ORANGE FLUO/BLACK|1|검은 박스"])
+check("v112 core: 브랜드별 행·수량 — SHIMANO 28행·29켤레 · GAERNE 31행·31켤레 · SIDI MTB 18행·19켤레 · SIDI 로드 16행·17켤레",
+      json.loads(js("JSON.stringify(K.shoeGrouped(K.shoesSeed()).map(function(g){return [g.group, g.kinds, g.qty];}))")),
+      [["SHIMANO", 28, 29], ["GAERNE", 31, 31], ["SIDI MTB", 18, 19], ["SIDI 로드", 16, 17]])
+check("v112 core: shoesSeed() — 키 sh1…sh93 · 7칸 레코드 · 부를 때마다 새 객체 · 원본 씨앗 불변",
+      json.loads(js("JSON.stringify((function(){var a=K.shoesSeed(); var b=K.shoesSeed(); a[0].수량=99; return [a.length, a[0].__key, a[92].__key, a[0].브랜드, a[0].구분, a[0].모델명, a[0].사이즈, a[0].색상, a[0].수량, a[0].메모, b[0].수량, a!==b];})())")),
+      [93, "sh1", "sh93", "SHIMANO", "", "RP3", "43", "BLACK", 99, "", 1, True])
+check("v112 core: shoeSummary — 총 93종·96켤레 · 브랜드별 'SHIMANO 29 · GAERNE 31 · SIDI 36' · 그룹 4개",
+      json.loads(js("JSON.stringify((function(){var s=K.shoeSummary(K.shoesSeed()); return [s.kinds, s.totalQty, s.brandText, s.groups.length];})())")),
+      [93, 96, "SHIMANO 29 · GAERNE 31 · SIDI 36", 4])
+check("v112 core: shoeGroupOf — SIDI 는 구분(MTB · 로드)으로 나눠 'SIDI MTB' · 'SIDI 로드' · SHIMANO·GAERNE 는 브랜드 그대로",
+      json.loads(js("JSON.stringify([K.shoeGroupOf({브랜드:'SIDI',구분:'MTB'}), K.shoeGroupOf({브랜드:'SIDI',구분:'로드'}), K.shoeGroupOf({브랜드:'sidi',구분:'mtb'}), K.shoeGroupOf({브랜드:'SHIMANO',구분:''}), K.shoeGroupOf({브랜드:'GAERNE'})])")),
+      ["SIDI MTB", "SIDI 로드", "SIDI MTB", "SHIMANO", "GAERNE"])
+check("v112 core: 정렬 — 브랜드 순서(SHIMANO→GAERNE→SIDI MTB→SIDI 로드) · 모델명 자연 정렬 · 같은 모델은 사이즈 내림차순(43→40) → 색상",
+      json.loads(js("JSON.stringify(K.shoeGrouped(K.shoesSeed())[0].rows.filter(function(t){return t.모델명.indexOf('RP3')===0;}).map(function(t){return t.모델명+'|'+t.사이즈+'|'+t.색상+'|'+t.수량;}))")),
+      ["RP3|43|BLACK|1", "RP3|43|WHITE|1", "RP3|42|BLACK|1", "RP3|42|WHITE|2", "RP3|41|BLACK|1", "RP3|40|BLACK|1", "RP3 WIDE|43|BLACK|1"])
+check("v112 core: 그룹별 첫 줄 — SHIMANO CT5 43 ORANGE · GAERNE CARBON G.HURRICANE 43 · SIDI MTB BUVEL 44 · SIDI 로드 GENIUS 5-FIT CARBON 44",
+      json.loads(js("JSON.stringify(K.shoeGrouped(K.shoesSeed()).map(function(g){var t=g.rows[0]; return [t.모델명, t.사이즈, t.색상].join('|');}))")),
+      ["CT5|43|ORANGE", "CARBON G.HURRICANE|43|MATT BLACK", "BUVEL|44|BLACK/BLACK", "GENIUS 5-FIT CARBON|44|WHITE/WHITE/RED"])
+check("v112 core: shoeSizeNum — 43 · 40.5 · 43-44(가운데 43.5) · 숫자 아닌 값은 null",
+      json.loads(js("JSON.stringify([K.shoeSizeNum('43'), K.shoeSizeNum('40.5'), K.shoeSizeNum('43-44'), K.shoeSizeNum(''), K.shoeSizeNum('XL')])")),
+      [43, 40.5, 43.5, None, None])
+check("v112 core: 검색 — 모델명(RP3 7종) · 메모('검은 박스' 16종) · 브랜드 칩(SIDI MTB 18종·19켤레) · 대소문자 무시",
+      json.loads(js("JSON.stringify([K.shoeFilter(K.shoesSeed(),{q:'RP3'}).length, K.shoeFilter(K.shoesSeed(),{q:'rp3'}).length, K.shoeFilter(K.shoesSeed(),{q:'검은 박스'}).length, K.shoeFilter(K.shoesSeed(),{q:'검은 박스', group:'SIDI 로드'}).length, K.shoeFilter(K.shoesSeed(),{group:'SIDI MTB'}).length, K.shoeFilter(K.shoesSeed(),{group:'SIDI MTB'}).reduce(function(a,t){return a+t.수량;},0)])")),
+      [7, 7, 16, 16, 18, 19])
+check("v112 core: shoeIdentity — 브랜드+구분+모델명+사이즈+색상 (대소문자·공백 무시 · 메모는 키에 안 넣음) · shoeLabel",
+      json.loads(js("JSON.stringify([K.shoeIdentity({브랜드:' sidi ',구분:'mtb',모델명:'EAGLE 7',사이즈:'41',색상:'black'}) === K.shoeIdentity({브랜드:'SIDI',구분:'MTB',모델명:'eagle 7',사이즈:'41',색상:'BLACK',메모:'다름'}), K.shoeIdentity({브랜드:'SIDI',구분:'MTB',모델명:'EAGLE 7',사이즈:'41',색상:'BLACK'}) !== K.shoeIdentity({브랜드:'SIDI',구분:'로드',모델명:'EAGLE 7',사이즈:'41',색상:'BLACK'}), K.shoeLabel(K.shoesSeed()[0])])")),
+      [True, True, "SHIMANO RP3 43 BLACK"])
+check("v112 core: shoeFromCompact — __key shr행 · _row · _orig 5키 · 수량 숫자 · shoeClone 이 _orig·_row·_sync 보존",
+      json.loads(js("JSON.stringify((function(){var src={cols:['브랜드','구분','모델명','사이즈','색상','수량','메모','_row'],rows:[['SHIMANO','','RP3','43','BLACK',2,'메모',10]]}; var t=K.shoeFromCompact(src)[0]; var c=K.shoeClone(t); return [t.__key, t._row, t.브랜드, t.모델명, t.수량, t.메모, t._orig브랜드, t._orig구분, t._orig모델명, t._orig사이즈, t._orig색상, c._orig모델명, c._row, K.shoeFromCompact(undefined), JSON.stringify(K.shoeFromCompact({cols:[],rows:[]}))];})())")),
+      ["shr10", 10, "SHIMANO", "RP3", 2, "메모", "SHIMANO", "", "RP3", "43", "BLACK", "RP3", 10, None, "[]"])
+check("v112 core: shoeMergeLocal — 대기 없음+시트 있음 → 시트 그대로 · 대기 adjust 는 같은 _row 위에 덮어씀 · delete 는 숨은 톰스톤 · add 는 끝에 붙음 · 둘 다 비면 []",
+      json.loads(js("JSON.stringify((function(){var sh=K.shoeFromCompact({cols:['브랜드','구분','모델명','사이즈','색상','수량','메모','_row'],rows:[['SHIMANO','','RP3','43','BLACK',3,'',10],['SHIMANO','','RP3','42','BLACK',1,'',11]]}); var loc=sh.map(function(t){return K.shoeClone(t)}); loc[0].수량=4; loc[0]._sync='adjust'; var r=K.shoeMergeLocal(sh,loc); var del=sh.map(function(t){return K.shoeClone(t)}); del[1]._sync='delete'; var r2=K.shoeMergeLocal(sh,del); var add=K.shoeMergeLocal(sh,[{__key:'shnew',브랜드:'GAERNE',구분:'',모델명:'G.TRAIL',사이즈:'42',색상:'BLACK',수량:1,메모:'',_sync:'add'}]); return [r.length, r[0].수량, r[0]._sync, r[1].수량, K.shoeVisible(r2).length, r2.length, r2.filter(function(t){return t._sync==='delete'}).length, add.length, add[2].모델명, K.shoeMergeLocal([],[]).length, K.shoeMergeLocal([],K.shoesSeed()).length, K.shoeMergeLocal([],K.shoesSeed()).every(function(t){return t._sync==='add'})];})())")),
+      [2, 4, "adjust", 1, 1, 2, 1, 3, "G.TRAIL", 0, 93, True])
+
+check("v112 app: 상태 분리 — S.shoes/shoesInit · UI.shoe(q·group·collapsed) · initShoes() · loadData 안전 초기화 · 타이어와 분리",
+      ('shoes: [], shoesInit: false };' in APP
+       and 'base.shoes = Array.isArray(o.shoes) ? o.shoes : [];' in APP
+       and 'base.shoesInit = !!o.shoesInit;' in APP
+       and 'shoe: { q: "", group: "", collapsed: {} }' in APP
+       and 'initShoes(); /* v112: 슈즈' in APP
+       and 'function initShoes() {' in APP
+       and 'if (!S.shoes.length) S.shoes = K.shoesSeed();' in APP
+       and 'S.shoesInit = true;' in APP), True)
+V112INIT = APP[APP.index("function initShoes()"):APP.index("function loadSettings()")]
+check("v112 app: initShoes — Array 보장 · 이미 채웠으면(shoesInit) 유지 · 비어 있으면 K.shoesSeed() · S.tires/S.foldTires 안 건드림",
+      ('if (!Array.isArray(S.shoes)) S.shoes = [];' in V112INIT and 'if (S.shoesInit) return;' in V112INIT
+       and 'K.shoesSeed()' in V112INIT and 'S.shoesInit = true;' in V112INIT and 'saveData();' in V112INIT
+       and 'S.tires' not in V112INIT and 'S.foldTires' not in V112INIT), True)
+check("v112 app: 재고조정 서브 탭 4개 — 자전거 | 클린쳐타이어 | 폴드타이어 | 슈즈 (data-act=stockTab · data-v bike/tire/fold/shoes)",
+      ('tabBtn("bike", "자전거") + tabBtn("tire", "클린쳐타이어") + tabBtn("fold", "폴드타이어") + tabBtn("shoes", "슈즈")' in APP
+       and 'UI.stock.tab === "shoes" ? "shoes"' in APP
+       and 'stV === "tire" || stV === "fold" || stV === "shoes"' in APP
+       and 'if (UI.stock.tab === "shoes") return stockTabBarHtml() + viewShoes();' in APP), True)
+check("v112 app: 슈즈 화면 — 요약 3칸(총 슈즈 · 총 수량 · 브랜드별) · 검색창 #shoeQ · 브랜드 칩 · 전체 접기 · + 슈즈 추가 · 목록 #shoeList",
+      ('id="shoeSumKinds"' in APP and 'id="shoeSumQty"' in APP and 'id="shoeSumBrand"' in APP
+       and 'id="shoeQ"' in APP and 'placeholder="모델명·색상·사이즈·메모 검색"' in APP
+       and 'data-act="shoeGroupChip"' in APP and '전체 <b class="num">' in APP
+       and 'data-act="shoeCollapseAll"' in APP and 'data-act="shoeAdd"' in APP
+       and 'id="shoeList" class="shoe-rows"' in APP and 'data-act="shoeGroupToggle"' in APP), True)
+check("v112 app: 슈즈 행 — 모델명 | 사이즈 | 색상 | 수량(− 숫자 +) | 메모 | 관리(수정·삭제) · 스텝퍼 data-act=shoeStep · data-shoe-qty",
+      ('class="sc-cell sc-model"' in APP and 'class="sc-cell sc-size"' in APP and 'class="sc-cell sc-color"' in APP
+       and 'class="sc-cell sc-qty"' in APP and 'class="sc-cell sc-memo"' in APP and 'class="sc-cell sc-actions"' in APP
+       and 'data-act="shoeStep"' in APP and 'data-shoe-qty=' in APP and 'data-act="shoeEdit"' in APP and 'data-act="shoeDel"' in APP
+       and 'function shoeStep(key, d)' in APP and 'function shoeSetQty(key, raw)' in APP
+       and 'var skq = t.getAttribute("data-shoe-qty");' in APP), True)
+check("v112 app: 슈즈 삭제는 confirmAction 확인 모달(제목 '슈즈 삭제' · K.shoeLabel 요약 · 수량 N켤레) 후에만 · 추가/수정 모달 폼 formShoeEdit",
+      ("title: \"슈즈 삭제\"" in APP and 'summary: K.shoeLabel(n) + " · 수량 " + n.수량 + "켤레"' in APP
+       and '.then(function (ok) { if (ok) shoeDeleteNow(key); });' in APP
+       and 'id="formShoeEdit"' in APP and 'function shoeSaveNew()' in APP and 'function shoeSaveEdit(key)' in APP
+       and 'function shoeDup(v, exceptKey)' in APP), True)
+check("v112 app: 슈즈 동기화 — applyShoeData · shoePayload(shoe_add/save/adjust/delete) · boot/recent 양쪽 · pendingCount/pushLocal/dataSig 포함 · SHOE_SYNC",
+      ('function applyShoeData(src)' in APP
+       and 'if (j.shoes !== undefined) applyShoeData(j.shoes);' in APP
+       and 'if (j.shoes !== undefined) { if (applyShoeData(j.shoes)) any = true; }' in APP
+       and 'if (!SHOE_SYNC.unsupported && S.shoes) S.shoes.forEach(function (t) { if (t && t._sync) n++; });' in APP
+       and 'if (!SHOE_SYNC.unsupported && S.shoes) S.shoes.forEach(function (t) { if (t && t._sync) pend.push({ shoe: t }); });' in APP
+       and 'S.stock, S.tires, S.foldTires, S.shoes]));' in APP
+       and 'action: "shoe_delete"' in APP and 'action: "shoe_adjust"' in APP and 'action: "shoe_save"' in APP and 'action: "shoe_add"' in APP
+       and 'var SHOE_SYNC = { unsupported: false, told: false };' in APP
+       and 'shoes: function () {' in APP), True)
+check("v112 css: 타이어 전 브랜드 100% 동일 진한 색 — data-bcont 브랜드 회색/반투명 덮어쓰기 규칙 없음 · 4대 브랜드 색 규칙은 유지",
+      ("#94a3b8" not in CSS and "opacity: 0.75" not in CSS and ".tire-row[data-bcont] .tire-brand" not in CSS
+       and ".tire-row .tr-brand .tire-brand[data-tbrand=\"tenbi\"] { color: #2563eb; }" in CSS), True)
+check("v112 css: 브랜드 열 폭 70px — @container tirecard(≤600px) 그리드 70·90·76·1fr·46·54px (이노바프로 안 잘림)",
+      ('@container tirecard (max-width: 600px) {\n  .tire-group .tire-row { grid-template-columns: 70px 90px 76px minmax(0, 1fr) minmax(46px, auto) 54px; }\n}' in CSS), True)
+check("v112 css: 슈즈 스타일 — 4개 탭 nowrap(.stock-tab) · 슈즈 요약/카드/행(.shoe-row 6열 그리드) · PC 2열(#shoeList.shoe-rows column-count: 2) · 모바일 1열",
+      ('.shoe-row {' in CSS and 'grid-template-columns: minmax(0, 1.5fr) 42px minmax(0, 1.1fr) auto minmax(0, 1.1fr) auto;' in CSS
+       and '#shoeList.shoe-rows { column-count: 2; column-gap: 12px; column-fill: balance; }' in CSS
+       and '.shoe-brand-card .shoe-brand-sum' in CSS and '.stock-tab { white-space: nowrap; }' in CSS), True)
+
+check("v112 gs: TYPES.shoes — 탭 '슈즈' · 7열(브랜드·구분·모델명·사이즈·색상·수량·메모) · SHOE_TAB/SHOE_HEADERS · TYPE_ALIAS shoe/shoes/슈즈",
+      ('tab: "슈즈",' in GS and '{ k: "브랜드", h: ["브랜드"] },' in GS and '{ k: "구분", h: ["구분"] },' in GS
+       and '{ k: "모델명", h: ["모델명"] },' in GS and '{ k: "색상", h: ["색상"] },' in GS
+       and 'var SHOE_TAB = "슈즈";' in GS and 'var SHOE_HEADERS = ["브랜드", "구분", "모델명", "사이즈", "색상", "수량", "메모"];' in GS
+       and 'shoe: "shoes",' in GS and 'shoes: "shoes",' in GS and '슈즈: "shoes"' in GS
+       and 'var CACHE_VER = "ymops24";' in GS and "· v35: 슈즈 재고" in GS), True)
+check("v112 gs: boot·recent·all 응답과 fast/all 캐시에 shoes 포함 · readSheetCompact(\"shoes\") · shoe_add/shoe_save/shoe_adjust/shoe_delete POST 라우팅",
+      all(x in GS for x in ['shoes: boot.shoes', 'shoes: rec.shoes', 'shoes: all.shoes', 'shoes: legacyRows(all.shoes)',
+                             'shoes: readSheetCompact("shoes") /* v35: 슈즈 */', 'shoes: data.shoes /* v35 */', 'shoes: fast.shoes /* v35: 슈즈 */',
+                             'shoes: readSheetCompact("shoes") /* v35: 슈즈 — 실사 93줄이라 통째로 */',
+                             'if (action === "shoe_add") {', 'if (action === "shoe_save") {', 'if (action === "shoe_adjust") {', 'if (action === "shoe_delete") {',
+                             'function shoeAdd(body)', 'function shoeSave(body)', 'function shoeAdjust(body)', 'function shoeDelete(body)',
+                             'function ensureShoeSheet_()', 'function shoeFindRow_(sh, ix, want)', 'function shoeRecordOf_(src)']), True)
+
+# --- v35 gs 모의 시트 실행: 슈즈 탭 7열 읽기·쓰기
+ctx.eval(r"""
+var MS = { rows: [], created: 0, exists: true, deleted: [] };
+var SHEET_S = {
+  getLastColumn: function () { return 7; },
+  getLastRow: function () { return MS.rows.length; },
+  getName: function () { return "슈즈"; },
+  getRange: function (r, c, nr, nc) {
+    nr = nr || 1; nc = nc || 1;
+    return {
+      getValues: function () { var o = []; for (var i = 0; i < nr; i++) { var row = MS.rows[r - 1 + i] || []; o.push(row.slice(c - 1, c - 1 + nc).map(function (v) { return v == null ? "" : v; })); } return o; },
+      getDisplayValues: function () { return this.getValues().map(function (a) { return a.map(function (v) { return String(v == null ? "" : v); }); }); },
+      getDisplayValue: function () { var row = MS.rows[r - 1] || []; return String(row[c - 1] == null ? "" : row[c - 1]); },
+      setValue: function (v) { if (!MS.rows[r - 1]) MS.rows[r - 1] = []; MS.rows[r - 1][c - 1] = v; return this; },
+      setValues: function (v) { for (var i = 0; i < v.length; i++) { if (!MS.rows[r - 1 + i]) MS.rows[r - 1 + i] = []; for (var j = 0; j < v[i].length; j++) MS.rows[r - 1 + i][c - 1 + j] = v[i][j]; } return this; },
+      setFontWeight: function () { return this; }
+    };
+  },
+  setFrozenRows: function () { },
+  deleteRow: function (r) { MS.deleted.push(r); MS.rows.splice(r - 1, 1); }
+};
+var TAB_S0 = tabOf, MAP_S0 = mapOf, BOOK_S0 = book;
+tabOf = function (def) { if (def && def.tab === "슈즈") return MS.exists === false ? null : SHEET_S; return TAB_S0(def); };
+mapOf = function (sh, def, noCache) {
+  if (def && def.tab === "슈즈") {
+    var ix = {}, cols = TYPES.shoes.cols, heads = MS.rows[0] || SHOE_HEADERS;
+    for (var i = 0; i < cols.length; i++) { for (var c = 0; c < cols[i].h.length; c++) { for (var k = 0; k < heads.length; k++) { if (normHeader(heads[k]) === normHeader(cols[i].h[c])) { ix[cols[i].k] = k; break; } } if (ix[cols[i].k] !== undefined) break; } }
+    return ix;
+  }
+  return MAP_S0(sh, def, noCache);
+};
+book = function () { return { insertSheet: function () { MS.created++; MS.exists = true; MS.rows = [SHOE_HEADERS.slice()]; return SHEET_S; } }; };
+function _resetS(rows) { MS.rows = [SHOE_HEADERS.slice()].concat(rows || []); MS.created = 0; MS.exists = true; MS.deleted = []; }
+""")
+js("_resetS([['SHIMANO','','RP3','43','BLACK',1,''],['SIDI','MTB','EAGLE 7','41','BLACK/BLACK/RED',1,'빨간 박스']])")
+r = json.loads(js("JSON.stringify(shoeAdd({record:{브랜드:'SHIMANO', 규격:'x', 모델명:'RP3', 사이즈:'42', 색상:'WHITE', 수량:2, 메모:''}}))"))
+check("v35 gs 실행: shoe_add — 같은 모델·다른 사이즈는 새 줄(4행) 추가 · 7칸 기록 · existed false",
+      (r.get("ok"), r.get("row"), r.get("existed"), js("MS.rows.length"), js("MS.rows[3].join('|')")),
+      (True, 4, False, 4, "SHIMANO||RP3|42|WHITE|2|"))
+r = json.loads(js("JSON.stringify(shoeAdd({record:{브랜드:'SHIMANO', 모델명:'RP3', 사이즈:'43', 색상:'BLACK', 수량:5}}))"))
+check("v35 gs 실행: shoe_add 멱등 — 같은 브랜드+구분+모델명+사이즈+색상이면 그 줄(2행)을 갱신",
+      (r.get("ok"), r.get("row"), r.get("existed"), js("MS.rows[1][5]"), js("MS.rows.length")), (True, 2, True, 5, 4))
+r = json.loads(js("JSON.stringify(shoeAdjust({row:2, delta:1}))"))
+check("v35 gs 실행: shoe_adjust +1 — 2행 수량 5→6 · 응답 수량 6 · before 5",
+      (r.get("ok"), r.get("row"), r.get("before"), r.get("수량"), js("MS.rows[1][5]")), (True, 2, 5, 6, 6))
+r = json.loads(js("JSON.stringify(shoeAdjust({expect:{브랜드:'SIDI',구분:'MTB',모델명:'EAGLE 7',사이즈:'41',색상:'BLACK/BLACK/RED'}, delta:-2}))"))
+check("v35 gs 실행: shoe_adjust — row 없이 이름 조합으로 찾아 1→0 (0 아래로 안 내려감) · 다른 줄은 그대로",
+      (r.get("ok"), r.get("row"), r.get("수량"), js("MS.rows[2][5]"), js("MS.rows[1][5]")), (True, 3, 0, 0, 6))
+r = json.loads(js("JSON.stringify(shoeSave({row:2, expect:{브랜드:'SHIMANO',구분:'',모델명:'RP3',사이즈:'43',색상:'BLACK'}, record:{브랜드:'SHIMANO',구분:'',모델명:'RP3',사이즈:'43',색상:'BLACK',수량:9,메모:'메모수정'}}))"))
+check("v35 gs 실행: shoe_save — expect 일치하면 갱신(수량 9 · 메모 '메모수정') · updated 1",
+      (r.get("ok"), r.get("row"), r.get("updated"), js("MS.rows[1][5]"), js("MS.rows[1][6]")), (True, 2, 1, 9, "메모수정"))
+r = json.loads(js("JSON.stringify(shoeSave({row:2, expect:{브랜드:'SHIMANO',구분:'',모델명:'다른모델',사이즈:'43',색상:'BLACK'}, record:{브랜드:'SHIMANO',모델명:'x',사이즈:'43',색상:'BLACK',수량:1}}))"))
+check("v35 gs 실행: shoe_save — expect 모델명이 다르면 row_mismatch (안 씀)",
+      (r.get("ok"), r.get("error"), r.get("key"), js("MS.rows[1][5]")), (False, "row_mismatch", "모델명", 9))
+r = json.loads(js("JSON.stringify(shoeDelete({row:2, expect:{브랜드:'SHIMANO',구분:'',모델명:'다른모델',사이즈:'43',색상:'BLACK'}}))"))
+check("v35 gs 실행: shoe_delete — expect 다르면 row_mismatch (안 지움)",
+      (r.get("ok"), r.get("error"), js("MS.deleted.length")), (False, "row_mismatch", 0))
+r = json.loads(js("JSON.stringify(shoeDelete({row:2, expect:{브랜드:'SHIMANO',구분:'',모델명:'RP3',사이즈:'43',색상:'BLACK'}}))"))
+check("v35 gs 실행: shoe_delete — 5키 일치하면 deleteRow · 남은 줄 3개",
+      (r.get("ok"), r.get("deleted"), js("MS.rows.length")), (True, 2, 3))
+js("MS.exists = false; MS.rows = []; MS.created = 0;")
+r = json.loads(js("JSON.stringify(shoeAdd({record:{브랜드:'GAERNE', 모델명:'G.TRAIL', 사이즈:'42', 색상:'BLACK', 수량:1, 메모:''}}))"))
+check("v35 gs 실행: 슈즈 탭이 없으면 SHOE_HEADERS 7열 머리글과 함께 새로 만들고 저장",
+      (r.get("ok"), js("MS.created"), js("JSON.stringify(MS.rows[0])"), js("MS.rows[1].join('|')")),
+      (True, 1, '["브랜드","구분","모델명","사이즈","색상","수량","메모"]', "GAERNE||G.TRAIL|42|BLACK|1|"))
+ctx.eval("tabOf=TAB_S0; mapOf=MAP_S0; book=BOOK_S0;")
+
+R112 = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+check("v112: README 에 앱 v112 항목 · 슈즈 · SHOES_SEED · 93종 · 96켤레 · stockSeriesName · ymops24 · 현재 상태 v35·v112",
+      ("앱 v112" in R112 and "SHOES_SEED" in R112 and "93종" in R112 and "96켤레" in R112
+       and "stockSeriesName" in R112 and "ymops24" in R112 and "이노바프로" in R112 and "70px" in R112
+       and "### 현재 상태 (2026-12-28 · 시트 연동 v35 · 앱 v112)" in R112), True)
+check("v112: 옛 자산 주소(?v=111) 남지 않음", "?v=111" not in IDX and "?v=111" not in MAN and "?v=111" not in SW, True)
+check("v112: 버전 112 (config.version · sw · index railMeta · manifest)",
+      'version: "112"' in CFGJS and 'var VERSION = "ymbike-ops-v112";' in SW and 'id="railMeta">v112<' in IDX and "icon-192.png?v=112" in MAN, True)
+check("v112: 데이터 보존 — TIRE_SEED 55종 · FOLD_TIRE_SEED 33종 · SHOES_SEED 93종 그대로",
+      (js("K.TIRE_SEED.length") == 55 and js("K.FOLD_TIRE_SEED.length") == 33 and js("K.SHOES_SEED.length") == 93 and "v35:" in GS), True)
 
 
 print()

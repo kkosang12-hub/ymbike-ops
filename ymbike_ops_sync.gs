@@ -151,6 +151,13 @@
  *          - POST tire_add · tire_save · tire_adjust · tire_delete 에 body.tab = "fold" 를 주면 '폴드타이어' 탭을 다룬다.
  *            폴드타이어는 같은 브랜드·규격에 모델명(메모)이 다르면 다른 줄이므로 찾기·대조(expect)에 메모까지 쓴다.
  *          CACHE_VER ymops22 → ymops23 (탭 이름·열 매핑·응답 키 변경).
+ *    · v35: 슈즈 재고 — '슈즈' 탭(7열: 브랜드 | 구분 | 모델명 | 사이즈 | 색상 | 수량 | 메모) 읽고 쓰기 (2026-12-28).
+ *          - TYPES.shoes = 탭 "슈즈" · 브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모 7열.
+ *            한 줄의 이름은 브랜드 + 구분 + 모델명 + 사이즈 + 색상 (메모는 이름에 넣지 않는다).
+ *          - GET boot / recent / all / tab 응답에 shoes 를 함께 돌려준다 (S.shoes).
+ *          - POST shoe_add · shoe_save · shoe_adjust · shoe_delete 로 '슈즈' 탭을 읽고 쓴다.
+ *            슈즈 탭이 없으면 7열 머리글과 함께 새로 만든다.
+ *          - 라이브 재배포는 하지 않음 — 코드만 준비(v35). CACHE_VER ymops23 → ymops24.
  * ============================================================
  */
 
@@ -168,7 +175,7 @@ var CACHE_CHUNK = 90000;
 /* 캐시 한 벌에 쓸 수 있는 최대 조각 수 (90,000자 × 8 = 720,000자) */
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
-var CACHE_VER = "ymops23";
+var CACHE_VER = "ymops24";
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -203,7 +210,10 @@ var TYPE_ALIAS = {
   clincher: "tire",
   foldtire: "foldtire",
   foldtires: "foldtire",
-  폴드타이어: "foldtire"
+  폴드타이어: "foldtire",
+  shoe: "shoes",
+  shoes: "shoes",
+  슈즈: "shoes"
 };
 
 /*
@@ -430,6 +440,21 @@ var TYPES = {
     bounds: ["규격"],
     keyCols: ["규격"],
     resid: null
+  },
+  /* v35: 슈즈 — '슈즈' 탭. 7열(브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모).
+     한 줄의 이름은 브랜드 + 구분 + 모델명 + 사이즈 + 색상 (메모는 이름에 넣지 않는다). */
+  shoes: {
+    tab: "슈즈",
+    cols: [
+      { k: "브랜드", h: ["브랜드"] },
+      { k: "구분", h: ["구분"] },
+      { k: "모델명", h: ["모델명"] },
+      { k: "사이즈", h: ["사이즈"] },
+      { k: "색상", h: ["색상"] },
+      { k: "수량", h: ["수량", "재고"] },
+      { k: "메모", h: ["메모"] }
+    ],
+    date: [], time: [], need: ["모델명"], scanSkip: [], bounds: ["모델명"], keyCols: ["모델명"], resid: null
   }
 };
 
@@ -444,6 +469,9 @@ var TIRE_HEADERS = ["브랜드", "규격", "수량", "메모"];
 var FOLD_TIRE_TAB = "폴드타이어";
 /* v34: 새 탭을 만들 때 쓰는 7열 머리글 — 인치 | 브랜드 | 규격 | 총수량 | 1층 | 4층 | 메모 */
 var TIRE7_HEADERS = ["인치", "브랜드", "규격", "총수량", "1층", "4층", "메모"];
+/* v35: 슈즈 탭 머리글 — 브랜드 | 구분 | 모델명 | 사이즈 | 색상 | 수량 | 메모 */
+var SHOE_TAB = "슈즈";
+var SHOE_HEADERS = ["브랜드", "구분", "모델명", "사이즈", "색상", "수량", "메모"];
 
 /* 예전 이름 (다른 코드에서 참고할 때) */
 var SHEETS = {};
@@ -501,7 +529,8 @@ function doGet(e) {
         tasks: boot.tasks,
         consent: boot.consent,
         tires: boot.tires,
-        foldTires: boot.foldTires
+        foldTires: boot.foldTires,
+        shoes: boot.shoes
       });
     }
     if (action === "recent") {
@@ -517,7 +546,8 @@ function doGet(e) {
         tasks: rec.tasks,
         consent: rec.consent,
         tires: rec.tires,
-        foldTires: rec.foldTires
+        foldTires: rec.foldTires,
+        shoes: rec.shoes
       });
     }
     if (action === "attendance") {
@@ -583,6 +613,7 @@ function doGet(e) {
         consent: all.consent,
         tires: all.tires,
         foldTires: all.foldTires,
+        shoes: all.shoes,
         rules: getStockRules().lists
       });
     }
@@ -599,6 +630,7 @@ function doGet(e) {
       consent: legacyRows(all.consent),
       tires: legacyRows(all.tires),
       foldTires: legacyRows(all.foldTires),
+      shoes: legacyRows(all.shoes),
       rules: getStockRules().lists
     });
   } catch (err) {
@@ -668,6 +700,27 @@ function doPost(e) {
       var tireDelRes = tireDelete(body);
       if (tireDelRes && tireDelRes.ok) flushCache();
       return out(tireDelRes);
+    }
+    /* v35: 슈즈 재고 — shoe_add / shoe_save / shoe_adjust / shoe_delete */
+    if (action === "shoe_add") {
+      var shoeAddRes = shoeAdd(body);
+      if (shoeAddRes && shoeAddRes.ok) flushCache();
+      return out(shoeAddRes);
+    }
+    if (action === "shoe_save") {
+      var shoeSaveRes = shoeSave(body);
+      if (shoeSaveRes && shoeSaveRes.ok) flushCache();
+      return out(shoeSaveRes);
+    }
+    if (action === "shoe_adjust") {
+      var shoeAdjRes = shoeAdjust(body);
+      if (shoeAdjRes && shoeAdjRes.ok) flushCache();
+      return out(shoeAdjRes);
+    }
+    if (action === "shoe_delete") {
+      var shoeDelRes = shoeDelete(body);
+      if (shoeDelRes && shoeDelRes.ok) flushCache();
+      return out(shoeDelRes);
     }
     if (action === "update") {
       var res = updateRow(body);
@@ -1374,7 +1427,8 @@ function getAllCompact(fresh) {
     tasks: readSheetCompact("tasks"),
     consent: readSheetCompact("consent"),
     tires: readSheetCompact("tire") /* v31: 타이어재고 → v34 클린쳐타이어 */,
-    foldTires: readSheetCompact("foldtire") /* v34: 폴드타이어 */
+    foldTires: readSheetCompact("foldtire") /* v34: 폴드타이어 */,
+    shoes: readSheetCompact("shoes") /* v35: 슈즈 */
   };
   cachePutJSON(cache, base, data);
   /* 전체를 새로 읽을 때는 빠른 반영 캐시(fast)도 같이 맞춰 둔다
@@ -1385,7 +1439,8 @@ function getAllCompact(fresh) {
     tasks: data.tasks,
     consent: sliceTail(data.consent, RECENT_CONSENT),
     tires: data.tires /* v31 */,
-    foldTires: data.foldTires /* v34 */
+    foldTires: data.foldTires /* v34 */,
+    shoes: data.shoes /* v35 */
   });
   return data;
 }
@@ -1406,7 +1461,8 @@ function getFastCompact(fresh) {
     tasks: readSheetCompact("tasks"),
     consent: sliceTail(readTailCompact("consent", RECENT_CONSENT + 10), RECENT_CONSENT),
     tires: readSheetCompact("tire") /* v31: 클린쳐타이어 — 규격 수가 적어 통째로 */,
-    foldTires: readSheetCompact("foldtire") /* v34: 폴드타이어 — 실사 33줄이라 통째로 */
+    foldTires: readSheetCompact("foldtire") /* v34: 폴드타이어 — 실사 33줄이라 통째로 */,
+    shoes: readSheetCompact("shoes") /* v35: 슈즈 — 실사 93줄이라 통째로 */
   };
   cachePutJSON(cache, base, data);
   return data;
@@ -1426,7 +1482,8 @@ function getBootCompact(fresh) {
     consent: sliceTail(fast.consent, BOOT_CONSENT),
     /* v31: 타이어 재고는 규격 수가 적어 boot 에 함께 내려준다 (v34: 폴드타이어도) */
     tires: fast.tires,
-    foldTires: fast.foldTires
+    foldTires: fast.foldTires,
+    shoes: fast.shoes /* v35: 슈즈 */
     /* v17: 출퇴근은 앱 기기에만 저장하므로 boot/recent/all 어디에도 넣지 않는다 */
   };
 }
@@ -2147,6 +2204,208 @@ function tireDelete(body) {
   var cur = tireRowKey_(sh, ix, row);
   if (!cur.규격) return { ok: false, error: "row_not_found", message: "빈 행은 삭제할 수 없습니다", row: row };
   var chk = tireExpectOk_(cur, expect);
+  if (!chk.ok) return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 삭제하지 않았습니다 (" + chk.key + ")", row: row, key: chk.key };
+  sh.deleteRow(row);
+  return { ok: true, deleted: row, row: row };
+}
+
+/* ---------------------------------------------------------- v35 슈즈 재고 ('슈즈' 탭, 7열)
+   열: 브랜드 | 구분 | 모델명 | 사이즈 | 색상 | 수량 | 메모.
+   한 줄의 이름은 브랜드 + 구분 + 모델명 + 사이즈 + 색상 (메모는 이름에 넣지 않는다).
+   탭이 없으면 ensureShoeSheet_ 가 7열 머리글과 함께 만든다. 읽기(GET)는 탭을 만들지 않는다. */
+function ensureShoeSheet_() {
+  var def = TYPES.shoes;
+  var sh = tabOf(def);
+  if (sh) {
+    var head = sh.getRange(1, 1, 1, SHOE_HEADERS.length).getDisplayValues()[0];
+    var hasHead = false;
+    for (var i = 0; i < head.length; i++) { if (String(head[i] == null ? "" : head[i]).trim() !== "") { hasHead = true; break; } }
+    if (!hasHead) {
+      sh.getRange(1, 1, 1, SHOE_HEADERS.length).setValues([SHOE_HEADERS]);
+      try { sh.setFrozenRows(1); sh.getRange(1, 1, 1, SHOE_HEADERS.length).setFontWeight("bold"); } catch (ignore) { }
+    }
+    return sh;
+  }
+  sh = book().insertSheet(SHOE_TAB);
+  sh.getRange(1, 1, 1, SHOE_HEADERS.length).setValues([SHOE_HEADERS]);
+  try { sh.setFrozenRows(1); sh.getRange(1, 1, 1, SHOE_HEADERS.length).setFontWeight("bold"); } catch (ignore2) { }
+  return sh;
+}
+function shoeNum_(v, def) {
+  if (v === "" || v === null || v === undefined) return def;
+  var d = String(v).replace(/[^\d.-]/g, "");
+  var n = Number(d);
+  if (!isFinite(n) || n < 0) return def;
+  return Math.round(n);
+}
+function shoeRecordOf_(src) {
+  var r = src || {};
+  return {
+    브랜드: String(r["브랜드"] == null ? "" : r["브랜드"]).trim(),
+    구분: String(r["구분"] == null ? "" : r["구분"]).trim(),
+    모델명: String(r["모델명"] == null ? "" : r["모델명"]).trim(),
+    사이즈: String(r["사이즈"] == null ? "" : r["사이즈"]).trim(),
+    색상: String(r["색상"] == null ? "" : r["색상"]).trim(),
+    수량: shoeNum_(r["수량"], 0),
+    메모: String(r["메모"] == null ? "" : r["메모"]).trim()
+  };
+}
+function shoeEq_(a, b) {
+  return String(a == null ? "" : a).trim().toLowerCase() === String(b == null ? "" : b).trim().toLowerCase();
+}
+function shoeLabel_(k) {
+  return [k && k.브랜드, k && k.구분, k && k.모델명, k && k.사이즈, k && k.색상].filter(function (s) { return !!s; }).join(" ");
+}
+var SHOE_KEY_COLS = ["브랜드", "구분", "모델명", "사이즈", "색상"];
+function shoeRowKey_(sh, ix, row) {
+  function cell(key) {
+    var at = ix[key];
+    if (at === undefined) return "";
+    return String(sh.getRange(row, at + 1).getDisplayValue() || "").trim();
+  }
+  return { 브랜드: cell("브랜드"), 구분: cell("구분"), 모델명: cell("모델명"), 사이즈: cell("사이즈"), 색상: cell("색상") };
+}
+/* 브랜드 + 구분 + 모델명 + 사이즈 + 색상 으로 시트 행(1-based) 찾기 — want 에 넘긴 값만 대조한다 */
+function shoeFindRow_(sh, ix, want) {
+  var at = ix["모델명"];
+  var last = Math.max(sh.getLastRow(), 1);
+  if (at === undefined || last < 2) return 0;
+  var w = want || {};
+  if (!String(w.모델명 == null ? "" : w.모델명).trim()) return 0;
+  var cols = [];
+  var used = [];
+  for (var ki = 0; ki < SHOE_KEY_COLS.length; ki++) {
+    var k = SHOE_KEY_COLS[ki];
+    if (w[k] === undefined) continue;
+    var ca = ix[k];
+    if (ca === undefined) continue;
+    cols.push(ca); used.push(k);
+  }
+  if (!cols.length) return 0;
+  var minAt = Math.min.apply(null, cols), maxAt = Math.max.apply(null, cols);
+  var width = maxAt - minAt + 1;
+  var vals = sh.getRange(2, minAt + 1, last - 1, width).getDisplayValues();
+  for (var i = 0; i < vals.length; i++) {
+    var row = vals[i], ok = true;
+    for (var c = 0; c < cols.length; c++) {
+      if (!shoeEq_(row[cols[c] - minAt], w[used[c]])) { ok = false; break; }
+    }
+    if (ok) return i + 2;
+  }
+  return 0;
+}
+function shoeExpectNorm_(e) {
+  if (!e) return null;
+  var out = {};
+  for (var i = 0; i < SHOE_KEY_COLS.length; i++) {
+    var k = SHOE_KEY_COLS[i];
+    if (e[k] !== undefined && e[k] !== null) out[k] = String(e[k]).trim();
+  }
+  return out;
+}
+function shoeExpectOk_(cur, expect) {
+  if (!expect) return { ok: true };
+  for (var i = 0; i < SHOE_KEY_COLS.length; i++) {
+    var k = SHOE_KEY_COLS[i];
+    if (expect[k] === undefined) continue;
+    if (!shoeEq_(cur[k], expect[k])) return { ok: false, key: k, cur: cur[k], want: expect[k] };
+  }
+  return { ok: true };
+}
+function shoePickKey_(body) {
+  var out = {};
+  var layers = [body && body.expect, body && body.record, body];
+  for (var L = 0; L < layers.length; L++) {
+    var o = layers[L];
+    if (!o) continue;
+    for (var i = 0; i < SHOE_KEY_COLS.length; i++) {
+      var k = SHOE_KEY_COLS[i];
+      if (o[k] !== undefined && o[k] !== null) out[k] = String(o[k]).trim();
+    }
+  }
+  return out;
+}
+function shoeWrite_(sh, ix, row, rec) {
+  for (var i = 0; i < TYPES.shoes.cols.length; i++) {
+    var k = TYPES.shoes.cols[i].k;
+    var at = ix[k];
+    if (at === undefined) continue;
+    sh.getRange(row, at + 1).setValue(rec[k] === undefined ? "" : rec[k]);
+  }
+}
+function shoeAppend_(sh, ix, rec) {
+  var last = findTableLastRow(sh, ix, TYPES.shoes);
+  var row = Math.max((last || 1) + 1, 2);
+  shoeWrite_(sh, ix, row, rec);
+  return row;
+}
+/* action:"shoe_add" — 브랜드+구분+모델명+사이즈+색상 조합이 없으면 새 줄, 있으면 그 줄을 갱신(멱등) */
+function shoeAdd(body) {
+  var sh = ensureShoeSheet_();
+  var ix = mapOf(sh, TYPES.shoes, true);
+  var rec = shoeRecordOf_(body.record || body);
+  if (!rec.모델명) return { ok: false, error: "missing_model", message: "모델명을 적어 주세요" };
+  var want = { 브랜드: rec.브랜드, 구분: rec.구분, 모델명: rec.모델명, 사이즈: rec.사이즈, 색상: rec.색상 };
+  var found = shoeFindRow_(sh, ix, want);
+  if (found) { shoeWrite_(sh, ix, found, rec); return { ok: true, row: found, existed: true, record: rec }; }
+  var row = shoeAppend_(sh, ix, rec);
+  return { ok: true, row: row, existed: false, record: rec };
+}
+/* action:"shoe_save" — row(시트 행) 또는 이름 조합으로 한 줄을 갱신. 없으면 새로 추가(업서트) */
+function shoeSave(body) {
+  var sh = ensureShoeSheet_();
+  var ix = mapOf(sh, TYPES.shoes, true);
+  var rec = shoeRecordOf_(body.record || body.data || body);
+  if (!rec.모델명) return { ok: false, error: "missing_model", message: "모델명을 적어 주세요" };
+  var row = Math.floor(Number(body.row)) || 0;
+  var expect = shoeExpectNorm_(body.expect);
+  var want = { 브랜드: rec.브랜드, 구분: rec.구분, 모델명: rec.모델명, 사이즈: rec.사이즈, 색상: rec.색상 };
+  if (row >= 2 && row <= Math.max(sh.getLastRow(), 1)) {
+    var cur = shoeRowKey_(sh, ix, row);
+    if (!cur.모델명) return { ok: false, error: "row_not_found", message: "빈 행은 수정할 수 없습니다", row: row };
+    var chk = shoeExpectOk_(cur, expect);
+    if (!chk.ok) return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 수정하지 않았습니다 (" + chk.key + ")", row: row, key: chk.key };
+    var dupAt = shoeFindRow_(sh, ix, want);
+    if (dupAt && dupAt !== row) return { ok: false, error: "duplicate", message: "이미 있는 슈즈입니다: " + shoeLabel_(rec), row: dupAt };
+    shoeWrite_(sh, ix, row, rec);
+    return { ok: true, row: row, updated: 1, record: rec };
+  }
+  var found = shoeFindRow_(sh, ix, want);
+  if (found) { shoeWrite_(sh, ix, found, rec); return { ok: true, row: found, updated: 1, existed: true, record: rec }; }
+  var newRow = shoeAppend_(sh, ix, rec);
+  return { ok: true, row: newRow, updated: 1, existed: false, record: rec };
+}
+/* action:"shoe_adjust" — 수량을 +delta (또는 body.수량 으로 직접) 바꾼다. 0 아래로는 내리지 않는다. */
+function shoeAdjust(body) {
+  var sh = ensureShoeSheet_();
+  var ix = mapOf(sh, TYPES.shoes, true);
+  var row = Math.floor(Number(body.row)) || 0;
+  var want = shoePickKey_(body);
+  if (!row && want.모델명) row = shoeFindRow_(sh, ix, want);
+  if (!row || row < 2 || row > Math.max(sh.getLastRow(), 1)) return { ok: false, error: "row_not_found", message: "슈즈를 찾지 못했습니다" + (want.모델명 ? ": " + shoeLabel_(want) : ""), row: row || 0 };
+  var qAt = ix["수량"];
+  if (qAt === undefined) return { ok: false, error: "missing_col", message: "수량 열이 없습니다" };
+  var cur = shoeNum_(sh.getRange(row, qAt + 1).getDisplayValue(), 0);
+  var next;
+  if (body["수량"] !== undefined && body["수량"] !== null && body["수량"] !== "") next = shoeNum_(body["수량"], cur);
+  else next = cur + (Number(body.delta) || 0);
+  if (next < 0) next = 0;
+  sh.getRange(row, qAt + 1).setValue(next);
+  return { ok: true, row: row, "수량": next, before: cur };
+}
+/* action:"shoe_delete" — row(또는 이름 조합)로 찾아 지운다. expect 가 있으면 5키를 대조한다 */
+function shoeDelete(body) {
+  var sh = tabOf(TYPES.shoes);
+  if (!sh) return { ok: false, error: "row_not_found", message: SHOE_TAB + " 탭이 없습니다" };
+  var ix = mapOf(sh, TYPES.shoes, true);
+  var row = Math.floor(Number(body.row)) || 0;
+  var expect = shoeExpectNorm_(body.expect);
+  var want = shoePickKey_(body);
+  if (!row && want.모델명) row = shoeFindRow_(sh, ix, want);
+  if (!row || row < 2 || row > Math.max(sh.getLastRow(), 1)) return { ok: false, error: "row_not_found", message: "지울 슈즈를 찾지 못했습니다", row: row || 0 };
+  var cur = shoeRowKey_(sh, ix, row);
+  if (!cur.모델명) return { ok: false, error: "row_not_found", message: "빈 행은 삭제할 수 없습니다", row: row };
+  var chk = shoeExpectOk_(cur, expect);
   if (!chk.ok) return { ok: false, error: "row_mismatch", message: "시트 내용이 바뀌어 삭제하지 않았습니다 (" + chk.key + ")", row: row, key: chk.key };
   sh.deleteRow(row);
   return { ok: true, deleted: row, row: row };
