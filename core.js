@@ -980,7 +980,83 @@
     if (!g || g === "기타") return "기타";
     return g + "인치";
   }
+  /* ---------------------------------------------------------- v107 타이어 그룹 안 정렬
+     한 인치 그룹 안에서 "같은 이름끼리 묶어" 브랜드 이름순으로 1차 정렬하고,
+     같은 브랜드 안에서는 규격의 숫자를 자연수 순(작은 폭 → 큰 폭)으로 2차 정렬한다.
+     · 브랜드 순서: 한글 가나다 → 영문 A-Z(대소문자 무시) → ?? 등 미확인·기호(맨 뒤)
+     · 규격 숫자: 대분수(1 3/8 = 1.375) · 분수(1/2 = 0.5) · 소수(1.95) 모두 숫자로 읽는다.
+       예) 700×25 → 700×28 · 24×1 → 24×1 3/8 → 24×1.5 → 24×1.95 → 24×2.125 */
+  function tireBrandSortKey(brand) {
+    return String(brand === null || brand === undefined ? "" : brand).replace(/\s+/g, " ").trim();
+  }
+  function tireBrandRank(brand) {
+    var s = tireBrandSortKey(brand);
+    if (!s) return 2;
+    if (/^[가-힣]/.test(s)) return 0;
+    if (/^[A-Za-z0-9]/.test(s)) return 1;
+    return 2;
+  }
+  function tireBrandCompare(a, b) {
+    var ba = tireBrandSortKey(tireNorm(a).브랜드), bb = tireBrandSortKey(tireNorm(b).브랜드);
+    var ra = tireBrandRank(ba), rb = tireBrandRank(bb);
+    if (ra !== rb) return ra - rb;
+    var la = ba.toLowerCase(), lb = bb.toLowerCase();
+    /* 같은 글자권 안에서는 한글 가나다·영문 A-Z 모두 유니코드 순서와 같다 — 어느 기기·엔진에서도 같은 결과 */
+    if (la !== lb) return la < lb ? -1 : 1;
+    if (ba !== bb) return ba < bb ? -1 : 1;
+    return 0;
+  }
+  function tireSpecSortKey(spec) {
+    var s = String(spec === null || spec === undefined ? "" : spec)
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[．。]/g, ".")
+      .replace(/[,，]/g, ".")
+      .replace(/\s*[×✕✖]\s*/g, "×")
+      .replace(/\s*[xX]\s*/g, "×")
+      .replace(/\s+/g, " ")
+      .trim();
+    var out = [];
+    var segs = s ? s.split("×") : [];
+    for (var i = 0; i < segs.length; i++) {
+      var seg = segs[i].trim();
+      var mix = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(seg);
+      if (mix && Number(mix[3]) > 0) { out.push(Number(mix[1]) + Number(mix[2]) / Number(mix[3])); continue; }
+      var fr = /^(\d+)\s*\/\s*(\d+)$/.exec(seg);
+      if (fr && Number(fr[2]) > 0) { out.push(Number(fr[1]) / Number(fr[2])); continue; }
+      if (/^\d+(?:\.\d+)?$/.test(seg)) { out.push(Number(seg)); continue; }
+      var nums = seg.match(/\d+(?:\.\d+)?/g);
+      if (nums) for (var j = 0; j < nums.length; j++) out.push(Number(nums[j]));
+    }
+    return out;
+  }
+  function tireSpecCompare(a, b) {
+    var sa = tireSpecSortKey(tireNorm(a).규격), sb = tireSpecSortKey(tireNorm(b).규격);
+    var n = Math.max(sa.length, sb.length);
+    for (var i = 0; i < n; i++) {
+      if (sa[i] === undefined) return -1;
+      if (sb[i] === undefined) return 1;
+      if (sa[i] !== sb[i]) return sa[i] - sb[i];
+    }
+    var qa = String(tireNorm(a).규격).trim(), qb = String(tireNorm(b).규격).trim();
+    if (qa !== qb) return qa < qb ? -1 : 1;
+    return 0;
+  }
+  /* v107: 그룹 안 행 정렬 — 브랜드 이름순 → 규격 자연 숫자순 → 메모 → 원래 순서(안정 정렬) */
+  function tireSortRows(rows) {
+    var arr = (rows || []).map(function (t, i) { return { t: t, i: i }; });
+    arr.sort(function (A, B) {
+      var c = tireBrandCompare(A.t, B.t);
+      if (c) return c;
+      c = tireSpecCompare(A.t, B.t);
+      if (c) return c;
+      var ma = tireNorm(A.t).메모.toLowerCase(), mb = tireNorm(B.t).메모.toLowerCase();
+      if (ma !== mb) return ma < mb ? -1 : 1;
+      return A.i - B.i;
+    });
+    return arr.map(function (x) { return x.t; });
+  }
   /* 목록을 인치 그룹으로 묶는다 — 0종인 그룹은 빼고 TIRE_GROUPS 순서대로.
+     그룹 안 행은 v107 부터 브랜드 이름순 → 규격 숫자순으로 정렬.
      그룹마다 rows · specs(종) · totalQty(총 개수) · shortCount(부족 종) · shortTotal(부족 합) */
   function tireGrouped(list) {
     var vis = tireVisible(list);
@@ -993,7 +1069,7 @@
     }
     var out = [];
     for (var k = 0; k < TIRE_GROUPS.length; k++) {
-      var grp = TIRE_GROUPS[k], rows = buckets[grp];
+      var grp = TIRE_GROUPS[k], rows = tireSortRows(buckets[grp]);
       if (!rows.length) continue;
       var totalQty = 0, shortCount = 0, shortTotal = 0;
       for (var r = 0; r < rows.length; r++) {
@@ -2568,6 +2644,9 @@
     /* v99 타이어 인치수 그룹 · 검색 · 필터 */
     TIRE_GROUPS: TIRE_GROUPS, tireSizeGroup: tireSizeGroup, tireGroupLabel: tireGroupLabel,
     tireGrouped: tireGrouped, tireGroupSummary: tireGroupSummary, tireMatch: tireMatch, tireFilter: tireFilter,
+    /* v107 타이어 그룹 안 정렬 — 같은 브랜드 묶음 → 규격 자연 숫자순 */
+    tireBrandSortKey: tireBrandSortKey, tireBrandRank: tireBrandRank, tireBrandCompare: tireBrandCompare,
+    tireSpecSortKey: tireSpecSortKey, tireSpecCompare: tireSpecCompare, tireSortRows: tireSortRows,
     /* v101 타이어 부족 기준 일괄 설정 */
     tireBulkTargets: tireBulkTargets, tireBulkMin: tireBulkMin,
     sumField: sumField, onDate: onDate, monthSeries: monthSeries, rank: rank, uniq: uniq,

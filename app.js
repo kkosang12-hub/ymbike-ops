@@ -6842,7 +6842,36 @@
       return '<button type="button" class="chip tap" data-act="tireChip" data-target="' + target + '" data-val="' + h(v) + '">' + h(v) + "</button>";
     }).join("") + "</div>";
   }
-  function tireRowHtml(t) {
+  /* v107: 같은 브랜드 묶음 판별용 키 — 앞뒤·연속 공백과 대소문자·전각 무시 */
+  function tireBrandKeyOf(t) {
+    var b = String(K.tireNorm(t).브랜드 || "");
+    if (b.normalize) b = b.normalize("NFKC");
+    return b.replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  /* v107: 행 목록 — 정렬된 순서에서 브랜드가 바뀌는 첫 행에 data-bstart, 같은 브랜드가 이어지면 data-bcont */
+  function tireRowsHtml(rows) {
+    var prev = null;
+    return (rows || []).map(function (t, i) {
+      var k = tireBrandKeyOf(t);
+      var first = i === 0 || k !== prev;
+      prev = k;
+      return tireRowHtml(t, first ? "start" : "cont");
+    }).join("");
+  }
+  /* v107: 한 그룹만 남았을 때(is-solo) 좌/우 반으로 가를 자리 — 가능하면 브랜드 묶음 경계에서 자른다 */
+  function tireSplitIndex(rows) {
+    var half = Math.ceil(rows.length / 2);
+    if (rows.length < 2) return 0;
+    var best = half, bestDist = Infinity;
+    for (var i = 1; i < rows.length; i++) {
+      if (tireBrandKeyOf(rows[i]) !== tireBrandKeyOf(rows[i - 1])) {
+        var d = Math.abs(i - half);
+        if (d < bestDist) { bestDist = d; best = i; }
+      }
+    }
+    return best;
+  }
+  function tireRowHtml(t, brandPos) {
     var n = K.tireNorm(t);
     var minv = K.tireMinOf(t);
     var low = K.tireIsLow(t);
@@ -6863,23 +6892,26 @@
     } else {
       minCtl = '<button type="button" class="tire-min-btn' + (minv === 0 ? " off" : "") + '" data-act="tireMinEdit" data-key="' + h(t.__key) + '" aria-label="' + h(name + " 부족 기준 변경 · " + (minv === 0 ? "알림 끔" : "기준 " + minv + "개")) + '" title="부족 기준 변경">' + (minv === 0 ? "알림 끔" : "기준 " + minv) + "</button>";
     }
-    return '<article class="tire-row' + (low ? " short" : "") + '" data-tire-row="' + h(t.__key) + '">' +
+    /* v107: 행 한 줄 — 브랜드 | 규격 | 수량(− 숫자 +) | 메모 | 기준 | 관리 · 빈 메모는 완전히 비움 · 브랜드 묶음 경계는 data-bstart/data-bcont */
+    var bAttr = brandPos === "cont" ? ' data-bcont="1"' : ' data-bstart="1"';
+    return '<article class="tire-row' + (low ? " short" : "") + '" data-tire-row="' + h(t.__key) + '"' + bAttr + '>' +
       '<div class="tr-cell tr-brand"><b class="tire-brand">' + (n.브랜드 ? h(n.브랜드) : '<span class="muted">–</span>') + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
       '<div class="tr-cell tr-spec"><b class="tire-spec">' + h(n.규격 || "규격 없음") + "</b></div>" +
-      /* v103: 수량 스텝퍼 — 숫자 칸이 주인공(흰 바탕 · 선명한 테두리 · 가운데 정렬 · 굵은 숫자), −/+ 는 작고 가벼운 보조 버튼 */
+      /* v103: 수량 스텝퍼 — 숫자 칸이 주인공, −/+ 는 작은 보조 버튼 (v107: 절제된 컴팩트 스텝퍼 · 부족일 때 숫자칸만 은은한 레드) */
       '<div class="tr-cell tr-qty">' +
         '<span class="tire-stepper">' +
           '<button type="button" class="tire-step minus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="-1" aria-label="' + h(name) + ' 1개 빼기"' + (n.수량 <= 0 ? " disabled" : "") + '>−</button>' +
           '<input class="inp num tire-qty-inp" id="tireQty_' + h(t.__key) + '" data-tire-qty="' + h(t.__key) + '" type="number" min="0" step="1" inputmode="numeric" value="' + n.수량 + '" aria-label="' + h(name) + ' 현재 수량" />' +
           '<button type="button" class="tire-step plus" data-act="tireStep" data-key="' + h(t.__key) + '" data-d="1" aria-label="' + h(name) + ' 1개 더하기">+</button>' +
         '</span>' +
-        badge + minCtl +
+        badge +
       "</div>" +
-      '<div class="tr-cell tr-memo">' + (memo ? h(memo) : '<span class="muted">–</span>') + "</div>" +
+      '<div class="tr-cell tr-memo"' + (memo ? ' title="' + h(memo) + '"' : "") + ">" + (memo ? h(memo) : "") + "</div>" +
+      '<div class="tr-cell tr-min">' + minCtl + "</div>" +
       '<div class="tr-cell tr-actions">' +
-        '<button type="button" class="btn sm ghost" data-act="tireEdit" data-key="' + h(t.__key) + '">수정</button>' +
-        '<button type="button" class="btn sm danger" data-act="tireDel" data-key="' + h(t.__key) + '">삭제</button>' +
+        '<button type="button" class="btn sm ghost" data-act="tireEdit" data-key="' + h(t.__key) + '" aria-label="' + h(name) + ' 수정">수정</button>' +
+        '<button type="button" class="btn sm danger" data-act="tireDel" data-key="' + h(t.__key) + '" aria-label="' + h(name) + ' 삭제">삭제</button>' +
       "</div>" +
       "</article>";
   }
@@ -6916,12 +6948,12 @@
       (g.shortCount ? '<span class="sg-badge tg-short">부족 ' + K.comma(g.shortCount) + "종</span>" : "") +
       "</button>";
   }
-  /* v106: 그룹 안 행 묶음(.tire-grows). 한 그룹만 남았을 때(solo)는 반씩 잘라 좌/우 .tire-half 2단으로 나눈다 */
+  /* v106: 그룹 안 행 묶음(.tire-grows). 한 그룹만 남았을 때(solo)는 브랜드 묶음 경계에서 반씩 잘라 좌/우 .tire-half 2단으로 나눈다 (v107) */
   function tireGroupRowsHtml(g, solo) {
-    if (!solo || g.rows.length < 2) return g.rows.map(tireRowHtml).join("");
-    var half = Math.ceil(g.rows.length / 2);
-    return '<div class="tire-half">' + g.rows.slice(0, half).map(tireRowHtml).join("") + "</div>" +
-      '<div class="tire-half">' + g.rows.slice(half).map(tireRowHtml).join("") + "</div>";
+    if (!solo || g.rows.length < 2) return tireRowsHtml(g.rows);
+    var cut = tireSplitIndex(g.rows);
+    return '<div class="tire-half">' + tireRowsHtml(g.rows.slice(0, cut)) + "</div>" +
+      '<div class="tire-half">' + tireRowsHtml(g.rows.slice(cut)) + "</div>";
   }
   function tireGroupHtml(g, solo) {
     var collapsed = !!(UI.tire.collapsed && UI.tire.collapsed[g.group]);
@@ -6990,8 +7022,8 @@
         "</div>" +
       "</section>" +
       '<section class="card tire-list-card">' +
-        /* v106: PC(≥901px) 2단 카드에서는 .tire-thead 를 CSS 로 숨긴다(모바일은 .tire-row 가 flex 로 줄바꿈) */
-        '<div class="tire-thead" aria-hidden="true"><span>브랜드</span><span>규격</span><span>수량</span><span>메모</span><span></span></div>' +
+        /* v107: 열 구성 — 브랜드 | 규격 | 수량 | 메모 | 기준 | 관리 (PC 에서는 열 머리줄 숨김) */
+        '<div class="tire-thead" aria-hidden="true"><span>브랜드</span><span>규격</span><span>수량</span><span>메모</span><span>기준</span><span></span></div>' +
         '<div id="tireList" class="tire-rows' + (groups.length === 1 ? " is-solo" : "") + '">' + tireListHtml() + "</div>" +
       "</section>";
   }
