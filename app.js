@@ -7479,10 +7479,13 @@
     var name = K.shoeLabel(n) || "슈즈";
     var conn = sheetConn();
     var linked = !!(conn.url && conn.token);
+    /* v114: 행 색상 통일 — 첫 번째 색 토큰(대표 색)의 글씨 톤을 모델명 · 사이즈 · 색상 라벨에 똑같이 입힌다 */
+    var tone = K.shoeRowTone(n.색상);
+    var toneStyle = tone ? ' style="color:' + tone.text + '"' : "";
     return '<article class="shoe-row" data-shoe-row="' + h(t.__key) + '">' +
-      '<div class="sc-cell sc-model"' + (n.모델명 ? ' title="' + h(n.모델명) + '"' : "") + '><b class="shoe-model">' + h(n.모델명 || "모델명 없음") + "</b>" +
+      '<div class="sc-cell sc-model"' + (n.모델명 ? ' title="' + h(n.모델명) + '"' : "") + '><b class="shoe-model"' + toneStyle + '>' + h(n.모델명 || "모델명 없음") + "</b>" +
         (t._sync && linked ? '<span class="tire-pend">시트 대기</span>' : "") + "</div>" +
-      '<div class="sc-cell sc-size"><b class="shoe-size">' + (n.사이즈 ? h(n.사이즈) : '<span class="muted">–</span>') + "</b></div>" +
+      '<div class="sc-cell sc-size"><b class="shoe-size"' + toneStyle + '>' + (n.사이즈 ? h(n.사이즈) : '<span class="muted">–</span>') + "</b></div>" +
       '<div class="sc-cell sc-color"' + (n.색상 ? ' title="' + h(n.색상) + '"' : "") + ">" + shoeColorCellHtml(n.색상) + "</div>" +
       '<div class="sc-cell sc-qty"><span class="tire-stepper">' +
         '<button type="button" class="tire-step minus" data-act="shoeStep" data-key="' + h(t.__key) + '" data-d="-1" aria-label="' + h(name) + ' 1켤레 빼기"' + (n.수량 <= 0 ? " disabled" : "") + ">−</button>" +
@@ -7524,7 +7527,11 @@
   function refreshShoeList() {
     var groups = shoeShown();
     var box = el("shoeList");
-    if (box) box.innerHTML = groups.length ? groups.map(shoeGroupHtml).join("") : shoeEmptyHtml();
+    /* v114: 브랜드 칩으로 한 브랜드만 볼 때 is-solo — 3열 대신 넓게 펼쳐 풀네임 표시 */
+    if (box) {
+      box.className = "shoe-rows" + (UI.shoe.group ? " is-solo" : "");
+      box.innerHTML = groups.length ? groups.map(shoeGroupHtml).join("") : shoeEmptyHtml();
+    }
     var cbtn = el("shoeCollapseAll");
     if (cbtn) {
       var allCol = shoeAllCollapsed(groups);
@@ -7556,7 +7563,7 @@
         '<div class="tire-filter-row tire-gchips" role="group" aria-label="브랜드로 보기">' + shoeGroupChipsHtml() + "</div>" +
       "</section>" +
       '<section class="card shoe-list-card">' +
-        '<div id="shoeList" class="shoe-rows">' + (groups.length ? groups.map(shoeGroupHtml).join("") : shoeEmptyHtml()) + "</div>" +
+        '<div id="shoeList" class="shoe-rows' + (ui.group ? " is-solo" : "") + '">' + (groups.length ? groups.map(shoeGroupHtml).join("") : shoeEmptyHtml()) + "</div>" +
       "</section>";
   }
   function shoeStep(key, d) {

@@ -769,6 +769,13 @@
     if (s.normalize) { try { s = s.normalize("NFKC"); } catch (e) { } }
     s = s.replace(/\s+/g, " ").trim();
     if (!s) return "";
+    /* v114 ② 괄호 꼬리 제거 — '도피오(J)' · '도피오(m)' · '리즈(L)' · '탑키드 F (J) (폴딩)' → 괄호 안을 뺀 앞 단어로 묶는다. 괄호뿐이면 원문 그대로 쓴다. */
+    var noParen = s.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+    if (!noParen) noParen = s.replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+    if (noParen) s = noParen;
+    /* v114 ① 한글↔영문·숫자 경계 자동 분리 — '스팅거SF' → '스팅거 SF' · '캡틴GS' → '캡틴 GS' · '태풍GS' → '태풍 GS' · '힐라리스D7' → '힐라리스 D7'
+       → 붙여 쓴 등급 꼬리(SF·GS·DX·D·V2000 …)가 떨어져 나가 같은 시리즈로 묶인다. */
+    s = s.replace(/([가-힣])([A-Za-z0-9])/g, "$1 $2").replace(/([A-Za-z0-9])([가-힣])/g, "$1 $2");
     var toks = s.split(" "), i = 0;
     var wheelRe = /^(?:700c|650b|29|27\.5|27|26|24|22|20|18|16|14|12)(?:인치|["″]|cm)?(?:\([^)]*\))?$/i;
     while (i < toks.length - 1 && wheelRe.test(toks[i])) i++;
@@ -1540,9 +1547,15 @@
     { key: "orange", re: /ORANGE/, color: "#EA580C", text: "#C2410C", border: "" },
     { key: "yellow", re: /YELLOW|FLUO/, color: "#EAB308", text: "#A16207", border: "" },
     { key: "red", re: /RED/, color: "#DC2626", text: "#DC2626", border: "" },
-    { key: "grey", re: /GREY|GRAY|SILVER|STEEL/, color: "#64748B", text: "#64748B", border: "" },
+    { key: "grey", re: /GREY|GRAY|SILVER|STEEL/, color: "#64748B", text: "#475569", border: "" },
     { key: "blue", re: /BLUE/, color: "#2563EB", text: "#2563EB", border: "" }
   ];
+  /* v114: 슈즈 행 대표 색 — 첫 번째 색 토큰의 톤(도트·글씨색).
+     행의 모델명 · 사이즈 · 색상 라벨 글씨를 모두 이 톤으로 통일한다(도트는 토큰별 기존 색 그대로 1~3개). */
+  function shoeRowTone(color) {
+    var chips = shoeColorChips(color);
+    return chips.length ? chips[0] : null;
+  }
   function shoeColorChips(color) {
     var raw = String(color == null ? "" : color).trim();
     if (!raw) return [];
@@ -3174,7 +3187,7 @@
     /* v112 슈즈 재고 (브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모) */
     SHOES_SEED: SHOES_SEED, SHOES_HEADERS: SHOES_HEADERS, SHOE_GROUPS: SHOE_GROUPS, shoesSeed: shoesSeed, shoeGroupOf: shoeGroupOf, shoeGroupRank: shoeGroupRank,
     shoeNorm: shoeNorm, shoeClone: shoeClone, shoeVisible: shoeVisible, shoeSizeNum: shoeSizeNum, shoeSortRows: shoeSortRows, shoeMatch: shoeMatch,
-    SHOE_COLOR_TONES: SHOE_COLOR_TONES, shoeColorChips: shoeColorChips,
+    SHOE_COLOR_TONES: SHOE_COLOR_TONES, shoeColorChips: shoeColorChips, shoeRowTone: shoeRowTone,
     shoeLabel: shoeLabel, shoeIdentity: shoeIdentity, shoeSummary: shoeSummary, shoeFilter: shoeFilter, shoeGrouped: shoeGrouped, shoeFromCompact: shoeFromCompact,
     shoeMergeLocal: shoeMergeLocal,
     tireIsOldSeed: tireIsOldSeed, tireMinNum: tireMinNum, tireMinOf: tireMinOf, tireIsLow: tireIsLow, tireNeed: tireNeed, tireQtyOf: tireQtyOf,

@@ -4434,3 +4434,36 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .shoe-row .tire-step { width: calc(30px * var(--ctl)); height: calc(30px * var(--ctl)); }
   .shoe-row .tire-qty-inp { width: calc(46px * var(--ctl)); height: calc(32px * var(--ctl)); font-size: 1rem; }
 }
+
+/* ==========================================================================
+   v114 · 슈즈 행 색상 통일 — 모델명 · 사이즈 · 색상 라벨 글씨를 대표 색(첫 색 토큰 톤)으로 통일
+   - shoeRowHtml 이 <b class="shoe-model"> · <b class="shoe-size"> 에 인라인 color 를 입혀
+     .shoe-model(--ink) · .shoe-size(--ink-2) 기본색을 덮어쓴다. 도트는 토큰별 기존 색 1~3개 그대로
+     (WHITE 도트는 흰색 + #CBD5E1 테두리 유지). 수량 스텝퍼 · 메모 · 수정/삭제 버튼은 기존 중립색 그대로.
+   ========================================================================== */
+.shoe-row .shoe-model, .shoe-row .shoe-size { transition: color 0.15s ease; }
+/* v114 · 브랜드 칩으로 한 브랜드만 보기(#shoeList.is-solo) — 3열 대신 넓게 펼쳐
+   모델명(.sc-model) · 색상명(.shoe-color-txt)을 말줄임(ellipsis) 없이 풀네임 그대로 보여 준다
+   · 901~1199px: 1열 전체 폭 · 1200px~: 한 카드 안 행을 좌/우 2열 그리드(html.tire-2col 은 1열)
+   · 전체 보기(칩 해제)에서는 기존 3열 컴팩트 배치 그대로 · 모바일(≤900px) 그대로 */
+@media (min-width: 901px) {
+  #shoeList.shoe-rows.is-solo { column-count: 1; }
+  #shoeList.shoe-rows.is-solo .shoe-row {
+    grid-template-columns: minmax(0, 1.5fr) 40px minmax(0, 1.2fr) auto minmax(0, 0.7fr) auto;
+    column-gap: 10px; padding: 8px 14px 8px 18px;
+  }
+  #shoeList.shoe-rows.is-solo .shoe-row .sc-model,
+  #shoeList.shoe-rows.is-solo .shoe-row .sc-color,
+  #shoeList.shoe-rows.is-solo .shoe-row .shoe-color-txt {
+    overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere;
+  }
+  #shoeList.shoe-rows.is-solo .shoe-row .sc-size { white-space: nowrap; }
+}
+@media (min-width: 1200px) {
+  #shoeList.shoe-rows.is-solo { column-count: 1; }
+  #shoeList.shoe-rows.is-solo .shoe-grows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #shoeList.shoe-rows.is-solo .shoe-grows > .shoe-row:nth-child(2) { border-top: 0; }
+  #shoeList.shoe-rows.is-solo .shoe-grows > .shoe-row:nth-child(even) { border-left: 1px solid var(--line); }
+  html.tire-2col #shoeList.shoe-rows.is-solo { column-count: 1; }
+  html.tire-2col #shoeList.shoe-rows.is-solo .shoe-grows { display: block; }
+}
