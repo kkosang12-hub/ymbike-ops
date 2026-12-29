@@ -92,6 +92,21 @@
         <i aria-hidden="true"></i><span id="dataStatusTxt">시트 연결 대기 · 카탈로그</span>
       </span>
       <div class="topbar-right">
+        <div class="zoom-ctrl" id="zoomCtrl" role="group" aria-label="화면 크기">
+          <button type="button" class="zoom-btn" data-action="zoom-step" data-dir="-1" aria-label="화면 작게" title="화면 작게">−</button>
+          <label class="zoom-field" title="화면 크기 · 이 기기에만 저장">
+            <span class="zoom-label">화면 크기</span>
+            <select id="zoomSelect" class="zoom-select" aria-label="화면 크기 선택">
+              <option value="auto">자동</option>
+              <option value="0.8">80%</option>
+              <option value="0.9">90%</option>
+              <option value="1">100%</option>
+              <option value="1.1">110%</option>
+              <option value="1.2">120%</option>
+            </select>
+          </label>
+          <button type="button" class="zoom-btn" data-action="zoom-step" data-dir="1" aria-label="화면 크게" title="화면 크게">+</button>
+        </div>
         <div class="scope-switch" id="stockChips" role="group" aria-label="재고 범위"></div>
         <div class="mode-switch" role="group" aria-label="보기 모드">
           <button type="button" data-action="mode" data-mode="owner" aria-pressed="true">사장님</button>

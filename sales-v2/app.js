@@ -18,6 +18,8 @@
   var LS_DISCOUNT_KEY = "ymbike.salesV2.discounts.v1";
   var LS_SERVICE_KEY = "ymbike.salesV2.services.v1";
   var LS_SPLIT_KEY = "ymbike.salesV2.splitRatio.v1";
+  var LS_ZOOM_KEY = "ymbike.salesV2.uiScale.v1";
+  var ZOOM_PRESETS = [0.8, 0.9, 1.0, 1.1, 1.2];
   var SPLIT_MIN = 0.30, SPLIT_MAX = 0.70;
   var FLOORS = ["1층", "복층", "2층", "4층"];
   var PER_COL = CFG.columnTopCount || 5;
@@ -119,6 +121,7 @@
     discounts: {},                   /* 비교함 모델별 할인 { type:"percent"|"amount", value } */
     services: {},                    /* 비교함 모델별 추가 용품/서비스 [{ name, price, service }] */
     splitRatio: 0.5,                 /* PC 좌우 컬럼 비율 (0.30~0.70) */
+    zoomPref: "auto",                /* 화면 크기: "auto" | "0.8"~"1.2" */
     colorSel: {},                    /* bikeId → 색상 index */
     memos: [],                       /* 상담 메모 (localStorage) */
     memoEditId: null,
@@ -2108,6 +2111,7 @@
       case "cmp-svc-toggle": toggleCompareServicePaid(el.dataset.id, Number(el.dataset.idx)); break;
       case "cmp-svc-remove": removeCompareService(el.dataset.id, Number(el.dataset.idx)); break;
       case "cmp-svc-add": addCompareServiceCustom(el.dataset.id); break;
+      case "zoom-step": stepZoom(Number(el.dataset.dir)); break;
       case "color": setColor(el.dataset.id, el.dataset.color); break;
       case "inst-toggle": toggleInstallment(); break;
       case "inst-set": setInstallment(el.dataset.months); break;
@@ -2135,6 +2139,64 @@
       case "nav-home": closeRail(); if (!$("#overlay").hidden) closeModal(); break;
       default: break;
     }
+  }
+
+  /* ───────────────────────── 화면 크기(zoom) — 자동 / 80~120% + − / + ───────────────────────── */
+  function zoomIsDesktop() { return (window.innerWidth || 0) >= 1024; }
+  function zoomResolve(pref, w) {
+    if (!zoomIsDesktop()) return 1;   /* 모바일은 항상 기존 반응형 그대로 */
+    if (pref === "auto" || pref == null || pref === "") {
+      /* 자동: 1750px 기준 비율(0.80 ~ 1.15) — 넓은 매장 PC에선 더 크게, 좁은 노트북에선 잘림 없이 축소 */
+      return clamp(Math.round(((w || 1750) / 1750) * 100) / 100, 0.80, 1.15);
+    }
+    var n = Number(pref);
+    return (isFinite(n) && n > 0) ? clamp(Math.round(n * 100) / 100, 0.80, 1.20) : 1;
+  }
+  function applyUiScale() {
+    var w = window.innerWidth || 0, h = window.innerHeight || 0;
+    var s = zoomResolve(state.zoomPref, w);
+    var de = document.documentElement;
+    de.style.setProperty("--ui-scale", String(s));
+    de.style.setProperty("--ui-vw", Math.round(w / s) + "px");
+    de.style.setProperty("--ui-vh", Math.round(h / s) + "px");
+    var sel = $("#zoomSelect");
+    if (sel) sel.value = (state.zoomPref === "auto") ? "auto" : String(Number(state.zoomPref));
+    /* 미디어쿼리는 실제 뷰포트만 보므로, zoom 을 반영한 '설계 폭' 기준 클래스로 데스크톱 레이아웃 단계를 정한다 */
+    var desktop = w >= 1024;
+    var effW = s > 0 ? w / s : w;
+    if (de.classList) {
+      de.classList.toggle("ui-desktop", desktop);
+      de.classList.toggle("ui-wide", desktop && effW >= 1600);
+      de.classList.toggle("ui-sm", desktop && effW < 1280);
+      de.classList.toggle("ui-shorth", desktop && s === 1 && h <= 960);
+    }
+    return s;
+  }
+  function saveZoomPref() { try { localStorage.setItem(LS_ZOOM_KEY, String(state.zoomPref)); } catch (e) { /* 무시 */ } }
+  function loadZoomPref() {
+    try {
+      var v = localStorage.getItem(LS_ZOOM_KEY);
+      if (v === "auto") return "auto";
+      var n = Number(v);
+      if (v != null && v !== "" && isFinite(n) && n >= 0.8 && n <= 1.2) return String(n);
+    } catch (e) { /* 무시 */ }
+    return "auto";
+  }
+  function setZoomPref(v) {
+    if (v === "auto") state.zoomPref = "auto";
+    else if (ZOOM_PRESETS.indexOf(Number(v)) >= 0) state.zoomPref = String(Number(v));
+    else return;
+    saveZoomPref();
+    var s = applyUiScale();
+    toast("화면 크기 · " + (state.zoomPref === "auto" ? "자동 " : "") + Math.round(s * 100) + "%");
+  }
+  function stepZoom(dir) {
+    var cur = zoomResolve(state.zoomPref, window.innerWidth);
+    var target = null;
+    if (dir > 0) { for (var i = 0; i < ZOOM_PRESETS.length; i++) if (ZOOM_PRESETS[i] > cur + 0.001) { target = ZOOM_PRESETS[i]; break; } }
+    else { for (var k = ZOOM_PRESETS.length - 1; k >= 0; k--) if (ZOOM_PRESETS[k] < cur - 0.001) { target = ZOOM_PRESETS[k]; break; } }
+    if (target == null) { toast("화면 크기 " + Math.round(cur * 100) + "% · " + (dir > 0 ? "최대" : "최소")); return; }
+    setZoomPref(String(target));
   }
 
   /* ───────────────────────── PC 가운데 경계선 드래그 (좌우 비율) ───────────────────────── */
@@ -2276,6 +2338,7 @@
     document.addEventListener("change", function (e) {
       var el = e.target;
       if (!el || !el.dataset) return;
+      if (el.id === "zoomSelect") { setZoomPref(el.value); return; }
       if (el.dataset.svcName) {
         var sid = el.dataset.svcName; var idx = Number(el.dataset.idx);
         var list = serviceList(findBike(sid) || {}).slice();
@@ -2314,7 +2377,7 @@
     var resizeTimer = null;
     window.addEventListener("resize", function () {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () { syncControls(); renderResults(); }, 120);
+      resizeTimer = setTimeout(function () { applyUiScale(); syncControls(); renderResults(); }, 120);
     });
   }
 
@@ -2324,6 +2387,8 @@
     loadMemos();
     loadDiscounts();
     loadServices();
+    state.zoomPref = loadZoomPref();
+    applyUiScale();
     bindEvents();
     bindSplitter();
     applySplitRatio(loadSplitRatio());
@@ -2362,6 +2427,7 @@
     hasOfficialFit: hasOfficialFit,
     finalInfo: finalInfo,
     applySplitRatio: applySplitRatio,
+    applyUiScale: applyUiScale,
     catalogGenreBucket: catalogGenreBucket,
     catalogToRaw: catalogToRaw,
     wheelRef: wheelRef,
