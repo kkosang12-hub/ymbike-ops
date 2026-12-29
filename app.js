@@ -150,26 +150,232 @@
       rest.forEach(function (a) { box.appendChild(a); });
     });
   }
-  /* 사이드바 순서 편집 시트 — ▲▼ 로 한 칸씩 옮기면 바로 레일·하단 탭에 반영된다 */
+  /* 사이드바 순서 편집 시트 — v125: ⋮⋮ 손잡이를 잡고 끌어 옮기면 바로 레일·하단 탭에 반영된다 */
   function navOrderSheetHtml() {
     var rows = NAV_ORDER.map(function (id, i) {
-      return '<div class="nav-ord-row">' +
+      var label = NAV_LABELS[id] || id;
+      return '<div class="nav-ord-row sort-item" data-sort-id="' + h(id) + '">' +
+        '<button type="button" class="dnd-handle" aria-label="' + h(label) + ' 순서 손잡이" title="잡고 끌어서 순서 변경"><span class="dnd-dots" aria-hidden="true">⋮⋮</span></button>' +
         '<span class="nav-ord-num num">' + (i + 1) + '</span>' +
-        '<b class="nav-ord-name">' + h(NAV_LABELS[id] || id) + '</b>' +
-        '<div class="nav-ord-ctl">' +
-          '<button type="button" class="hm-ed-arrow" data-act="navOrderUp" data-id="' + h(id) + '" aria-label="위로" title="위로"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
-          '<button type="button" class="hm-ed-arrow" data-act="navOrderDown" data-id="' + h(id) + '" aria-label="아래로" title="아래로"' + (i === NAV_ORDER.length - 1 ? ' disabled' : '') + '>▼</button>' +
-        '</div></div>';
+        '<b class="nav-ord-name">' + h(label) + '</b>' +
+      '</div>';
     }).join("");
     return '<h2 class="sheet-title">사이드바 순서</h2>' +
-      '<p class="sheet-sub">▲ ▼ 로 메뉴 순서를 바꿉니다 · 왼쪽 사이드바와 모바일 하단 메뉴에 바로 반영 · 이 기기에 저장</p>' +
-      '<div class="nav-ord-list">' + rows + '</div>' +
+      '<p class="sheet-sub">⋮⋮ 손잡이를 잡고 끌어 순서 변경 · 왼쪽 사이드바와 모바일 하단 메뉴에 바로 반영 · 이 기기에 저장</p>' +
+      '<div class="nav-ord-list" data-sortable="nav">' + rows + '</div>' +
       '<div class="sheet-actions">' +
         '<button class="btn sm ghost" type="button" data-act="navOrderReset">기본 순서로</button>' +
         '<button class="btn sm lime" type="button" data-act="navOrderDone">완료</button>' +
       '</div>';
   }
   function openNavOrder() { openSheet(navOrderSheetHtml(), null); }
+
+  /* ============================================================ v125 · 순서 변경 드래그 앤 드롭 (⋮⋮ 손잡이)
+     앱 안의 모든 순서 변경 UI(사이드바 · 홈 편집 섹션 · 홈 빠른 실행 · 부품 단가 · 용품 단가 ·
+     접수 내용 목록 · 금액 버튼)를 Pointer Events 하나로 통일한다 (PC 마우스 · 모바일 터치 공통).
+     - 컨테이너: data-sortable="nav|home-sec|home-quick|pp|gp|ip|mb"
+     - 줄: .sort-item (+ data-sort-id)
+     - 손잡이: .dnd-handle (touch-action:none; cursor:grab)
+     - 끄는 동안 원래 줄은 자리 표시(.dnd-src), 포인터를 따라오는 복사본(.dnd-ghost),
+       놓을 자리에는 파스텔 민트 강조선(.dnd-line).
+     - 놓는 즉시 DOM 순서를 바꾸고, 바로 저장하는 화면(nav·홈 편집)은 그 자리에서 저장한다.
+       모달의 단가·목록·금액 버튼은 기존 [저장] 버튼이 화면 DOM 순서를 그대로 읽는다. */
+  var DND = null;
+  function sortableItems(root) {
+    var out = [];
+    if (!root || !root.children) return out;
+    for (var i = 0; i < root.children.length; i++) {
+      var c = root.children[i];
+      if (c && c.classList && c.classList.contains("sort-item")) out.push(c);
+    }
+    return out;
+  }
+  function sortableIdList(root) {
+    return sortableItems(root).map(function (it) { return it.getAttribute("data-sort-id") || ""; });
+  }
+  /* 놓인 순서(아이디 배열)를 장부에 저장한다 — DOM 낙하(applySortableDrop)와 스모크 테스트가 같이 쓴다 */
+  function applySortableOrder(kind, ids) {
+    if (kind === "nav") {
+      saveNavOrder(ids || []);
+      applyNavOrder();
+      return NAV_ORDER.slice();
+    }
+    if (kind === "home-sec" || kind === "home-quick") {
+      var cfg = homeCfg();
+      var key = kind === "home-sec" ? "sections" : "quick";
+      var byId = {};
+      cfg[key].forEach(function (x) { byId[x.id] = x; });
+      var next = [];
+      (ids || []).forEach(function (id) { if (byId[id] && next.indexOf(byId[id]) < 0) next.push(byId[id]); });
+      cfg[key].forEach(function (x) { if (next.indexOf(x) < 0) next.push(x); });
+      cfg[key] = next;
+      saveHomeCfg(cfg);
+      return cfg[key].map(function (x) { return x.id; });
+    }
+    return [];
+  }
+  /* 손을 놓았을 때 — 바뀐 DOM 순서를 읽어 저장하고 번호만 제자리에서 다시 매긴다 */
+  function applySortableDrop(root) {
+    var kind = root ? root.getAttribute("data-sortable") : "";
+    var ids = sortableIdList(root);
+    if (kind === "nav") {
+      applySortableOrder("nav", ids);
+      $$(".nav-ord-row", root).forEach(function (row, i) {
+        var n = $(".nav-ord-num", row);
+        if (n) n.textContent = String(i + 1);
+      });
+      return true;
+    }
+    if (kind === "home-sec" || kind === "home-quick") {
+      applySortableOrder(kind, ids);
+      if (kind === "home-sec") {
+        $$(".hm-ed-card.sort-item", root).forEach(function (card, i) {
+          var n = $(".hm-ed-num", card);
+          if (n) n.textContent = String(i + 1);
+        });
+      }
+      return true;
+    }
+    return true; /* pp·gp·ip·mb — 기존 [저장] 버튼이 DOM 순서를 그대로 읽는다 */
+  }
+  function dndStart(handle, e) {
+    if (DND) return;
+    var root = handle.closest ? handle.closest("[data-sortable]") : null;
+    if (!root) return;
+    var item = handle.closest ? handle.closest(".sort-item") : null;
+    if (!item || item.parentNode !== root) return;
+    var items = sortableItems(root);
+    if (items.length < 2) return;
+    var srcIdx = items.indexOf(item);
+    if (srcIdx < 0) return;
+    var rect = item.getBoundingClientRect();
+    var py = Number(e.clientY) || 0, px = Number(e.clientX) || 0;
+    /* 포인터를 따라오는 복사본(고스트) — 원래 줄은 .dnd-src 로 자리를 비워 둔다 */
+    var ghost = item.cloneNode(true);
+    ghost.className = item.className + " dnd-ghost";
+    if (ghost.removeAttribute) ghost.removeAttribute("id");
+    $$("[id]", ghost).forEach(function (n) { if (n.removeAttribute) n.removeAttribute("id"); });
+    var oIn = $$("input, select, textarea", item), gIn = $$("input, select, textarea", ghost);
+    for (var gi = 0; gi < gIn.length && gi < oIn.length; gi++) { try { gIn[gi].value = oIn[gi].value; } catch (err) { } }
+    ghost.style.position = "fixed";
+    ghost.style.left = rect.left + "px";
+    ghost.style.top = rect.top + "px";
+    ghost.style.width = rect.width + "px";
+    ghost.style.margin = "0";
+    ghost.style.zIndex = "9999";
+    ghost.style.pointerEvents = "none";
+    if (ghost.setAttribute) ghost.setAttribute("aria-hidden", "true");
+    document.body.appendChild(ghost);
+    var line = document.createElement("div");
+    line.className = "dnd-line";
+    line.hidden = true;
+    document.body.appendChild(line);
+    item.classList.add("dnd-src");
+    if (document.body.classList) document.body.classList.add("is-dnd");
+    DND = {
+      root: root, item: item, handle: handle, pointerId: (e.pointerId == null ? null : e.pointerId),
+      ghost: ghost, line: line, srcIdx: srcIdx, gap: srcIdx, finalIdx: srcIdx,
+      grabX: px - rect.left, grabY: py - rect.top, lastY: py, lastX: px,
+      timer: setInterval(dndAutoScroll, 60)
+    };
+    try { if (handle.setPointerCapture && e.pointerId != null) handle.setPointerCapture(e.pointerId); } catch (err) { }
+  }
+  /* 지금 포인터 높이에서 놓으면 끼어들 자리(gap)를 구하고 민트 강조선을 그 자리에 그린다 */
+  function dndPlaceLine() {
+    if (!DND) return;
+    var root = DND.root, src = DND.item;
+    var items = sortableItems(root), n = items.length;
+    if (!n) return;
+    var y = DND.lastY, gap = n;
+    for (var i = 0; i < n; i++) {
+      if (items[i] === src) continue;
+      var r = items[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) { gap = i; break; }
+    }
+    var finalIdx = gap > DND.srcIdx ? gap - 1 : gap;
+    DND.gap = gap;
+    DND.finalIdx = finalIdx;
+    var line = DND.line;
+    if (!line) return;
+    if (finalIdx === DND.srcIdx) { line.hidden = true; if (line.classList) line.classList.remove("on"); return; }
+    var rr = root.getBoundingClientRect();
+    var ly;
+    if (gap >= n) ly = items[n - 1].getBoundingClientRect().bottom + 2;
+    else ly = items[gap].getBoundingClientRect().top - 2;
+    line.hidden = false;
+    if (line.classList) line.classList.add("on");
+    line.style.left = Math.max(4, rr.left - 2) + "px";
+    line.style.top = ly + "px";
+    line.style.width = Math.max(20, rr.width) + "px";
+  }
+  function dndMove(e) {
+    if (!DND) return;
+    if (DND.pointerId != null && e.pointerId != null && e.pointerId !== DND.pointerId) return;
+    var y = Number(e.clientY) || 0, x = Number(e.clientX) || 0;
+    DND.lastY = y; DND.lastX = x;
+    DND.ghost.style.top = (y - DND.grabY) + "px";
+    DND.ghost.style.left = (x - DND.grabX) + "px";
+    dndPlaceLine();
+  }
+  /* 스크롤 영역(.pp-scroll)이나 창 가장자리에 닿으면 끄는 동안 자동으로 올린다 */
+  function dndAutoScroll() {
+    if (!DND) return;
+    var root = DND.root, moved = false;
+    var rr = root.getBoundingClientRect ? root.getBoundingClientRect() : null;
+    if (rr && root.scrollHeight > root.clientHeight + 2) {
+      if (DND.lastY < rr.top + 28 && DND.lastY > rr.top - 40) { root.scrollTop -= 14; moved = true; }
+      else if (DND.lastY > rr.bottom - 28 && DND.lastY < rr.bottom + 40) { root.scrollTop += 14; moved = true; }
+    }
+    if (window.innerHeight) {
+      if (DND.lastY < 36) { window.scrollBy(0, -12); moved = true; }
+      else if (DND.lastY > window.innerHeight - 36) { window.scrollBy(0, 12); moved = true; }
+    }
+    if (moved) dndPlaceLine();
+  }
+  function dndEnd(commit) {
+    if (!DND) return false;
+    var d = DND;
+    DND = null;
+    try { if (d.timer) clearInterval(d.timer); } catch (err) { }
+    try {
+      if (d.handle.releasePointerCapture && d.pointerId != null && d.handle.hasPointerCapture && d.handle.hasPointerCapture(d.pointerId)) d.handle.releasePointerCapture(d.pointerId);
+    } catch (err) { }
+    if (d.ghost && d.ghost.parentNode) d.ghost.parentNode.removeChild(d.ghost);
+    if (d.line && d.line.parentNode) d.line.parentNode.removeChild(d.line);
+    if (d.item && d.item.classList) d.item.classList.remove("dnd-src");
+    if (document.body.classList) document.body.classList.remove("is-dnd");
+    var changed = false;
+    if (commit && typeof d.finalIdx === "number" && d.finalIdx !== d.srcIdx) {
+      var items = sortableItems(d.root);
+      var ref = d.gap < items.length ? items[d.gap] : null;
+      if (ref && ref !== d.item) d.root.insertBefore(d.item, ref);
+      else d.root.appendChild(d.item);
+      changed = true;
+    }
+    if (changed) applySortableDrop(d.root);
+    return changed;
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var hd = e.target && e.target.closest ? e.target.closest(".dnd-handle") : null;
+    if (!hd) return;
+    if (e.pointerType === "mouse" && e.button != null && e.button !== 0) return;
+    if (e.preventDefault) e.preventDefault(); /* 글자 선택 · 터치 스크롤 막기 (손잡이는 touch-action:none) */
+    dndStart(hd, e);
+  });
+  window.addEventListener("pointermove", function (e) { if (DND) { if (e.preventDefault) e.preventDefault(); dndMove(e); } }, { passive: false });
+  window.addEventListener("pointerup", function (e) {
+    if (!DND) return;
+    if (DND.pointerId != null && e.pointerId != null && e.pointerId !== DND.pointerId) return;
+    dndEnd(true);
+  });
+  window.addEventListener("pointercancel", function (e) {
+    if (!DND) return;
+    if (DND.pointerId != null && e.pointerId != null && e.pointerId !== DND.pointerId) return;
+    dndEnd(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (DND && (e.key === "Escape" || e.key === "Esc")) { if (e.preventDefault) e.preventDefault(); dndEnd(false); }
+  });
 
   var S = loadData();
   var SET = loadSettings();
@@ -1763,6 +1969,7 @@
     var t = list[j]; list[j] = list[idx]; list[idx] = t;
     return true;
   }
+  /* (v125: 홈 편집 순서 변경은 homeSwap 대신 ⋮⋮ 손잡이 드래그 앤 드롭이 applySortableOrder 로 처리한다) */
 
   function viewHome() {
     if (UI.homeEdit) return viewHomeEdit();
@@ -1903,19 +2110,17 @@
       "</section>";
   }
 
-  /* 홈 편집 화면 — 화면 자체에서 켜고 끄기 · 순서 · 열 수를 바꾼다 */
+  /* 홈 편집 화면 — 화면 자체에서 켜고 끄기 · 순서 · 열 수를 바꾼다 (v125: 순서는 ⋮⋮ 손잡이 드래그) */
   function viewHomeEdit() {
     var cfg = homeCfg();
-    var total = cfg.sections.length;
     var secHtml = cfg.sections.map(function (s, i) {
       var meta = homeSectionMeta(s.id);
-      var head = '<section class="hm-ed-card' + (s.on ? "" : " off") + '">' +
+      var head = '<section class="hm-ed-card sort-item' + (s.on ? "" : " off") + '" data-sort-id="' + h(s.id) + '">' +
         '<div class="hm-ed-row">' +
+          '<button type="button" class="dnd-handle" aria-label="' + h(meta.title) + ' 순서 손잡이" title="잡고 끌어서 순서 변경"><span class="dnd-dots" aria-hidden="true">⋮⋮</span></button>' +
           '<span class="hm-ed-num">' + (i + 1) + "</span>" +
           '<div class="hm-ed-info"><b>' + h(meta.title) + "</b><small>" + h(meta.desc) + "</small></div>" +
           '<div class="hm-ed-ctl">' +
-            '<button type="button" class="hm-ed-arrow" data-act="homeSecUp" data-id="' + s.id + '" aria-label="위로"' + (i === 0 ? " disabled" : "") + ">▲</button>" +
-            '<button type="button" class="hm-ed-arrow" data-act="homeSecDown" data-id="' + s.id + '" aria-label="아래로"' + (i === total - 1 ? " disabled" : "") + ">▼</button>" +
             '<button type="button" class="hm-switch' + (s.on ? " on" : "") + '" data-act="homeSecToggle" data-id="' + s.id + '" aria-pressed="' + (s.on ? "true" : "false") + '"><i></i>' + (s.on ? "켜짐" : "꺼짐") + "</button>" +
           "</div>" +
         "</div>";
@@ -1927,7 +2132,10 @@
         '<span class="hm-edit-sub">켜고 끄기 · 순서 · 열 수 · 글씨 크기</span>' +
         '<button type="button" class="hm-edit-btn done" data-act="homeDone">완료</button>' +
       "</section>" +
-      '<div class="hm-ed">' + homeFontBlock() + secHtml + "</div>" +
+      '<div class="hm-ed">' + homeFontBlock() +
+        '<p class="dnd-guide">⋮⋮ 손잡이를 잡고 끌어 순서를 바꿉니다 · 바꾸는 즉시 이 기기에 저장</p>' +
+        '<div class="hm-ed-secs" data-sortable="home-sec">' + secHtml + "</div>" +
+      "</div>" +
       '<div class="hm-ed-foot">' +
         '<button type="button" class="btn ghost" data-act="homeReset">기본으로 되돌리기</button>' +
         '<button type="button" class="btn lime" data-act="homeDone">완료</button>' +
@@ -1935,16 +2143,14 @@
   }
 
   function homeQuickEditor(cfg) {
-    var n = cfg.quick.length;
     var items = cfg.quick.map(function (q, i) {
       var s = homeShortcut(q.id);
       if (!s) return "";
-      return '<div class="hm-ed-item' + (q.on ? "" : " off") + '">' +
+      return '<div class="hm-ed-item sort-item' + (q.on ? "" : " off") + '" data-sort-id="' + h(q.id) + '">' +
+          '<button type="button" class="dnd-handle sm" aria-label="' + h(s.t) + ' 순서 손잡이" title="잡고 끌어서 순서 변경"><span class="dnd-dots" aria-hidden="true">⋮⋮</span></button>' +
           '<span class="hm-ed-item-ic"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[s.ic] + "</svg></span>" +
           "<b>" + h(s.t) + "</b>" +
           '<div class="hm-ed-ctl">' +
-            '<button type="button" class="hm-ed-arrow sm" data-act="homeScUp" data-id="' + q.id + '" aria-label="위로"' + (i === 0 ? " disabled" : "") + ">▲</button>" +
-            '<button type="button" class="hm-ed-arrow sm" data-act="homeScDown" data-id="' + q.id + '" aria-label="아래로"' + (i === n - 1 ? " disabled" : "") + ">▼</button>" +
             '<button type="button" class="hm-switch sm' + (q.on ? " on" : "") + '" data-act="homeScToggle" data-id="' + q.id + '" aria-pressed="' + (q.on ? "true" : "false") + '"><i></i></button>' +
           "</div>" +
         "</div>";
@@ -1955,7 +2161,8 @@
     return '<div class="hm-ed-sub">' +
         '<div class="hm-ed-subhead"><b>빠른 실행 버튼</b><small>켤 버튼과 순서 · 한 줄에 ' + cfg.cols + "개</small></div>" +
         '<div class="hm-ed-colrow"><span>한 줄 배치</span><div class="hm-colseg">' + cols + "</div></div>" +
-        '<div class="hm-ed-items">' + items + "</div>" +
+        '<p class="dnd-guide sm">⋮⋮ 손잡이를 잡고 끌어 순서 변경</p>' +
+        '<div class="hm-ed-items" data-sortable="home-quick">' + items + "</div>" +
       "</div>";
   }
 
@@ -2106,8 +2313,10 @@
       var parts = list.filter(function (s) { return s.fav === "parts"; }).sort(supMainCompare);
       if (bike.length || parts.length) {
         hasFav = true;
-        html += '<div class="sup-fav-grid">' +
+        var bothFav = !!(bike.length && parts.length);
+        html += '<div class="sup-fav-grid' + (bothFav ? " has-sup-split" : "") + '"' + (bothFav ? ' data-split-root="sup"' : "") + '>' +
           (bike.length ? supplierFavCardHtml("bike", bike) : "") +
+          (bothFav ? '<div class="pane-split sup-split" id="supSplit" data-split="sup" role="separator" aria-orientation="vertical" aria-label="자전거 수입사와 부품·용품 수입사 카드 너비 조절" aria-valuemin="240" aria-valuemax="900" aria-valuenow="400" tabindex="0" title="좌우 드래그로 너비 조절 · 더블클릭 기본값"><span class="pane-split-grip" aria-hidden="true"></span></div>' : "") +
           (parts.length ? supplierFavCardHtml("parts", parts) : "") +
           '</div>';
       }
@@ -2122,6 +2331,7 @@
       html += '</section>';
     }
     box.innerHTML = html;
+    try { applyPaneSplit("sup"); } catch (e) { } /* v125: 즐겨찾기 두 카드 사이 스플리터 폭 복원 */
   }
   /* 분류 드롭다운·요약·목록을 한 번에 다시 그린다 (v49) — 검색창·추가 폼은 그대로 둔다 */
   function paintSuppliers() {
@@ -3205,7 +3415,7 @@
         '<div class="ord-frow"><div class="' + ordReqCls(typeOk) + '" id="ordReq_type"><span>구분' + reqMarks() + '</span>' +
           '<div class="chip-row ord-chips" role="group" aria-label="발주 구분">' + ordTypeChipsHtml("ordFormType", f.type, false) + '</div></div></div>' +
         '<div class="ord-frow"><label class="' + ordReqCls(itemOk) + '" id="ordReq_item" for="ordItem"><span>품목명' + reqMarks() + '</span>' +
-          '<input class="inp" id="ordItem" type="text" placeholder="1~2글자만 쳐도 자동완성 (예: 후미, 컵홀, 700x25)" value="' + h(f.item) + '" /></label></div>' +
+          '<input class="inp" id="ordItem" type="text" placeholder="예: 후미등, 컵홀더, 700×25" value="' + h(f.item) + '" /></label></div>' +
         '<div class="ord-frow ord-frow-qty">' +
           '<div class="' + ordReqCls(qtyOk) + '" id="ordReq_qty"><span>수량' + reqMarks() + '</span><div class="ord-qty">' +
             '<button type="button" class="ord-step" data-act="ordFormQty" data-d="-1" aria-label="수량 1 빼기">−</button>' +
@@ -3253,7 +3463,8 @@
   }
   function viewOrders() {
     return '<div class="ord-wrap">' + ordKpisHtml() +
-      '<div class="ord-layout">' + ordFormHtml() +
+      '<div class="ord-layout" id="ordLayout" data-split-root="ord">' + ordFormHtml() +
+        '<div class="pane-split ord-split" id="ordSplit" data-split="ord" role="separator" aria-orientation="vertical" aria-label="발주 기입 폼과 목록 너비 조절" aria-valuemin="300" aria-valuemax="640" aria-valuenow="380" tabindex="0" title="좌우 드래그로 너비 조절 · 더블클릭 기본값"><span class="pane-split-grip" aria-hidden="true"></span></div>' +
         '<section class="card ord-list-pane">' + ordToolsHtml() +
           '<div class="ord-rows" id="ordList">' + ordersRowsHtml() + '</div>' +
         '</section>' +
@@ -4864,6 +5075,163 @@
     });
   }
 
+  /* ============================================================ v125 · PC 2단 분할 화면 좌우 드래그 크기 조절
+     v74 정비접수·판매등록 스플리터와 같은 규칙(최소/최대 제한 · localStorage 기기 저장 ·
+     더블클릭/Enter 기본 폭 · 모바일 숨김)을 스플리터가 없던 2단 화면에 그대로 붙인다.
+     - 발주 기록(ord)  : 왼쪽 폼 폭 — --ord-form-w (기본 360px → 1280px 이상 380px)
+     - 재고조정(stock) : 오른쪽 상세 패널 폭 — --stock-side (기본 368px)
+     - 수입사·거래처(sup) : 왼쪽 ★ 자전거 수입사 카드 폭 — --sup-left-w (기본 반반)
+     핸들은 .pane-split[data-split=…], 컨테이너는 [data-split-root=…]. */
+  var PANE_SPLIT = {
+    ord: { key: "ymbike.ops.ordersSplitWidth.v1", varName: "--ord-form-w", def: 380, min: 300, max: 640 },
+    stock: { key: "ymbike.ops.stockSplitWidth.v1", varName: "--stock-side", def: 368, min: 260, max: 640 },
+    sup: { key: "ymbike.ops.supSplitWidth.v1", varName: "--sup-left-w", def: 400, min: 240, max: 900 }
+  };
+  var PANE_SPLIT_NOW = {};
+  function paneSplitRoot(kind) { return document.querySelector('[data-split-root="' + kind + '"]'); }
+  function paneSplitHandle(kind) { return document.querySelector('.pane-split[data-split="' + kind + '"]'); }
+  function paneSplitPointer(code) {
+    if (code) { var s = paneSplitHandle(code); if (s && s.getBoundingClientRect) { try { s.focus({ preventScroll: true }); } catch (e) { } } }
+  }
+  function paneSplitLimits(kind, cw) {
+    var cfg = PANE_SPLIT[kind];
+    if (!cfg) return { min: 0, max: 0 };
+    cw = Number(cw) || 0;
+    if (!(cw > 0)) return { min: cfg.min, max: cfg.max };
+    var max = cfg.max, min = cfg.min;
+    if (kind === "ord") max = Math.min(cfg.max, cw - 14 - 360); /* 오른쪽 목록은 최소 360px */
+    else if (kind === "stock") max = Math.min(cfg.max, cw - 14 - 340); /* 왼쪽 목록은 최소 340px */
+    else if (kind === "sup") max = Math.min(cfg.max, cw - 14 - 240); /* 오른쪽 카드도 최소 240px */
+    if (max < min) max = min;
+    return { min: min, max: max };
+  }
+  function paneSplitStored(kind) {
+    var cfg = PANE_SPLIT[kind];
+    if (!cfg) return null;
+    try {
+      var v = Number(localStorage.getItem(cfg.key));
+      return (isFinite(v) && v > 0) ? v : null;
+    } catch (e) { return null; }
+  }
+  /* 지금 화면에 보이는 해당 칸 폭(px) — 기본값(CSS) 포함 실측 */
+  function paneSplitNow(kind) {
+    var root = paneSplitRoot(kind);
+    if (!root) return null;
+    var sel = kind === "ord" ? ".ord-form-card" : (kind === "stock" ? ".stock-detail" : ".sup-fav-card");
+    var pane = root.querySelector ? root.querySelector(sel) : null;
+    if (!pane || !pane.getBoundingClientRect) return PANE_SPLIT_NOW[kind] || null;
+    var w = Math.round(pane.getBoundingClientRect().width || 0);
+    return w > 0 ? w : (PANE_SPLIT_NOW[kind] || null);
+  }
+  function paintPaneSplitAria(kind) {
+    var sp = paneSplitHandle(kind), root = paneSplitRoot(kind);
+    if (!sp || !root) return;
+    var lim = paneSplitLimits(kind, root.clientWidth || 0);
+    sp.setAttribute("aria-valuemin", String(lim.min));
+    sp.setAttribute("aria-valuemax", String(lim.max));
+    var w = paneSplitNow(kind);
+    if (w != null) sp.setAttribute("aria-valuenow", String(w));
+  }
+  function setPaneSplit(kind, w) {
+    var cfg = PANE_SPLIT[kind], root = paneSplitRoot(kind);
+    if (!cfg || !root) return null;
+    var cw = root.clientWidth || Math.round((root.getBoundingClientRect && root.getBoundingClientRect().width) || 0);
+    var lim = paneSplitLimits(kind, cw);
+    var clamped = Math.max(lim.min, Math.min(lim.max, Math.round(Number(w) || 0)));
+    if (root.style && root.style.setProperty) root.style.setProperty(cfg.varName, clamped + "px");
+    PANE_SPLIT_NOW[kind] = clamped;
+    paintPaneSplitAria(kind);
+    return clamped;
+  }
+  function resetPaneSplit(kind) {
+    var cfg = PANE_SPLIT[kind], root = paneSplitRoot(kind);
+    if (!cfg || !root) return;
+    if (root.style && root.style.removeProperty) root.style.removeProperty(cfg.varName);
+    try { localStorage.removeItem(cfg.key); } catch (e) { }
+    PANE_SPLIT_NOW[kind] = null;
+    paintPaneSplitAria(kind);
+  }
+  function applyPaneSplit(kind) {
+    var cfg = PANE_SPLIT[kind], root = paneSplitRoot(kind);
+    if (!cfg || !root) return;
+    var saved = paneSplitStored(kind);
+    if (saved == null) {
+      if (root.style && root.style.removeProperty) root.style.removeProperty(cfg.varName);
+      PANE_SPLIT_NOW[kind] = null;
+      paintPaneSplitAria(kind);
+      return;
+    }
+    setPaneSplit(kind, saved);
+  }
+  function applyPaneSplits() {
+    ["ord", "stock", "sup"].forEach(function (k) { try { applyPaneSplit(k); } catch (e) { } });
+  }
+  /* 핸들 하나에 위임 — 화면을 다시 그려도(render · supList 갱신) 그대로 동작한다 */
+  (function () {
+    var drag = null;
+    document.addEventListener("pointerdown", function (e) {
+      var sp = e.target && e.target.closest ? e.target.closest(".pane-split") : null;
+      if (!sp) return;
+      if (e.button != null && e.button !== 0) return;
+      var kind = sp.getAttribute("data-split") || "";
+      var cfg = PANE_SPLIT[kind];
+      if (!cfg) return;
+      var root = sp.closest("[data-split-root]");
+      if (!root) return;
+      if (e.preventDefault) e.preventDefault();
+      drag = { kind: kind, sp: sp, id: (e.pointerId == null ? null : e.pointerId), x0: Number(e.clientX) || 0, w0: (paneSplitNow(kind) || cfg.def) };
+      try { if (sp.focus) sp.focus({ preventScroll: true }); } catch (err) { }
+      try { if (sp.setPointerCapture && e.pointerId != null) sp.setPointerCapture(e.pointerId); } catch (err) { }
+      if (sp.classList) sp.classList.add("dragging");
+      if (document.body && document.body.classList) document.body.classList.add("is-resizing");
+    });
+    document.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      if (drag.id != null && e.pointerId != null && e.pointerId !== drag.id) return;
+      if (e.preventDefault) e.preventDefault();
+      var dx = (Number(e.clientX) || 0) - drag.x0;
+      /* 재고조정은 오른쪽 상세 패널 폭이라 왼쪽으로 끌면 커진다 */
+      var dir = drag.kind === "stock" ? -1 : 1;
+      setPaneSplit(drag.kind, drag.w0 + dir * dx);
+    });
+    function end(e) {
+      if (!drag) return;
+      var d = drag;
+      drag = null;
+      if (d.sp.classList) d.sp.classList.remove("dragging");
+      if (document.body && document.body.classList) document.body.classList.remove("is-resizing");
+      try { if (e && e.pointerId != null && d.sp.releasePointerCapture && d.sp.hasPointerCapture && d.sp.hasPointerCapture(e.pointerId)) d.sp.releasePointerCapture(e.pointerId); } catch (err) { }
+      var w = setPaneSplit(d.kind, paneSplitNow(d.kind) || d.w0);
+      if (w != null) { try { localStorage.setItem(PANE_SPLIT[d.kind].key, String(w)); } catch (err) { } }
+    }
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+    document.addEventListener("dblclick", function (e) {
+      var sp = e.target && e.target.closest ? e.target.closest(".pane-split") : null;
+      if (!sp) return;
+      var kind = sp.getAttribute("data-split") || "";
+      if (!PANE_SPLIT[kind]) return;
+      if (e.preventDefault) e.preventDefault();
+      resetPaneSplit(kind);
+      toast("기본 너비로 되돌렸습니다");
+    });
+    document.addEventListener("keydown", function (e) {
+      var sp = e.target && e.target.closest ? e.target.closest(".pane-split") : null;
+      if (!sp) return;
+      var kind = sp.getAttribute("data-split") || "";
+      var cfg = PANE_SPLIT[kind];
+      if (!cfg) return;
+      var k = e.key;
+      if (k !== "ArrowLeft" && k !== "ArrowRight" && k !== "Home" && k !== "Enter") return;
+      if (e.preventDefault) e.preventDefault();
+      if (k === "Home" || k === "Enter") { resetPaneSplit(kind); return; }
+      var dir = kind === "stock" ? -1 : 1;
+      var step = (k === "ArrowRight" ? 24 : -24) * dir;
+      var w = setPaneSplit(kind, (paneSplitNow(kind) || cfg.def) + step);
+      if (w != null) { try { localStorage.setItem(cfg.key, String(w)); } catch (err) { } }
+    });
+  })();
+
   function viewRepair() {
     var today = K.today();
     var itemChips = itemPresetList();
@@ -5871,7 +6239,7 @@
     var form = el("formSale");
     if (form) recalc(form);
   }
-  /* 용품 단가 수정 모달 — 부품 단가 수정(openPartPrices)과 같은 줄 구조(↑/↓ · 이름 · 단가 · ×) */
+  /* 용품 단가 수정 모달 — 부품 단가 수정(openPartPrices)과 같은 줄 구조(⋮⋮ 손잡이 · 이름 · 단가 · ×) */
   function openGoodsPrices() {
     var prices = SET.goodsPrices || {};
     var names = K.partOrderNames(prices, SET.goodsOrder);
@@ -5879,14 +6247,14 @@
     rows += partPriceRowHtml("", "");
     openSheet(
       '<h2 class="sheet-title">용품 단가 수정</h2>' +
-      '<p class="sheet-sub">단가 0이면 칩을 눌렀을 때 입력칸에 이름만 들어갑니다 · ↑ ↓ 로 순서를 바꾸면 판매등록 <b>용품 판매</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
-      '<div class="pp-scroll" id="gpList">' + rows + '</div>' +
+      '<p class="sheet-sub">단가 0이면 칩을 눌렀을 때 입력칸에 이름만 들어갑니다 · ⋮⋮ 손잡이를 잡고 끌어 순서를 바꾸면 판매등록 <b>용품 판매</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
+      '<div class="pp-scroll" id="gpList" data-sortable="gp">' + rows + '</div>' +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="saveGoodsPrices">단가 저장</button>' +
         '<button class="btn ghost" type="button" data-act="gpReset">기본값으로 되돌리기</button>' +
         '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
       '</div>',
-      function () { refreshPartPriceMoves(el("gpList")); }
+      null
     );
   }
   function repaintGoodsAfterPriceChange(oldPrices) {
@@ -8713,7 +9081,7 @@
         '<span class="stock-count">조회 결과 <b id="stockCount"></b></span>' +
         '<div class="stock-inches" id="stockInchHost" role="group" aria-label="인치수로 보기">' + stockInchButtonsHtml() + "</div>" +
       "</div>" +
-      '<div class="stock-split">' +
+      '<div class="stock-split" id="stockSplit" data-split-root="stock">' +
         '<section class="card stock-table-pane">' +
           '<div class="stock-thead sorts" id="stockSort">' +
             '<button type="button" class="sort-btn' + sortOn("kind") + '" data-act="sort" data-scope="stock" data-v="kind">모델명 / 제조사</button>' +
@@ -8723,6 +9091,7 @@
           "</div>" +
           '<div id="stockList" class="stock-rows"></div>' +
         "</section>" +
+        '<div class="pane-split stock-split-sep" id="stockSplitSep" data-split="stock" role="separator" aria-orientation="vertical" aria-label="재고 목록과 상세 패널 너비 조절" aria-valuemin="260" aria-valuemax="640" aria-valuenow="368" tabindex="0" title="좌우 드래그로 너비 조절 · 더블클릭 기본값"><span class="pane-split-grip" aria-hidden="true"></span></div>' +
         '<aside class="card stock-detail" id="stockDetail" aria-live="polite"></aside>' +
       "</div>" +
       '<section class="card stock-mobile-pane">' +
@@ -9983,38 +10352,13 @@
   }
 
   /* ---------------------------------------------------------- 12-3. 부품 단가 설정 */
-  /* v49: 각 줄 왼쪽에 ↑/↓ 순서 이동 버튼. 첫 줄 ↑·마지막 줄 ↓ 는 disabled 로 잠근다 */
+  /* v125: 각 줄 왼쪽 ⋮⋮ 손잡이를 잡고 끌어 순서를 옮긴다 (Pointer Events · PC 마우스 + 모바일 터치) */
   function partPriceRowHtml(name, price) {
-    return '<div class="pp-row">' +
-      '<div class="pp-ord">' +
-        '<button type="button" class="pp-move pp-up" data-act="ppUp" aria-label="위로 옮기기" title="위로 옮기기">↑</button>' +
-        '<button type="button" class="pp-move pp-down" data-act="ppDown" aria-label="아래로 옮기기" title="아래로 옮기기">↓</button>' +
-      "</div>" +
+    return '<div class="pp-row sort-item">' +
+      '<button type="button" class="dnd-handle" aria-label="순서 손잡이 — 잡고 끌어서 옮기기" title="잡고 끌어서 순서 변경"><span class="dnd-dots" aria-hidden="true">⋮⋮</span></button>' +
       '<input class="inp pp-name" placeholder="부품 이름" value="' + h(name || "") + '" />' +
       '<input class="inp money pp-price" inputmode="numeric" placeholder="0" value="' + (K.num(price) ? h(K.comma(price)) : "") + '" />' +
       '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
-  }
-  /* 줄 순서가 바뀔 때마다 첫 줄 ↑·마지막 줄 ↓ 를 비활성으로 맞춘다 */
-  function refreshPartPriceMoves(box) {
-    var root = box || el("ppList");
-    if (!root) return;
-    var rows = $$(".pp-row", root);
-    rows.forEach(function (row, i) {
-      var up = $(".pp-up", row), down = $(".pp-down", row);
-      if (up) up.disabled = i === 0;
-      if (down) down.disabled = i === rows.length - 1;
-    });
-  }
-  /* 줄 하나를 위(-1)·아래(1)로 옮긴다 — 입력한 값은 그대로 둔 채 노드만 자리를 바꾼다 */
-  function movePartPriceRow(btn, dir) {
-    var row = btn ? btn.closest(".pp-row") : null;
-    var box = row ? row.parentNode : null;
-    if (!row || !box) return;
-    var sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
-    if (!sib || !sib.classList.contains("pp-row")) return;
-    if (dir < 0) box.insertBefore(row, sib);
-    else box.insertBefore(sib, row);
-    refreshPartPriceMoves(box);
   }
   function openPartPrices() {
     var prices = SET.partPrices || {};
@@ -10023,14 +10367,14 @@
     rows += partPriceRowHtml("", ""); /* 새 부품 단가를 바로 적을 수 있는 빈 줄 */
     openSheet(
       '<h2 class="sheet-title">부품 단가 수정</h2>' +
-      '<p class="sheet-sub">단가 0이면 수기 그대로 · ↑ ↓ 로 순서를 바꾸면 정비접수 <b>처리결과</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
-      '<div class="pp-scroll" id="ppList">' + rows + "</div>" +
+      '<p class="sheet-sub">단가 0이면 수기 그대로 · ⋮⋮ 손잡이를 잡고 끌어 순서를 바꾸면 정비접수 <b>처리결과</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
+      '<div class="pp-scroll" id="ppList" data-sortable="pp">' + rows + "</div>" +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="savePartPrices">단가 저장</button>' +
         '<button class="btn ghost" type="button" data-act="ppReset">기본값으로 되돌리기</button>' +
         '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
       "</div>",
-      function () { refreshPartPriceMoves(); }
+      null
     );
   }
   /* v60: 단가가 바뀌면 예전 기본 단가와 같은 금액으로 적혀 있던 부품 칩("브레이크 케이블 8000")도
@@ -10129,13 +10473,10 @@
   }
 
   /* ---------------------------------------------------------- 12-4. 접수 내용 목록 수정 (v71) */
-  /* 처리결과 '단가 수정' 과 같은 줄 구조(↑/↓ · 이름 · ×)에서 가격 칸만 뺐다 */
+  /* 처리결과 '단가 수정' 과 같은 줄 구조(v125 ⋮⋮ 손잡이 · 이름 · ×)에서 가격 칸만 뺐다 */
   function itemPresetRowHtml(name) {
-    return '<div class="pp-row ip-row">' +
-      '<div class="pp-ord">' +
-        '<button type="button" class="pp-move pp-up" data-act="ppUp" aria-label="위로 옮기기" title="위로 옮기기">↑</button>' +
-        '<button type="button" class="pp-move pp-down" data-act="ppDown" aria-label="아래로 옮기기" title="아래로 옮기기">↓</button>' +
-      "</div>" +
+    return '<div class="pp-row ip-row sort-item">' +
+      '<button type="button" class="dnd-handle" aria-label="순서 손잡이 — 잡고 끌어서 옮기기" title="잡고 끌어서 순서 변경"><span class="dnd-dots" aria-hidden="true">⋮⋮</span></button>' +
       '<input class="inp pp-name" placeholder="접수 내용" value="' + h(name || "") + '" />' +
       '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
   }
@@ -10144,14 +10485,14 @@
     rows += itemPresetRowHtml(""); /* 새 접수 내용을 바로 적을 수 있는 빈 줄 */
     openSheet(
       '<h2 class="sheet-title">접수 내용 목록 수정</h2>' +
-      '<p class="sheet-sub">↑ ↓ 로 순서를 바꾸면 정비접수 <b>접수 내용</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
-      '<div class="pp-scroll" id="ipList">' + rows + "</div>" +
+      '<p class="sheet-sub">⋮⋮ 손잡이를 잡고 끌어 순서를 바꾸면 정비접수 <b>접수 내용</b> 칩도 그 순서를 따릅니다 · 이 기기에만 저장</p>' +
+      '<div class="pp-scroll" id="ipList" data-sortable="ip">' + rows + "</div>" +
       '<div class="sheet-actions">' +
         '<button class="btn lime" type="button" data-act="saveItemPresets">목록 저장</button>' +
         '<button class="btn ghost" type="button" data-act="ipReset">기본값으로 되돌리기</button>' +
         '<button class="btn ghost" type="button" data-close="1">닫기</button>' +
       "</div>",
-      function () { refreshPartPriceMoves(el("ipList")); }
+      null
     );
   }
   /* 접수 내용 목록을 바꾼 뒤 정비접수 화면의 미리쓰기 칩을 새 목록으로 맞춘다 (이미 고른 태그는 그대로) */
@@ -10218,11 +10559,8 @@
     var v = (value === "" || value == null) ? "" : String(value);
     var prev = "";
     if (v !== "") prev = pct ? (K.digits(v) ? K.num(v) + "%" : "") : (K.moneyAmountParse(v) ? K.moneyBtnLabel(K.moneyAmountParse(v)) : "");
-    return '<div class="pp-row mb-row">' +
-      '<div class="pp-ord">' +
-        '<button type="button" class="pp-move pp-up" data-act="ppUp" aria-label="위로 옮기기" title="위로 옮기기">↑</button>' +
-        '<button type="button" class="pp-move pp-down" data-act="ppDown" aria-label="아래로 옮기기" title="아래로 옮기기">↓</button>' +
-      "</div>" +
+    return '<div class="pp-row mb-row sort-item">' +
+      '<button type="button" class="dnd-handle" aria-label="순서 손잡이 — 잡고 끌어서 옮기기" title="잡고 끌어서 순서 변경"><span class="dnd-dots" aria-hidden="true">⋮⋮</span></button>' +
       '<input class="inp pp-name mb-num" inputmode="numeric" placeholder="' + h(ph || "") + '" value="' + h(v) + '" />' +
       '<span class="mb-prev">' + h(prev) + "</span>" +
       '<button type="button" class="pp-del" data-act="ppDel" aria-label="이 줄 지우기">×</button></div>';
@@ -10236,10 +10574,10 @@
       var rows = list.map(function (v) { return moneyBtnRowHtml(v, g.pct, g.ph); }).join("") + moneyBtnRowHtml("", g.pct, g.ph);
       return '<div class="mb-group" data-group="' + g.key + '">' +
         '<div class="mb-group-head"><b>' + h(g.title) + '</b><span>' + h(g.opt) + '</span></div>' +
-        '<div class="pp-scroll mb-list" id="' + g.listId + '">' + rows + "</div></div>";
+        '<div class="pp-scroll mb-list" id="' + g.listId + '" data-sortable="mb">' + rows + "</div></div>";
     }).join("");
     return '<h2 class="sheet-title">' + h(title) + '</h2>' +
-      '<p class="sheet-sub">금액은 <b>원 단위 숫자</b>(1000 · 300000)로 적으면 <b>+1천 · +30만</b> 처럼 자동 표시됩니다 · ↑ ↓ 로 순서 · 빈 줄은 저장할 때 빠집니다</p>' +
+      '<p class="sheet-sub">금액은 <b>원 단위 숫자</b>(1000 · 300000)로 적으면 <b>+1천 · +30만</b> 처럼 자동 표시됩니다 · ⋮⋮ 손잡이를 잡고 끌어 순서 · 빈 줄은 저장할 때 빠집니다</p>' +
       '<div class="mb-groups" id="moneyBtnsGroups">' + groups + "</div>" +
       '<p class="hint">정비접수·판매등록 따로 저장 · 이 기기에만 저장되며 구글 시트는 바뀌지 않습니다</p>' +
       '<div class="sheet-actions">' +
@@ -10260,7 +10598,6 @@
         if (!raw) { prev.textContent = ""; return; }
         prev.textContent = g.pct ? (K.digits(raw) ? K.num(raw) + "%" : "") : (K.moneyAmountParse(raw) ? K.moneyBtnLabel(K.moneyAmountParse(raw)) : "");
       });
-      refreshPartPriceMoves(box);
     });
   }
   function bindMoneyModal() {
@@ -11543,6 +11880,7 @@
     if (BINDS[tab]) BINDS[tab]();
     bindEntrySplit(); /* v74: 폼·이력 2단 좌우 드래그 핸들(정비·판매 화면에만 있음) */
     bindSaleInlineSplit(); /* v79: 판매 등록 폼 ↔ 판매 내역 세로 높이 조절 핸들(판매 화면에만 있음) */
+    applyPaneSplits(); /* v125: 발주 기록 · 재고조정(·수입사) 2단 좌우 드래그 폭 복원 */
     updateSync();
     paintRailConsent();
     paintConsentAlertUi(); /* v64: 동의서 화면 알림 바·소리 크기 표시를 현재 값으로 맞춘다 */
@@ -11672,21 +12010,19 @@
       });
       return;
     }
-    if (act === "homeSecToggle" || act === "homeSecUp" || act === "homeSecDown") {
+    if (act === "homeSecToggle") {
       var hc = homeCfg(), hsid = btn.getAttribute("data-id"), hi = -1;
       for (var hx = 0; hx < hc.sections.length; hx++) if (hc.sections[hx].id === hsid) { hi = hx; break; }
       if (hi < 0) return;
-      if (act === "homeSecToggle") hc.sections[hi].on = !hc.sections[hi].on;
-      else homeSwap(hc.sections, hi, act === "homeSecUp" ? -1 : 1);
+      hc.sections[hi].on = !hc.sections[hi].on;
       saveHomeCfg(hc); render();
       return;
     }
-    if (act === "homeScToggle" || act === "homeScUp" || act === "homeScDown") {
+    if (act === "homeScToggle") {
       var hq = homeCfg(), qid = btn.getAttribute("data-id"), qi = -1;
       for (var hy = 0; hy < hq.quick.length; hy++) if (hq.quick[hy].id === qid) { qi = hy; break; }
       if (qi < 0) return;
-      if (act === "homeScToggle") hq.quick[qi].on = !hq.quick[qi].on;
-      else homeSwap(hq.quick, qi, act === "homeScUp" ? -1 : 1);
+      hq.quick[qi].on = !hq.quick[qi].on;
       saveHomeCfg(hq); render();
       return;
     }
@@ -11891,12 +12227,7 @@
     if (act === "openSettings") { openSettings(); return; }
     /* v62: 사이드바 순서 편집 — 이 기기에만 저장하고 레일·하단 탭에 바로 반영 */
     if (act === "openNavOrder") { openNavOrder(); return; }
-    if (act === "navOrderUp" || act === "navOrderDown") {
-      saveNavOrder(K.navOrderMove(NAV_ORDER, btn.getAttribute("data-id"), act === "navOrderUp" ? -1 : 1));
-      applyNavOrder();
-      if (btn.closest && btn.closest("#sheet")) openNavOrder(); /* 시트 목록을 새 순서로 다시 그린다 */
-      return;
-    }
+    /* v125: 사이드바 순서는 ⋮⋮ 손잡이 드래그 앤 드롭이 처리한다 (화살표 버튼 없음) */
     if (act === "navOrderReset") {
       confirmAction({
         title: "사이드바 순서 되돌리기",
@@ -12435,7 +12766,7 @@
       var pNameEl = $(".pp-name", prow);
       var pPriceEl = $(".pp-price", prow);
       var pName = pNameEl ? String(pNameEl.value || "").trim() : "";
-      if (!pName) { /* 빈 새 줄은 적은 내용이 없으므로 바로 뺀다 */ pbox.removeChild(prow); refreshPartPriceMoves(pbox); return; }
+      if (!pName) { /* 빈 새 줄은 적은 내용이 없으므로 바로 뺀다 */ pbox.removeChild(prow); return; }
       var pPrice = pPriceEl ? String(pPriceEl.value || "").trim() : "";
       var mSummary = pName + (isMoneyPct ? "%" : (K.moneyAmountParse(pName) ? " (" + K.moneyBtnLabel(K.moneyAmountParse(pName)) + ")" : ""));
       var delTitle = isMoneyRow ? (isMoneyPct ? "할인율 칩 줄 삭제" : "금액 버튼 줄 삭제") : (isItemRow ? "접수 내용 줄 삭제" : "부품 단가 줄 삭제");
@@ -12450,13 +12781,10 @@
       }).then(function (ok) {
         if (!ok) return;
         if (!prow.parentNode || prow.parentNode === pbox) { try { pbox.removeChild(prow); } catch (e) { } }
-        refreshPartPriceMoves(pbox);
         if (isMoneyRow) refreshMoneyBtnUi();
       });
       return;
     }
-    if (act === "ppUp") { if (!btn.disabled) movePartPriceRow(btn, -1); return; }
-    if (act === "ppDown") { if (!btn.disabled) movePartPriceRow(btn, 1); return; }
     if (act === "savePartPrices") { savePartPrices(); return; }
     if (act === "ppReset") { resetPartPrices(); return; }
     if (act === "saveItemPresets") { saveItemPresets(); return; }
@@ -12550,6 +12878,7 @@
     if (saved != null) setSplitSide(saved); else paintSplitAria();
   });
   window.addEventListener("resize", function () { applyUiScale(); }); /* v105: 화면 크기 (자동 1680px 기준 · 이 기기 저장) */
+  window.addEventListener("resize", function () { try { applyPaneSplits(); } catch (e) { } }); /* v125: 2단 분할 폭을 새 화면 폭 안으로 다시 맞춘다 */
   /* v108: 창 폭이 1200px 경계를 넘나들면 solo 타이어 목록의 3등분/2등분을 다시 그린다 */
   window.addEventListener("resize", function () {
     if (UI.tab !== "stock") return;
@@ -12715,6 +13044,9 @@
     navOrder: function () { return NAV_ORDER.slice(); },
     navKey: function (tab) { return navKey(tab); },
     applyNavOrder: applyNavOrder,
+    /* v125: ⋮⋮ 드래그 순서 변경 (스모크 테스트용) — 손을 놓은 뒤와 같은 장부 저장 경로 */
+    sortApply: applySortableOrder,
+    sortIds: function (sel) { return sortableIdList(typeof sel === "string" ? document.querySelector(sel) : sel); },
     repairTags: function () {
       return { item: TAGS.f_item.slice(), part: TAGS.f_part.slice(), itemValue: tagValue("f_item"), partValue: tagValue("f_part"), partsSum: PARTS_SUM };
     },
@@ -12790,6 +13122,23 @@
     },
     /* v74: 폼·이력 2단 좌우 드래그 상태 (스모크 테스트용) */
     splitReset: resetSplitSide,
+    /* v125: PC 2단 분할 스플리터(발주·재고·수입사) 상태·설정 (스모크 테스트용) */
+    paneSplit: function (kind) {
+      var cfg = PANE_SPLIT[kind];
+      if (!cfg) return null;
+      var root = paneSplitRoot(kind);
+      return {
+        key: cfg.key, varName: cfg.varName, saved: paneSplitStored(kind), now: paneSplitNow(kind),
+        setWidth: root && root.style && root.style.getPropertyValue ? root.style.getPropertyValue(cfg.varName) : "",
+        limits: paneSplitLimits(kind, root && root.clientWidth ? root.clientWidth : 0),
+        resizing: !!(document.body && document.body.classList && document.body.classList.contains("is-resizing"))
+      };
+    },
+    paneSplitSet: setPaneSplit,
+    paneSplitReset: resetPaneSplit,
+    paneSplitApply: applyPaneSplits,
+    /* v125: ⋮⋮ 드래그 상태 (스모크 테스트용) */
+    dndActive: function () { return !!DND; },
     splitState: function () {
       var b = splitBodyEl(), side = splitSideEl();
       return {

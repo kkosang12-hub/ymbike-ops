@@ -1396,23 +1396,22 @@ function __click62(act, attrs) {
         sheet = js6('document.getElementById("sheetContent").innerHTML')
         check6("v62: 순서 편집 시트가 열린다", js6('document.getElementById("sheet").hidden'), False)
         check6("v62: 시트 제목 사이드바 순서", "사이드바 순서" in sheet, True)
-        check6("v67: 시트에 13개 행(정비동의서 · v123 발주 기록 포함)", sheet.count('class="nav-ord-row"'), 13)
+        check6("v67+v125: 시트에 13개 행(정비동의서 · v123 발주 기록 포함 · sort-item)", sheet.count('class="nav-ord-row sort-item"'), 13)
         check6("v67: 시트에 새 탭 이름", "업무리포트" in sheet and "정비내역" in sheet and "판매내역" in sheet and "정비동의서" in sheet, True)
-        check6("v62: 첫 줄 ▲ · 마지막 줄 ▼ 는 disabled", sheet.count("disabled") == 2, True)
-        js6('__click62("navOrderUp", { id: "task", __sheet: true })')
+        check6("v125: 시트 — data-sortable nav · 13개 ⋮⋮ 손잡이 · 화살표 없음",
+               (sheet.count('class="dnd-handle"'), sheet.count('<span class="dnd-dots" aria-hidden="true">⋮⋮</span>'), 'data-sortable="nav"' in sheet, 'navOrderUp' in sheet, 'navOrderDown' in sheet, 'hm-ed-arrow' in sheet), (13, 13, True, False, False, False))
+        check6("v125: 손잡이 안내 1줄 문구", "⋮⋮ 손잡이를 잡고 끌어 순서 변경" in sheet, True)
         want1 = NAV62_DEFAULT[:]
         i_task = want1.index("task")
         want1[i_task - 1], want1[i_task] = want1[i_task], want1[i_task - 1]
-        check6("v62: 업무리포트를 위로 한 칸 — 상태 반영", js6("window.__opsApp.navOrder().join(',')"), ",".join(want1))
+        check6("v125: 드래그 놓기(업무리포트를 위로) — 상태 반영", (js6('window.__opsApp.sortApply("nav", %s)' % json.dumps(want1)), js6("window.__opsApp.navOrder().join(',')"))[1], ",".join(want1))
         check6("v62: 레일 DOM 즉시 반영", js6("__domOrder62(__rail62)"), ",".join(want1))
         check6("v62: 하단 탭 DOM 즉시 반영", js6("__domOrder62(__tabbar62)"), ",".join(want1))
         check6("v62: localStorage 에 저장", js6('JSON.parse(localStorage.getItem("ymbike.ops.navOrder.v1")).join(",")'), ",".join(want1))
-        check6("v62: 시트도 새 순서로 다시 그려진다", js6('document.getElementById("sheetContent").innerHTML').index("업무리포트") < js6('document.getElementById("sheetContent").innerHTML').index("발주기록"), True)
-        js6('__click62("navOrderDown", { id: "home", __sheet: true })')
         want2 = want1[:]
         want2[0], want2[1] = want2[1], want2[0]
-        check6("v62: 홈을 아래로 한 칸", js6("window.__opsApp.navOrder().join(',')"), ",".join(want2))
-        check6("v62: 맨 위에서 위로는 그대로", (js6('__click62("navOrderUp", { id: "repair", __sheet: true })'), js6("window.__opsApp.navOrder().join(',')"))[1], ",".join(want2))
+        check6("v125: 드래그 놓기(홈을 아래로) — 상태 반영", (js6('window.__opsApp.sortApply("nav", %s)' % json.dumps(want2)), js6("window.__opsApp.navOrder().join(',')"))[1], ",".join(want2))
+        check6("v125: 같은 순서로 다시 놓으면 그대로", (js6('window.__opsApp.sortApply("nav", %s)' % json.dumps(want2)), js6("window.__opsApp.navOrder().join(',')"))[1], ",".join(want2))
         check6("v81: 순서를 바꿔도 마지막 화면(revenue) 활성 표시는 그대로", js6('__rail62.__items["revenue"].classList.contains("active") && !__rail62.__items["home"].classList.contains("active")'), True)
 
         # 6) 새로고침 시뮬레이션 — 저장된 순서로 시작
@@ -2458,7 +2457,7 @@ function __setIpRows(values) {
         c71.eval('__click71("itemPresets")')
         s71 = c71.eval('document.getElementById("sheetContent").innerHTML')
         check("v71: 모달 제목·안내 문구", '접수 내용 목록 수정' in s71 and '칩도 그 순서를 따릅니다' in s71 and '이 기기에만 저장' in s71, True)
-        check("v71: 모달 줄 5개 + 맨 아래 빈 줄 1개", s71.count('class="pp-row ip-row"') == 6 and 'value=""' in s71, True)
+        check("v71+v125: 모달 줄 5개 + 맨 아래 빈 줄 1개", s71.count('class="pp-row ip-row sort-item"') == 6 and 'value=""' in s71, True)
         check("v71: 모달 버튼 3개", 'data-act="saveItemPresets">목록 저장' in s71 and 'data-act="ipReset">기본값으로 되돌리기' in s71 and 'data-close="1">닫기' in s71, True)
         # 순서 변경 + 새 항목 + 빈 줄 + 중복 → 저장
         c71.eval('__setIpRows(["블리딩","변속세팅","튜브교환"," 기본점검 ","","출고조립","블리딩","체인교환","   "])')
@@ -4074,7 +4073,7 @@ function __fireInput79(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         ctx79.eval('__click79("moneyBtns", { "kind": "repair" })')
         s79 = js79('document.getElementById("sheetContent").innerHTML')
         check("v94: 정비 버튼 수정 모달 — 제목·그룹 2개(위줄·아래줄) · 할인율(%) 그룹 없음", '정비접수 버튼 금액 수정' in s79 and 'id="mbStepList"' in s79 and 'id="mbQuickList"' in s79 and 'id="mbPctList"' not in s79 and '할인율(%) 칩' not in s79 and 'id="moneyBtnsGroups"' in s79, True)
-        check("v94: 모달 기본 줄 — 위줄 4+빈줄 · 아래줄 4+빈줄 · 그 뒤 % 줄 없음", (s79[:s79.index('id="mbQuickList"')].count('class="pp-row mb-row"'), s79[s79.index('id="mbQuickList"'):].count('class="pp-row mb-row"')), (5, 5))
+        check("v94+v125: 모달 기본 줄 — 위줄 4+빈줄 · 아래줄 4+빈줄 · 그 뒤 % 줄 없음", (s79[:s79.index('id="mbQuickList"')].count('class="pp-row mb-row sort-item"'), s79[s79.index('id="mbQuickList"'):].count('class="pp-row mb-row sort-item"')), (5, 5))
         check("v79: 모달 안내·버튼(저장·기본값으로 되돌리기·닫기)", '원 단위 숫자' in s79 and 'data-act="saveMoneyBtns" data-kind="repair">저장</button>' in s79 and 'data-act="mbReset" data-kind="repair">기본값으로 되돌리기</button>' in s79 and 'data-close="1">닫기</button>' in s79, True)
         check("v79: 모달 줄 미리보기(+1천·+30만)", '>+1천</span>' in s79 and '>+30만</span>' in s79, True)
         ctx79.eval('__setMoneyRows79("mbStepList", ["5000", "20000"]); __setMoneyRows79("mbQuickList", ["300000", "500000", "700000"]); __click79("saveMoneyBtns", { "kind": "repair" })')
@@ -6349,7 +6348,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx93), ("124", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx93), ("125", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6456,7 +6455,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx94), ("124", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx94), ("125", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6556,7 +6555,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx97), ("124", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx97), ("125", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7169,7 +7168,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx99), ("124", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx99), ("125", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7364,7 +7363,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx100), ("124", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx100), ("125", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7537,7 +7536,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx101), ("124", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx101), ("125", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8272,7 +8271,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx106), ("124", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx106), ("125", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8425,7 +8424,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx107), ("124", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx107), ("125", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8552,7 +8551,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx108), ("124", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx108), ("125", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8696,7 +8695,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx109), ("124", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx109), ("125", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8817,7 +8816,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx110), ("124", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx110), ("125", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9189,7 +9188,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx112), ("124", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx112), ("125", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9328,7 +9327,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx113), ("124", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx113), ("125", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9433,7 +9432,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v124<' in idx114), ("124", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v125<' in idx114), ("125", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -11232,6 +11231,114 @@ function __sugBox124() { return __sugWrap124.__kids[__sugWrap124.__kids.length -
     except Exception as e:
         import traceback
         print("  ✗ v124 발주 기록 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # 67) v125: ⋮⋮ 드래그 순서 변경 통일 · 발주 기록 7칩·스플리터 · 재고/수입사 스플리터 · 홈 편집 드래그
+    print("v125: ⋮⋮ 드래그 순서 변경 · 발주 기록 칸맞춤·스플리터 · PC 2단 스플리터")
+    try:
+        c125 = quickjs.Context()
+        c125.eval(PRELUDE)
+        c125.eval('location.hash = "#/home";')
+        c125.eval(r"""
+function __click125(act, attrs) {
+  attrs = attrs || {};
+  var btn = {
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { }, focus: function () { },
+    getAttribute: function (k) {
+      if (k === "data-act") return act;
+      if (k === "data-kind") return attrs.kind != null ? String(attrs.kind) : null;
+      if (k === "data-v") return attrs["data-v"] != null ? String(attrs["data-v"]) : null;
+      return attrs[k] != null ? String(attrs[k]) : null;
+    },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; },
+    closest: function (sel) { if (sel === "[data-act]") return btn; if (sel === "#sheet") return attrs.__sheet ? __byId("sheet") : null; return null; }
+  };
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        for f in ["config.js", "data.js", "core.js", "app.js"]:
+            c125.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+
+        def js125(expr):
+            return c125.eval(expr)
+
+        def check125(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # 홈 편집 — 섹션·빠른 실행 모두 ⋮⋮ 드래그, 화살표 없음
+        js125('window.__opsApp.go("home")')
+        js125('__click125("homeEdit")')
+        h_ed = js125('document.getElementById("view").innerHTML')
+        check125("v125 홈 편집: data-sortable home-sec·home-quick · dnd-handle · 화살표 없음 · 안내",
+                 ('data-sortable="home-sec"' in h_ed, 'data-sortable="home-quick"' in h_ed, h_ed.count('class="dnd-handle'),
+                  'homeSecUp' in h_ed or 'homeScUp' in h_ed or 'hm-ed-arrow' in h_ed, '⋮⋮ 손잡이를 잡고 끌어 순서를 바꿉니다' in h_ed), (True, True, 15, False, True))
+        check125("v125 홈 편집: 섹션 순서 놓기(recent→맨 위) → SET.home.sections 반영",
+                 (js125('window.__opsApp.sortApply("home-sec", ["recent","summary","quick"]).join(",")'),
+                  js125('window.__opsApp.settings().home.sections.map(function(x){ return x.id; }).join(",")')), ("recent,summary,quick", "recent,summary,quick"))
+        check125("v125 홈 편집: 빠른 실행 순서 놓기(orders→맨 위) — 나머지 11개는 뒤에 유지",
+                 (js125('window.__opsApp.sortApply("home-quick", ["orders","repair"]).join(",")'),
+                  js125('window.__opsApp.settings().home.quick.map(function(x){ return x.id; }).join(",")')),
+                 ("orders,repair,sale,stock,suppliers,revenue,customers,consent,attendance,task,repair-list,sale-list",
+                  "orders,repair,sale,stock,suppliers,revenue,customers,consent,attendance,task,repair-list,sale-list"))
+        check125("v125 홈 편집: 끄기 상태(on) 보존 — 되돌린 순서에서도 on:true 유지",
+                 js125('window.__opsApp.settings().home.sections.every(function(x){ return x.on !== false; })'), True)
+
+        # 발주 기록 — 7칩 · placeholder · 스플리터
+        js125('window.__opsApp.go("orders")')
+        o125 = js125('document.getElementById("view").innerHTML')
+        o125form = o125[:o125.index('ord-list-pane')] if 'ord-list-pane' in o125 else o125
+        check125("v125 발주 기록: 구분 7칩(빠른 발주 기입 ord-tchip 7개) · ord-chips · 필수 박스 id=ordReq_type",
+                 (o125form.count('class="chip ord-tchip'), 'id="ordReq_type"' in o125, 'class="chip-row ord-chips"' in o125,
+                  all(('data-v="' + t + '"') in o125form for t in ["자전거", "타이어", "튜브", "슈즈", "부품", "용품", "기타"])), (7, True, True, True))
+        check125("v125 발주 기록: 품목명 placeholder = 예: 후미등, 컵홀더, 700×25 · 옛 긴 문구 없음",
+                 ('placeholder="예: 후미등, 컵홀더, 700×25"' in o125, '1~2글자만 쳐도 자동완성' in o125), (True, False))
+        check125("v125 발주 기록: 좌우 스플리터 #ordSplit · data-split-root=ord · role=separator · tabindex=0",
+                 ('id="ordSplit"' in o125, 'data-split="ord"' in o125, 'data-split-root="ord"' in o125, 'role="separator"' in o125, 'tabindex="0"' in o125), (True, True, True, True, True))
+
+        # 재고조정 — 상세 패널 스플리터
+        js125('window.__opsApp.go("stock")')
+        s125 = js125('document.getElementById("view").innerHTML')
+        check125("v125 재고조정: 스플리터 #stockSplitSep · data-split=stock · data-split-root=stock",
+                 ('id="stockSplitSep"' in s125, 'data-split="stock"' in s125, 'data-split-root="stock"' in s125, 'stock-table-pane' in s125 and 'stock-detail' in s125), (True, True, True, True))
+
+        # 수입사·거래처 — 즐겨찾기 두 카드 스플리터
+        js125('window.__opsApp.go("suppliers")')
+        sup125 = js125('document.getElementById("supList").innerHTML')
+        check125("v125 수입사·거래처: ★즐겨찾기 반반 카드 has-sup-split · #supSplit · data-split-root=sup",
+                 ('sup-fav-grid has-sup-split' in sup125, 'id="supSplit"' in sup125, 'data-split="sup"' in sup125, 'data-split-root="sup"' in sup125), (True, True, True, True))
+
+        # 부품 단가 · 금액 버튼 모달 — ⋮⋮ 손잡이 · data-sortable
+        js125('window.__opsApp.go("repair")')
+        js125('__click125("partPrices")')
+        p125 = js125('document.getElementById("sheetContent").innerHTML')
+        check125("v125 부품 단가 모달: data-sortable=pp · sort-item 9줄 · dnd-handle 9 · 화살표 없음",
+                 ('id="ppList" data-sortable="pp"' in p125, p125.count('class="pp-row sort-item"'), p125.count('class="dnd-handle"'),
+                  ('pp-move' in p125 or 'pp-ord' in p125 or 'ppUp' in p125)), (True, 9, 9, False))
+        js125('__click125("moneyBtns", { kind: "repair" })')
+        m125 = js125('document.getElementById("sheetContent").innerHTML')
+        check125("v125 금액 버튼 모달: data-sortable=mb · mb-row.sort-item 10줄 · dnd-handle 10 · 화살표 없음",
+                 ('data-sortable="mb"' in m125, m125.count('class="pp-row mb-row sort-item"'), m125.count('class="dnd-handle"'),
+                  ('pp-move' in m125 or 'pp-ord' in m125 or 'ppUp' in m125)), (True, 10, 10, False))
+
+        # 스플리터 훅 — 키 3개 · 저장값 없음 · 오류 없음
+        check125("v125 스플리터 훅: 저장 키 3개(ord·stock·sup) · 변수명 · 저장값 없음",
+                 (js125('window.__opsApp.paneSplit("ord").key'), js125('window.__opsApp.paneSplit("stock").key'), js125('window.__opsApp.paneSplit("sup").key'),
+                  js125('window.__opsApp.paneSplit("ord").varName'), js125('window.__opsApp.paneSplit("ord").saved')),
+                 ("ymbike.ops.ordersSplitWidth.v1", "ymbike.ops.stockSplitWidth.v1", "ymbike.ops.supSplitWidth.v1", "--ord-form-w", None))
+        js125('window.__opsApp.paneSplitReset("ord")')
+        check125("v125: 스모크 오류 없음", js125('JSON.stringify(window.__opsErrors || [])'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v125 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

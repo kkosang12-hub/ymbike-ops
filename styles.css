@@ -435,19 +435,8 @@ h1, h2, h3, p { margin: 0; }
 .tag-price-btn:active { background: var(--bg-2); }
 .pp-scroll { max-height: 46vh; overflow-y: auto; margin-bottom: 10px; padding-right: 2px; }
 .pp-row { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
-/* v49: 순서 옮기기 ↑/↓ — 입력칸 높이에 맞춰 두 버튼을 세로로 쌓는다 (모바일 폭에서도 이름·단가가 좁아지지 않게) */
-.pp-ord { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: 0 0 26px; align-self: stretch; }
-.pp-move {
-  display: grid; place-items: center; width: 26px; flex: 1 1 0; min-height: 17px; padding: 0;
-  border: 1px solid rgba(58, 176, 178, 0.35); border-radius: 7px;
-  background: var(--brand-soft); color: var(--brand-text);
-  font-size: 0.625rem; font-weight: 800; line-height: 1;
-}
-.pp-move:active:not(:disabled) { background: var(--mint); }
-.pp-move:disabled {
-  border-color: var(--line); background: var(--bg-2); color: var(--line-2);
-  opacity: 0.6; cursor: default;
-}
+/* v125: ↑/↓ 대신 ⋮⋮ 손잡이 — 줄 높이에 맞춘 손잡이 한 개 (모바일 폭에서도 이름·단가가 좁아지지 않게) */
+.pp-row .dnd-handle { width: 28px; height: 32px; }
 .pp-row .pp-name { flex: 1 1 auto; min-width: 0; }
 .pp-row .pp-price { flex: 0 0 30%; min-width: 0; text-align: right; }
 .pp-del {
@@ -457,8 +446,7 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 380px) {
   .pp-row { gap: 4px; }
   .pp-row .pp-price { flex-basis: 28%; }
-  .pp-move { width: 24px; }
-  .pp-ord { flex-basis: 24px; }
+  .pp-row .dnd-handle { width: 26px; }
 }
 .tag-input { border: 0; padding: 0; background: transparent; }
 .tag-input .inp { padding-right: 82px; }
@@ -1182,14 +1170,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 .hm-ed-info b { font-size: 0.875rem; font-weight: 800; letter-spacing: -0.2px; }
 .hm-ed-info small { font-size: 0.6875rem; color: var(--muted); }
 .hm-ed-ctl { display: flex; align-items: center; gap: 4px; flex: none; }
-.hm-ed-arrow {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
-  background: var(--panel); border: 1px solid var(--line); color: var(--ink-2);
-  font-size: 0.625rem; line-height: 1;
-}
-.hm-ed-arrow:active { background: var(--brand-soft); }
-.hm-ed-arrow:disabled { opacity: 0.28; }
-.hm-ed-arrow.sm { width: 28px; height: 28px; }
+.hm-ed-row .dnd-handle { height: calc(32px * var(--ctl)); }
+.hm-ed-item .dnd-handle { height: calc(28px * var(--ctl)); width: calc(28px * var(--ctl)); }
 .hm-switch {
   display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px 0 8px;
   border-radius: 999px; border: 1px solid var(--line-2); background: var(--panel-3);
@@ -1500,9 +1482,9 @@ textarea.inp { height: auto; min-height: calc(66px * var(--ctl)); }
 .tag, .tag-add, .tag-price-btn { height: calc(30px * var(--ctl)); }
 .badge { height: calc(22px * var(--ctl)); }
 .inp.sm { height: calc(38px * var(--ctl)); }
-.att-badge, .hm-ed-arrow { height: calc(32px * var(--ctl)); }
-.hm-ed-arrow { height: calc(32px * var(--ctl)); width: calc(32px * var(--ctl)); }
-.hm-ed-arrow.sm { height: calc(28px * var(--ctl)); width: calc(28px * var(--ctl)); }
+.att-badge { height: calc(32px * var(--ctl)); }
+.hm-ed-row .dnd-handle { height: calc(32px * var(--ctl)); width: calc(32px * var(--ctl)); }
+.hm-ed-item .dnd-handle { height: calc(28px * var(--ctl)); width: calc(28px * var(--ctl)); }
 
 /* ==========================================================================
    v39 · 필수 입력칸 — 비면 살구빛, 채우면 민트 체크
@@ -1730,8 +1712,8 @@ body { font-size: 0.875rem; line-height: 1.45; }
 .hm-ed-num { width: 22px; height: 22px; font-size: 0.65625rem; }
 .hm-ed-info b { font-size: 0.8125rem; }
 .hm-ed-info small { font-size: 0.625rem; }
-.hm-ed-arrow { width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); border-radius: 8px; }
-.hm-ed-arrow.sm { width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); }
+.hm-ed-row .dnd-handle { width: calc(28px * var(--ctl)); height: calc(28px * var(--ctl)); border-radius: 8px; }
+.hm-ed-item .dnd-handle { width: calc(24px * var(--ctl)); height: calc(24px * var(--ctl)); }
 .hm-switch { height: calc(26px * var(--ctl)); padding: 0 8px 0 7px; font-size: 0.625rem; }
 .hm-switch.sm { height: 24px; padding: 0 10px; }
 .hm-ed-sub { margin-top: 8px; padding-top: 8px; }
@@ -2513,8 +2495,7 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 .nav-ord-num { flex: none; width: 18px; text-align: center; font-size: 0.6875rem; font-weight: 800; color: var(--muted); }
 .nav-ord-name { flex: 1 1 auto; min-width: 0; font-size: 0.84375rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nav-ord-ctl { display: inline-flex; gap: 4px; flex: none; }
-.nav-ord-ctl .hm-ed-arrow { width: 30px; height: 30px; }
+.nav-ord-row .dnd-handle { width: 30px; height: 30px; }
 .rc-head strong { font-size: 0.75rem; }
 .rc-btn { height: 26px; padding: 0 8px; font-size: 0.6875rem; }
 .rc-list { gap: 4px; }
@@ -4893,3 +4874,126 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   color: var(--muted); font-size: 0.8125rem; font-weight: 700; line-height: 1;
 }
 .sug-item .sug-x:hover, .sug-item .sug-x:active { background: #fff4ee; border-color: var(--coral); color: var(--coral-ink); }
+
+/* ==========================================================================
+   v125 · 순서 변경은 ⋮⋮ 손잡이 드래그 앤 드롭 하나로 통일
+   (사이드바 순서 · 홈 편집 섹션/빠른 실행 · 부품/용품 단가 · 접수 내용 · 금액 버튼)
+   ========================================================================== */
+.dnd-handle {
+  display: inline-grid; place-items: center; flex: none;
+  width: 30px; height: 30px; padding: 0; margin: 0;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg-2); color: var(--muted);
+  font-size: 0.8125rem; font-weight: 900; line-height: 1;
+  cursor: grab; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.dnd-dots { display: inline-block; font-size: 0.75rem; letter-spacing: 1px; padding-left: 1px; line-height: 1; pointer-events: none; }
+.dnd-handle:hover { background: var(--mint-soft); color: var(--brand-text); border-color: var(--mint); }
+.dnd-handle:active { cursor: grabbing; background: var(--mint); color: #0b4f4e; border-color: var(--brand); }
+.dnd-handle:focus-visible { outline: 2px solid var(--brand-strong); outline-offset: 2px; }
+body.is-dnd { cursor: grabbing; -webkit-user-select: none; user-select: none; }
+body.is-dnd * { cursor: grabbing !important; }
+.dnd-guide {
+  margin: 6px 0 8px; padding: 6px 10px; border-radius: 9px;
+  background: var(--mint-soft); border: 1px dashed var(--mint);
+  font-size: 0.6875rem; font-weight: 700; color: var(--brand-text);
+}
+.dnd-guide.sm { margin: 7px 0 0; padding: 4px 8px; font-size: 0.65625rem; }
+.dnd-src { opacity: 0.32; }
+.dnd-src > * { pointer-events: none; }
+.dnd-ghost {
+  opacity: 0.97; pointer-events: none;
+  border-radius: 12px; background: var(--panel);
+  box-shadow: 0 18px 38px -16px rgba(30, 41, 59, 0.45), 0 0 0 2px var(--brand);
+  transform: scale(1.015);
+}
+.dnd-line {
+  position: fixed; height: 4px; margin-top: -2px; border-radius: 999px;
+  background: var(--mint);
+  box-shadow: 0 0 0 2px rgba(85, 203, 205, 0.45), 0 0 12px rgba(85, 203, 205, 0.55);
+  pointer-events: none; z-index: 10000;
+}
+.dnd-line::before, .dnd-line::after {
+  content: ""; position: absolute; top: 50%; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--brand); transform: translateY(-50%);
+}
+.dnd-line::before { left: -3px; }
+.dnd-line::after { right: -3px; }
+.hm-ed-secs { display: block; }
+
+/* ==========================================================================
+   v125 · 발주 기록 폼 칸 맞춤 (구분 7칩 잘림 수정 · 단가/수량 균형)
+   — .ord-fld 에 field 클래스가 함께 붙어 .field .chip-row{nowrap; overflow-x:auto} 가
+     .ord-chips{wrap; visible} 를 덮어쓰고 칩이 오른쪽에서 잘려 나가던 문제를 고친다.
+   ========================================================================== */
+.ord-fld.field .ord-chips {
+  flex-wrap: wrap; overflow: visible; overflow-x: visible;
+  gap: 3px; padding-bottom: 0; min-width: 0; max-width: 100%; box-sizing: border-box;
+}
+.ord-fld.field .ord-chips .chip { padding: 0 8px; flex: 0 0 auto; }
+.ord-frow-qty { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.ord-price-wrap { width: 100%; min-width: 0; }
+.ord-price-wrap .inp { width: 100%; min-width: 0; box-sizing: border-box; padding-left: 10px; padding-right: 26px; }
+.ord-price-wrap span { right: 10px; }
+@media (max-width: 420px) {
+  .ord-fld.field .ord-chips .chip { padding: 0 7px; }
+}
+
+/* ==========================================================================
+   v125 · PC 2단 분할 화면 공용 좌우 드래그 스플리터
+   (발주 기록 · 재고조정 · 수입사·거래처 즐겨찾기 — v74 entry-split 과 같은 모양/규칙)
+   최소/최대 제한 · localStorage 기기 저장 · 더블클릭 기본값 · 모바일 숨김
+   ========================================================================== */
+.pane-split {
+  display: none; align-items: center; justify-content: center; align-self: stretch; position: relative;
+  width: 14px; min-height: 100%; margin: 0; padding: 0; border: 0; background: transparent;
+  cursor: col-resize; touch-action: none; outline: none; user-select: none; -webkit-user-select: none;
+}
+.pane-split::before {
+  content: ""; display: block; width: 3px; height: 100%; min-height: 140px;
+  border-radius: 999px; background: var(--line-2); opacity: .8;
+  transition: width .12s ease, background-color .12s ease, opacity .12s ease;
+}
+.pane-split-grip {
+  display: block; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 8px; height: 46px; border-radius: 999px; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line-2);
+  box-shadow: 0 1px 3px rgba(30, 41, 59, 0.16);
+  transition: border-color .12s ease, background-color .12s ease;
+}
+.pane-split:hover::before, .pane-split:focus-visible::before,
+.pane-split.dragging::before, body.is-resizing .pane-split::before {
+  width: 5px; background: #55CBCD; opacity: 1;
+}
+.pane-split:hover .pane-split-grip, .pane-split:focus-visible .pane-split-grip,
+.pane-split.dragging .pane-split-grip, body.is-resizing .pane-split-grip {
+  border-color: #55CBCD; background: #55CBCD;
+}
+
+/* 재고조정 — 기존 2단은 901px 이상부터 보이므로 스플리터도 901px 이상 */
+@media (min-width: 901px) {
+  #stockSplit { grid-template-columns: minmax(0, 1fr) 14px var(--stock-side, 368px); gap: 0; align-items: start; }
+  #stockSplit > .stock-table-pane { grid-column: 1; grid-row: 1; min-width: 0; }
+  #stockSplit > .stock-detail { grid-column: 3; grid-row: 1; min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; }
+  #stockSplit > .stock-split-sep { grid-column: 2; grid-row: 1; display: flex; }
+}
+
+/* 발주 기록 — 기존 2단은 1024px 이상부터 보이므로 스플리터도 1024px 이상 */
+@media (min-width: 1024px) {
+  #ordLayout { grid-template-columns: var(--ord-form-w, 360px) 14px minmax(0, 1fr); gap: 0; align-items: stretch; }
+  #ordLayout > .ord-form-card { grid-column: 1; grid-row: 1; min-width: 0; }
+  #ordLayout > .ord-list-pane { grid-column: 3; grid-row: 1; min-width: 0; }
+  #ordLayout > .ord-split { grid-column: 2; grid-row: 1; display: flex; }
+}
+@media (min-width: 1280px) {
+  #ordLayout { --ord-form-w: 380px; }
+}
+
+/* 수입사·거래처 ★ 즐겨찾기 두 카드 — PC(≥1024px) 2열일 때만 스플리터 */
+@media (min-width: 1024px) {
+  .sup-fav-grid.has-sup-split { grid-template-columns: var(--sup-left-w, minmax(0, 1fr)) 14px minmax(0, 1fr); gap: 0; align-items: start; }
+  .sup-fav-grid.has-sup-split > .sup-fav-bike { grid-column: 1; grid-row: 1; min-width: 0; }
+  .sup-fav-grid.has-sup-split > .sup-fav-parts { grid-column: 3; grid-row: 1; min-width: 0; }
+  .sup-fav-grid.has-sup-split > .sup-split { grid-column: 2; grid-row: 1; display: flex; }
+}
