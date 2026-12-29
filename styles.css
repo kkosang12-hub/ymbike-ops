@@ -921,6 +921,9 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.5; }
 }
 .pill.on { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
 .list-pills { margin: 0 0 10px; }
+/* v126: 정비내역 미수금 필터 칩 — 미수금 N>0 이면 코랄/빨간 강조, 활성 시 진하게 */
+.list-pills .pill.pill-unpaid.due { background: #fff4ee; border-color: rgba(180, 67, 42, 0.38); color: var(--red); font-weight: 800; }
+.list-pills .pill.pill-unpaid.due.on { background: var(--red); border-color: var(--red); color: #ffffff; }
 
 /* --- 매출현황 --- */
 .stat-filters { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }

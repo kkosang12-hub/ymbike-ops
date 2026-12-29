@@ -1861,12 +1861,23 @@
   /* 내역 목록 위 빠른 기간 필터 — 오늘 / 이번 주 / 이번 달 / 전체 / 미출고 N건 */
   function pendRepairCount() { return repairs().filter(function (r) { return repStatus(r) !== "출고완료"; }).length; }
   function pendSaleCount() { return salesAll().filter(function (r) { return saleStatus(r) !== "출고완료"; }).length; }
+  /* v126: 정비 미수금 — 고객 통합조회·매출현황과 같은 K.repairRestOf(r) 계산식(잔액 > 0 또는 결제예정총액 − 선금 > 0) */
+  function repairRest(r) { return K.repairRestOf(r); }
+  function repairIsUnpaid(r) { return repairRest(r) > 0; }
+  function unpaidRepairCount() { return repairs().filter(repairIsUnpaid).length; }
   function rangePills(scope, pendN) {
     var cur = (UI[scope] || {}).range || "all";
     var items = [["today", "오늘"], ["week", "이번 주"], ["month", "이번 달"], ["all", "전체"], ["pending", "미출고 " + K.comma(pendN) + "건"]];
-    return '<div class="pill-row list-pills">' + items.map(function (p) {
+    var html = items.map(function (p) {
       return '<button type="button" class="pill' + (cur === p[0] ? " on" : "") + '" data-act="listRange" data-scope="' + scope + '" data-v="' + p[0] + '">' + h(p[1]) + "</button>";
-    }).join("") + "</div>";
+    }).join("");
+    /* v126: 정비내역 미수금 필터 칩 — 미수금 N>0 이면 코랄/빨간 강조, 활성 시 진하게 */
+    if (scope === "repair") {
+      var uN = unpaidRepairCount();
+      html += '<button type="button" class="pill pill-unpaid' + (uN > 0 ? " due" : "") + (cur === "unpaid" ? " on" : "") +
+        '" data-act="listRange" data-scope="repair" data-v="unpaid" aria-pressed="' + (cur === "unpaid" ? "true" : "false") + '">미수금 ' + K.comma(uN) + "건</button>";
+    }
+    return '<div class="pill-row list-pills">' + html + "</div>";
   }
   /* v120: 화면(render)을 다시 그려도 검색 입력칸·필터·정렬이 상태(UI.*)와 100% 같도록 그리는 도구들.
      검색어가 있으면 입력칸에 그대로 복원하고 × 지우기 버튼을 보여 준다(없으면 hidden). */
@@ -5505,9 +5516,10 @@
 
   function repairRow(r) {
     var st = repStatus(r);
+    var rest = repairRest(r);
     return '<button class="row" type="button" data-act="openRepair" data-key="' + h(r.__key) + '">' +
       '<div style="min-width:0">' +
-        '<div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + "</span>" + badge(st) + "</div>" +
+        '<div class="r-top"><span class="r-name">' + h(r.고객명 || "고객 미기재") + "</span>" + badge(st) + (rest > 0 ? '<span class="badge due r-unpaid">미수금 ' + K.man(rest) + "</span>" : "") + "</div>" +
         '<div class="r-meta">' + h([r.수입사, r.모델명].filter(Boolean).join(" ")) + (r.모델명 || r.수입사 ? " · " : "") + h(r.접수내용 || "") + "</div>" +
       "</div>" +
       '<div class="r-right">' +
@@ -5521,7 +5533,9 @@
     var list = K.search(repairs(), UI.repair.q, ["고객명", "전화번호", "모델명", "수입사", "접수내용", "정비부품", "견적", "비고"]);
     if (UI.repair.status) list = list.filter(function (r) { return repStatus(r) === UI.repair.status; });
     if (UI.repair.brand) list = list.filter(function (r) { return r.수입사 === UI.repair.brand; });
-    list = filterRange(list, "접수일", UI.repair.range, function (r) { return repStatus(r) !== "출고완료"; });
+    /* v126: '미수금' 칩은 기간 필터 대신 미수금 > 0 인 정비 기록만 남긴다 */
+    if (UI.repair.range === "unpaid") list = list.filter(repairIsUnpaid);
+    else list = filterRange(list, "접수일", UI.repair.range, function (r) { return repStatus(r) !== "출고완료"; });
     return K.sortList(list, UI.repair.sort, { date: "접수일", money: "결제예정총액", name: "고객명" });
   }
   function repairRowsHtml(list, shown, moreAct) {
@@ -12184,7 +12198,10 @@
       if (lscope === "repair") UI.repair.panelPage = 1;
       /* 화면 전체를 다시 그리지 않고 칩 표시만 바꾼다 — 접수 폼에 적던 내용이 지워지지 않게 (v54) */
       $$('[data-act="listRange"][data-scope="' + lscope + '"]').forEach(function (b) {
-        b.classList.toggle("on", b.getAttribute("data-v") === lval);
+        var lon = b.getAttribute("data-v") === lval;
+        b.classList.toggle("on", lon);
+        /* v126: aria-pressed 를 가진 칩(미수금)은 클릭 즉시 눌림 상태도 맞춘다 */
+        if (b.hasAttribute && b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", lon ? "true" : "false");
       });
       if (lscope === "repair") { refreshRepairList(); refreshRepairPanel(); }
       if (lscope === "sale") refreshSaleList();
@@ -13032,7 +13049,7 @@
     /* v120: 목록 검색·필터·정렬 상태 (스모크 테스트용) — 입력칸·필터와 상태가 어긋나지 않는지 검증 */
     searchState: function () {
       return {
-        repair: { q: UI.repair.q, status: UI.repair.status, brand: UI.repair.brand, sort: UI.repair.sort, range: UI.repair.range, page: UI.repair.page },
+        repair: { q: UI.repair.q, status: UI.repair.status, brand: UI.repair.brand, sort: UI.repair.sort, range: UI.repair.range, page: UI.repair.page, unpaid: unpaidRepairCount() },
         sale: { q: UI.sale.q, status: UI.sale.status, brand: UI.sale.brand, sort: UI.sale.sort, range: UI.sale.range, page: UI.sale.page },
         stock: { q: UI.stock.q, cat: UI.stock.cat, brand: UI.stock.brand, status: UI.stock.status, loc: UI.stock.loc, sort: UI.stock.sort, inch: UI.stock.inch, page: UI.stock.page },
         consent: { q: UI.consent.q, filter: UI.consent.filter, sort: UI.consent.sort, page: UI.consent.page }
