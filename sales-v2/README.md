@@ -135,3 +135,15 @@
   - `downloads/sales-v2-live/sales-v2-clean-desktop-1920.png` (부품 제거 + 공식 권장키 + 경계선 핸들 + 화면 크기)
   - `downloads/sales-v2-live/sales-v2-clean-mtb-1920.png` (MTB + ~50만 저가 자전거만 · 행어 0건)
   - `downloads/sales-v2-live/sales-v2-clean-compare-1920.png` (비교함 할인 10% + 서비스 용품 + 총 혜택)
+
+## 다양성 정렬 라이브 검증 (Playwright Chromium, 2026-12-29 · 커밋 `927b1ae`)
+
+- **69/69 PASS** — 콘솔 에러 0 · 페이지 에러 0 · 로컬 요청 실패 0
+  - `185cm · MTB` 첫 5대(수입사 주문 가능): **오베아 WILD LT M20 Mullet · 몬드래커 서멈 RR · 알톤 보마크 21D · 아팔란치아 29 아팔란치아 M20 · 스마트 29 테트라 HD** — 5개 브랜드, WILD 1대만 (6번째: 오베아 OIZ M30)
+  - `170cm · 전체` 첫 5대: **스마트 700C 셔플 · 로드마스터 힐라리스 D7 · 이알톤 알마타 247 · 몬드래커 23 포디엄 카본 29" · 아팔란치아 20 아팔란치아 F10** (왼쪽 매장 보유: TREK Domane AL 2 · GIANT Contend 3 · DAHON K3 Plus · MERIDA Scultura 100 · CANNONDALE Quick 4)
+  - `170cm · 로드` 첫 5대: **비앙키 인피니토PRO 포스 12단 · 알톤 블레이즈 · 오베아 ORCA OMR · 예거 사라토가 1 · 스마트 700C 밀로드** (6번째부터 비앙키 스페셜리시마 · 올트레 89.8점)
+  - `170cm · 전기` 첫 5대: **이알톤 알마타 247 · 몬드래커 체이서 R 29" · 팬텀 27.5 팬텀 FS · 비앙키 아리아 E-로드 · 엘파마 로코모**
+  - 170/185 × 9장르 × 두 컬럼 첫 5대 같은 `(브랜드, 시리즈)` 중복 0건 · 후보 집합 순열 유지 · 카운트 일치
+  - `더보기 +228` → 233대 전체 펼침(첫 반복 시리즈는 63번째 `오베아|WILD`, WILD 7대 중 1대만 Top 5) → `접기` 정상
+  - `sw.js` 캐시 버전 `ymbike-sales-v2-v3` 확인
+- 결과 JSON: `downloads/sales-v2-live/verify_diverse_result.json` · 스크린샷: `downloads/sales-v2-live/sales-v2-diverse-mtb185-1920.png`
