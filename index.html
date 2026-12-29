@@ -17,10 +17,10 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" />
-<link rel="manifest" href="./manifest.json?v=122" />
-<link rel="icon" href="./assets/favicon-32.png?v=122" sizes="32x32" />
-<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=122" />
-<link rel="stylesheet" href="./styles.css?v=122" />
+<link rel="manifest" href="./manifest.json?v=123" />
+<link rel="icon" href="./assets/favicon-32.png?v=123" sizes="32x32" />
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png?v=123" />
+<link rel="stylesheet" href="./styles.css?v=123" />
 </head>
 <body>
 
@@ -29,7 +29,7 @@
   <!-- 데스크톱 좌측 레일 -->
   <aside class="rail">
     <div class="rail-brand">
-      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=122" alt="" /></span>
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=123" alt="" /></span>
       <span class="rail-brand-txt">
         <strong>YMBike OPS</strong>
       </span>
@@ -63,6 +63,10 @@
       <a class="rail-item" data-nav="suppliers" href="#/suppliers">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
         <span>수입사·거래처</span>
+      </a>
+      <a class="rail-item" data-nav="orders" href="#/orders">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M12 8v7m0 0l-3-3m3 3l3-3"/></svg>
+        <span>발주 기록</span>
       </a>
       <a class="rail-item" data-nav="task" href="#/task">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
@@ -111,7 +115,7 @@
         <i class="dot"></i><span id="railSyncTxt">시트 미연결</span>
       </button>
       <button class="rail-order" id="railOrderBtn" type="button" data-act="openNavOrder" title="사이드바 메뉴 순서 바꾸기">⇅ 순서</button>
-      <p class="rail-meta" id="railMeta">v122</p>
+      <p class="rail-meta" id="railMeta">v123</p>
     </div>
   </aside>
 
@@ -119,7 +123,7 @@
   <div class="main">
     <header class="topbar">
       <div class="topbar-title">
-        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=122" alt="" /></span>
+        <span class="topbar-mark" aria-hidden="true"><img class="mark-img" src="./assets/mark.png?v=123" alt="" /></span>
         <h1 class="page-title" id="pageTitle">홈</h1>
       </div>
       <div class="top-actions">
@@ -181,6 +185,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
       <span>거래처</span>
     </a>
+    <a class="tab" data-nav="orders" href="#/orders">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M12 8v7m0 0l-3-3m3 3l3-3"/></svg>
+      <span>발주기록</span>
+    </a>
     <a class="tab" data-nav="task" href="#/task">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7l2 2 3-3"/><path d="M4 17l2 2 3-3"/><path d="M12 8h8M12 18h8"/></svg>
       <span>업무리포트</span>
@@ -216,7 +224,7 @@
 <!-- PIN 잠금 -->
 <div class="lock" id="lock" hidden>
   <div class="lock-box">
-    <img class="lock-mark" src="./assets/mark.png?v=122" alt="" />
+    <img class="lock-mark" src="./assets/mark.png?v=123" alt="" />
     <p class="lock-title">YMBike OPS</p>
     <p class="lock-sub" id="lockSub">4자리 PIN을 입력하세요</p>
     <div class="lock-dots" id="lockDots"><i></i><i></i><i></i><i></i></div>
@@ -250,9 +258,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="./config.js?v=122"></script>
-<script src="./data.js?v=122"></script>
-<script src="./core.js?v=122"></script>
-<script src="./app.js?v=122"></script>
+<script src="./config.js?v=123"></script>
+<script src="./data.js?v=123"></script>
+<script src="./core.js?v=123"></script>
+<script src="./app.js?v=123"></script>
 </body>
 </html>

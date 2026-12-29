@@ -26,6 +26,7 @@
   var DKEY = "ymbike.ops.data.v1";
   var SHEETKEY = "ymbike.ops.sheet.v1"; /* 마지막으로 받은 시트 스냅샷 (localStorage) */
   var SUPKEY = "ymbike.ops.suppliers.v1"; /* 수입사·거래처 — 이 기기에서 추가·숨김·수정·즐겨찾기 묶음 (v45 → v122) */
+  var ORDKEY = "ymbike.ops.orders.v1"; /* v123: 발주 기록 — 이 기기에만 저장 (발주내역 9열: 날짜·수입사·구분·품목명·수량·단가·금액·상태·메모 + learned 자동 학습 목록) */
   var fullSyncAt = 0; /* 마지막 전체(action=all) 받기 시각 */
 
   /* 정비동의서 — 공개 data.js 에는 절대 넣지 않고, 토큰으로 연결된 시트 응답/localStorage 에만 둔다 */
@@ -49,12 +50,12 @@
     if (__sr) STOCKRULES.lists = JSON.parse(__sr) || {};
   } catch (e) { }
 
-  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "hub", "task", "consent", "revenue", "customers", "attendance"];
+  var TABS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "orders", "hub", "task", "consent", "revenue", "customers", "attendance"];
   /* 상단 바 왼쪽에 보여 줄 페이지 제목 (v50) */
   var PAGE_TITLES = {
     home: "홈", repair: "정비 접수", "repair-list": "정비 내역", sale: "판매 등록", "sale-list": "판매 내역",
     stock: "재고조정", suppliers: "수입사 · 거래처", hub: "내역 · 업무", task: "업무리포트",
-    consent: "정비동의서", revenue: "매출현황", customers: "통합조회", attendance: "출퇴근"
+    consent: "정비동의서", revenue: "매출현황", customers: "통합조회", attendance: "출퇴근", orders: "발주 기록"
   };
   function pageTitleFor(tab) {
     if (EDIT && EDIT.kind === tab) return tab === "repair" ? "정비 수정" : tab === "sale" ? "판매 수정" : "업무리포트 수정";
@@ -77,10 +78,11 @@
      v81: 사이드바 내역·업무(hub) → 매출현황(revenue) 교체 (12개)
      기본 순서: 홈 · 정비접수 · 정비내역 · 판매등록 · 판매내역 · 재고조정 · 수입사·거래처 · 업무리포트 · 정비동의서 · 통합조회 · 출퇴근 · 매출현황 */
   var NAVORDER_KEY = "ymbike.ops.navOrder.v1";
-  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "task", "consent", "customers", "attendance", "revenue"];
+  /* v123: 수입사·거래처 다음에 발주 기록(orders) 추가 */
+  var NAV_DEFAULTS = ["home", "repair", "repair-list", "sale", "sale-list", "stock", "suppliers", "orders", "task", "consent", "customers", "attendance", "revenue"];
   var NAV_LABELS = {
     home: "홈", repair: "정비접수", "repair-list": "정비내역", sale: "판매등록", "sale-list": "판매내역",
-    stock: "재고조정", suppliers: "수입사·거래처", task: "업무리포트", consent: "정비동의서", customers: "통합조회", attendance: "출퇴근", revenue: "매출현황", hub: "내역·업무"
+    stock: "재고조정", suppliers: "수입사·거래처", orders: "발주기록", task: "업무리포트", consent: "정비동의서", customers: "통합조회", attendance: "출퇴근", revenue: "매출현황", hub: "내역·업무"
   };
   function loadNavOrder() {
     var raw = null;
@@ -109,6 +111,19 @@
       }
       if (at < 0) at = merged.length;
       merged.splice(at, 0, "consent");
+    }
+    /* v123: 발주 기록 탭이 생기기 전에 저장해 둔 순서에는 orders 가 없다.
+       기본 순서의 바로 앞 항목(수입사·거래처) 뒤에 끼워 넣어 기존 기기에서도 자연스럽게 보이게 한다. */
+    if (saved.length && saved.indexOf("orders") < 0) {
+      var oi = NAV_DEFAULTS.indexOf("orders");
+      merged = merged.filter(function (id) { return id !== "orders"; });
+      var oat = -1;
+      for (var oi2 = oi - 1; oi2 >= 0; oi2--) {
+        var oj = merged.indexOf(NAV_DEFAULTS[oi2]);
+        if (oj >= 0) { oat = oj + 1; break; }
+      }
+      if (oat < 0) oat = merged.length;
+      merged.splice(oat, 0, "orders");
     }
     return merged;
   }
@@ -159,6 +174,7 @@
   var S = loadData();
   var SET = loadSettings();
   var SUP = loadSupLocal();
+  var ORD = loadOrders(); /* v123: 발주 기록 — 이 기기 localStorage (ymbike.ops.orders.v1) */
   migrateStockState(); /* v53: 예전 버전에서 꼬인 재고 조정(delta)을 한 번 비운다 */
   initTires(); /* v95: 타이어 재고 — 처음 한 번만 기본 규격 10개 씨앗값을 채운다 */
   initFoldTires(); /* v110: 폴드타이어 — 처음 한 번만 실사 33종(100개) 씨앗값을 채운다 */
@@ -177,6 +193,9 @@
     foldTire: { shortOnly: false, q: "", group: "", collapsed: {}, minEdit: "", bulkOpen: false, bulkTarget: "", bulkMin: "", detail: "" }, /* v110: 폴드타이어 — 클린쳐타이어와 완전히 분리된 화면 상태 · v115: 상세 모달 키 */
     shoe: { q: "", group: "", collapsed: {}, detail: "" }, /* v112: 슈즈 — 브랜드별 카드 · 검색어 · 브랜드 칩 · 접힘. 타이어와 완전히 분리 · v115: 상세 모달 키 */
     sup: { q: "", cat: "", add: false, edit: null }, /* 수입사·거래처 검색·분류·추가 폼 (v45) · 수정 중인 거래처 id (v48) */
+    /* v123: 발주 기록 — 검색·필터·페이지·상세 모달 키 · 왼쪽 빠른 기입 폼 상태(기입 중인 값도 여기 두어 다시 그려도 남는다) */
+    orders: { q: "", month: "", type: "", supplier: "", notArrived: false, page: 1, detail: "",
+      form: { date: K.today(), supplier: "", custom: "", type: "", item: "", qty: 1, price: "", memo: "", status: "발주완료", editId: null } },
     task: { group: "", who: "" },
     consent: { q: "", filter: "", sort: "new", page: 1 },
     stats: { preset: "month", start: "", end: "", excludeCancel: false, view: "cal", month: "", day: "", payFilter: "all" },
@@ -2940,6 +2959,508 @@
     render();
     if (el("sheet") && !el("sheet").hidden) openAttendanceDay(date);
     toast(msg + " · 이 기기에 저장");
+  }
+
+  /* ---------------------------------------------------------- 6-1-2. 발주 기록 (v123)
+     발주한 것을 "나중에 뭘 얼마나 시켰는지" 찾는 기록장. 이 기기 localStorage 에만 저장한다.
+     · 시트 '발주내역' 9열과 1:1 필드: 날짜 · 수입사 · 구분 · 품목명 · 수량 · 단가 · 금액 · 상태 · 메모
+     · 수입사는 ★ 자전거·부품용품 즐겨찾기 → 그 외 거래처 → 직접입력 순서 (오타 방지)
+     · 구분은 칩 한 번, 품목명은 자동완성(기본 후보 + 기존 재고 + 한 번 입력한 품목명 자동 학습)
+     · 행을 누르면 상세 모달 — 입고 토글 · [닫기][삭제][수정] */
+  var ORD_PAGE = 30; /* 한 번에 보여 줄 발주 기록 줄 수 (더 보기 30건씩) */
+  function loadOrders() {
+    var o = { items: [], learned: [] };
+    try {
+      var raw = localStorage.getItem(ORDKEY);
+      if (raw) {
+        var v = JSON.parse(raw) || {};
+        var arr = Array.isArray(v) ? v : (Array.isArray(v.items) ? v.items : []);
+        o.items = arr.filter(function (r) { return r && typeof r === "object"; }).map(function (r) {
+          var n = K.orderNorm(r);
+          n.id = String(r.id || uid("o"));
+          n.at = Number(r.at) || 0;
+          return n;
+        });
+        if (v && Array.isArray(v.learned)) o.learned = v.learned.map(function (s) { return String(s == null ? "" : s).trim(); }).filter(Boolean);
+      }
+    } catch (e) { /* 저장소를 못 쓰면 메모리로만 동작 */ }
+    /* 예전 기록의 품목명도 자동 학습 목록에 합류시킨다 */
+    o.items.forEach(function (it) { ordLearnPush(o.learned, it.품목명); });
+    return o;
+  }
+  function ordSaveLocal() {
+    try { localStorage.setItem(ORDKEY, JSON.stringify(ORD)); } catch (e) { }
+  }
+  function ordLearnPush(list, name) {
+    var nm = String(name == null ? "" : name).trim();
+    if (!nm) return;
+    var key = K.orderNormText(nm);
+    for (var i = 0; i < list.length; i++) if (K.orderNormText(list[i]) === key) return;
+    list.unshift(nm);
+    if (list.length > 300) list.length = 300;
+  }
+  function ordLearnAdd(name) { ordLearnPush(ORD.learned || (ORD.learned = []), name); }
+  function ordFind(key) {
+    for (var i = 0; i < ORD.items.length; i++) if (ORD.items[i].id === key) return ORD.items[i];
+    return null;
+  }
+
+  /* 품목명 자동완성 후보 — 이전 입력(자동 학습) → 기본 용품/부품 → 자전거 → 타이어 → 슈즈 */
+  var _ORD_CAND = null, _ORD_CAND_KEY = "";
+  function buildOrderCandidates() {
+    var out = [], seen = {};
+    function push(name, sub, type) {
+      var nm = String(name == null ? "" : name).trim();
+      if (!nm) return;
+      var k = K.orderNormText(nm);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push({ name: nm, label: nm, sub: sub || "", type: type || "" });
+    }
+    (ORD.learned || []).forEach(function (nm) { push(nm, "이전 입력", K.orderTypeGuess(nm)); });
+    K.orderItemDefaults().forEach(function (dd) { push(dd.name, "기본 " + dd.type, dd.type); });
+    (BASE.inventory || []).forEach(function (r) { push(K.displayModel(r.모델명), "자전거 · " + (r.제조사 || "재고"), "자전거"); });
+    (S.tires || []).forEach(function (t) { push(K.tireLabel(t, "tire"), "클린쳐타이어", "타이어"); });
+    (S.foldTires || []).forEach(function (t) { push(K.tireLabel(t, "fold"), "폴드타이어", "타이어"); });
+    (S.shoes || []).forEach(function (t) { var n = K.shoeNorm(t); push([n.브랜드, n.모델명].filter(Boolean).join(" "), "슈즈", "슈즈"); });
+    return out;
+  }
+  function orderItemCandidates(q) {
+    var key = (BASE.inventory ? BASE.inventory.length : 0) + "|" + ((S.tires || []).length) + "|" + ((S.foldTires || []).length) + "|" + ((S.shoes || []).length) + "|" + (ORD.learned || []).join(",");
+    if (!_ORD_CAND || _ORD_CAND_KEY !== key) { _ORD_CAND = buildOrderCandidates(); _ORD_CAND_KEY = key; }
+    return K.orderSuggestRank(_ORD_CAND, q, 8);
+  }
+
+  function ordSupplierValue() {
+    var f = UI.orders.form;
+    if (f.supplier === "__custom") return String(f.custom || "").trim();
+    return String(f.supplier || "").trim();
+  }
+  function ordSupplierOptionsHtml(sel) {
+    var list = supplierList();
+    var bike = list.filter(function (s) { return s.fav === "bike"; }).sort(supNameCompare);
+    var parts = list.filter(function (s) { return s.fav === "parts"; }).sort(supNameCompare);
+    var rest = list.filter(function (s) { return !s.fav; }).sort(supNameCompare);
+    function opt(s) { return '<option value="' + h(s.name) + '"' + (sel === s.name ? " selected" : "") + '>' + h(s.name) + '</option>'; }
+    var html = '<option value=""' + (!sel ? " selected" : "") + '>수입사 선택</option>';
+    if (bike.length) html += '<optgroup label="★ 자전거 수입사">' + bike.map(opt).join("") + '</optgroup>';
+    if (parts.length) html += '<optgroup label="★ 부품 · 용품 수입사">' + parts.map(opt).join("") + '</optgroup>';
+    if (rest.length) html += '<optgroup label="그 외 거래처">' + rest.map(opt).join("") + '</optgroup>';
+    html += '<optgroup label="직접입력"><option value="__custom"' + (sel === "__custom" ? " selected" : "") + '>직접입력 · 수입사 이름 적기</option></optgroup>';
+    return html;
+  }
+  function ordTypeChipsHtml(act, cur, withAll) {
+    var out = "";
+    if (withAll) out += '<button type="button" class="chip' + (!cur ? " on" : "") + '" data-act="' + act + '" data-v="" aria-pressed="' + (!cur ? "true" : "false") + '">전체</button>';
+    out += K.ORDER_TYPES.map(function (t) {
+      var on = cur === t;
+      return '<button type="button" class="chip ord-tchip' + (on ? " on" : "") + '" data-act="' + act + '" data-v="' + h(t) + '" aria-pressed="' + (on ? "true" : "false") + '">' + h(t) + '</button>';
+    }).join("");
+    return out;
+  }
+  function ordBaseList() {
+    var st = UI.orders;
+    return K.orderSort(K.orderFilter(ORD.items, { q: st.q, month: st.month, type: st.type, supplier: st.supplier, notArrived: false }));
+  }
+  function ordShownList(base) {
+    var st = UI.orders;
+    var b = base || ordBaseList();
+    return st.notArrived ? b.filter(function (o) { return !K.orderIsDone(o); }) : b;
+  }
+  function ordRowHtml(o) {
+    var done = K.orderIsDone(o);
+    var meta = [o.수입사, o.날짜, o.메모].filter(function (s) { return !!String(s == null ? "" : s).trim(); }).join(" · ");
+    return '<button type="button" class="ord-row' + (done ? " done" : "") + '" data-act="ordOpen" data-key="' + h(o.id) + '">' +
+      '<span class="ord-l">' +
+        '<span class="ord-top"><span class="badge ord-type">' + h(o.구분 || "기타") + '</span>' +
+          '<b class="ord-name">' + h(o.품목명 || "품목 없음") + '</b></span>' +
+        '<span class="ord-meta">' + h(meta || "–") + '</span>' +
+      '</span>' +
+      '<span class="ord-r">' +
+        '<span class="ord-rqty num">' + K.comma(o.수량) + '<small>개</small></span>' +
+        '<span class="ord-ramt num">' + (o.금액 ? K.won(o.금액) : "–") + '</span>' +
+        '<span class="badge ord-st ' + (done ? "done" : "wait") + '">' + h(K.orderStatusOf(o)) + '</span>' +
+      '</span></button>';
+  }
+  function ordersRowsHtml() {
+    var base = ordBaseList();
+    var list = ordShownList(base);
+    var limit = ORD_PAGE * (UI.orders.page || 1);
+    var shown = list.slice(0, limit);
+    if (!list.length) {
+      var any = ORD.items.length;
+      return '<div class="empty ord-empty"><b>' + (any ? "조건에 맞는 발주 기록이 없습니다" : "아직 발주 기록이 없습니다") + '</b>' +
+        (any ? "검색어 · 월 · 구분 · 수입사 필터를 바꿔 보세요." : "왼쪽 <b>빠른 발주 기입</b>에서 첫 발주를 적어 보세요. 한 번 적은 품목명은 다음부터 자동완성으로 뜹니다.") + '</div>';
+    }
+    var html = shown.map(ordRowHtml).join("");
+    if (list.length > shown.length) {
+      html += '<button type="button" class="btn ghost ord-more" data-act="ordMore">더 보기 · ' + K.comma(list.length - shown.length) + '건 남음</button>';
+    }
+    return html;
+  }
+  function ordKpisHtml() {
+    var sum = K.orderSummary(ordBaseList());
+    return '<div class="ord-kpis">' +
+      '<div class="ord-kpi"><span class="k-label">건수</span><b class="k-val num" id="ordKCount">' + K.comma(sum.count) + '</b><small>건</small></div>' +
+      '<div class="ord-kpi"><span class="k-label">총 수량</span><b class="k-val num" id="ordKQty">' + K.comma(sum.qty) + '</b><small>개</small></div>' +
+      '<div class="ord-kpi amt"><span class="k-label">총 금액 <em>단가 입력분</em></span><b class="k-val num" id="ordKAmount">' + K.comma(sum.amount) + '</b><small>원</small></div>' +
+      '<div class="ord-kpi' + (sum.unpaid ? " warn" : "") + '" id="ordKUnpaidBox"><span class="k-label">미입고</span><b class="k-val num" id="ordKUnpaid">' + K.comma(sum.unpaid) + '</b><small>건</small></div>' +
+    '</div>';
+  }
+  function ordFormHtml() {
+    var f = UI.orders.form;
+    var editing = !!f.editId;
+    var amount = K.orderAmount(f.qty, f.price);
+    return '<section class="card ord-form-card' + (editing ? " editing" : "") + '">' +
+      '<div class="ord-fhead"><h2>' + (editing ? "발주 기록 수정" : "빠른 발주 기입") + '</h2>' +
+        (editing ? '<span class="badge ord-edit-badge">수정 중</span>' : '<small>한 번 적은 품목은 다음부터 자동완성</small>') + '</div>' +
+      '<form id="ordForm" class="ord-form" autocomplete="off">' +
+        '<div class="ord-frow ord-frow-2">' +
+          '<label class="ord-fld" for="ordDate"><span>날짜</span>' +
+            '<input class="inp num" id="ordDate" type="date" value="' + h(f.date) + '" /></label>' +
+          '<div class="ord-fld"><span>입고 상태</span>' +
+            '<button type="button" class="ord-st-toggle ' + (f.status === K.ORDER_DONE ? "done" : "wait") + '" id="ordStatusBtn" data-act="ordFormStatus" aria-pressed="' + (f.status === K.ORDER_DONE ? "true" : "false") + '">' +
+              (f.status === K.ORDER_DONE ? "✓ 입고완료" : "● 발주완료") + '</button></div>' +
+        '</div>' +
+        '<div class="ord-frow">' +
+          '<label class="ord-fld" for="ordSupplier"><span>수입사</span>' +
+            '<select class="inp" id="ordSupplier">' + ordSupplierOptionsHtml(f.supplier) + '</select></label>' +
+        '</div>' +
+        (f.supplier === "__custom" ? '<div class="ord-frow"><label class="ord-fld" for="ordSupplierCustom"><span>수입사 직접입력</span>' +
+          '<input class="inp" id="ordSupplierCustom" type="text" placeholder="예) OO상사" value="' + h(f.custom) + '" /></label></div>' : "") +
+        '<div class="ord-frow"><div class="ord-fld"><span>구분</span>' +
+          '<div class="chip-row ord-chips" role="group" aria-label="발주 구분">' + ordTypeChipsHtml("ordFormType", f.type, false) + '</div></div></div>' +
+        '<div class="ord-frow"><label class="ord-fld field" for="ordItem"><span>품목명</span>' +
+          '<input class="inp" id="ordItem" type="text" placeholder="1~2글자만 쳐도 자동완성 (예: 후미, 컵홀, 700x25)" value="' + h(f.item) + '" /></label></div>' +
+        '<div class="ord-frow ord-frow-qty">' +
+          '<div class="ord-fld"><span>수량</span><div class="ord-qty">' +
+            '<button type="button" class="ord-step" data-act="ordFormQty" data-d="-1" aria-label="수량 1 빼기">−</button>' +
+            '<input class="inp num" id="ordQty" type="number" min="1" step="1" inputmode="numeric" value="' + h(f.qty) + '" aria-label="수량" />' +
+            '<button type="button" class="ord-step" data-act="ordFormQty" data-d="1" aria-label="수량 1 더하기">+</button>' +
+          '</div></div>' +
+          '<label class="ord-fld" for="ordPrice"><span>단가 <em>선택</em></span>' +
+            '<div class="ord-price-wrap"><input class="inp num" id="ordPrice" type="text" inputmode="numeric" placeholder="0" value="' + h(f.price) + '" /><span>원</span></div></label>' +
+        '</div>' +
+        '<div class="ord-amt-line"><span>금액</span><b class="num" id="ordAmount">' + K.won(amount) + '</b><small>수량 × 단가</small></div>' +
+        '<div class="ord-frow"><label class="ord-fld" for="ordMemo"><span>메모 <em>선택</em></span>' +
+          '<input class="inp" id="ordMemo" type="text" placeholder="예) 카톡 발주 · 급한 건" value="' + h(f.memo) + '" /></label></div>' +
+        '<div class="ord-fbtns">' +
+          (editing ? '<button type="button" class="btn ghost" data-act="ordCancelEdit">취소</button>' : "") +
+          '<button type="submit" class="btn lime ord-save-btn" id="ordSaveBtn">' + (editing ? "수정 저장" : "발주 기록 저장") + '</button>' +
+        '</div>' +
+      '</form>' +
+    '</section>';
+  }
+  function ordToolsHtml() {
+    var st = UI.orders;
+    var months = K.orderMonths(ORD.items, K.today());
+    var monthOpts = months.map(function (m) {
+      return '<option value="' + h(m.value) + '"' + ((st.month || "") === m.value ? " selected" : "") + '>' + h(m.label) + '</option>';
+    }).join("");
+    var supList = K.orderSuppliers(ORD.items);
+    var supOpts = '<option value=""' + (!st.supplier ? " selected" : "") + '>전체 수입사</option>' + supList.map(function (s) {
+      return '<option value="' + h(s) + '"' + (st.supplier === s ? " selected" : "") + '>' + h(s) + '</option>';
+    }).join("");
+    var base = ordBaseList();
+    var unpaidN = base.filter(function (o) { return !K.orderIsDone(o); }).length;
+    return '<div class="ord-tools">' +
+        '<div class="search-wrap has-clear ord-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="ordQ" type="search" placeholder="품목명 · 수입사 · 메모 검색 (예: 물통케이지 · 700x25)" autocomplete="off" value="' + h(st.q) + '" />' +
+          searchClearHtml("ordQ", st.q) + '</div>' +
+        '<select class="select-mini" id="ordMonth" aria-label="월별">' + monthOpts + '</select>' +
+        '<select class="select-mini" id="ordSupFilter" aria-label="수입사 필터">' + supOpts + '</select>' +
+        '<button type="button" class="chip ord-unpaid-btn' + (st.notArrived ? " on" : "") + '" data-act="ordNotArrived" aria-pressed="' + (st.notArrived ? "true" : "false") + '">미입고만 <b class="num">' + K.comma(unpaidN) + '</b></button>' +
+        '<button type="button" class="btn sm ghost ord-csv-btn" data-act="ordCsv" title="발주 내역을 CSV 파일로 백업">⬇ CSV 백업</button>' +
+      '</div>' +
+      '<div class="ord-filterrow">' +
+        '<div class="chip-row ord-typefilter" role="group" aria-label="구분 필터">' + ordTypeChipsHtml("ordFilterType", st.type, true) + '</div>' +
+        '<span class="ord-count" id="ordCount"></span>' +
+      '</div>';
+  }
+  function viewOrders() {
+    return '<div class="ord-wrap">' + ordKpisHtml() +
+      '<div class="ord-layout">' + ordFormHtml() +
+        '<section class="card ord-list-pane">' + ordToolsHtml() +
+          '<div class="ord-rows" id="ordList">' + ordersRowsHtml() + '</div>' +
+        '</section>' +
+      '</div></div>';
+  }
+  function ordCountHtml(list) {
+    return '조회 <b class="num">' + K.comma(list.length) + '</b>건' + (ORD.items.length !== list.length ? ' <span>/ 전체 ' + K.comma(ORD.items.length) + '건</span>' : '');
+  }
+  /* 검색어·필터가 바뀔 때 목록과 요약 카드만 다시 그린다 (입력칸은 그대로 두어 타이핑이 끊기지 않게) */
+  function refreshOrdersList() {
+    var base = ordBaseList();
+    var list = ordShownList(base);
+    var sum = K.orderSummary(base);
+    var box = el("ordList");
+    if (box) box.innerHTML = ordersRowsHtml();
+    var k1 = el("ordKCount"); if (k1) k1.textContent = K.comma(sum.count);
+    var k2 = el("ordKQty"); if (k2) k2.textContent = K.comma(sum.qty);
+    var k3 = el("ordKAmount"); if (k3) k3.textContent = K.comma(sum.amount);
+    var k4 = el("ordKUnpaid"); if (k4) k4.textContent = K.comma(sum.unpaid);
+    var kb = el("ordKUnpaidBox"); if (kb && kb.classList) kb.classList.toggle("warn", sum.unpaid > 0);
+    var cnt = el("ordCount"); if (cnt) cnt.innerHTML = ordCountHtml(list);
+    var ub = document.querySelector ? document.querySelector('[data-act="ordNotArrived"] b') : null;
+    if (ub) ub.textContent = K.comma(sum.unpaid);
+  }
+  function paintOrderAmount() {
+    var n = el("ordAmount");
+    if (!n) return;
+    var qv = el("ordQty") ? el("ordQty").value : UI.orders.form.qty;
+    var pv = el("ordPrice") ? el("ordPrice").value : UI.orders.form.price;
+    n.textContent = K.won(K.orderAmount(qv, pv));
+  }
+  function paintOrdTypeChips() {
+    var cur = UI.orders.form.type || "";
+    $$('[data-act="ordFormType"]').forEach(function (b) {
+      var on = (b.getAttribute("data-v") || "") === cur;
+      b.classList.toggle("on", on);
+      if (b.setAttribute) b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function bindOrders() {
+    var f = UI.orders.form;
+    var form = el("ordForm");
+    if (form) form.addEventListener("submit", function (e) { if (e && e.preventDefault) e.preventDefault(); ordSave(); });
+    var q = el("ordQ");
+    if (q) {
+      q.value = UI.orders.q || "";
+      q.addEventListener("input", function () {
+        UI.orders.q = q.value || "";
+        UI.orders.page = 1;
+        paintSearchClear("ordQClear", UI.orders.q);
+        refreshOrdersList();
+      });
+    }
+    var month = el("ordMonth");
+    if (month) {
+      month.value = UI.orders.month || "";
+      month.addEventListener("change", function () { UI.orders.month = month.value || ""; UI.orders.page = 1; render(); });
+    }
+    var supf = el("ordSupFilter");
+    if (supf) {
+      supf.value = UI.orders.supplier || "";
+      supf.addEventListener("change", function () { UI.orders.supplier = supf.value || ""; UI.orders.page = 1; render(); });
+    }
+    var date = el("ordDate");
+    if (date) {
+      date.value = f.date || "";
+      date.addEventListener("input", function () { f.date = date.value || ""; });
+      date.addEventListener("change", function () { f.date = date.value || ""; });
+    }
+    var sup = el("ordSupplier");
+    if (sup) {
+      sup.value = f.supplier || "";
+      sup.addEventListener("change", function () {
+        f.supplier = sup.value || "";
+        if (f.supplier !== "__custom") f.custom = "";
+        render();
+        if (f.supplier === "__custom") {
+          var ci = el("ordSupplierCustom");
+          if (ci && ci.focus) { try { ci.focus(); } catch (eFocus) { } }
+        }
+      });
+    }
+    var supc = el("ordSupplierCustom");
+    if (supc) {
+      supc.value = f.custom || "";
+      supc.addEventListener("input", function () { f.custom = supc.value || ""; });
+    }
+    var item = el("ordItem");
+    if (item) {
+      item.value = f.item || "";
+      item.addEventListener("input", function () { f.item = item.value || ""; });
+      suggest(item, orderItemCandidates, {
+        onPick: function (it) {
+          var label = (it && it.label) || (typeof it === "string" ? it : "");
+          f.item = label;
+          var t = (it && it.type) || K.orderTypeGuess(label);
+          if (t && K.ORDER_TYPES.indexOf(t) >= 0) { f.type = t; paintOrdTypeChips(); }
+        }
+      });
+    }
+    var qty = el("ordQty");
+    if (qty) {
+      qty.value = f.qty;
+      qty.addEventListener("input", function () { f.qty = qty.value; paintOrderAmount(); });
+      qty.addEventListener("change", function () {
+        var n = K.orderQty(qty.value) || 1;
+        f.qty = n;
+        qty.value = n;
+        paintOrderAmount();
+      });
+    }
+    var price = el("ordPrice");
+    if (price) {
+      price.value = f.price;
+      price.addEventListener("input", function () { f.price = price.value; paintOrderAmount(); });
+    }
+    var memo = el("ordMemo");
+    if (memo) {
+      memo.value = f.memo || "";
+      memo.addEventListener("input", function () { f.memo = memo.value || ""; });
+    }
+    paintOrderAmount();
+    refreshOrdersList();
+  }
+  /* 저장 — 새 발주 기록 또는 수정 저장. 날짜·수입사·구분·상태는 다음 입력을 위해 그대로 둔다 */
+  function ordSave() {
+    var f = UI.orders.form;
+    var date = K.normDate(f.date);
+    var sup = ordSupplierValue();
+    var type = String(f.type || "");
+    var item = String(f.item || "").trim();
+    var qv = el("ordQty") ? el("ordQty").value : f.qty;
+    var pv = el("ordPrice") ? el("ordPrice").value : f.price;
+    var qty = K.orderQty(qv);
+    var price = K.orderPrice(pv);
+    var memo = String(f.memo || "").trim();
+    var status = f.status === K.ORDER_DONE ? K.ORDER_DONE : "발주완료";
+    if (!date) { toast("날짜를 확인하세요", true); var de = el("ordDate"); if (de && de.focus) { try { de.focus(); } catch (e1) { } } return; }
+    if (!sup) {
+      toast(f.supplier === "__custom" ? "수입사 이름을 적어 주세요" : "수입사를 고르세요", true);
+      var se = el(f.supplier === "__custom" ? "ordSupplierCustom" : "ordSupplier");
+      if (se && se.focus) { try { se.focus(); } catch (e2) { } }
+      return;
+    }
+    if (K.ORDER_TYPES.indexOf(type) < 0) { toast("구분 칩을 하나 고르세요", true); return; }
+    if (!item) { toast("품목명을 입력하세요", true); var ie = el("ordItem"); if (ie && ie.focus) { try { ie.focus(); } catch (e3) { } } return; }
+    if (qty < 1) { toast("수량은 1 이상이어야 합니다", true); var qe = el("ordQty"); if (qe && qe.focus) { try { qe.focus(); } catch (e4) { } } return; }
+    var rec = K.orderNorm({ 날짜: date, 수입사: sup, 구분: type, 품목명: item, 수량: qty, 단가: price, 상태: status, 메모: memo });
+    var editing = !!f.editId;
+    if (editing) {
+      var cur = ordFind(f.editId);
+      if (!cur) {
+        toast("수정할 발주 기록을 찾지 못했습니다", true);
+        UI.orders.form.editId = null;
+        render();
+        return;
+      }
+      rec.id = cur.id;
+      rec.at = cur.at || Date.now();
+      for (var i = 0; i < ORD.items.length; i++) if (ORD.items[i].id === cur.id) { ORD.items[i] = rec; break; }
+    } else {
+      rec.id = uid("o");
+      rec.at = Date.now();
+      ORD.items.unshift(rec);
+    }
+    ordLearnAdd(rec.품목명);
+    ordSaveLocal();
+    /* 다음 입력을 빠르게 — 날짜 · 수입사 · 구분 · 입고 상태는 남기고 품목 · 수량 · 단가 · 메모만 비운다 */
+    f.editId = null;
+    f.item = ""; f.qty = 1; f.price = ""; f.memo = "";
+    if (!el("sheet").hidden) closeSheet();
+    UI.orders.page = 1;
+    if (UI.tab !== "orders") go("orders"); else render();
+    toast(editing ? "발주 기록을 수정했습니다 · 이 기기에 저장" : rec.품목명 + " " + K.comma(rec.수량) + "개" + (rec.금액 ? " · " + K.won(rec.금액) : "") + " · 발주 기록 저장");
+  }
+  function ordCancelEdit() {
+    var f = UI.orders.form;
+    f.editId = null; f.date = K.today(); f.supplier = ""; f.custom = ""; f.type = ""; f.item = ""; f.qty = 1; f.price = ""; f.memo = ""; f.status = "발주완료";
+    render();
+    toast("수정을 취소했습니다");
+  }
+  function ordBeginEdit(key) {
+    var o = ordFind(key);
+    if (!o) return;
+    var f = UI.orders.form;
+    f.editId = o.id;
+    f.date = o.날짜 || K.today();
+    f.type = o.구분 || "";
+    f.item = o.품목명 || "";
+    f.qty = o.수량 || 1;
+    f.price = o.단가 ? String(o.단가) : "";
+    f.memo = o.메모 || "";
+    f.status = K.orderStatusOf(o);
+    var name = String(o.수입사 || "");
+    var exists = supplierList().some(function (s) { return s.name === name; });
+    if (exists) { f.supplier = name; f.custom = ""; }
+    else { f.supplier = "__custom"; f.custom = name; }
+    if (!el("sheet").hidden) closeSheet();
+    render();
+    try { window.scrollTo(0, 0); } catch (eScroll) { }
+    toast("발주 기록을 수정 모드로 불러왔습니다");
+  }
+  function ordDetailHtml(o) {
+    var done = K.orderIsDone(o);
+    var key = h(o.id);
+    return '<h2 class="sheet-title" id="sheetTitle">' + h(o.품목명 || "발주 품목") + ' <span class="ord-det-qty num">' + K.comma(o.수량) + '개</span></h2>' +
+      '<p class="sheet-sub">' + h(K.dateText(o.날짜) || o.날짜 || "날짜 없음") + " · " + h(o.수입사 || "수입사 미기재") + '</p>' +
+      '<div class="ord-det">' +
+        '<div class="ord-det-top">' +
+          '<span class="badge ord-type">' + h(o.구분 || "기타") + '</span>' +
+          '<span class="badge ord-st ' + (done ? "done" : "wait") + '">' + h(K.orderStatusOf(o)) + '</span>' +
+        '</div>' +
+        '<dl class="kv kv-detail">' +
+          ("<dt>날짜</dt><dd>" + h(o.날짜 || "–") + "</dd>") +
+          ("<dt>수입사</dt><dd>" + h(o.수입사 || "–") + "</dd>") +
+          ("<dt>구분</dt><dd>" + h(o.구분 || "–") + "</dd>") +
+          ("<dt>품목명</dt><dd>" + h(o.품목명 || "–") + "</dd>") +
+          ("<dt>수량</dt><dd>" + K.comma(o.수량) + "개</dd>") +
+          ("<dt>단가</dt><dd>" + (o.단가 ? K.won(o.단가) : "–") + "</dd>") +
+          ("<dt>금액</dt><dd>" + (o.금액 ? K.won(o.금액) : "–") + "</dd>") +
+          ("<dt>상태</dt><dd>" + h(K.orderStatusOf(o)) + "</dd>") +
+          ("<dt>메모</dt><dd>" + (o.메모 ? h(o.메모) : "–") + "</dd>") +
+        '</dl>' +
+        '<button type="button" class="btn ' + (done ? "ghost" : "lime") + ' ord-toggle-btn" data-act="ordToggleStatus" data-key="' + key + '">' + (done ? "발주완료로 되돌리기" : "✓ 입고완료로 표시") + '</button>' +
+      '</div>' +
+      '<div class="detail-actions inv-det-actions">' +
+        '<button type="button" class="btn ghost" data-close="1">닫기</button>' +
+        '<button type="button" class="btn danger" data-act="ordDel" data-key="' + key + '">삭제</button>' +
+        '<button type="button" class="btn lime" data-act="ordEdit" data-key="' + key + '">수정</button>' +
+      '</div>';
+  }
+  function openOrdersDetail(key) {
+    var o = ordFind(key);
+    if (!o) return;
+    UI.orders.detail = key;
+    setPageTitle("발주 기록 상세");
+    openSheet(ordDetailHtml(o), null);
+  }
+  function ordToggleStatus(key) {
+    var o = ordFind(key);
+    if (!o) return;
+    o.상태 = K.orderNextStatus(o);
+    ordSaveLocal();
+    if (UI.tab === "orders") render();
+    if (UI.orders.detail === key) openOrdersDetail(key);
+    toast(o.품목명 + " · " + o.상태);
+  }
+  function ordAskDelete(key) {
+    var o = ordFind(key);
+    if (!o) return;
+    confirmAction({
+      title: "발주 기록 삭제",
+      summary: (o.날짜 || "") + " · " + (o.수입사 || "") + " · " + (o.품목명 || "") + " " + K.comma(o.수량) + "개",
+      message: "이 발주 기록을 삭제합니다.",
+      note: "이 기기에만 저장되며 구글 시트는 바뀌지 않습니다.",
+      okText: "삭제"
+    }).then(function (ok) {
+      if (!ok) return;
+      ORD.items = ORD.items.filter(function (x) { return x.id !== key; });
+      ordSaveLocal();
+      if (UI.orders.form.editId === key) {
+        var f = UI.orders.form;
+        f.editId = null; f.item = ""; f.qty = 1; f.price = ""; f.memo = ""; f.status = "발주완료";
+      }
+      closeSheet();
+      render();
+      toast("발주 기록을 삭제했습니다");
+    });
+  }
+  /* CSV 백업 — 머리글은 시트 '발주내역' 9열(A~I)과 같은 순서 */
+  function ordCsvExport() {
+    var rows = K.orderSort(ORD.items);
+    var csv = K.orderCsv(rows);
+    var blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "유명바이크_발주내역_" + K.today() + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); if (a.remove) a.remove(); }, 1000);
+    toast("발주 내역 " + rows.length + "건을 CSV로 내보냈습니다");
   }
 
   /* ---------------------------------------------------------- 6-2. 정비동의서 (QR 제출) */
@@ -8838,6 +9359,8 @@
     [UI.tire, UI.foldTire].forEach(function (tu) { if (tu && tu.bulkOpen) { tu.bulkOpen = false; tu.bulkTarget = ""; tu.bulkMin = ""; } });
     /* v115: 타이어·슈즈 상세 모달을 닫으면 상세 상태도 비운다 */
     [UI.tire, UI.foldTire, UI.shoe].forEach(function (tu) { if (tu) tu.detail = ""; });
+    /* v123: 발주 기록 상세 모달을 닫으면 상세 상태도 비운다 */
+    if (UI.orders) UI.orders.detail = "";
     setPageTitle(pageTitleFor(UI.tab));
   }
 
@@ -10903,6 +11426,7 @@
     "sale-list": viewSaleList,
     stock: viewStock,
     suppliers: viewSuppliers,
+    orders: viewOrders,
     hub: viewHub,
     task: viewTask,
     consent: viewConsent,
@@ -10917,6 +11441,7 @@
     "sale-list": bindSaleList,
     stock: bindStock,
     suppliers: bindSuppliers,
+    orders: bindOrders,
     task: bindTask,
     consent: bindConsent,
     revenue: bindRevenue,
@@ -11020,12 +11545,37 @@
       else if (cid === "saleQ") { UI.sale.q = ""; UI.sale.page = 1; refreshSaleList(); }
       else if (cid === "stockQ") { UI.stock.q = ""; UI.stock.page = 1; refreshStockList(); }
       else if (cid === "consentQ") { UI.consent.q = ""; UI.consent.page = 1; refreshConsentList(); }
+      else if (cid === "ordQ") { UI.orders.q = ""; UI.orders.page = 1; refreshOrdersList(); }
       paintSearchClear(cid + "Clear", "");
       if (cinp && cinp.focus) { try { cinp.focus(); } catch (err) { } }
       return;
     }
 
     if (act === "chart") { UI.chart = btn.getAttribute("data-v"); render(); return; }
+    /* v123: 발주 기록 — 기입 폼 · 필터 · 상세 모달(입고 토글 · 수정 · 삭제) · CSV 백업 */
+    if (act === "ordOpen") { openOrdersDetail(key); return; }
+    if (act === "ordFormType") { UI.orders.form.type = btn.getAttribute("data-v") || ""; render(); return; }
+    if (act === "ordFormStatus") { UI.orders.form.status = (UI.orders.form.status === K.ORDER_DONE) ? "발주완료" : K.ORDER_DONE; render(); return; }
+    if (act === "ordFormQty") {
+      var ocq = K.orderQty(el("ordQty") ? el("ordQty").value : UI.orders.form.qty) || K.orderQty(UI.orders.form.qty) || 1;
+      UI.orders.form.qty = Math.max(1, ocq + (Number(btn.getAttribute("data-d")) || 0));
+      render();
+      return;
+    }
+    if (act === "ordFilterType") {
+      var ofv = btn.getAttribute("data-v") || "";
+      UI.orders.type = (!ofv || UI.orders.type === ofv) ? "" : ofv;
+      UI.orders.page = 1;
+      render();
+      return;
+    }
+    if (act === "ordNotArrived") { UI.orders.notArrived = !UI.orders.notArrived; UI.orders.page = 1; render(); return; }
+    if (act === "ordMore") { UI.orders.page = (UI.orders.page || 1) + 1; refreshOrdersList(); return; }
+    if (act === "ordCsv") { ordCsvExport(); return; }
+    if (act === "ordCancelEdit") { ordCancelEdit(); return; }
+    if (act === "ordToggleStatus") { ordToggleStatus(key); return; }
+    if (act === "ordDel") { ordAskDelete(key); return; }
+    if (act === "ordEdit") { ordBeginEdit(key); return; }
     /* 홈 편집 — 이 기기에만 저장(시트 호출 없음) */
     if (act === "homeEdit") { UI.homeEdit = true; render(); window.scrollTo(0, 0); return; }
     if (act === "homeDone") { UI.homeEdit = false; render(); return; }
@@ -11993,6 +12543,22 @@
     stock: function () { return { sort: UI.stock.sort, sel: UI.stock.sel, status: UI.stock.status, loc: UI.stock.loc, inch: UI.stock.inch, page: UI.stock.page, total: invAll().length }; },
     stockTab: function () { return UI.stock.tab; }, /* v95: 자전거 | 타이어 */
     inventory: function () { return BASE.inventory; },
+    /* v123: 발주 기록 상태·목록 (스모크 테스트용) */
+    orders: function () {
+      var f = UI.orders.form;
+      return {
+        q: UI.orders.q || "", month: UI.orders.month || "", type: UI.orders.type || "", supplier: UI.orders.supplier || "",
+        notArrived: !!UI.orders.notArrived, page: UI.orders.page || 1, detail: UI.orders.detail || "",
+        form: { date: f.date || "", supplier: f.supplier || "", custom: f.custom || "", type: f.type || "", item: f.item || "", qty: f.qty, price: f.price || "", memo: f.memo || "", status: f.status || "", editId: f.editId || null },
+        items: ORD.items.map(function (o) {
+          return { id: o.id, 날짜: o.날짜, 수입사: o.수입사, 구분: o.구분, 품목명: o.품목명, 수량: o.수량, 단가: o.단가, 금액: o.금액, 상태: o.상태, 메모: o.메모, at: o.at };
+        }),
+        learned: (ORD.learned || []).slice(),
+        summary: K.orderSummary(ordBaseList())
+      };
+    },
+    orderCandidates: function (q) { return orderItemCandidates(q || ""); },
+    orderCsv: function () { return K.orderCsv(K.orderSort(ORD.items)); },
     /* v95: 타이어 재고 상태 목록 (스모크 테스트용) */
     tires: function () {
       return {

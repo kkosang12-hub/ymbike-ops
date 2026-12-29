@@ -3310,6 +3310,231 @@
     return Math.round(n);
   }
 
+  /* ============================================================
+     v123: 발주 기록 (시트 '발주내역' 탭과 1:1 — 9열)
+       A 날짜 | B 수입사 | C 구분 | D 품목명 | E 수량 | F 단가 | G 금액 | H 상태(발주완료/입고완료) | I 메모
+     · 앱은 이 기기 localStorage 에만 저장하고, 시트 연동은 ymbike_ops_sync.gs v38 코드에만 준비해 둔다.
+     · 검색: 공백·대소문자·x/× 무시 + 별명 사전(동의어) 자동 묶기
+     · 품목명 자동완성: 기본 용품/부품 후보 + 이전에 한 번 입력한 품목명(자동 학습)
+     ============================================================ */
+  var ORDER_COLS = ["날짜", "수입사", "구분", "품목명", "수량", "단가", "금액", "상태", "메모"];
+  var ORDER_TYPES = ["자전거", "타이어", "튜브", "슈즈", "부품", "용품", "기타"];
+  var ORDER_STATUS = ["발주완료", "입고완료"];
+  var ORDER_DONE = "입고완료";
+  /* 별명 사전 — 같은 물건을 다르게 적어도 검색할 때 한 번에 잡히게 묶는다 */
+  var ORDER_SYNONYMS = [
+    ["컵홀더", "물통케이지", "보틀케이지"],
+    ["후미등", "테일라이트", "리어라이트", "미등"],
+    ["전조등", "라이트", "헤드라이트"],
+    ["자물쇠", "락", "번호키", "와이어락"],
+    ["펌프", "바람넣개", "에어펌프"],
+    ["흙받이", "머드가드", "펜더"],
+    ["거치대", "스탠드", "폰거치대"],
+    ["짐받이", "랙", "리어랙"]
+  ];
+  /* 기본 품목 후보 — 재고표에 없는 잡자재도 1~2글자로 바로 고르게 */
+  var ORDER_ITEM_DEFAULTS = [
+    { name: "후미등", type: "용품" }, { name: "전조등", type: "용품" }, { name: "컵홀더", type: "용품" },
+    { name: "벨", type: "용품" }, { name: "자물쇠", type: "용품" }, { name: "펌프", type: "용품" },
+    { name: "거치대", type: "용품" }, { name: "짐받이", type: "용품" }, { name: "흙받이", type: "용품" },
+    { name: "킥스탠드", type: "용품" }, { name: "물통", type: "용품" }, { name: "헬멧", type: "용품" },
+    { name: "장갑", type: "용품" }, { name: "유아안장", type: "용품" },
+    { name: "튜브 700×25", type: "튜브" }, { name: "튜브 700×28", type: "튜브" }, { name: "튜브 700×23", type: "튜브" },
+    { name: "튜브 29\"", type: "튜브" }, { name: "튜브 27.5\"", type: "튜브" }, { name: "튜브 26\"", type: "튜브" }, { name: "튜브 20\"", type: "튜브" },
+    { name: "브레이크 패드", type: "부품" }, { name: "체인 11단", type: "부품" }, { name: "체인 10단", type: "부품" }, { name: "체인 9단", type: "부품" },
+    { name: "그립", type: "부품" }, { name: "안장", type: "부품" }, { name: "페달", type: "부품" },
+    { name: "브레이크 케이블", type: "부품" }, { name: "변속 케이블", type: "부품" }, { name: "디스크 로터", type: "부품" }, { name: "바테이프", type: "부품" }
+  ];
+  /* 검색용 정규화 — 대소문자·공백·따옴표 무시, ×/✕ → x 로 통일 */
+  function orderNormText(v) {
+    return String(v == null ? "" : v).toLowerCase()
+      .replace(/[\s\u00a0]+/g, "")
+      .replace(/[×✕✖]/g, "x")
+      .replace(/["'`\u2018\u2019\u201c\u201d]/g, "");
+  }
+  function orderQty(v) { var n = num(v); return n > 0 ? Math.floor(n) : 0; }
+  function orderPrice(v) { var n = num(v); return n > 0 ? Math.floor(n) : 0; }
+  function orderAmount(qty, price) { return orderQty(qty) * orderPrice(price); }
+  function orderStatusOf(o) {
+    return String((o && o.상태) == null ? "" : o.상태).trim() === ORDER_DONE ? ORDER_DONE : "발주완료";
+  }
+  function orderIsDone(o) { return orderStatusOf(o) === ORDER_DONE; }
+  function orderNextStatus(o) { return orderIsDone(o) ? "발주완료" : ORDER_DONE; }
+  /* 레코드 정리 — 9열 그대로의 필드만 돌려준다. 금액 = 수량 × 단가 */
+  function orderNorm(o) {
+    o = o || {};
+    var qty = orderQty(o.수량), price = orderPrice(o.단가);
+    var rawDate = String(o.날짜 == null ? "" : o.날짜).trim();
+    var d = normDate(rawDate);
+    var type = String(o.구분 == null ? "" : o.구분).trim();
+    return {
+      날짜: d || rawDate,
+      수입사: String(o.수입사 == null ? "" : o.수입사).trim(),
+      구분: type,
+      품목명: String(o.품목명 == null ? "" : o.품목명).trim(),
+      수량: qty,
+      단가: price,
+      금액: qty * price,
+      상태: orderStatusOf(o),
+      메모: String(o.메모 == null ? "" : o.메모).trim()
+    };
+  }
+  /* 검색어가 속한 별명 묶음의 모든 말(정규화)을 돌려준다 */
+  function orderSynonymsFor(qn) {
+    var out = [];
+    if (!qn) return out;
+    for (var i = 0; i < ORDER_SYNONYMS.length; i++) {
+      var g = ORDER_SYNONYMS[i].map(orderNormText);
+      var hit = false;
+      for (var j = 0; j < g.length; j++) {
+        if (g[j] === qn || (qn.length >= 2 && g[j].indexOf(qn) >= 0)) { hit = true; break; }
+      }
+      if (!hit) continue;
+      for (var k = 0; k < g.length; k++) if (out.indexOf(g[k]) < 0) out.push(g[k]);
+    }
+    return out;
+  }
+  /* 발주 한 건이 검색어에 맞는지 — 공백·대소문자·x/× 무시 + 별명 사전(동의어) 묶기.
+     예) '물통케이지' → 품목명 '컵홀더' 매칭 · '700x25' → '700×25c' 매칭 */
+  function orderSearchMatch(o, q) {
+    var qn = orderNormText(q);
+    if (!qn) return true;
+    var qn2 = (/c$/.test(qn) && qn.length > 2) ? qn.slice(0, -1) : "";
+    var fields = [o && o.품목명, o && o.수입사, o && o.구분, o && o.메모, o && o.상태, o && o.날짜];
+    for (var i = 0; i < fields.length; i++) {
+      var f = orderNormText(fields[i]);
+      if (f.indexOf(qn) >= 0) return true;
+      if (qn2 && f.indexOf(qn2) >= 0) return true;
+    }
+    var syn = orderSynonymsFor(qn);
+    if (!syn.length) return false;
+    var name = orderNormText(o && o.품목명);
+    var memo = orderNormText(o && o.메모);
+    for (var j = 0; j < syn.length; j++) {
+      if (syn[j] === qn) continue;
+      if (name.indexOf(syn[j]) >= 0) return true;
+      if (memo && memo.indexOf(syn[j]) >= 0) return true;
+    }
+    return false;
+  }
+  /* 필터 — 월(YYYY-MM) · 구분 · 수입사 · 검색어 · 미입고만 */
+  function orderFilter(list, opts) {
+    opts = opts || {};
+    var q = opts.q || "", month = opts.month || "", type = opts.type || "", supplier = opts.supplier || "";
+    var notArrived = !!opts.notArrived;
+    var out = [];
+    (list || []).forEach(function (o) {
+      if (!o) return;
+      if (month && String(o.날짜 || "").slice(0, 7) !== month) return;
+      if (type && String(o.구분 || "") !== type) return;
+      if (supplier && String(o.수입사 || "") !== supplier) return;
+      if (q && !orderSearchMatch(o, q)) return;
+      if (notArrived && orderIsDone(o)) return;
+      out.push(o);
+    });
+    return out;
+  }
+  /* 최신순 — 날짜 내림차순, 같은 날은 나중에 입력한 것(at) 먼저 */
+  function orderSort(list) {
+    return (list || []).slice().sort(function (a, b) {
+      var da = normDate(a && a.날짜) || "", db = normDate(b && b.날짜) || "";
+      if (da !== db) return db < da ? -1 : 1;
+      var ta = Number(a && a.at) || 0, tb = Number(b && b.at) || 0;
+      if (ta !== tb) return tb - ta;
+      return 0;
+    });
+  }
+  /* 요약 — 건수 · 총 수량 · 총 금액(단가 입력분) · 미입고 */
+  function orderSummary(list) {
+    var out = { count: 0, qty: 0, amount: 0, unpaid: 0 };
+    (list || []).forEach(function (o) {
+      if (!o) return;
+      out.count++;
+      out.qty += orderQty(o.수량);
+      out.amount += orderQty(o.수량) * orderPrice(o.단가);
+      if (!orderIsDone(o)) out.unpaid++;
+    });
+    return out;
+  }
+  /* 월별 드롭다운 항목 — 전체 · 이번 달 · 지난달 · 기록이 있는 그 밖의 달(최근 순) */
+  function orderMonths(list, todayISO) {
+    var thisM = monthKey(todayISO || today());
+    var prevM = monthAdd(thisM, -1);
+    var seen = {};
+    seen[thisM] = 1; seen[prevM] = 1;
+    var others = [];
+    (list || []).forEach(function (o) {
+      var k = String((o && o.날짜) || "").slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(k) || seen[k]) return;
+      seen[k] = 1; others.push(k);
+    });
+    others.sort(function (a, b) { return b < a ? -1 : b > a ? 1 : 0; });
+    var out = [
+      { value: "", label: "전체 기간" },
+      { value: thisM, label: "이번 달 (" + (+thisM.slice(5)) + "월)" },
+      { value: prevM, label: "지난달 (" + (+prevM.slice(5)) + "월)" }
+    ];
+    others.forEach(function (k) { out.push({ value: k, label: k.slice(0, 4) + "년 " + (+k.slice(5)) + "월" }); });
+    return out;
+  }
+  /* 기록에 나온 수입사만 (가나다순) */
+  function orderSuppliers(list) {
+    var out = [];
+    (list || []).forEach(function (o) {
+      var s = String((o && o.수입사) || "").trim();
+      if (s && out.indexOf(s) < 0) out.push(s);
+    });
+    return out.sort(cmpText);
+  }
+  /* 품목명으로 구분을 짐작 — 자동완성에서 골랐을 때 칩을 대신 눌러 준다 */
+  function orderTypeGuess(name) {
+    var n = orderNormText(name);
+    if (!n) return "";
+    for (var i = 0; i < ORDER_ITEM_DEFAULTS.length; i++) {
+      if (orderNormText(ORDER_ITEM_DEFAULTS[i].name) === n) return ORDER_ITEM_DEFAULTS[i].type;
+    }
+    if (n.indexOf("튜브") >= 0) return "튜브";
+    if (/^\d{2,3}x\d/.test(n) || n.indexOf("타이어") >= 0) return "타이어";
+    if (/라이트|후미등|전조등|물통케이지|컵홀더|보틀케이지|자물쇠|번호키|와이어락|벨|펌프|바람넣개|거치대|스탠드|짐받이|랙|흙받이|머드가드|펜더|킥스탠드|헬멧|장갑|물병|물통|유아안장|트레일러/.test(n)) return "용품";
+    if (/체인|브레이크패드|그립|안장|페달|케이블|로터|바테이프|변속기|디레일러|크랭크|스포크/.test(n)) return "부품";
+    return "";
+  }
+  /* 품목명 자동완성 순위 — 앞에서부터 일치 → 중간 일치 → 별명 사전 일치 */
+  function orderSuggestRank(cands, q, limit) {
+    limit = limit || 8;
+    var list = cands || [];
+    var qn = orderNormText(q);
+    if (!qn) return list.slice(0, limit);
+    var starts = [], has = [], syn = [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      var n = orderNormText(c && c.name);
+      if (!n) continue;
+      if (n.indexOf(qn) === 0) starts.push(c);
+      else if (n.indexOf(qn) > 0) has.push(c);
+      else if (orderSearchMatch({ 품목명: c.name }, q)) syn.push(c);
+      if (starts.length >= limit && has.length >= limit) break;
+    }
+    return starts.concat(has, syn).slice(0, limit);
+  }
+  /* CSV 한 칸 — 쉼표·따옴표·줄바꿈이 있으면 따옴표로 감싼다 */
+  function orderCsvCell(v) {
+    var s = String(v == null ? "" : v);
+    if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+  /* CSV 백업 — 머리글은 시트 '발주내역' 9열과 같은 순서 */
+  function orderCsv(rows) {
+    var lines = [ORDER_COLS.join(",")];
+    (rows || []).forEach(function (o) {
+      lines.push(ORDER_COLS.map(function (c) { return orderCsvCell(o ? o[c] : ""); }).join(","));
+    });
+    return lines.join("\r\n");
+  }
+  function orderItemDefaults() {
+    return ORDER_ITEM_DEFAULTS.map(function (d) { return { name: d.name, type: d.type }; });
+  }
+
   var api = {
     DAY: DAY, LOCS: LOCS,
     pad2: pad2, toISO: toISO, today: today, normDate: normDate, fromISO: fromISO, addDays: addDays,
@@ -3414,7 +3639,15 @@
     /* v105 상단 화면 크기 — 자동(1680px 기준) · 70~100% */
     UI_SCALE_MIN: UI_SCALE_MIN, UI_SCALE_MAX: UI_SCALE_MAX, UI_SCALE_DESIGN_W: UI_SCALE_DESIGN_W,
     UI_SCALE_PRESETS: UI_SCALE_PRESETS, uiScaleAuto: uiScaleAuto, uiScaleParse: uiScaleParse,
-    uiScaleResolve: uiScaleResolve, uiScaleStep: uiScaleStep
+    uiScaleResolve: uiScaleResolve, uiScaleStep: uiScaleStep,
+    /* v123 발주 기록 (발주내역 9열) */
+    ORDER_COLS: ORDER_COLS, ORDER_TYPES: ORDER_TYPES, ORDER_STATUS: ORDER_STATUS, ORDER_DONE: ORDER_DONE,
+    ORDER_SYNONYMS: ORDER_SYNONYMS, ORDER_ITEM_DEFAULTS: ORDER_ITEM_DEFAULTS, orderItemDefaults: orderItemDefaults,
+    orderNormText: orderNormText, orderQty: orderQty, orderPrice: orderPrice, orderAmount: orderAmount,
+    orderStatusOf: orderStatusOf, orderIsDone: orderIsDone, orderNextStatus: orderNextStatus, orderNorm: orderNorm,
+    orderSynonymsFor: orderSynonymsFor, orderSearchMatch: orderSearchMatch, orderFilter: orderFilter, orderSort: orderSort,
+    orderSummary: orderSummary, orderMonths: orderMonths, orderSuppliers: orderSuppliers,
+    orderTypeGuess: orderTypeGuess, orderSuggestRank: orderSuggestRank, orderCsvCell: orderCsvCell, orderCsv: orderCsv
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

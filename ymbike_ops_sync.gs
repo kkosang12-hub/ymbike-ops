@@ -174,6 +174,17 @@
  *          - 적용 지점: doPost action:"add"(정비·판매·업무) · stock_add · tire_add(클린쳐·폴드) ·
  *            shoe_add · appendStockLog(재고이력).
  *          - 응답 형식·열 구조는 그대로라 CACHE_VER ymops25 유지.
+ *    · v38: 발주 기록('발주내역' 탭 — 9열) 지원 코드 준비 (2026-12-29).
+ *          - 9열: A 날짜 | B 수입사 | C 구분 | D 품목명 | E 수량 | F 단가 | G 금액 | H 상태(발주완료/입고완료) | I 메모 *          - TYPES.orders · TYPE_ALIAS(order/orders/발주/발주내역/발주기록 → orders).
+ *          - 사용자 지시: "시트 페이지도 기존에 업무어플쓰는 시트에 페이지 따로 만들고"
+ *            (탭 gid=915116077 — 별도 작업으로 생성 완료 · 라이브 Apps Script 재배포는 별도 지시 시).
+ *          - ★ G열(금액)에는 =IF(OR(E2="",F2=""),"",E2*F2) 수식이 2~101행에 미리 깔려 있어
+ *            getLastRow() 가 101로 잡힌다. 그래서 새 발주 행은 appendRow·getLastRow()+1 을 쓰지 않고,
+ *            orderFirstEmptyRow_() 로 A열(날짜)·D열(품목명)이 둘 다 빈 첫 행을 2행부터 찾는다.
+ *            쓰기는 A:F · H:I 열만 하고 G열 수식은 건드리지 않는다(수식이 없는 새 행에만 같은 금액 수식을 넣음).
+ *          - H열 헤더명은 '상태' (허용값 발주완료 / 입고완료).
+ *          - boot·recent·all 응답에는 넣지 않는다(시작 속도 유지 — action=tab&tab=orders 로 읽음).
+ *          - 기존 탭 열 매핑·응답 형식은 그대로라 CACHE_VER ymops25 유지.
  * ============================================================
  */
 
@@ -231,7 +242,13 @@ var TYPE_ALIAS = {
   폴드타이어: "foldtire",
   shoe: "shoes",
   shoes: "shoes",
-  슈즈: "shoes"
+  슈즈: "shoes",
+  /* v38: 발주 기록 — '발주내역' 탭 */
+  order: "orders",
+  orders: "orders",
+  발주: "orders",
+  발주내역: "orders",
+  발주기록: "orders"
 };
 
 /*
@@ -458,6 +475,31 @@ var TYPES = {
     bounds: ["규격"],
     keyCols: ["규격"],
     resid: null
+  },
+  /* v38: 발주 기록 — '발주내역' 탭. 9열(날짜 · 수입사 · 구분 · 품목명 · 수량 · 단가 · 금액 · 상태 · 메모).
+     G열(금액)은 시트에 미리 깔린 수식 =IF(OR(E="",F=""),"",E*F) 이 계산하므로 앱이 값을 덮어쓰지 않는다
+     (orderAdd 가 A:F · H:I 만 쓰고 G열 수식은 그대로 둔다). H열 헤더명은 '상태' (발주완료 / 입고완료). */
+  orders: {
+    tab: "발주내역",
+    cols: [
+      { k: "날짜", h: ["날짜"] },
+      { k: "수입사", h: ["수입사"] },
+      { k: "구분", h: ["구분"] },
+      { k: "품목명", h: ["품목명"] },
+      { k: "수량", h: ["수량"] },
+      { k: "단가", h: ["단가"] },
+      { k: "금액", h: ["금액"] },
+      { k: "상태", h: ["상태", "입고상태"] },
+      { k: "메모", h: ["메모"] }
+    ],
+    date: ["날짜"],
+    time: [],
+    need: ["품목명"],
+    scanSkip: ["금액"],
+    bounds: ["날짜", "수입사", "구분", "품목명", "수량", "단가", "상태", "메모"],
+    keyCols: ["날짜", "품목명"],
+    resid: null
+    /* v38: 새 행은 orderAdd() 가 A열(날짜)·D열(품목명)이 빈 첫 행을 찾아 A:F · H:I 만 쓰므로 bottomAdd 를 쓰지 않는다 */
   },
   /* v36: 슈즈 — '슈즈' 탭. 9열(브랜드 · 구분 · 모델명 · 사이즈 · 색상 · 수량 · 메모 · 소비자가 · 가격비고).
      한 줄의 이름은 브랜드 + 구분 + 모델명 + 사이즈 + 색상 (메모·가격은 이름에 넣지 않는다).
@@ -764,6 +806,8 @@ function doPost(e) {
     var def = TYPES[type];
     if (!def) return out({ ok: false, message: "알 수 없는 type: " + body.type });
     if (def.readOnly) return out({ ok: false, error: "read_only", message: "읽기 전용 탭입니다: " + def.tab });
+    /* v38: 발주내역 — G열 금액 수식(2~101행)을 지키려고 A·D열이 빈 첫 행을 찾아 A:F · H:I 만 쓴다 */
+    if (type === "orders") return out(orderAdd(body));
     /* v31: 타이어재고 탭은 없으면 머리글과 함께 만든다 (다른 탭은 만들지 않는다) */
     var sheet = tabOf(def) || (def === TYPES.tire ? ensureTireSheet_() : (def === TYPES.foldtire ? ensureFoldTireSheet_() : null));
     if (!sheet) return out({ ok: false, message: "시트가 없습니다: " + def.tab });
@@ -825,6 +869,77 @@ function doPost(e) {
   } finally {
     try { lock.releaseLock(); } catch (ignore) { }
   }
+}
+
+/* ---------------------------------------------------------- v38 발주 기록 ('발주내역' 탭, 9열)
+   열: A 날짜 | B 수입사 | C 구분 | D 품목명 | E 수량 | F 단가 | G 금액 | H 상태 | I 메모
+   ★ G열에는 =IF(OR(E2="",F2=""),"",E2*F2) 수식이 2~101행에 미리 깔려 있어 getLastRow() 가 101 로 잡힌다.
+     그래서 새 줄은 getLastRow()+1 이 아니라 A열(날짜)·D열(품목명)이 둘 다 빈 첫 행을 2행부터 찾아
+     A:F · H:I 열만 쓰고 G열 수식은 건드리지 않는다(수식이 없는 새 행에만 같은 금액 수식을 넣는다). */
+function orderFirstEmptyRow_(sheet, ix) {
+  if (!sheet) return 2;
+  var aAt = ix["날짜"], dAt = ix["품목명"];
+  var cols = [];
+  if (aAt !== undefined) cols.push(aAt);
+  if (dAt !== undefined && dAt !== aAt) cols.push(dAt);
+  if (!cols.length) return nextRow(sheet, ix, TYPES.orders);
+  var lastRow = Number(sheet.getLastRow()) || 1;
+  var span = Math.max(lastRow - 1, 1);
+  var valsA = (aAt !== undefined) ? sheet.getRange(2, aAt + 1, span, 1).getDisplayValues() : null;
+  var valsD = (dAt !== undefined) ? sheet.getRange(2, dAt + 1, span, 1).getDisplayValues() : null;
+  for (var r = 0; r < span; r++) {
+    var a = valsA ? String((valsA[r] && valsA[r][0] != null) ? valsA[r][0] : "").trim() : "";
+    var d = valsD ? String((valsD[r] && valsD[r][0] != null) ? valsD[r][0] : "").trim() : "";
+    if (!a && !d) return r + 2;
+  }
+  return Math.max(lastRow, 1) + 1;
+}
+
+function orderAdd(body) {
+  var def = TYPES.orders;
+  var sheet = tabOf(def);
+  if (!sheet) return { ok: false, message: "시트가 없습니다: " + def.tab };
+  var ix = mapOf(sheet, def);
+  var rec = body.record || {};
+  var target = orderFirstEmptyRow_(sheet, ix);
+  ensureBufferRows_(sheet, target, ROW_BUFFER_MIN); /* v37: 빈 여분 행 +50줄 버퍼 */
+  var lastCol = Math.max(Number(sheet.getLastColumn()) || 0, def.cols.length);
+  var gAt = ix["금액"];
+  var row = [];
+  for (var c = 0; c < lastCol; c++) row.push("");
+  for (var i = 0; i < def.cols.length; i++) {
+    var k = def.cols[i].k;
+    if (k === "금액") continue; /* v38: G열 금액 수식은 건드리지 않는다 */
+    var at = ix[k];
+    if (at === undefined) continue;
+    var v = rec[k];
+    if (v === undefined || v === null) v = "";
+    if (k === "날짜" && v !== "") v = toDate(v);
+    row[at] = v;
+  }
+  var forms = sheet.getRange(target, 1, 1, lastCol).getFormulas()[0] || [];
+  var hasG = gAt !== undefined && !!forms[gAt];
+  if (target > 2) {
+    try { sheet.getRange(target - 1, 1, 1, lastCol).copyFormatToRange(sheet, 1, lastCol, target, target); } catch (ignoreFmt) { }
+  }
+  try {
+    if (ix["날짜"] !== undefined) sheet.getRange(target, ix["날짜"] + 1).setNumberFormat("yyyy-mm-dd");
+  } catch (ignoreFmt2) { }
+  if (gAt === undefined) {
+    sheet.getRange(target, 1, 1, lastCol).setValues([row]);
+  } else {
+    /* A:F 만 쓰고 (G열 건너뜀) H:I 를 쓴다 */
+    if (gAt > 0) sheet.getRange(target, 1, 1, gAt).setValues([row.slice(0, gAt)]);
+    var rightW = lastCol - gAt - 1;
+    if (rightW > 0) sheet.getRange(target, gAt + 2, 1, rightW).setValues([row.slice(gAt + 1)]);
+    /* 101행을 넘어 미리 깔린 수식이 없는 새 행에만 같은 금액 수식을 넣어 둔다 */
+    if (!hasG) {
+      var E = colName(ix["수량"]) + target, F = colName(ix["단가"]) + target;
+      sheet.getRange(target, gAt + 1).setFormula('=IF(OR(' + E + '="",' + F + '=""),"",' + E + '*' + F + ')');
+    }
+  }
+  flushCache();
+  return { ok: true, sheet: def.tab, row: target };
 }
 
 /* 기존 행 수정 — 앱이 보낸 열만 바꾸고, 수식 칸(완료 일시·잔금 등)은 건드리지 않는다 */
