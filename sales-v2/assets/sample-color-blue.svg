@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="아이스 블루 샘플 사진">
+  <rect width="800" height="450" fill="#DCEAF7"/>
+  <circle cx="400" cy="232" r="168" fill="#C7DDF2"/>
+  <g fill="none" stroke="#111315" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="13">
+      <circle cx="232" cy="300" r="98"/>
+      <circle cx="568" cy="300" r="98"/>
+    </g>
+    <g stroke-width="8" stroke="#2B5F94">
+      <path d="M232 300 L328 300 L292 190 L492 194 L506 228 L328 300"/>
+      <path d="M506 228 L568 300"/>
+      <path d="M292 190 L232 300"/>
+      <path d="M292 190 L278 162 M258 162 H308"/>
+      <path d="M486 194 L510 162 H566"/>
+      <path d="M510 162 L522 152"/>
+    </g>
+    <circle cx="328" cy="300" r="22" stroke-width="7" stroke="#111315"/>
+  </g>
+  <g fill="#111315">
+    <circle cx="232" cy="300" r="7"/>
+    <circle cx="568" cy="300" r="7"/>
+  </g>
+  <path d="M486 196 L560 164" stroke="#6FA8DC" stroke-width="9" stroke-linecap="round"/>
+  <g font-family="Inter, Pretendard, sans-serif" font-weight="800" fill="#111315">
+    <text x="40" y="56" font-size="20" letter-spacing="3">GIANT CONTEND 3</text>
+    <text x="40" y="84" font-size="14" letter-spacing="1" fill="#3A5C7E">아이스 블루 · ICY BLUE</text>
+  </g>
+  <text x="760" y="420" text-anchor="end" font-family="Inter, Pretendard, sans-serif" font-size="12" fill="#5A738C">YMBike 판매상담 v2 · 샘플 컬러 이미지</text>
+</svg>

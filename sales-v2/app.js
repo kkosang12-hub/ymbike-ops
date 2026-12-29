@@ -1,0 +1,2005 @@
+/* =========================================================================
+   YMBike 판매상담 V2 · app.js (초고속 3초 컷 상담형)
+   레이아웃 v3:
+     · 슬림 사이드바(184px, 접기 가능) + 상단 1줄 컨트롤(키·예산·장르)
+     · 결과는 50:50 두 컬럼 — 왼쪽 '매장 보유' / 오른쪽 '수입사 주문 가능'
+   - 의존성 0 (순수 바닐라 JS) · GitHub Pages 정적 배포용
+   - 데이터: data.js 샘플 → config.js sheetApiUrl 연결 시 시트로 자동 교체
+   ========================================================================= */
+(function () {
+  "use strict";
+
+  /* ───────────────────────── 기본 상수 / 유틸 ───────────────────────── */
+  var CFG = window.YMBIKE_V2_CONFIG;
+  var IMPORTERS = window.BIKE_IMPORTERS || [];
+  var SAMPLE = window.YMBIKE_V2_SAMPLE || { bikes: [] };
+  var CATALOG = window.YMBIKE_V2_CATALOG || { rows: [], importers: [] };
+  var LS_KEY = "ymbike.salesV2.settings.v1";
+  var FLOORS = ["1층", "복층", "2층", "4층"];
+  var PER_COL = CFG.columnTopCount || 5;
+
+  var GENRE_META = {
+    "로드":       { code: "ROAD",   tone: "road" },
+    "MTB":        { code: "MTB",    tone: "mtb" },
+    "하이브리드": { code: "HYBRID", tone: "hybrid" },
+    "그래블":     { code: "GRAVEL", tone: "gravel" },
+    "미니벨로":   { code: "MINI",   tone: "mini" },
+    "전기":       { code: "E-BIKE", tone: "electric" },
+    "아동":       { code: "KIDS",   tone: "kids" },
+    "프레임":     { code: "FRAME",  tone: "frame" }
+  };
+
+  var ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var ICON_QR = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" fill="currentColor" stroke="none"/></svg>';
+  var LS_MEMO_KEY = "ymbike.salesV2.memos.v1";
+  var INST_OPTIONS = [6, 12];
+  var LB_ZOOMS = [1, 1.5, 2, 3];
+  var OPS_SALE_BASE = "https://kkosang12-hub.github.io/ymbike-ops/#/sale";
+
+  /* 장르별 함께 사면 좋은 세트 (예상 가격대 · 원) */
+  var ACCESSORY_SETS = {
+    "로드":       [ { name: "헬멧", min: 30000, max: 80000 }, { name: "후미등", min: 10000, max: 25000 }, { name: "물통케이지", min: 8000, max: 15000 } ],
+    "MTB":        [ { name: "헬멧", min: 30000, max: 80000 }, { name: "장갑", min: 15000, max: 30000 }, { name: "펌프", min: 20000, max: 40000 } ],
+    "하이브리드": [ { name: "헬멧", min: 30000, max: 80000 }, { name: "전조등", min: 10000, max: 30000 }, { name: "흙받이", min: 15000, max: 30000 } ],
+    "그래블":     [ { name: "헬멧", min: 30000, max: 80000 }, { name: "프레임백", min: 30000, max: 60000 }, { name: "튜브·펌프", min: 15000, max: 35000 } ],
+    "미니벨로":   [ { name: "헬멧", min: 30000, max: 80000 }, { name: "벨", min: 5000, max: 12000 }, { name: "휴대용 펌프", min: 15000, max: 30000 } ],
+    "전기":       [ { name: "헬멧", min: 30000, max: 80000 }, { name: "자물쇠", min: 15000, max: 30000 }, { name: "폰 거치대", min: 15000, max: 30000 } ],
+    "아동":       [ { name: "헬멧", min: 20000, max: 50000 }, { name: "보조바퀴", min: 15000, max: 30000 }, { name: "벨", min: 5000, max: 12000 } ]
+  };
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  function fmtNum(n) { return Math.round(Number(n) || 0).toLocaleString("ko-KR"); }
+  function fmtWon(n) { return fmtNum(n) + "원"; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  function fmtCm(v) { return (Math.abs(v - Math.round(v)) < 0.05) ? String(Math.round(v)) : v.toFixed(1); }
+  function str(v) { return v == null ? "" : String(v).trim(); }
+  function num(v) {
+    if (v == null || v === "") return null;
+    if (typeof v === "number") return isFinite(v) ? v : null;
+    var n = Number(String(v).replace(/[^\d.\-]/g, ""));
+    return isFinite(n) ? n : null;
+  }
+  function truthy(v) {
+    if (v === true) return true;
+    if (v === false || v == null) return false;
+    if (typeof v === "number") return v !== 0;
+    var s = String(v).trim().toLowerCase();
+    return s === "true" || s === "1" || s === "y" || s === "yes" || s === "예" || s === "특가" || s === "이월" || s === "단종" || s === "o";
+  }
+  function getAny(obj, keys) {
+    for (var i = 0; i < keys.length; i++) {
+      if (obj[keys[i]] !== undefined && obj[keys[i]] !== null && obj[keys[i]] !== "") return obj[keys[i]];
+    }
+    return undefined;
+  }
+  function normKey(s) { return String(s || "").replace(/[\s()\[\]{}·\-_]/g, "").toLowerCase(); }
+  function isMobileView() { return window.matchMedia("(max-width: 1023px)").matches; }
+
+  /* ───────────────────────── 상태 ───────────────────────── */
+  var state = {
+    height: CFG.defaultHeight,
+    budget: CFG.defaultBudget,
+    genre: CFG.defaultGenre,
+    stock: CFG.defaultStock,          /* "all" | "stock" | "order" */
+    mode: CFG.defaultMode,
+    compare: [],
+    bikes: [],
+    results: [],
+    expandedCols: { stock: false, order: false },
+    mobileTab: "stock",
+    railCollapsed: false,
+    railOpen: false,
+    dataSource: "catalog",
+    sheetState: "idle",
+    catalogCount: 0,
+    catalogByImporter: {},
+    modal: null,
+    modalOpener: null,
+    installment: 6,                  /* 6 | 12 (무이자 기준) */
+    clearanceOnly: false,            /* 특가 -20%↑ 필터 */
+    colorSel: {},                    /* bikeId → 색상 index */
+    memos: [],                       /* 상담 메모 (localStorage) */
+    memoEditId: null,
+    memoDeleteId: null,
+    lightbox: null,                  /* { id, index, zoom } */
+    lightboxOpener: null
+  };
+
+  /* ───────────────────────── 데이터 정규화 ───────────────────────── */
+  function isImporterAllowed(name) {
+    var target = normKey(name);
+    if (!target) return false;
+    for (var i = 0; i < IMPORTERS.length; i++) {
+      if (normKey(IMPORTERS[i].name) === target || normKey(IMPORTERS[i].id) === target) return true;
+    }
+    return false;
+  }
+  function importerInfo(name) {
+    var target = normKey(name);
+    for (var i = 0; i < IMPORTERS.length; i++) {
+      if (normKey(IMPORTERS[i].name) === target || normKey(IMPORTERS[i].id) === target) return IMPORTERS[i];
+    }
+    return null;
+  }
+  function normalizeGenre(raw) {
+    var g = str(raw);
+    if (!g) return "기타";
+    var k = g.toLowerCase();
+    if (GENRE_META[g]) return g;
+    if (k.indexOf("로드") >= 0 || k === "road") return "로드";
+    if (k.indexOf("mtb") >= 0 || k.indexOf("산악") >= 0) return "MTB";
+    if (k.indexOf("하이브리드") >= 0 || k === "hybrid") return "하이브리드";
+    if (k.indexOf("그래블") >= 0 || k === "gravel") return "그래블";
+    if (k.indexOf("미니") >= 0 || k.indexOf("벨로") >= 0 || k.indexOf("폴딩") >= 0 || k === "fold") return "미니벨로";
+    if (k.indexOf("전기") >= 0 || k.indexOf("electric") >= 0 || k === "ebike" || k === "e-bike") return "전기";
+    if (k.indexOf("아동") >= 0 || k.indexOf("어린이") >= 0 || k.indexOf("키즈") >= 0 || k === "kids") return "아동";
+    return g;
+  }
+
+  /* 수입사 카탈로그의 자유 분류(예: 'MTB(프리라이드/엔듀로)', '컴포트 산악자전거', '틴에이저')를
+     앱의 장르 칩(로드·MTB·하이브리드·그래블·미니벨로·전기·아동·프레임)으로 묶는다. */
+  function catalogGenreBucket(rawGenre, modelName) {
+    var g = str(rawGenre);
+    if (g) {
+      if (g.indexOf("프레임") >= 0) return "프레임";
+      if (g.indexOf("전기") >= 0) return "전기";
+      if (g.indexOf("그래블") >= 0) return "그래블";
+      if (/하이브리드|액티브|시티|씨티|투어링|트레킹|여성용/.test(g)) return "하이브리드";
+      if (/키즈|유아|어린이|주니어|틴에이저|비엠엑스/.test(g)) return "아동";
+      if (/mtb|산악/i.test(g)) return "MTB";
+      if (/로드|트라이애슬론|픽시|^TT/i.test(g)) return "로드";
+      if (/폴딩|미니벨로/.test(g)) return "미니벨로";
+    }
+    var n = str(modelName);
+    if (/마이벨로|미니벨로|폴딩/i.test(n)) return "미니벨로";
+    if (/로드|GRX|SMILE/i.test(n)) return "로드";
+    return "기타";
+  }
+
+  /* catalog-data.js 의 짧은 키 행 → normalizeBike 가 읽는 스키마로 변환 */
+  function catalogToRaw(row) {
+    var imp = (CATALOG.importers || [])[row.i] || "";
+    var bucket = catalogGenreBucket(row.g, row.mo);
+    var gallery = [];
+    if (row.p) gallery.push(row.p);
+    (row.gl || []).forEach(function (u) { if (u && gallery.indexOf(u) < 0) gallery.push(u); });
+    return {
+      id: row.id,
+      브랜드: row.br,
+      모델명: row.mo,
+      연식: row.yr || "",
+      장르: bucket,
+      원본장르: row.g || "",
+      프레임사이즈: row.fs || "",
+      판매가: row.pr || 0,
+      소비자가: row.lp || row.pr || 0,
+      status: "order",
+      수입사: imp,
+      예상출고: "2~3일",
+      색상: row.cl || "",
+      사진: row.p || "",
+      galleryUrls: gallery,
+      시리즈: row.se || "",
+      wheel: row.wh || "",
+      url: row.u || "",
+      note: row.nt || "",
+      스펙: { 무게: row.w || "", 소재: row.mt || "", 휠: row.wh || "" }
+    };
+  }
+
+  function readStock(src) {
+    return {
+      f1: Math.max(0, num(getAny(src, ["1층", "floor1", "f1", "재고_1층"])) || 0),
+      mezz: Math.max(0, num(getAny(src, ["복층", "mezz", "mezzanine", "floor2f"])) || 0),
+      f2: Math.max(0, num(getAny(src, ["2층", "2층조립", "floor2", "f2"])) || 0),
+      f4: Math.max(0, num(getAny(src, ["4층", "4층박스", "floor4", "f4"])) || 0)
+    };
+  }
+  function readColors(raw) {
+    var arr = raw.colors || raw["색상옵션"] || raw["컬러"];
+    if (!Array.isArray(arr)) return [];
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var c = arr[i];
+      if (!c) continue;
+      if (typeof c === "string") c = { name: c };
+      var name = str(getAny(c, ["name", "색상", "컬러", "label"]));
+      if (!name) continue;
+      var hex = str(getAny(c, ["hex", "color", "색코드"])) || "#C9C7BF";
+      var stock = null, available = null;
+      var locSrc = c.stockByLoc || c["재고"] || c["위치별재고"];
+      if (locSrc && typeof locSrc === "object") {
+        stock = readStock(locSrc);
+        available = stock.f1 + stock.mezz + stock.f2 + stock.f4;
+      }
+      if (available == null && c.available != null && c.available !== "") available = Math.max(0, num(c.available) || 0);
+      var photo = str(getAny(c, ["photoUrl", "photo", "사진", "image", "img"]));
+      out.push({ name: name, hex: hex, stock: stock, available: available, photo: photo });
+    }
+    return out;
+  }
+  function readGallery(raw) {
+    var g = raw.galleryUrls !== undefined ? raw.galleryUrls : (raw.gallery !== undefined ? raw.gallery : (raw["추가사진"] !== undefined ? raw["추가사진"] : raw.photos));
+    if (Array.isArray(g)) return g.map(str).filter(Boolean);
+    if (typeof g === "string") return g.split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    return [];
+  }
+  function normalizeBike(raw, idx) {
+    raw = raw || {};
+    var stockSrc = (raw["재고"] && typeof raw["재고"] === "object") ? raw["재고"] : raw;
+    var stock = readStock(stockSrc);
+    var total = stock.f1 + stock.mezz + stock.f2 + stock.f4;
+    var colors = readColors(raw);
+    var gallery = readGallery(raw);
+    var isClearance = truthy(getAny(raw, ["isClearance", "특가", "단종", "이월", "clearance"]));
+
+    var basisRaw = str(getAny(raw, ["권장키_근거", "fitBasis", "근거"]));
+    var basis = (basisRaw === "공식" || basisRaw === "추정" || basisRaw === "미확인") ? basisRaw : "미확인";
+    var fitMin = num(getAny(raw, ["권장키_최소", "fitMin", "권장키최소"]));
+    var fitMax = num(getAny(raw, ["권장키_최대", "fitMax", "권장키최대"]));
+    if (fitMin == null || fitMax == null || fitMax < fitMin) {
+      fitMin = null; fitMax = null; basis = "미확인";
+    }
+    if (basis === "미확인") { fitMin = null; fitMax = null; }
+
+    var statusRaw = str(getAny(raw, ["status", "상태"])).toLowerCase();
+    var importer = str(getAny(raw, ["수입사", "importer", "수입사명"]));
+    var lead = str(getAny(raw, ["예상출고", "출고", "leadTime", "lead"]));
+    var status = (statusRaw === "order" || statusRaw === "주문" || statusRaw === "주문가능" || statusRaw === "수입사주문") ? "order" : "stock";
+    if (!statusRaw && total === 0 && isImporterAllowed(importer)) status = "order";
+    var orderAllowed = status === "order" ? isImporterAllowed(importer) : true;
+    if (status === "order" && !lead) lead = "2~3일";
+
+    var price = num(getAny(raw, ["판매가", "price", "가격"])) || 0;
+    var listPrice = num(getAny(raw, ["소비자가", "정가", "listPrice", "소비자가격"])) || price;
+    if (listPrice < price) listPrice = price;
+    /* 연식은 실제 4자리 연도(2015~2030)만 인정 — '미확인'·빈값·'-'은 아예 비운다 */
+    var yearRaw = str(getAny(raw, ["연식", "year"]));
+    var yearNum = Number(yearRaw);
+    var year = (/^\d{4}$/.test(yearRaw) && yearNum >= 2015 && yearNum <= 2030) ? yearRaw : "";
+
+    var specRaw = raw["스펙"] || raw.specs || {};
+    var specs = {
+      weight: str(getAny(specRaw, ["무게", "weight"])),
+      material: str(getAny(specRaw, ["소재", "재질", "material", "프레임"])),
+      drivetrain: str(getAny(specRaw, ["변속", "drivetrain", "구동계"])),
+      brake: str(getAny(specRaw, ["브레이크", "brake"])),
+      wheel: str(getAny(specRaw, ["휠", "타이어", "wheel"]))
+    };
+    var hlRaw = raw["특징"] !== undefined ? raw["특징"] : raw.highlights;
+    var highlights;
+    if (Array.isArray(hlRaw)) highlights = hlRaw.map(str).filter(Boolean);
+    else if (typeof hlRaw === "string") highlights = hlRaw.split(/[,\n·/]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    else highlights = [];
+
+    return {
+      id: str(raw.id || raw.ID || ("B" + (idx + 1))),
+      brand: str(getAny(raw, ["브랜드", "제조사", "brand"])) || "브랜드",
+      model: str(getAny(raw, ["모델명", "모델", "model"])) || "모델",
+      year: year,
+      genre: normalizeGenre(getAny(raw, ["장르", "카테고리", "genre"])),
+      genreRaw: str(getAny(raw, ["원본장르", "genreRaw", "분류"])),
+      wheel: str(getAny(raw, ["wheel", "휠사이즈", "인치"])),
+      series: str(getAny(raw, ["시리즈", "series"])),
+      url: str(getAny(raw, ["url", "제품URL", "링크"])),
+      note: str(getAny(raw, ["note", "비고"])),
+      frameSize: str(getAny(raw, ["프레임사이즈", "사이즈", "frameSize"])) || "-",
+      color: str(getAny(raw, ["색상", "color"])) || (colors.length ? colors[0].name : ""),
+      colors: colors, gallery: gallery, isClearance: isClearance,
+      fitMin: fitMin, fitMax: fitMax, fitBasis: basis,
+      price: price, listPrice: listPrice, priceOnRequest: !(price > 0),
+      stock: stock, totalStock: total,
+      status: status, importer: importer, leadTime: lead, orderAllowed: orderAllowed,
+      specs: specs, highlights: highlights,
+      memo: str(getAny(raw, ["상담메모", "메모", "memo"])),
+      photo: str(getAny(raw, ["사진", "photo", "image", "img"]))
+    };
+  }
+  function normalizeAll(rows) {
+    return (rows || []).map(normalizeBike).filter(function (b) { return b.brand && b.model; });
+  }
+  function isAvailable(b) {
+    if (b.status === "order") return b.orderAllowed === true;
+    return b.totalStock > 0;
+  }
+  function stockRank(b) { return b.status === "stock" && b.totalStock > 0 ? 0 : 1; }
+  function hasRange(b) { return b.fitMin != null && b.fitMax != null && b.fitBasis !== "미확인"; }
+  /* 화면(카드·상세·비교)에 권장키 숫자와 '공식' 배지를 보여 주는 기준:
+     기관·제조사 공식 자료(공식)이고 최소·최대가 모두 있을 때만. 추정·미확인은 아무것도 표시하지 않는다. */
+  function hasOfficialFit(b) { return b.fitBasis === "공식" && b.fitMin != null && b.fitMax != null; }
+  function isFrameSet(b) { return b.genre === "프레임"; }
+  function findBike(id) {
+    for (var i = 0; i < state.bikes.length; i++) if (state.bikes[i].id === id) return state.bikes[i];
+    return null;
+  }
+  function offPercent(b) {
+    if (!(b.listPrice > b.price) || !b.listPrice) return 0;
+    return Math.round((1 - b.price / b.listPrice) * 100);
+  }
+  function isDeal(b) { return b.isClearance === true || offPercent(b) >= 20; }
+  function colorIndex(b) {
+    var i = state.colorSel[b.id];
+    if (typeof i === "number" && i >= 0 && i < (b.colors || []).length) return i;
+    return 0;
+  }
+  function selectedColor(b) { return (b.colors && b.colors.length) ? b.colors[colorIndex(b)] : null; }
+  function bikeColorName(b) { var c = selectedColor(b); return (c && c.name) || b.color || ""; }
+  function colorStock(b) { var c = selectedColor(b); return (c && c.stock) ? c.stock : b.stock; }
+  function bikeColorTotal(b) {
+    var c = selectedColor(b);
+    if (c && c.stock) return c.stock.f1 + c.stock.mezz + c.stock.f2 + c.stock.f4;
+    return b.totalStock;
+  }
+  function photoFor(b) { var c = selectedColor(b); return (c && c.photo) ? c.photo : b.photo; }
+  function instMonthly(price, months) { return Math.round((Number(price) || 0) / months); }
+  function opsSaleUrl(b) {
+    return OPS_SALE_BASE +
+      "?brand=" + encodeURIComponent(b.brand) +
+      "&model=" + encodeURIComponent(b.model) +
+      "&size=" + encodeURIComponent(b.frameSize) +
+      "&color=" + encodeURIComponent(bikeColorName(b)) +
+      "&price=" + encodeURIComponent(String(b.price));
+  }
+  function manWon(n) { return String(Math.round(n / 1000) / 10); }
+  function wonRange(a, b) { return manWon(a) + "~" + manWon(b) + "만원"; }
+  function priceText(b) { return (b.price > 0) ? fmtWon(b.price) : "전화문의"; }
+
+  /* ───────────────────────── 추천 점수 ─────────────────────────
+     공식: 범위 안 80~100 (중심에 가까울수록 ↑) · 범위 밖 70 - 12/cm
+     추정: 범위 안 60~75 · 범위 밖 55 - 10/cm
+     미확인: 35 (직접 확인) · 범위 폭 20cm 초과 → 공식 -8 / 추정 -6 */
+  /* 공식 권장키가 없는 모델(수입사 카탈로그 등)의 '보이지 않는' 정렬용 참고 범위.
+     휠 인치와 장르로만 대략 잡은 값이라 화면에는 절대 숫자·배지로 그리지 않는다.
+     (추천 목록에서 모델이 사라지지 않고, 손님 키에 가까운 순으로 자연스럽게 놓이게 하는 용도) */
+  function wheelRef(b) {
+    var w = str(b.wheel);
+    if (!w) return null;
+    var m = /(\d+(?:\.\d+)?)/.exec(w);
+    if (!m) return null;
+    var v = parseFloat(m[1]);
+    if (b.genre === "미니벨로") return { min: 150, max: 185 };
+    if (v >= 700) return { min: 160, max: 185 };
+    var map = { "29": [168, 190], "27.5": [160, 183], "26": [150, 178], "24": [140, 165], "22": [130, 155], "20": [120, 148], "18": [110, 135], "16": [100, 125], "14": [95, 115], "12": [90, 110] };
+    var r = map[String(v)];
+    if (!r) return null;
+    return { min: r[0], max: r[1] };
+  }
+
+  function scoreBike(b, h) {
+    var S = CFG.scoring;
+    if (!hasRange(b)) {
+      /* 비공개 정렬 점수: 44~60 (공식 80~100 · 추정 60~75 아래) */
+      var ref = wheelRef(b);
+      if (ref) {
+        var rw = ref.max - ref.min;
+        var rc = (ref.min + ref.max) / 2;
+        var rh = Math.max(rw / 2, 1);
+        var rd = Math.abs(h - rc);
+        var rin = h >= ref.min && h <= ref.max;
+        var rraw, rout = 0;
+        if (rin) rraw = 44 + 16 * Math.max(0, 1 - rd / rh);
+        else { rout = h < ref.min ? ref.min - h : h - ref.max; rraw = Math.max(8, 40 - rout * 5); }
+        return {
+          score: round1(rraw), inRange: rin, out: rin ? null : rout, width: rw, center: rc, distCenter: rd, penalty: 0,
+          label: "", tone: "hint", detail: "", hint: true
+        };
+      }
+      return {
+        score: S.unknownScore, inRange: false, out: null, width: null, penalty: 0,
+        label: "", tone: "unknown",
+        detail: "", hint: false
+      };
+    }
+    var width = b.fitMax - b.fitMin;
+    var center = (b.fitMin + b.fitMax) / 2;
+    var half = Math.max(width / 2, 1);
+    var distCenter = Math.abs(h - center);
+    var inRange = h >= b.fitMin && h <= b.fitMax;
+    var official = b.fitBasis === "공식";
+    var cfg = official ? S.official : S.estimated;
+    var raw, out = 0;
+    if (inRange) {
+      var closeness = Math.max(0, 1 - distCenter / half);
+      raw = cfg.inBase + cfg.inBonus * closeness;
+    } else {
+      out = h < b.fitMin ? b.fitMin - h : h - b.fitMax;
+      raw = Math.max(0, cfg.outBase - out * cfg.outPerCm);
+    }
+    var penalty = width > S.wideRangeCm ? (official ? S.widePenalty.official : S.widePenalty.estimated) : 0;
+    var score = Math.max(0, round1(raw - penalty));
+
+    var label, tone;
+    if (inRange) {
+      if (distCenter <= half * 0.4) { label = "딱 맞음"; tone = "great"; }
+      else { label = "범위 안"; tone = "ok"; }
+    } else {
+      label = "범위 밖 " + out + "cm"; tone = "out";
+    }
+    var parts = [official ? "공식" : "추정"];
+    if (inRange) { parts.push("범위 안"); parts.push("중심까지 " + fmtCm(distCenter) + "cm"); }
+    else { parts.push("범위 밖 " + out + "cm"); }
+    parts.push("범위폭 " + width + "cm");
+    if (penalty) parts.push("넓은 범위 감점 -" + penalty);
+
+    return {
+      score: score, inRange: inRange, out: out, width: width, center: center,
+      distCenter: distCenter, penalty: penalty, label: label, tone: tone,
+      detail: parts.join(" · ")
+    };
+  }
+
+  function budgetMatch(b, id) {
+    var p = b.price;
+    if (!(p > 0)) return id === "all";   /* 가격 미표기(전화문의)는 '전체'에서만 */
+    switch (id) {
+      case "under50": return p <= 500000;
+      case "50to100": return p > 500000 && p <= 1000000;
+      case "100to200": return p > 1000000 && p <= 2000000;
+      case "over200": return p > 2000000;
+      default: return true;
+    }
+  }
+
+  /* 조건(키·예산·장르)만 적용해 전체 후보를 점수순으로 반환 → 컬럼에서 매장/주문으로 나눔 */
+  function computeResults() {
+    var out = [];
+    for (var i = 0; i < state.bikes.length; i++) {
+      var b = state.bikes[i];
+      if (!isAvailable(b)) continue;
+      if (state.clearanceOnly && !isDeal(b)) continue;
+      /* 프레임셋은 기본 완성차 목록에서 제외 — '프레임' 장르 칩을 골랐을 때만 보여 준다 */
+      if (b.genre === "프레임") { if (state.genre !== "프레임") continue; }
+      else if (state.genre !== "all" && b.genre !== state.genre) continue;
+      if (!budgetMatch(b, state.budget)) continue;
+      out.push({ bike: b, score: scoreBike(b, state.height) });
+    }
+    out.sort(function (a, c) {
+      return (c.score.score - a.score.score) ||
+        (stockRank(a.bike) - stockRank(c.bike)) ||
+        (a.bike.price - c.bike.price) ||
+        String(a.bike.id).localeCompare(String(c.bike.id));
+    });
+    return out;
+  }
+  function groupResults(results) {
+    return {
+      stock: results.filter(function (r) { return r.bike.status === "stock" && r.bike.totalStock > 0; }),
+      order: results.filter(function (r) { return r.bike.status === "order" && r.bike.orderAllowed; })
+    };
+  }
+
+  /* ───────────────────────── 자전거 라인 일러스트 ───────────────────────── */
+  function genreMeta(genre) { return GENRE_META[genre] || { code: "BIKE", tone: "road" }; }
+  function bikeSvg(genre) {
+    var g = genre;
+    var drop = (g === "로드" || g === "그래블");
+    var small = (g === "미니벨로" || g === "아동");
+    var tire = (g === "MTB" || g === "그래블") ? 5.6 : (g === "하이브리드" || g === "전기") ? 4.2 : 3.2;
+    var isElectric = (g === "전기");
+    var bars = drop
+      ? '<path d="M224 64 L236 50 H250 A8 8 0 0 1 258 58 V66 A6 6 0 0 1 252 72" />'
+      : (small ? '<path d="M222 72 L234 58 M218 58 H258" />' : '<path d="M224 64 L236 50 M220 50 H262" />');
+    if (small) {
+      return '<svg class="bike-svg" viewBox="0 0 320 170" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<g stroke-width="' + tire + '"><circle cx="86" cy="122" r="30"/><circle cx="236" cy="122" r="30"/></g>' +
+        '<g stroke-width="3.2"><path d="M86 122 L146 122 L124 74 L222 72 L230 88 L146 122"/><path d="M230 88 L236 122"/><path d="M124 74 L86 122"/><path d="M124 74 L116 60 M106 60 H132"/>' + bars + '<circle cx="146" cy="122" r="8"/></g>' +
+        '<g fill="currentColor" stroke="none"><circle cx="86" cy="122" r="3.2"/><circle cx="236" cy="122" r="3.2"/></g></svg>';
+    }
+    return '<svg class="bike-svg" viewBox="0 0 320 170" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<g stroke-width="' + tire + '"><circle cx="72" cy="116" r="42"/><circle cx="248" cy="116" r="42"/></g>' +
+      '<g stroke-width="3.4"><path d="M72 116 L138 116 L118 62 L224 64 L232 82 L138 116"/><path d="M232 82 L248 116"/><path d="M118 62 L72 116"/><path d="M118 62 L110 48 M98 48 H124"/>' + bars + '<circle cx="138" cy="116" r="' + (isElectric ? 13 : 9) + '"/></g>' +
+      (isElectric ? '<rect x="163" y="92" width="46" height="14" rx="4" transform="rotate(-20 185 99)" stroke-width="3"/>' : '') +
+      (g === "MTB" ? '<path d="M230 86 L240 86" stroke-width="3" />' : '') +
+      '<g fill="currentColor" stroke="none"><circle cx="72" cy="116" r="3.4"/><circle cx="248" cy="116" r="3.4"/></g></svg>';
+  }
+  function photoInner(b) {
+    var src = photoFor(b);
+    var art = '<span class="art-pill" aria-hidden="true"></span>' + bikeSvg(b.genre);
+    if (src) return art + '<img class="bike-photo" src="' + esc(src) + '" alt="' + esc(b.brand + " " + b.model) + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
+    return art;
+  }
+  function colorDotsHTML(b) {
+    if (!b.colors || b.colors.length < 2) return "";
+    var sel = colorIndex(b);
+    return '<span class="color-dots" role="group" aria-label="색상 선택">' + b.colors.map(function (c, i) {
+      return '<button type="button" class="color-dot' + (i === sel ? " is-on" : "") + '" data-action="color" data-id="' + esc(b.id) + '" data-color="' + i + '" style="--dot:' + esc(c.hex) + '" title="' + esc(c.name) + '" aria-label="색상 ' + esc(c.name) + '" aria-pressed="' + (i === sel) + '"></button>';
+    }).join("") + '</span>';
+  }
+  function colorChipsHTML(b) {
+    if (!b.colors || !b.colors.length) return "";
+    var sel = colorIndex(b);
+    return '<div class="color-chips" role="group" aria-label="색상 선택">' + b.colors.map(function (c, i) {
+      var cnt = c.stock ? (c.stock.f1 + c.stock.mezz + c.stock.f2 + c.stock.f4) : (c.available != null ? c.available : null);
+      return '<button type="button" class="color-chip' + (i === sel ? " is-on" : "") + '" data-action="color" data-id="' + esc(b.id) + '" data-color="' + i + '" aria-pressed="' + (i === sel) + '"><i style="--dot:' + esc(c.hex) + '"></i><span>' + esc(c.name) + '</span>' + (cnt != null ? '<small>' + (b.status === "order" ? "주문 " + cnt + "대" : cnt + "대") + '</small>' : '') + '</button>';
+    }).join("") + '</div>';
+  }
+  function instPillHTML(b) {
+    if (!(b.price > 0)) return '';
+    var m = state.installment || 6;
+    var other = m === 6 ? 12 : 6;
+    var monthly = instMonthly(b.price, m);
+    return '<button type="button" class="inst-pill" data-action="inst-toggle" aria-label="' + m + '개월 할부 월 ' + fmtWon(monthly) + ' · 누르면 ' + other + '개월로 전환" title="무이자 기준 · 누르면 ' + other + '개월로 전환">' +
+      '<span class="inst-val">월 ' + fmtWon(monthly) + '</span><small>' + m + '개월</small></button>';
+  }
+  function instBoxHTML(b) {
+    var m = state.installment || 6;
+    if (!(b.price > 0)) {
+      return '<div class="inst-box" id="instBox"><span class="box-label">카드 할부</span>' +
+        '<p class="inst-note">가격 미표기 모델 — 할부 조건은 수입사 문의</p></div>';
+    }
+    return '<div class="inst-box" id="instBox"><span class="box-label">카드 할부</span>' +
+      '<div class="inst-row"><div class="inst-seg" role="group" aria-label="할부 개월">' +
+        INST_OPTIONS.map(function (o) {
+          return '<button type="button" class="' + (o === m ? 'is-on' : '') + '" data-action="inst-set" data-months="' + o + '" aria-pressed="' + (o === m) + '">' + o + '개월</button>';
+        }).join("") +
+      '</div><b class="inst-monthly" id="instMonthly">월 ' + fmtWon(instMonthly(b.price, m)) + '</b></div>' +
+      '<p class="inst-note">무이자 기준 · 카드사별 조건 상이</p></div>';
+  }
+  function opsLinkHTML(b, cls) {
+    return '<a class="' + cls + '" href="' + esc(opsSaleUrl(b)) + '" target="_blank" rel="noopener" title="YMBike OPS 판매등록으로 보내기 (새 탭)">판매등록 →</a>';
+  }
+
+  function basisClass(basis) {
+    if (basis === "공식") return "official";
+    if (basis === "추정") return "estimated";
+    return "unknown";
+  }
+  function basisBadgeHTML(basis) {
+    return '<span class="basis basis-' + basisClass(basis) + '">' + esc(basis) + '</span>';
+  }
+  function statusBadgeHTML(b, mode) {
+    if (b.status === "order") {
+      var lead = b.leadTime || "2~3일";
+      if (mode === "customer") return '<span class="badge badge-order">주문 가능 · ' + esc(lead) + '</span>';
+      return '<span class="badge badge-order">수입사 주문</span>';
+    }
+    return '<span class="badge badge-stock">매장 보유</span>';
+  }
+
+  function fitBarHTML(b, h) {
+    if (!hasOfficialFit(b)) return "";
+    var span = CFG.heightMax - CFG.heightMin;
+    var left = clamp(((b.fitMin - CFG.heightMin) / span) * 100, 0, 100);
+    var width = clamp(((b.fitMax - b.fitMin) / span) * 100, 2, 100);
+    var pos = clamp(((h - CFG.heightMin) / span) * 100, 0, 100);
+    var inRange = h >= b.fitMin && h <= b.fitMax;
+    return '<div class="fitbar fitbar-' + basisClass(b.fitBasis) + (inRange ? "" : " is-out") + '" title="권장 ' + b.fitMin + '–' + b.fitMax + 'cm · 손님 ' + h + 'cm">' +
+      '<span class="fitbar-track"></span>' +
+      '<span class="fitbar-range" style="left:' + left + '%;width:' + width + '%"></span>' +
+      '<span class="fitbar-dot" style="left:' + pos + '%"></span></div>';
+  }
+
+  function locationGridHTML(b) {
+    var st = colorStock(b);
+    var label = (b.colors && b.colors.length) ? ("선택 색상 " + bikeColorName(b) + " 위치별 재고") : "위치별 재고";
+    return '<div class="loc-grid" aria-label="' + esc(label) + '">' + FLOORS.map(function (f) {
+      var n = (f === "1층") ? st.f1 : (f === "복층") ? st.mezz : (f === "2층") ? st.f2 : st.f4;
+      return '<span class="loc-cell' + (n > 0 ? " is-on" : " is-zero") + '"><small>' + f + '</small><b>' + n + '</b></span>';
+    }).join("") + '</div>';
+  }
+  function locPillsText(b) {
+    var st = colorStock(b);
+    var vals = [st.f1, st.mezz, st.f2, st.f4];
+    return FLOORS.map(function (f, i) {
+      return '<span class="' + (vals[i] > 0 ? "on" : "zero") + '">' + f + ' ' + vals[i] + '</span>';
+    }).join("");
+  }
+  function orderLineHTML(b) {
+    var lead = b.leadTime || "2~3일";
+    return '<div class="order-line"><span class="order-mark" aria-hidden="true">↗</span><b>' + esc(b.importer) + '</b><span class="order-sep">·</span>주문 ' + esc(lead) +
+      '<span class="order-sub">매장 재고 0</span></div>';
+  }
+
+  /* ───────────────────────── 가로형 카드 HTML ───────────────────────── */
+  function cardHTML(item, idx) {
+    var b = item.bike;
+    var sc = item.score;
+    var isOwner = state.mode === "owner";
+    var inCompare = state.compare.indexOf(b.id) >= 0;
+    var official = hasOfficialFit(b);
+    var off = offPercent(b);
+    var meta = genreMeta(b.genre);
+    var deal = isDeal(b);
+    var sizeTxt = (b.frameSize && b.frameSize !== "-") ? (" " + b.frameSize) : "";
+
+    return '' +
+      '<article class="card is-' + b.status + (idx === 0 ? ' is-top' : '') + (deal ? ' is-deal' : '') + '" data-id="' + esc(b.id) + '" data-rank="' + (idx + 1) + '">' +
+        '<button type="button" class="photo tone-' + meta.tone + '" data-action="lightbox" data-id="' + esc(b.id) + '" aria-label="' + esc(b.brand + " " + b.model) + ' 사진 확대">' +
+          '<span class="rank-badge' + (idx === 0 ? ' is-top' : '') + '">' + pad2(idx + 1) + '</span>' +
+          (deal ? '<span class="deal-tag">특가' + (off > 0 ? ' -' + off + '%' : '') + '</span>' : '') +
+          '<span class="genre-tag">' + esc(b.genre) + '</span>' +
+          photoInner(b) +
+        '</button>' +
+        '<div class="card-body">' +
+          '<div class="title-row">' +
+            '<div class="title-main">' +
+              '<div class="brand-line"><span class="brand">' + esc(b.brand) + '</span>' + (b.year ? '<span class="year">' + esc(b.year) + '</span>' : '') + colorDotsHTML(b) + '</div>' +
+              '<h3 class="model">' + esc(b.model) + '</h3>' +
+            '</div>' +
+            '<div class="title-side">' + statusBadgeHTML(b, state.mode) + (isOwner ? opsLinkHTML(b, "btn-ops") : '') + '</div>' +
+          '</div>' +
+          '<div class="fit-row' + (official ? '' : ' is-bare') + '">' +
+            '<span class="frame-pill">' + esc(b.genre) + esc(sizeTxt) + '</span>' +
+            (official
+              ? '<span class="fit-range">' + b.fitMin + '–' + b.fitMax + 'cm</span>' +
+                basisBadgeHTML("공식") +
+                (isOwner ? '<span class="fit-state tone-' + sc.tone + '">' + esc(sc.label) + '</span>' : '') +
+                fitBarHTML(b, state.height)
+              : '') +
+          '</div>' +
+          '<div class="price-row">' +
+            '<span class="price' + (b.price > 0 ? '' : ' is-ask') + '">' + (b.price > 0 ? fmtWon(b.price) : '전화문의') + '</span>' +
+            (off > 0 ? '<span class="list-price">' + fmtWon(b.listPrice) + '</span><span class="off-chip">-' + off + '%</span>' : '') +
+            instPillHTML(b) +
+            '<div class="card-actions">' +
+              '<button type="button" class="btn-compare' + (inCompare ? " is-on" : "") + '" data-action="compare" data-id="' + esc(b.id) + '" aria-pressed="' + (inCompare ? "true" : "false") + '">' +
+                (inCompare ? '<span class="chk" aria-hidden="true">✓</span> 담김' : '비교 담기') +
+              '</button>' +
+              '<button type="button" class="btn-detail" data-action="detail" data-id="' + esc(b.id) + '">' + (isOwner ? '상세·메모' : '상세') + '</button>' +
+            '</div>' +
+          '</div>' +
+          (isOwner ? (b.status === "stock" ? locationGridHTML(b) : orderLineHTML(b)) : '') +
+        '</div>' +
+      '</article>';
+  }
+
+  /* ───────────────────────── 컨트롤 렌더 / 동기화 ───────────────────────── */
+  function renderControls() {
+    $("#heightPresets").innerHTML = CFG.heightPresets.map(function (h) {
+      return '<button type="button" class="preset" data-action="preset" data-height="' + h + '">' + h + '</button>';
+    }).join("");
+
+    $("#budgetChips").innerHTML = CFG.budgets.map(function (b) {
+      return '<button type="button" class="chip" data-action="budget" data-budget="' + b.id + '">' + esc(b.label) + '</button>';
+    }).join("");
+
+    $("#genreChips").innerHTML = CFG.genres.map(function (g) {
+      var id = (g === "전체") ? "all" : g;
+      return '<button type="button" class="chip" data-action="genre" data-genre="' + esc(id) + '">' + esc(g) + '</button>';
+    }).join("");
+
+    var impNames = IMPORTERS.map(function (i) { return i.name; }).join(", ");
+    $("#stockChips").innerHTML = CFG.stockScopes.map(function (s) {
+      var tip = s.id === "order" ? "주문 가능 수입사 " + IMPORTERS.length + "곳 기준: " + impNames : (s.id === "stock" ? "매장 재고가 있는 자전거만 (왼쪽 컬럼)" : "매장 보유 + 수입사 주문 가능 모두 표시");
+      return '<button type="button" class="chip" data-action="stock" data-stock="' + s.id + '" title="' + esc(tip) + '">' + esc(s.label) + '</button>';
+    }).join("");
+  }
+
+  function syncControls() {
+    if (state.stock === "order") state.mobileTab = "order";
+    else if (state.stock === "stock") state.mobileTab = "stock";
+    document.body.dataset.mode = state.mode;
+    document.body.dataset.mobileTab = state.mobileTab;
+
+    var hv = $("#heightValue");
+    hv.textContent = String(state.height);
+    var slider = $("#heightSlider");
+    if (Number(slider.value) !== state.height) slider.value = String(state.height);
+    slider.setAttribute("aria-valuetext", state.height + "cm");
+
+    $$("#heightPresets .preset").forEach(function (el) {
+      var on = Number(el.dataset.height) === state.height;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    $$("#budgetChips .chip").forEach(function (el) {
+      var on = el.dataset.budget === state.budget;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    $$("#genreChips .chip").forEach(function (el) {
+      var on = el.dataset.genre === state.genre;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    $$("#stockChips .chip").forEach(function (el) {
+      var on = el.dataset.stock === state.stock;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var dealChip = $("#clearanceChip");
+    if (dealChip) {
+      dealChip.classList.toggle("is-on", !!state.clearanceOnly);
+      dealChip.setAttribute("aria-pressed", state.clearanceOnly ? "true" : "false");
+    }
+    $$(".mode-switch button").forEach(function (el) {
+      var on = el.dataset.mode === state.mode;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    $$("#mobileTabs button").forEach(function (el) {
+      var on = el.dataset.tab === state.mobileTab;
+      el.classList.toggle("is-on", on);
+      el.setAttribute("aria-selected", on ? "true" : "false");
+    });
+
+    var app = $("#app");
+    app.classList.toggle("rail-collapsed", !!state.railCollapsed);
+    app.classList.toggle("rail-open", !!state.railOpen);
+    var toggle = $(".rail-toggle");
+    if (toggle) {
+      var lbl = state.railCollapsed ? "사이드바 펼치기" : "사이드바 접기";
+      toggle.setAttribute("aria-label", lbl);
+      toggle.title = lbl;
+    }
+    var rail = $("#rail");
+    rail.classList.toggle("is-open", !!state.railOpen);
+    var backdrop = $("#railBackdrop");
+    backdrop.hidden = !state.railOpen;
+    var hb = $("#railOpenBtn");
+    if (hb) hb.setAttribute("aria-expanded", state.railOpen ? "true" : "false");
+    document.body.classList.toggle("rail-open", !!state.railOpen);
+  }
+
+  function budgetLabel(id) {
+    for (var i = 0; i < CFG.budgets.length; i++) if (CFG.budgets[i].id === id) return CFG.budgets[i].label;
+    return "전체";
+  }
+  function stockLabel(id) {
+    for (var i = 0; i < CFG.stockScopes.length; i++) if (CFG.stockScopes[i].id === id) return CFG.stockScopes[i].label;
+    return "전체";
+  }
+  function condText() {
+    return [state.height + "cm", budgetLabel(state.budget), (state.genre === "all" ? "전체 장르" : state.genre), stockLabel(state.stock)].join(" · ");
+  }
+
+  function orderHintHTML() {
+    var isOwner = state.mode === "owner";
+    if (!isOwner) {
+      return '<div class="order-hint is-customer"><b>주문 가능 모델 안내</b><p>주문 가능한 모델은 입금 확인 후 2~5일 내 매장으로 입고됩니다. 주문 전 매장에서 사이즈를 함께 확인해 드려요.</p></div>';
+    }
+    var chips = IMPORTERS.map(function (i) { return '<span>' + esc(i.name) + '</span>'; }).join("");
+    return '<div class="order-hint"><b>수입사 주문은 ' + IMPORTERS.length + '곳 기준</b>' +
+      '<p>★ YMBike OPS v122 즐겨찾기 수입사만 발주할 수 있습니다. 이 ' + IMPORTERS.length + '곳 외 수입사의 주문 모델은 추천에서 자동 제외됩니다.</p>' +
+      '<div class="order-hint-chips">' + chips + '</div></div>';
+  }
+
+  /* ───────────────────────── 컬럼 렌더 ───────────────────────── */
+  function renderColumn(kind, items) {
+    var list = $(kind === "stock" ? "#listStock" : "#listOrder");
+    var moreBtn = $(kind === "stock" ? "#moreStock" : "#moreOrder");
+    var expanded = !!state.expandedCols[kind];
+    var scrollTop = list.scrollTop;
+    var visible = expanded ? items : items.slice(0, PER_COL);
+
+    if (!items.length) {
+      var emptyMsg;
+      if (kind === "stock" && state.genre === "프레임") emptyMsg = '<b>프레임셋은 매장 재고 없이 수입사 주문만 가능합니다</b>오른쪽 <b>수입사 주문 가능</b> 컬럼에서 보세요.';
+      else if (kind === "stock") emptyMsg = '<b>조건에 맞는 매장 보유 자전거가 없습니다</b>예산·장르를 넓혀 보세요.';
+      else emptyMsg = '<b>조건에 맞는 수입사 주문 가능 자전거가 없습니다</b>예산·장르를 넓혀 보세요.';
+      list.innerHTML = '<div class="col-empty"><div>' + emptyMsg + '</div><button type="button" data-action="reset">조건 초기화</button></div>';
+      moreBtn.hidden = true;
+    } else {
+      var hint = (kind === "order" && items.length <= PER_COL) ? orderHintHTML() : "";
+      list.innerHTML = visible.map(function (item, i) { return cardHTML(item, i); }).join("") + hint;
+      if (items.length > PER_COL) {
+        moreBtn.hidden = false;
+        moreBtn.textContent = expanded ? "접기" : ("더보기 +" + (items.length - PER_COL));
+      } else {
+        moreBtn.hidden = true;
+      }
+    }
+    list.scrollTop = scrollTop;
+  }
+
+  function renderResults() {
+    var results = computeResults();
+    state.results = results;
+    var g = groupResults(results);
+
+    $("#countStock").textContent = String(g.stock.length);
+    $("#countOrder").textContent = String(g.order.length);
+    $("#mtStockCount").textContent = String(g.stock.length);
+    $("#mtOrderCount").textContent = String(g.order.length);
+    $("#split").dataset.scope = state.stock;
+
+    var isOwner = state.mode === "owner";
+    $("#subStock").textContent = (isOwner ? "지금 바로 출고 · 위치별 재고" : "지금 바로 출고 가능") + " · " + state.height + "cm 기준 정렬";
+    $("#subOrder").textContent = (isOwner ? ("주문 가능 수입사 " + IMPORTERS.length + "곳 · 실제 카탈로그") : "주문 후 입고 · 예상 출고일 안내") + " · " + state.height + "cm 기준 정렬";
+
+    // 스코프에 따라 안 보이는 컬럼은 렌더 생략해도 되지만, 모바일 탭 전환을 위해 항상 렌더
+    renderColumn("stock", g.stock);
+    renderColumn("order", g.order);
+
+    var foot;
+    if (!g.stock.length && !g.order.length) {
+      foot = "조건에 맞는 자전거가 없습니다 · " + condText();
+    } else if (state.stock === "stock") {
+      foot = "매장 보유만 보기 · " + condText();
+    } else if (state.stock === "order") {
+      foot = "수입사 주문만 보기 · " + condText();
+    } else {
+      foot = condText() + " · 왼쪽 매장 보유 " + g.stock.length + "대 · 오른쪽 수입사 주문 가능 " + g.order.length + "대 · 같은 점수면 매장 보유 우선";
+    }
+    $("#resultsFoot").textContent = foot;
+
+    // 모달이 열려 있으면 최신 상태 반영
+    if (!$("#overlay").hidden && state.modal) {
+      if (state.modal.type === "compare") renderCompareModal();
+      else if (state.modal.type === "detail") renderDetailModal(state.modal.id);
+      else if (state.modal.type === "settings") renderSettingsModal();
+      else if (state.modal.type === "importers") renderImportersModal();
+    }
+  }
+
+  function renderAll() {
+    syncControls();
+    renderResults();
+    renderTray();
+    updateStatus();
+    updateMemoUI();
+  }
+
+  /* ───────────────────────── 상담 메모 (localStorage) ───────────────────────── */
+  function updateMemoUI() {
+    var n = (state.memos || []).length;
+    var el = $("#railMemoCount");
+    if (el) { el.textContent = String(n); el.classList.toggle("is-zero", n === 0); }
+  }
+  function loadMemos() {
+    try {
+      var raw = localStorage.getItem(LS_MEMO_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      state.memos = Array.isArray(arr) ? arr.filter(function (m) { return m && m.id; }) : [];
+    } catch (e) { state.memos = []; }
+  }
+  function saveMemos() {
+    try { localStorage.setItem(LS_MEMO_KEY, JSON.stringify(state.memos)); } catch (e) { /* 무시 */ }
+  }
+
+  /* ───────────────────────── 비교 트레이 / 카운트 ───────────────────────── */
+  function updateCompareUI() {
+    var n = state.compare.length, lim = CFG.compareLimit;
+    var tc = $("#topCompareCount"); if (tc) tc.textContent = String(n);
+    var tb = $("#topCompareBtn");
+    if (tb) {
+      tb.classList.toggle("has-items", n > 0);
+      tb.setAttribute("aria-label", "비교함 열기 · " + n + "/" + lim);
+    }
+    var rc = $("#railCompareCount");
+    if (rc) { rc.textContent = String(n); rc.classList.toggle("is-zero", n === 0); }
+  }
+
+  function renderTray() {
+    var tray = $("#compareTray");
+    var ids = state.compare;
+    updateCompareUI();
+    if (!ids.length) {
+      tray.hidden = true;
+      document.body.classList.remove("has-compare");
+      return;
+    }
+    tray.hidden = false;
+    document.body.classList.add("has-compare");
+    var slots = "";
+    for (var i = 0; i < CFG.compareLimit; i++) {
+      var b = ids[i] ? findBike(ids[i]) : null;
+      if (!b) {
+        slots += '<span class="tray-slot is-empty" aria-hidden="true">빈 자리</span>';
+      } else {
+        slots += '<span class="tray-slot is-filled">' +
+          '<span class="tray-idx">' + (i + 1) + '</span>' +
+          '<span class="tray-name">' + esc(b.brand) + ' ' + esc(b.model) + '</span>' +
+          '<button type="button" class="tray-x" data-action="compare-remove" data-id="' + esc(b.id) + '" aria-label="' + esc(b.brand + " " + b.model) + ' 비교에서 빼기">×</button>' +
+          '</span>';
+      }
+    }
+    tray.innerHTML = '' +
+      '<span class="tray-label">비교 <b>' + ids.length + '</b><small>/' + CFG.compareLimit + '</small></span>' +
+      '<div class="tray-slots">' + slots + '</div>' +
+      '<div class="tray-actions">' +
+        '<button type="button" class="btn-tray-go" data-action="open-compare"' + (ids.length < 2 ? ' disabled title="2대 이상 담으면 나란히 비교"' : '') + '>비교하기</button>' +
+        '<button type="button" class="btn-tray-clear" data-action="clear-compare">비우기</button>' +
+      '</div>';
+  }
+
+  function toggleCompare(id) {
+    var i = state.compare.indexOf(id);
+    if (i >= 0) {
+      state.compare.splice(i, 1);
+      toast("비교에서 뺐습니다");
+    } else if (state.compare.length >= CFG.compareLimit) {
+      toast("비교는 최대 " + CFG.compareLimit + "대까지 담을 수 있습니다");
+      return;
+    } else {
+      state.compare.push(id);
+      toast("비교에 담았습니다 · " + state.compare.length + "/" + CFG.compareLimit);
+    }
+    renderResults();
+    renderTray();
+    if (state.modal && state.modal.type === "compare") {
+      if (state.compare.length < 2) closeModal();
+      else renderCompareModal();
+    }
+  }
+  function removeCompare(id) {
+    var i = state.compare.indexOf(id);
+    if (i < 0) return;
+    state.compare.splice(i, 1);
+    renderResults();
+    renderTray();
+    if (state.modal && state.modal.type === "compare") {
+      if (state.compare.length < 2) closeModal();
+      else renderCompareModal();
+    }
+  }
+  function clearCompare() {
+    state.compare = [];
+    if (state.modal && state.modal.type === "compare") closeModal();
+    renderResults();
+    renderTray();
+  }
+
+  /* ───────────────────────── 상태 배지 (탑바 + 사이드바) ───────────────────────── */
+  function updateStatus() {
+    var chip = $("#dataStatus"), txt = $("#dataStatusTxt");
+    var rs = $("#railStatus"), rt = $("#railStatusTxt");
+    var all = state.bikes.length;
+    var avail = state.bikes.filter(isAvailable).length;
+    var stockN = state.bikes.filter(function (b) { return b.status === "stock" && b.totalStock > 0; }).length;
+    var orderN = state.bikes.filter(function (b) { return b.status === "order" && b.orderAllowed; }).length;
+    var label, shortLabel, st;
+    var catN = state.catalogCount || 0;
+    var catTxt = catN ? ("카탈로그 " + catN + "대") : ("샘플 " + avail + "대");
+    if (state.dataSource === "sheet" && state.sheetState === "ready") {
+      st = "ready"; label = "시트 연결됨 · " + avail + "대"; shortLabel = "시트 연결됨";
+    } else if (state.sheetState === "loading") {
+      st = "pending"; label = "시트 연결 중… · " + catTxt; shortLabel = "시트 연결 중…";
+    } else if (state.sheetState === "error") {
+      st = "error"; label = "시트 연결 실패 · " + catTxt; shortLabel = "시트 연결 실패";
+    } else {
+      st = "pending"; label = "시트 연결 대기 · " + catTxt; shortLabel = "시트 연결 대기";
+    }
+    if (txt) txt.textContent = label;
+    if (chip) {
+      chip.dataset.state = st;
+      chip.title = state.dataSource === "sheet"
+        ? "새 판매 전용 시트에서 읽은 재고 " + all + "행"
+        : "config.js의 sheetApiUrl을 채우면 시트 재고가 자동으로 연결됩니다. 지금은 매장 미리보기 샘플 " + stockN + "대 + 수입사 카탈로그 " + catN + "대(완성차 " + ((CATALOG.rows || []).length ? (CATALOG.complete + " · 프레임 " + CATALOG.frames) : "-") + ")";
+    }
+    if (rt) rt.textContent = shortLabel;
+    if (rs) {
+      rs.dataset.state = st;
+      rs.title = label + " · 연동 설정 보기";
+    }
+  }
+
+  /* ───────────────────────── 모달 공통 ───────────────────────── */
+  function modalHead(eyebrow, title) {
+    return '<div class="modal-head">' +
+      '<div class="modal-title-wrap"><span class="eyebrow">' + esc(eyebrow) + '</span><h2 id="modalTitle">' + esc(title) + '</h2></div>' +
+      '<button type="button" class="modal-close" data-action="close-modal" aria-label="닫기">' + ICON_X + '</button>' +
+      '</div>';
+  }
+
+  function openModal(type, extra) {
+    state.modal = Object.assign({ type: type }, extra || {});
+    if ($("#overlay").hidden) state.modalOpener = document.activeElement;
+    if (type === "detail") renderDetailModal(state.modal.id);
+    else if (type === "compare") renderCompareModal();
+    else if (type === "importers") renderImportersModal();
+    else if (type === "settings") renderSettingsModal();
+    else if (type === "memos") renderMemosModal();
+    else if (type === "qr") renderQrModal();
+    openOverlay();
+  }
+  function openDetail(id) {
+    var b = findBike(id);
+    if (!b) return;
+    openModal("detail", { id: id });
+  }
+  function openCompare() {
+    if (state.compare.length < 2) {
+      toast(state.compare.length === 0 ? "비교함이 비어 있습니다 · 카드의 '비교 담기'를 눌러 주세요" : "2대 이상 담으면 나란히 비교할 수 있습니다");
+      return;
+    }
+    openModal("compare");
+  }
+  function openImporters() { openModal("importers"); }
+  function openSettings() { openModal("settings"); }
+  function openMemos() {
+    state.memoEditId = null;
+    state.memoDeleteId = null;
+    openModal("memos");
+  }
+
+  /* ───────────────────────── 상세 모달 ───────────────────────── */
+  function detailHTML(b) {
+    var sc = scoreBike(b, state.height);
+    var mode = state.mode;
+    var isOwner = mode === "owner";
+    var off = offPercent(b);
+    var official = hasOfficialFit(b);
+    var inCompare = state.compare.indexOf(b.id) >= 0;
+    var impInfo = importerInfo(b.importer);
+
+    var stockSection;
+    if (isOwner) {
+      if (b.status === "stock") {
+        stockSection = '<div class="detail-block"><span class="box-label">위치별 재고' + (b.colors && b.colors.length ? ' · ' + esc(bikeColorName(b)) : '') + '</span>' + locationGridHTML(b) + '</div>';
+      } else {
+        stockSection = '<div class="detail-block order-box"><span class="box-label">수입사 주문</span>' +
+          '<p class="order-big"><b>' + esc(b.importer) + '</b> · 주문 ' + esc(b.leadTime || "2~3일") + '</p>' +
+          '<p class="order-small">주문 가능 수입사 ' + IMPORTERS.length + '곳 기준 충족' + (impInfo && impInfo.brands ? ' · 취급 ' + esc(impInfo.brands.join(" / ")) : '') + '</p>' +
+          (b.url ? '<p class="order-small"><a class="order-link" href="' + esc(b.url) + '" target="_blank" rel="noopener">수입사 제품 페이지 ↗</a></p>' : '') +
+          '</div>';
+      }
+    } else {
+      stockSection = '<div class="detail-block"><span class="box-label">재고</span><div class="stock-line">' +
+        (b.status === "stock"
+          ? '<span class="badge badge-stock badge-inline">매장 보유</span><span class="stock-sub">바로 출고 가능</span>'
+          : '<span class="badge badge-order badge-inline">주문 가능 · ' + esc(b.leadTime || "2~3일") + '</span>') +
+        '</div></div>';
+    }
+
+    var ownerBoxes = "";
+    if (isOwner) {
+      if (official) {
+        ownerBoxes += '<div class="detail-block score-box"><span class="box-label">추천 근거 · 손님 ' + state.height + 'cm</span>' +
+          '<p class="score-line"><b>' + sc.score + '점</b> · ' + esc(sc.label) + ' ' + basisBadgeHTML("공식") + '</p>' +
+          '<p class="score-detail">' + esc(sc.detail) + '</p></div>';
+      }
+      if (b.memo) ownerBoxes += '<div class="detail-block memo-box"><span class="box-label">상담 메모</span><p>' + esc(b.memo) + '</p></div>';
+      if (b.note) ownerBoxes += '<div class="detail-block memo-box"><span class="box-label">수입사 비고</span><p>' + esc(b.note).replace(/\n/g, "<br>") + '</p></div>';
+    }
+
+    var specRows = [
+      ["무게", b.specs.weight], ["소재", b.specs.material], ["변속", b.specs.drivetrain],
+      ["브레이크", b.specs.brake], ["휠", b.specs.wheel]
+    ].filter(function (r) { return r[1]; }).map(function (r) {
+      return '<div class="spec-item"><dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd></div>';
+    }).join("");
+
+    var hasColors = !!(b.colors && b.colors.length);
+    var colorBox = hasColors ? '<div class="detail-block color-box"><span class="box-label">색상</span>' + colorChipsHTML(b) +
+      '<p class="color-stock-note">선택 색상 재고 <b>' + bikeColorTotal(b) + '대</b> · 전체 <b>' + b.totalStock + '대</b>' + (b.status === "order" ? ' (수입사 주문)' : '') + '</p></div>' : '';
+
+    return '' +
+      modalHead("DETAIL · " + b.genre + (isOwner ? " · 사장님 모드" : " · 손님 모드"), b.brand + " " + b.model) +
+      '<div class="modal-scroll"><div class="detail-body">' +
+        '<div class="detail-photo-col">' +
+          '<button type="button" class="detail-photo tone-' + genreMeta(b.genre).tone + '" data-action="lightbox" data-id="' + esc(b.id) + '" aria-label="' + esc(b.brand + " " + b.model) + ' 사진 확대">' +
+            statusBadgeHTML(b, mode) +
+            (isDeal(b) ? '<span class="deal-tag">특가' + (off > 0 ? ' -' + off + '%' : '') + '</span>' : '') +
+            '<span class="genre-tag">' + esc(b.genre) + '</span>' +
+            photoInner(b) +
+            '<span class="photo-zoom-hint" aria-hidden="true">사진 확대</span>' +
+          '</button>' +
+          (b.highlights.length ? '<div class="detail-features">' + b.highlights.map(function (h) { return '<span class="feat-chip">' + esc(h) + '</span>'; }).join("") + '</div>' : '') +
+          (specRows ? '<dl class="spec-list">' + specRows + '</dl>' : '') +
+        '</div>' +
+        '<div class="detail-info">' +
+          '<div class="detail-meta-row">' +
+            '<span class="meta-pill">' + esc(b.genre) + '</span>' +
+            (b.frameSize && b.frameSize !== "-" ? '<span class="meta-pill">프레임 ' + esc(b.frameSize) + '</span>' : '') +
+            (b.wheel ? '<span class="meta-pill">' + esc(b.wheel) + '</span>' : '') +
+            (b.year ? '<span class="meta-pill">' + esc(b.year) + '년식</span>' : '') +
+            (!hasColors && b.color ? '<span class="meta-pill">' + esc(b.color) + '</span>' : '') +
+            (b.genreRaw && b.genreRaw !== b.genre ? '<span class="meta-pill is-soft">분류 ' + esc(b.genreRaw) + '</span>' : '') +
+          '</div>' +
+          (b.series ? '<p class="detail-series">' + esc(b.series) + '</p>' : '') +
+          colorBox +
+          '<div class="detail-fit">' +
+            (official
+              ? '<div class="fit-row">' +
+                  '<span class="fit-range">' + b.fitMin + '–' + b.fitMax + 'cm</span>' +
+                  basisBadgeHTML("공식") +
+                  '<span class="fit-state tone-' + sc.tone + '">' + esc(sc.label) + '</span>' +
+                  fitBarHTML(b, state.height) +
+                '</div>'
+              : (isOwner ? '<p class="detail-no-fit">공식 권장키 자료가 없는 모델 — 장르·예산·프레임 사이즈 기준으로 노출합니다.</p>' : '')) +
+          '</div>' +
+          '<div class="detail-price">' +
+            '<span class="price' + (b.price > 0 ? '' : ' is-ask') + '">' + priceText(b) + '</span>' +
+            (off > 0 ? '<span class="list-price">' + fmtWon(b.listPrice) + '</span><span class="off-chip">-' + off + '%</span>' : '') +
+          '</div>' +
+          instBoxHTML(b) +
+          stockSection +
+          ownerBoxes +
+          '<div class="detail-actions">' +
+            '<button type="button" class="btn-compare btn-lg' + (inCompare ? ' is-on' : '') + '" data-action="compare" data-id="' + esc(b.id) + '" aria-pressed="' + (inCompare ? 'true' : 'false') + '">' +
+              (inCompare ? '<span class="chk" aria-hidden="true">✓</span> 담김' : '비교 담기') +
+            '</button>' +
+            (isOwner ? opsLinkHTML(b, "btn-ops btn-ops-lg") : '') +
+            '<button type="button" class="btn-detail btn-lg" data-action="close-modal">닫기</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' + accessorySetHTML(b) + '</div>';
+  }
+  function accessorySetHTML(b) {
+    if (b.genre === "프레임") return '';
+    var set = ACCESSORY_SETS[b.genre] || ACCESSORY_SETS["하이브리드"];
+    var minT = 0, maxT = 0;
+    var items = set.map(function (it, i) {
+      minT += it.min; maxT += it.max;
+      return '<div class="set-item"><span class="set-idx">' + pad2(i + 1) + '</span><div class="set-txt"><b>' + esc(it.name) + '</b><small>예상 ' + esc(wonRange(it.min, it.max)) + '</small></div></div>';
+    }).join("");
+    return '<section class="detail-set" aria-label="함께 사면 좋은 세트">' +
+      '<div class="set-head"><span class="box-label">함께 사면 좋은 세트 · ' + esc(b.genre) + '</span><span class="set-total">세트 합계 예상 ' + esc(wonRange(minT, maxT)) + '</span></div>' +
+      '<div class="set-grid">' + items + '</div>' +
+      '<p class="set-note">손님 장르에 맞춘 추천 구성 · 재고에 따라 브랜드·가격은 달라질 수 있습니다</p></section>';
+  }
+  function renderDetailModal(id) {
+    var b = findBike(id);
+    if (!b) { closeModal(); return; }
+    var oldScroll = $("#modal .modal-scroll");
+    var keepTop = oldScroll ? oldScroll.scrollTop : 0;
+    var modal = $("#modal");
+    modal.className = "modal modal-detail";
+    modal.innerHTML = detailHTML(b);
+    var sc2 = $("#modal .modal-scroll");
+    if (sc2) sc2.scrollTop = keepTop;
+  }
+
+  /* ───────────────────────── 비교 모달 ───────────────────────── */
+  function compareRows(list, mode) {
+    var rows = [];
+    var anyOfficial = (list || []).some(hasOfficialFit);
+    rows.push({
+      label: "판매가",
+      render: function (b) {
+        var off = offPercent(b);
+        var m = state.installment || 6;
+        if (!(b.price > 0)) return '<div class="cmp-price"><b>전화문의</b></div><small class="cmp-inst">가격 미표기 모델</small>';
+        return '<div class="cmp-price"><b>' + fmtWon(b.price) + '</b>' +
+          (off > 0 ? '<span class="list-price">' + fmtWon(b.listPrice) + '</span><span class="off-chip">-' + off + '%</span>' : '') + '</div>' +
+          '<small class="cmp-inst">월 ' + fmtWon(instMonthly(b.price, m)) + ' · ' + m + '개월 무이자</small>';
+      }
+    });
+    rows.push({ label: "프레임", render: function (b) { return '<b>' + esc(b.frameSize && b.frameSize !== "-" ? b.frameSize : "—") + '</b>'; } });
+    /* 권장 키·적합도는 '공식' 자료가 있는 모델만 — 하나도 없으면 줄 자체를 그리지 않는다 */
+    if (anyOfficial) {
+      rows.push({
+        label: "권장 키",
+        render: function (b) {
+          return hasOfficialFit(b)
+            ? '<b>' + b.fitMin + '–' + b.fitMax + 'cm</b> ' + basisBadgeHTML("공식")
+            : '<span class="muted">—</span>';
+        }
+      });
+      if (mode === "owner") {
+        rows.push({
+          label: "적합도",
+          render: function (b) {
+            if (!hasOfficialFit(b)) return '<span class="muted">—</span>';
+            var s = scoreBike(b, state.height);
+            return '<b>' + s.score + '점</b> · ' + esc(s.label) + '<small>' + esc(s.detail) + '</small>';
+          }
+        });
+      }
+    }
+    rows.push({
+      label: "재고",
+      render: function (b) {
+        if (mode === "owner") {
+          if (b.status === "stock") return '<div class="cmp-locs">' + locPillsText(b) + '</div>';
+          return '<span class="badge badge-order badge-inline">수입사 주문</span><small>' + esc(b.importer) + ' · 주문 ' + esc(b.leadTime || "2~3일") + '</small>';
+        }
+        return b.status === "stock"
+          ? '<span class="badge badge-stock badge-inline">매장 보유</span>'
+          : '<span class="badge badge-order badge-inline">주문 가능 · ' + esc(b.leadTime || "2~3일") + '</span>';
+      }
+    });
+    rows.push({ label: "무게", render: function (b) { return esc(b.specs.weight || "-"); } });
+    rows.push({ label: "소재", render: function (b) { return esc(b.specs.material || "-"); } });
+    rows.push({ label: "변속", render: function (b) { return esc(b.specs.drivetrain || "-"); } });
+    rows.push({ label: "브레이크", render: function (b) { return esc(b.specs.brake || "-"); } });
+    rows.push({ label: "휠", render: function (b) { return esc(b.specs.wheel || "-"); } });
+    rows.push({
+      label: "특징",
+      render: function (b) {
+        return b.highlights.length
+          ? '<div class="cmp-tags">' + b.highlights.map(function (h) { return '<span>' + esc(h) + '</span>'; }).join("") + '</div>'
+          : '<span class="muted">-</span>';
+      }
+    });
+    if (mode === "owner") {
+      rows.push({
+        label: "상담 메모",
+        render: function (b) { return b.memo ? '<p class="cmp-memo">' + esc(b.memo) + '</p>' : '<span class="muted">메모 없음</span>'; }
+      });
+    }
+    return rows;
+  }
+
+  function renderCompareModal() {
+    var list = state.compare.map(findBike).filter(Boolean);
+    if (list.length < 2) { closeModal(); return; }
+    var mode = state.mode;
+    var rows = compareRows(list, mode);
+    var modal = $("#modal");
+    modal.className = "modal modal-compare";
+    modal.innerHTML = '' +
+      modalHead("COMPARE · " + list.length + "/" + CFG.compareLimit + " · 손님 " + state.height + "cm", "나란히 비교") +
+      '<div class="modal-scroll">' +
+        '<div class="cmp-tools">' +
+          '<div class="cmp-tools-left"><div class="inst-seg inst-seg-sm" role="group" aria-label="할부 개월">' +
+            INST_OPTIONS.map(function (o) {
+              return '<button type="button" class="' + (o === state.installment ? 'is-on' : '') + '" data-action="inst-set" data-months="' + o + '" aria-pressed="' + (o === state.installment) + '">' + o + '개월</button>';
+            }).join("") +
+          '</div><span class="inst-note-inline">무이자 기준 · 카드사별 조건 상이</span></div>' +
+          '<button type="button" class="btn-qr" data-action="open-qr">' + ICON_QR + ' 손님 폰 QR</button>' +
+        '</div>' +
+        '<div class="cmp-scroll"><div class="cmp-grid" style="--cols:' + list.length + '">' +
+        '<div class="cmp-corner"><b>' + state.height + 'cm</b><small>손님 키 기준</small></div>' +
+        list.map(function (b, i) {
+          return '<div class="cmp-bike" data-id="' + esc(b.id) + '">' +
+            '<button type="button" class="cmp-photo tone-' + genreMeta(b.genre).tone + '" data-action="lightbox" data-id="' + esc(b.id) + '" aria-label="' + esc(b.brand + " " + b.model) + ' 사진 확대">' +
+              '<span class="cmp-rank">' + (i + 1) + '</span>' +
+              statusBadgeHTML(b, mode) +
+              photoInner(b) +
+            '</button>' +
+            '<div class="cmp-title"><span class="brand">' + esc(b.brand) + '</span><h3 class="model">' + esc(b.model) + '</h3>' +
+              '<span class="cmp-year">' + esc(b.genre) + (b.year ? ' · ' + esc(b.year) : '') + '</span></div>' +
+            '<button type="button" class="cmp-remove" data-action="compare-remove" data-id="' + esc(b.id) + '">제외</button>' +
+          '</div>';
+        }).join("") +
+        rows.map(function (r) {
+          return '<div class="cmp-label">' + r.label + '</div>' +
+            list.map(function (b) { return '<div class="cmp-cell">' + r.render(b) + '</div>'; }).join("");
+        }).join("") +
+      '</div></div></div>' +
+      '<div class="modal-foot">' +
+        '<span class="foot-note">담은 순서 · 최대 ' + CFG.compareLimit + '대 · ' + (mode === "owner" ? '사장님 모드' : '손님 모드') + '</span>' +
+        '<button type="button" class="btn-primary" data-action="close-modal">닫기</button>' +
+      '</div>';
+  }
+
+  /* ───────────────────────── 손님 폰 QR 모달 ───────────────────────── */
+  function compactWon(n) {
+    n = Number(n) || 0;
+    return (n % 10000 === 0) ? (n / 10000) + "만원" : fmtNum(n) + "원";
+  }
+  function compareSummaryText(list) {
+    var head = "유명바이크 " + state.height + "cm 비교";
+    if (state.budget !== "all") head += " · " + budgetLabel(state.budget);
+    if (state.genre !== "all") head += " · " + state.genre;
+    var lines = [head];
+    list.forEach(function (b, i) {
+      lines.push((i + 1) + ". " + b.brand + " " + b.model + " " + (b.price > 0 ? compactWon(b.price) : "전화문의") + " " +
+        (b.status === "order" ? ("주문" + (b.leadTime || "2~3일")) : "매장"));
+    });
+    return lines.join("\n");
+  }
+  function renderQrModal() {
+    var list = state.compare.map(findBike).filter(Boolean);
+    var modal = $("#modal");
+    modal.className = "modal modal-narrow modal-qr";
+    var text = compareSummaryText(list);
+    var svg = "", err = "";
+    try {
+      if (!window.YMBikeQR) throw new Error("QR 생성기를 불러오지 못했습니다");
+      svg = window.YMBikeQR.toSvg(text, { px: 300, margin: 4 });
+    } catch (e) { err = (e && e.message) || "QR 생성 실패"; }
+    modal.innerHTML = '' +
+      modalHead("QR · 손님 폰으로 보내기", "손님 폰으로 비교 보내기") +
+      '<div class="modal-scroll"><div class="qr-wrap">' +
+        '<div class="qr-box" id="qrBox">' + (svg || '<p class="qr-err">' + esc(err) + '</p>') + '</div>' +
+        '<div class="qr-info">' +
+          '<p class="qr-lead">손님 폰 기본 카메라로 스캔하면 <b>아래 비교 요약</b>이 그대로 열립니다. 외부 서버 없이 <b>이 화면 안에서만</b> 만든 QR입니다.</p>' +
+          '<pre class="qr-text" id="qrText">' + esc(text) + '</pre>' +
+          '<p class="qr-meta">모델 ' + list.length + '대 · 손님 ' + state.height + 'cm · ' + esc(budgetLabel(state.budget)) + (state.genre !== "all" ? ' · ' + esc(state.genre) : '') + '</p>' +
+        '</div>' +
+      '</div></div>' +
+      '<div class="modal-foot"><span class="foot-note">스캔이 안 되면 화면 밝기를 높여 주세요</span>' +
+        '<span class="foot-actions"><button type="button" class="btn-ghost" data-action="open-compare-modal">비교로 돌아가기</button><button type="button" class="btn-primary" data-action="close-modal">닫기</button></span></div>';
+  }
+
+  /* ───────────────────────── 상담 메모 모달 ───────────────────────── */
+  function memoById(id) {
+    for (var i = 0; i < state.memos.length; i++) if (state.memos[i].id === id) return state.memos[i];
+    return null;
+  }
+  function fmtStamp(iso) {
+    var d = iso ? new Date(iso) : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+  }
+  function revisitLabel(dateStr) {
+    if (!dateStr) return "";
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+    if (!m) return dateStr;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var wd = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()] || "";
+    return dateStr + (wd ? " (" + wd + ")" : "");
+  }
+  function memoCondChips(m) {
+    return ['키 ' + m.height + 'cm', budgetLabel(m.budget), (m.genre === "all" ? "전체 장르" : m.genre)];
+  }
+  function snapshotMemo() {
+    var compareIds = state.compare.slice();
+    var names = compareIds.map(function (id) { var b = findBike(id); return b ? (b.brand + " " + b.model) : null; }).filter(Boolean);
+    return { height: state.height, budget: state.budget, genre: state.genre, stock: state.stock, compare: compareIds, compareNames: names };
+  }
+  function renderMemosModal() {
+    var modal = $("#modal");
+    modal.className = "modal modal-memos";
+    var cond = snapshotMemo();
+    var list = state.memos.slice().sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); });
+    var html = modalHead("MEMO · 상담 메모 " + state.memos.length + "건", "상담 메모 · 예약");
+    html += '<div class="modal-scroll">';
+    html += '<section class="memo-form" aria-label="현재 상담 조건 저장">' +
+      '<span class="box-label">현재 상담 조건 저장</span>' +
+      '<div class="memo-cond">' + memoCondChips(cond).map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") +
+        '<span class="is-accent">관심 모델 ' + cond.compare.length + '대</span></div>' +
+      '<p class="memo-models-line">' + (cond.compareNames.length ? esc(cond.compareNames.join(" · ")) : "비교함에 담긴 관심 모델이 없습니다") + '</p>' +
+      '<div class="memo-fields">' +
+        '<label class="memo-field memo-field-text"><span>상담 메모</span><textarea id="memoText" rows="2" maxlength="300" placeholder="예: 로드 입문 상담 · 12/30 재방문 예정"></textarea></label>' +
+        '<label class="memo-field memo-field-date"><span>재방문일</span><input type="date" id="memoDate" /></label>' +
+      '</div>' +
+      '<p class="memo-privacy">개인정보는 최소만 — 손님 이름·연락처는 적지 말고 상담 메모만 남겨 주세요. 이 기기에만 저장됩니다.</p>' +
+      '<div class="memo-form-foot"><button type="button" class="btn-primary" data-action="memo-save">현재 조건으로 저장</button></div>' +
+    '</section>';
+    html += '<div class="memo-list">';
+    if (!list.length) {
+      html += '<div class="memo-empty"><b>저장된 상담 메모가 없습니다</b><span>위에서 현재 조건과 재방문일을 적어 저장해 보세요.</span></div>';
+    } else {
+      html += list.map(function (m) {
+        var editing = state.memoEditId === m.id;
+        var confirming = state.memoDeleteId === m.id;
+        var itemCond = memoCondChips(m);
+        var names = (m.compareNames && m.compareNames.length) ? m.compareNames : (m.compare || []).map(function (id) { var b = findBike(id); return b ? (b.brand + " " + b.model) : null; }).filter(Boolean);
+        if (editing) {
+          return '<article class="memo-item is-editing" data-memo-id="' + esc(m.id) + '">' +
+            '<div class="memo-item-top"><span class="memo-revisit">' + esc(m.revisit ? "재방문 " + revisitLabel(m.revisit) : "재방문 미정") + '</span><time class="memo-saved">' + esc(fmtStamp(m.createdAt)) + ' 저장</time></div>' +
+            '<div class="memo-cond">' + itemCond.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") + '</div>' +
+            (names.length ? '<p class="memo-item-models">' + esc(names.join(" · ")) + '</p>' : '') +
+            '<div class="memo-fields">' +
+              '<label class="memo-field memo-field-text"><span>상담 메모</span><textarea id="memoEditText" rows="2" maxlength="300">' + esc(m.text || "") + '</textarea></label>' +
+              '<label class="memo-field memo-field-date"><span>재방문일</span><input type="date" id="memoEditDate" value="' + esc(m.revisit || "") + '" /></label>' +
+            '</div>' +
+            '<div class="memo-item-actions"><button type="button" class="btn-memo-load" data-action="memo-edit-save" data-id="' + esc(m.id) + '">수정 저장</button><button type="button" class="btn-memo-edit" data-action="memo-edit-cancel">취소</button></div>' +
+          '</article>';
+        }
+        return '<article class="memo-item" data-memo-id="' + esc(m.id) + '">' +
+          '<div class="memo-item-top"><span class="memo-revisit' + (m.revisit ? "" : " is-none") + '">' + esc(m.revisit ? "재방문 " + revisitLabel(m.revisit) : "재방문 미정") + '</span><time class="memo-saved">' + esc(fmtStamp(m.createdAt)) + ' 저장</time></div>' +
+          '<div class="memo-cond">' + itemCond.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join("") + '</div>' +
+          (names.length ? '<p class="memo-item-models">관심 모델 · ' + esc(names.join(" · ")) + '</p>' : '<p class="memo-item-models is-none">관심 모델 없음</p>') +
+          (m.text ? '<p class="memo-item-text">' + esc(m.text) + '</p>' : '') +
+          (confirming
+            ? '<div class="memo-confirm"><span>이 상담 메모를 삭제할까요?</span><button type="button" class="btn-memo-danger" data-action="memo-delete-confirm" data-id="' + esc(m.id) + '">삭제</button><button type="button" class="btn-memo-edit" data-action="memo-delete-cancel">취소</button></div>'
+            : '<div class="memo-item-actions"><button type="button" class="btn-memo-load" data-action="memo-load" data-id="' + esc(m.id) + '">불러오기</button><button type="button" class="btn-memo-edit" data-action="memo-edit" data-id="' + esc(m.id) + '">수정</button><button type="button" class="btn-memo-del" data-action="memo-delete" data-id="' + esc(m.id) + '">삭제</button></div>') +
+        '</article>';
+      }).join("");
+    }
+    html += '</div></div>';
+    html += '<div class="modal-foot"><span class="foot-note">상담 메모 ' + state.memos.length + '건 · 이 기기(localStorage)에만 저장</span><button type="button" class="btn-primary" data-action="close-modal">닫기</button></div>';
+    modal.innerHTML = html;
+  }
+  function saveMemoFromForm() {
+    var txtEl = $("#memoText"), dateEl = $("#memoDate");
+    var text = txtEl ? txtEl.value.trim() : "";
+    var revisit = dateEl ? dateEl.value : "";
+    if (!text && !revisit) {
+      toast("상담 메모나 재방문일을 입력해 주세요");
+      if (txtEl) txtEl.focus();
+      return;
+    }
+    var snap = snapshotMemo();
+    var m = {
+      id: "m" + Date.now() + Math.floor(Math.random() * 1000),
+      createdAt: new Date().toISOString(),
+      text: text, revisit: revisit,
+      height: snap.height, budget: snap.budget, genre: snap.genre, stock: snap.stock,
+      compare: snap.compare, compareNames: snap.compareNames
+    };
+    state.memos.push(m);
+    saveMemos();
+    updateMemoUI();
+    renderMemosModal();
+    toast("상담 메모를 저장했습니다 · " + state.memos.length + "건");
+  }
+  function loadMemoIntoConsult(id) {
+    var m = memoById(id);
+    if (!m) return;
+    if (typeof m.height === "number" && m.height >= CFG.heightMin && m.height <= CFG.heightMax) state.height = Math.round(m.height);
+    if (CFG.budgets.some(function (b) { return b.id === m.budget; })) state.budget = m.budget;
+    if (m.genre === "all" || CFG.genres.indexOf(m.genre) >= 0) state.genre = m.genre;
+    if (CFG.stockScopes.some(function (s) { return s.id === m.stock; })) state.stock = m.stock;
+    state.compare = (m.compare || []).filter(function (cid) { return !!findBike(cid); }).slice(0, CFG.compareLimit);
+    state.expandedCols = { stock: false, order: false };
+    saveSettings();
+    closeModal();
+    renderAll();
+    toast("상담 메모를 불러왔습니다 · 키 " + state.height + "cm · " + budgetLabel(state.budget) + " · " + (state.genre === "all" ? "전체 장르" : state.genre));
+  }
+  function saveMemoEdit(id) {
+    var m = memoById(id);
+    if (!m) return;
+    var t = $("#memoEditText"), d = $("#memoEditDate");
+    m.text = t ? t.value.trim() : m.text;
+    m.revisit = d ? d.value : m.revisit;
+    m.updatedAt = new Date().toISOString();
+    state.memoEditId = null;
+    saveMemos();
+    renderMemosModal();
+    toast("상담 메모를 수정했습니다");
+  }
+  function deleteMemo(id) {
+    state.memos = state.memos.filter(function (m) { return m.id !== id; });
+    state.memoDeleteId = null;
+    saveMemos();
+    updateMemoUI();
+    renderMemosModal();
+    toast("상담 메모를 삭제했습니다");
+  }
+
+  /* ───────────────────────── 수입사 8곳 모달 ───────────────────────── */
+  function renderImportersModal() {
+    var modal = $("#modal");
+    modal.className = "modal modal-narrow";
+    modal.innerHTML = '' +
+      modalHead("ORDER · 수입사 " + IMPORTERS.length + "곳", "주문 가능 수입사 " + IMPORTERS.length + "곳") +
+      '<div class="modal-scroll">' +
+        '<p class="imp-lead">★ YMBike OPS v122 <b>자전거 수입사(완성차)</b> 즐겨찾기 기준입니다. 이 ' + IMPORTERS.length + '곳의 모델만 <b>수입사 주문</b>으로 추천·주문됩니다. 목록에 없는 수입사의 주문 행은 추천에서 제외됩니다.</p>' +
+        '<div class="imp-list">' +
+          IMPORTERS.map(function (imp, i) {
+            var cnt = state.catalogByImporter[imp.name] || 0;
+            return '<div class="imp-item"><span class="imp-idx">' + pad2(i + 1) + '</span>' +
+              '<div class="imp-text"><span class="imp-name">' + esc(imp.name) + '</span><span class="imp-brands">' + esc((imp.brands || []).join(" · ")) + '</span></div>' +
+              (cnt ? '<span class="imp-count">' + cnt + '모델</span>' : '') +
+              '<span class="badge badge-order">주문 가능</span></div>';
+          }).join("") +
+        '</div>' +
+        ((CATALOG.rows || []).length ? '<p class="imp-note">수입사 8곳 공개 홈페이지에서 모은 실제 카탈로그 ' + state.catalogCount + '개 모델(완성차 ' + CATALOG.complete + ' · 프레임셋 ' + CATALOG.frames + ')이 연결되어 있습니다. 프레임셋은 장르 칩 <b>프레임</b>에서 따로 봅니다.</p>' : '') +
+      '</div>' +
+      '<div class="modal-foot"><span class="foot-note">config.js의 BIKE_IMPORTERS와 같은 목록</span><button type="button" class="btn-primary" data-action="close-modal">닫기</button></div>';
+  }
+
+  /* ───────────────────────── 연동 설정 모달 ───────────────────────── */
+  function renderSettingsModal() {
+    var modal = $("#modal");
+    var isSheet = state.dataSource === "sheet" && state.sheetState === "ready";
+    var url = CFG.sheetApiUrl || "";
+    var stockN = state.bikes.filter(function (b) { return b.status === "stock" && b.totalStock > 0; }).length;
+    var orderN = state.bikes.filter(function (b) { return b.status === "order" && b.orderAllowed; }).length;
+    var blockedN = state.bikes.filter(function (b) { return b.status === "order" && !b.orderAllowed; }).length;
+    var statusTxt = isSheet ? "시트 연결됨" : (state.sheetState === "loading" ? "시트 연결 중…" : (state.sheetState === "error" ? "시트 연결 실패 (카탈로그 유지)" : "시트 연결 대기 (미리보기 모드)"));
+    var catN = state.catalogCount || 0;
+    var dataTxt = isSheet
+      ? ("시트 " + state.bikes.length + "행 · 사용 가능 " + (stockN + orderN) + "대 (매장 " + stockN + " · 주문 " + orderN + ")")
+      : ("매장 미리보기 샘플 " + stockN + "대 + 수입사 카탈로그 " + catN + "대 (주문 " + orderN + ")");
+    var schema = ["브랜드", "모델명", "연식", "장르", "프레임사이즈", "권장키_최소", "권장키_최대", "권장키_근거(공식만 화면 표시)", "판매가", "소비자가", "재고(1층/복층/2층/4층)", "status(stock/order)", "수입사", "예상출고", "색상", "스펙", "특징", "상담메모", "사진"];
+
+    modal.className = "modal modal-narrow";
+    modal.innerHTML = '' +
+      modalHead("CONNECTION · 연동 설정", "시트 연동 상태") +
+      '<div class="modal-scroll">' +
+        '<p class="set-lead">새 <b>판매 전용 시트</b>의 Apps Script 웹 앱을 연결하는 자리입니다. 비어 있으면 매장 미리보기 샘플과 <b>수입사 8곳 실제 카탈로그(catalog-data.js)</b>로 동작하고, URL을 넣으면 앱을 열 때마다 재고를 자동으로 불러옵니다.</p>' +
+        '<div class="set-card">' +
+          '<div class="set-row"><span>현재 상태</span><b>' + esc(statusTxt) + '</b></div>' +
+          '<div class="set-row"><span>데이터</span><b>' + esc(dataTxt) + '</b></div>' +
+          '<div class="set-row"><span>sheetApiUrl</span><b>' + (url ? esc(url) : "비어 있음 · config.js에서 입력") + '</b></div>' +
+          '<div class="set-row"><span>요청</span><b>GET · action=' + esc(CFG.sheetAction || "list") + ' · 타임아웃 ' + fmtNum(CFG.requestTimeoutMs || 4000) + 'ms</b></div>' +
+          '<div class="set-row"><span>주문 가능 수입사</span><b>' + IMPORTERS.length + '곳 기준 · ' + (blockedN ? '허용 외 order 행 ' + blockedN + '개 제외됨' : '허용 외 order 행 자동 제외') + '</b></div>' +
+        '</div>' +
+        '<p class="set-sub">시트에서 읽는 열 이름</p>' +
+        '<div class="schema-chips">' + schema.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join("") + '</div>' +
+        '<div class="set-tip">연결 방법: config.js의 <b>sheetApiUrl</b>에 새 판매 전용 시트 Apps Script 웹 앱 URL을 넣고 저장하세요. 응답은 배열 또는 { bikes: [...] } 형태면 됩니다.</div>' +
+      '</div>' +
+      '<div class="modal-foot"><span class="foot-note">메뉴는 추후 계속 추가됩니다</span><button type="button" class="btn-primary" data-action="close-modal">닫기</button></div>';
+  }
+
+  /* ───────────────────────── 사진 확대 갤러리 (라이트박스) ───────────────────────── */
+  function lightboxSlides(b) {
+    var urls = [];
+    var main = photoFor(b);
+    if (main) urls.push(main);
+    (b.gallery || []).forEach(function (u) { if (u && urls.indexOf(u) < 0) urls.push(u); });
+    if (urls.length) {
+      return urls.map(function (u, i) { return { src: u, label: i === 0 ? "대표 사진" : ("사진 " + (i + 1)) }; });
+    }
+    return [
+      { src: null, label: "측면", cut: 1 },
+      { src: null, label: "반대편", cut: 2 },
+      { src: null, label: "구동계", cut: 3 }
+    ];
+  }
+  function openLightbox(id, index) {
+    var b = findBike(id);
+    if (!b) return;
+    var slides = lightboxSlides(b);
+    var idx = Number(index) || 0;
+    if (idx < 0) idx = 0;
+    if (idx >= slides.length) idx = slides.length - 1;
+    state.lightbox = { id: id, index: idx, zoom: 1 };
+    state.lightboxOpener = document.activeElement;
+    renderLightbox();
+    var lb = $("#lightbox");
+    lb.hidden = false;
+    document.body.classList.add("lightbox-open");
+    var closeBtn = $(".lb-close", lb);
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
+  }
+  function closeLightbox() {
+    if (!state.lightbox) return;
+    state.lightbox = null;
+    var lb = $("#lightbox");
+    if (lb) { lb.hidden = true; lb.innerHTML = ""; }
+    document.body.classList.remove("lightbox-open");
+    var op = state.lightboxOpener;
+    state.lightboxOpener = null;
+    if (op && typeof op.focus === "function" && document.contains(op)) op.focus({ preventScroll: true });
+  }
+  function updateLightboxZoom() {
+    if (!state.lightbox) return;
+    var lb = $("#lightbox");
+    var frame = $(".lb-frame", lb);
+    if (frame) frame.style.setProperty("--zoom", String(state.lightbox.zoom));
+    var val = $("#lbZoomVal", lb);
+    if (val) val.textContent = Math.round(state.lightbox.zoom * 100) + "%";
+    var media = $(".lb-media", lb);
+    if (media) media.dataset.zoom = String(state.lightbox.zoom);
+  }
+  function setLightboxZoom(z) {
+    if (!state.lightbox) return;
+    state.lightbox.zoom = z;
+    updateLightboxZoom();
+  }
+  function stepLightboxZoom(dir) {
+    if (!state.lightbox) return;
+    var cur = state.lightbox.zoom;
+    var idx = 0;
+    for (var i = 0; i < LB_ZOOMS.length; i++) if (LB_ZOOMS[i] <= cur + 0.001) idx = i;
+    var next = clamp(idx + dir, 0, LB_ZOOMS.length - 1);
+    setLightboxZoom(LB_ZOOMS[next]);
+  }
+  function lbNav(dir) {
+    if (!state.lightbox) return;
+    var b = findBike(state.lightbox.id);
+    if (!b) return;
+    var total = lightboxSlides(b).length;
+    if (total < 2) return;
+    state.lightbox.index = (state.lightbox.index + dir + total) % total;
+    state.lightbox.zoom = 1;
+    renderLightbox();
+  }
+  function lbGo(index) {
+    if (!state.lightbox) return;
+    var b = findBike(state.lightbox.id);
+    if (!b) return;
+    var total = lightboxSlides(b).length;
+    index = Number(index);
+    if (!(index >= 0 && index < total)) return;
+    state.lightbox.index = index;
+    state.lightbox.zoom = 1;
+    renderLightbox();
+  }
+  function bindLightboxGestures() {
+    var frame = $("#lightbox .lb-frame");
+    if (!frame) return;
+    var startX = null, startY = null;
+    frame.addEventListener("pointerdown", function (e) {
+      startX = e.clientX; startY = e.clientY;
+    });
+    frame.addEventListener("pointerup", function (e) {
+      if (startX == null) return;
+      var dx = e.clientX - startX, dy = e.clientY - startY;
+      startX = null; startY = null;
+      if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy)) lbNav(dx < 0 ? 1 : -1);
+    });
+    frame.addEventListener("pointercancel", function () { startX = null; });
+    frame.addEventListener("dblclick", function (e) {
+      e.preventDefault();
+      if (!state.lightbox) return;
+      setLightboxZoom(state.lightbox.zoom > 1 ? 1 : 2);
+    });
+    frame.addEventListener("wheel", function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      stepLightboxZoom(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+  }
+  function renderLightbox() {
+    if (!state.lightbox) return;
+    var b = findBike(state.lightbox.id);
+    if (!b) { closeLightbox(); return; }
+    var slides = lightboxSlides(b);
+    var i = state.lightbox.index, total = slides.length, s = slides[i];
+    var off = offPercent(b);
+    var cname = bikeColorName(b);
+    var lb = $("#lightbox");
+    var slideHTML;
+    if (s.src) {
+      slideHTML = '<span class="art-pill" aria-hidden="true"></span>' + bikeSvg(b.genre) +
+        '<img class="lb-img" src="' + esc(s.src) + '" alt="' + esc(b.brand + " " + b.model + " " + s.label) + '" decoding="async" referrerpolicy="no-referrer" draggable="false" />';
+    } else {
+      slideHTML = '<span class="art-pill" aria-hidden="true"></span><span class="lb-art">' + bikeSvg(b.genre) + '</span>';
+    }
+    lb.innerHTML = '' +
+      '<div class="lb-top">' +
+        '<div class="lb-title"><span class="eyebrow">PHOTO GALLERY · <span id="lbCounter">' + (i + 1) + ' / ' + total + '</span></span>' +
+          '<b>' + esc(b.brand) + ' ' + esc(b.model) + '</b>' +
+          '<span class="lb-sub">' + (b.importer && b.status === "order" ? esc(b.importer) + ' · ' : '') + esc(b.genre) + (cname ? ' · ' + esc(cname) : '') + (b.year ? ' · ' + esc(b.year) : '') + (isDeal(b) ? ' · 특가' + (off > 0 ? ' -' + off + '%' : '') : '') + '</span></div>' +
+        '<button type="button" class="lb-close" data-action="lb-close" aria-label="사진 닫기">' + ICON_X + '</button>' +
+      '</div>' +
+      '<div class="lb-media" id="lbMedia" data-zoom="' + state.lightbox.zoom + '">' +
+        '<button type="button" class="lb-nav lb-prev" data-action="lb-prev" aria-label="이전 사진"' + (total < 2 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+        '<div class="lb-frame tone-' + genreMeta(b.genre).tone + '" data-cut="' + (s.cut || 0) + '" style="--zoom:' + state.lightbox.zoom + '">' +
+          '<div class="lb-slide">' + slideHTML + '</div>' +
+          '<span class="lb-caption">' + esc(s.label) + (s.src ? '' : ' · 샘플 일러스트') + '</span>' +
+        '</div>' +
+        '<button type="button" class="lb-nav lb-next" data-action="lb-next" aria-label="다음 사진"' + (total < 2 ? ' disabled' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>' +
+      '</div>' +
+      '<div class="lb-bottom">' +
+        '<div class="lb-dots" role="tablist" aria-label="사진 선택">' + slides.map(function (sl, k) {
+          return '<button type="button" class="lb-dot' + (k === i ? ' is-on' : '') + '" data-action="lb-go" data-index="' + k + '" aria-label="' + (k + 1) + '번째 사진 ' + esc(sl.label) + '" aria-current="' + (k === i ? "true" : "false") + '"></button>';
+        }).join("") + '</div>' +
+        '<div class="lb-zoom">' +
+          '<button type="button" class="lb-zoom-btn" data-action="lb-zoom-out" aria-label="축소">−</button>' +
+          '<span class="lb-zoom-val" id="lbZoomVal">' + Math.round(state.lightbox.zoom * 100) + '%</span>' +
+          '<button type="button" class="lb-zoom-btn" data-action="lb-zoom-in" aria-label="확대">+</button>' +
+          '<button type="button" class="lb-zoom-btn lb-zoom-reset" data-action="lb-zoom-reset">1:1</button>' +
+        '</div>' +
+      '</div>' +
+      '<p class="lb-hint">← → 사진 이동 · + / − 확대 · 더블클릭 확대 · 좌우 스와이프 · Esc 닫기</p>';
+    bindLightboxGestures();
+  }
+
+  /* ───────────────────────── 오버레이 열기/닫기 ───────────────────────── */
+  function openOverlay() {
+    var overlay = $("#overlay");
+    overlay.hidden = false;
+    document.body.classList.add("modal-open");
+    var t = $("#toast");
+    if (t) t.classList.remove("is-on");
+    requestAnimationFrame(function () { overlay.classList.add("is-open"); });
+    var focusEl = $("#modal .modal-close");
+    if (focusEl) focusEl.focus({ preventScroll: true });
+  }
+  function closeModal() {
+    if (state.lightbox) closeLightbox();
+    var overlay = $("#overlay");
+    if (overlay.hidden) return;
+    overlay.classList.remove("is-open");
+    overlay.hidden = true;
+    document.body.classList.remove("modal-open");
+    $("#modal").innerHTML = "";
+    state.modal = null;
+    var opener = state.modalOpener;
+    state.modalOpener = null;
+    if (opener && typeof opener.focus === "function") opener.focus({ preventScroll: true });
+  }
+
+  /* ───────────────────────── 토스트 ───────────────────────── */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("is-on"); }, 1900);
+  }
+
+  /* ───────────────────────── 상태 변경 ───────────────────────── */
+  function setHeight(h) {
+    h = clamp(Math.round(Number(h) || CFG.defaultHeight), CFG.heightMin, CFG.heightMax);
+    if (h === state.height) { syncControls(); return; }
+    state.height = h;
+    saveSettings();
+    syncControls();
+    renderResults();
+  }
+  function setBudget(id) {
+    if (!CFG.budgets.some(function (b) { return b.id === id; })) return;
+    state.budget = id;
+    state.expandedCols = { stock: false, order: false };
+    saveSettings(); renderAll();
+  }
+  function setGenre(id) {
+    state.genre = id;
+    state.expandedCols = { stock: false, order: false };
+    saveSettings(); renderAll();
+  }
+  function setStock(id) {
+    if (!CFG.stockScopes.some(function (s) { return s.id === id; })) return;
+    state.stock = id;
+    state.expandedCols = { stock: false, order: false };
+    saveSettings(); renderAll();
+  }
+  function setMode(mode) {
+    if (mode !== "owner" && mode !== "customer") return;
+    if (state.mode === mode) return;
+    state.mode = mode;
+    saveSettings(); renderAll();
+  }
+  function setMobileTab(tab) {
+    if (tab !== "stock" && tab !== "order") return;
+    state.mobileTab = tab;
+    if (state.stock !== "all") state.stock = "all";
+    saveSettings(); renderAll();
+  }
+  function setInstallment(months) {
+    months = Number(months);
+    if (months !== 6 && months !== 12) return;
+    state.installment = months;
+    saveSettings();
+    renderResults();
+    if (!$("#compareTray").hidden) renderTray();
+  }
+  function toggleInstallment() {
+    setInstallment(state.installment === 6 ? 12 : 6);
+    toast(state.installment + "개월 무이자 기준으로 표시 · 카드사별 조건 상이");
+  }
+  function toggleClearance() {
+    state.clearanceOnly = !state.clearanceOnly;
+    state.expandedCols = { stock: false, order: false };
+    renderAll();
+    toast(state.clearanceOnly ? "특가 -20%↑ 모델만 표시" : "특가 필터 해제");
+  }
+  function setColor(id, idx) {
+    var b = findBike(id);
+    if (!b || !b.colors || !b.colors.length) return;
+    idx = Number(idx);
+    if (!(idx >= 0 && idx < b.colors.length)) return;
+    state.colorSel[id] = idx;
+    renderResults();
+  }
+  function resetAll() {
+    state.height = CFG.defaultHeight;
+    state.budget = CFG.defaultBudget;
+    state.genre = CFG.defaultGenre;
+    state.stock = CFG.defaultStock;
+    state.mobileTab = "stock";
+    state.clearanceOnly = false;
+    state.expandedCols = { stock: false, order: false };
+    saveSettings(); renderAll();
+    toast("조건을 초기화했습니다");
+  }
+  function toggleRail() {
+    state.railCollapsed = !state.railCollapsed;
+    saveSettings(); syncControls();
+  }
+  function openRailMobile() {
+    state.railOpen = true; syncControls();
+  }
+  function closeRailMobile() {
+    if (!state.railOpen) return;
+    state.railOpen = false; syncControls();
+  }
+  function closeRail() {
+    if (!state.railOpen) return;
+    state.railOpen = false; syncControls();
+  }
+
+  /* ───────────────────────── 설정 저장/복원 ───────────────────────── */
+  function saveSettings() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        height: state.height, budget: state.budget, genre: state.genre, stock: state.stock,
+        mode: state.mode, railCollapsed: state.railCollapsed, installment: state.installment
+      }));
+    } catch (e) { /* 무시 */ }
+  }
+  function loadSettings() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return;
+      var s = JSON.parse(raw);
+      if (typeof s.height === "number" && s.height >= CFG.heightMin && s.height <= CFG.heightMax) state.height = Math.round(s.height);
+      if (CFG.budgets.some(function (b) { return b.id === s.budget; })) state.budget = s.budget;
+      if (s.genre === "all" || CFG.genres.indexOf(s.genre) >= 0) state.genre = s.genre;
+      if (CFG.stockScopes.some(function (x) { return x.id === s.stock; })) state.stock = s.stock;
+      if (s.mode === "owner" || s.mode === "customer") state.mode = s.mode;
+      if (typeof s.railCollapsed === "boolean") state.railCollapsed = s.railCollapsed;
+      if (s.installment === 6 || s.installment === 12) state.installment = s.installment;
+    } catch (e) { /* 무시 */ }
+  }
+
+  /* ───────────────────────── 시트 연결 (슬롯) ───────────────────────── */
+  function fetchSheetData(url) {
+    state.sheetState = "loading";
+    updateStatus();
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, CFG.requestTimeoutMs || 4000);
+    var target;
+    try {
+      target = new URL(url, location.href);
+      if (!target.searchParams.has("action")) target.searchParams.set("action", CFG.sheetAction || "list");
+    } catch (e) {
+      state.sheetState = "error"; updateStatus();
+      console.warn("[YMBike V2] sheetApiUrl 형식 오류:", url);
+      return Promise.resolve();
+    }
+    return fetch(target.toString(), { signal: ctrl.signal, cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (json) {
+        var rows = Array.isArray(json) ? json : (json && (json.bikes || json.rows || json.items || json.data)) || [];
+        if (!Array.isArray(rows) || !rows.length) throw new Error("빈 응답");
+        var bikes = normalizeAll(rows);
+        if (!bikes.length) throw new Error("유효한 행 없음");
+        state.bikes = bikes;
+        state.dataSource = "sheet";
+        state.sheetState = "ready";
+        state.expandedCols = { stock: false, order: false };
+        state.compare = state.compare.filter(function (id) { return !!findBike(id); });
+        renderAll();
+      })
+      .catch(function (err) {
+        state.sheetState = "error";
+        updateStatus();
+        console.warn("[YMBike V2] 시트 연결 실패 — 샘플 유지:", err && err.message ? err.message : err);
+      })
+      .then(function () { clearTimeout(timer); });
+  }
+
+  /* ───────────────────────── 이벤트 ───────────────────────── */
+  function handleAction(el) {
+    var action = el.dataset.action;
+    switch (action) {
+      case "height-step": setHeight(state.height + Number(el.dataset.step || 0)); break;
+      case "preset": setHeight(Number(el.dataset.height)); break;
+      case "budget": setBudget(el.dataset.budget); break;
+      case "genre": setGenre(el.dataset.genre); break;
+      case "stock": setStock(el.dataset.stock); break;
+      case "mode": setMode(el.dataset.mode); break;
+      case "mobile-tab": setMobileTab(el.dataset.tab); break;
+      case "reset": resetAll(); break;
+      case "col-more":
+        var col = el.dataset.col;
+        state.expandedCols[col] = !state.expandedCols[col];
+        renderResults();
+        break;
+      case "compare": toggleCompare(el.dataset.id); break;
+      case "compare-remove": removeCompare(el.dataset.id); break;
+      case "clear-compare": clearCompare(); break;
+      case "open-compare": closeRail(); openCompare(); break;
+      case "detail": openDetail(el.dataset.id); break;
+      case "close-modal": closeModal(); break;
+      case "open-importers": closeRail(); openImporters(); break;
+      case "open-settings": closeRail(); openSettings(); break;
+      case "open-memos": closeRail(); openMemos(); break;
+      case "toggle-clearance": toggleClearance(); break;
+      case "color": setColor(el.dataset.id, el.dataset.color); break;
+      case "inst-toggle": toggleInstallment(); break;
+      case "inst-set": setInstallment(el.dataset.months); break;
+      case "lightbox": openLightbox(el.dataset.id, 0); break;
+      case "lb-close": closeLightbox(); break;
+      case "lb-prev": lbNav(-1); break;
+      case "lb-next": lbNav(1); break;
+      case "lb-go": lbGo(el.dataset.index); break;
+      case "lb-zoom-in": stepLightboxZoom(1); break;
+      case "lb-zoom-out": stepLightboxZoom(-1); break;
+      case "lb-zoom-reset": setLightboxZoom(1); break;
+      case "open-qr": openModal("qr"); break;
+      case "open-compare-modal": openModal("compare"); break;
+      case "memo-save": saveMemoFromForm(); break;
+      case "memo-load": loadMemoIntoConsult(el.dataset.id); break;
+      case "memo-edit": state.memoEditId = el.dataset.id; state.memoDeleteId = null; renderMemosModal(); break;
+      case "memo-edit-cancel": state.memoEditId = null; renderMemosModal(); break;
+      case "memo-edit-save": saveMemoEdit(el.dataset.id); break;
+      case "memo-delete": state.memoDeleteId = el.dataset.id; state.memoEditId = null; renderMemosModal(); break;
+      case "memo-delete-cancel": state.memoDeleteId = null; renderMemosModal(); break;
+      case "memo-delete-confirm": deleteMemo(el.dataset.id); break;
+      case "toggle-rail": toggleRail(); break;
+      case "open-rail": openRailMobile(); break;
+      case "close-rail": closeRail(); break;
+      case "nav-home": closeRail(); if (!$("#overlay").hidden) closeModal(); break;
+      default: break;
+    }
+  }
+
+  function bindEvents() {
+    document.addEventListener("error", function (e) {
+      var t = e.target;
+      if (t && t.tagName === "IMG" && (t.classList.contains("bike-photo") || t.classList.contains("lb-img"))) {
+        t.classList.add("is-broken");
+        if (t.parentNode && t.parentNode.classList) t.parentNode.classList.remove("has-photo");
+      }
+    }, true);
+    document.addEventListener("load", function (e) {
+      var t = e.target;
+      if (t && t.tagName === "IMG" && (t.classList.contains("bike-photo") || t.classList.contains("lb-img"))) {
+        if (t.naturalWidth > 0 && t.parentNode && t.parentNode.classList) {
+          t.parentNode.classList.add("has-photo");
+          t.classList.remove("is-broken");
+        }
+      }
+    }, true);
+
+    document.addEventListener("click", function (e) {
+      var el = e.target.closest ? e.target.closest("[data-action]") : null;
+      if (el) {
+        if (el.disabled) return;
+        handleAction(el);
+        return;
+      }
+      if (e.target === $("#lightbox")) closeLightbox();
+      if (e.target === $("#overlay")) closeModal();
+      if (e.target === $("#railBackdrop")) closeRail();
+    });
+
+    var slider = $("#heightSlider");
+    slider.addEventListener("input", function () { setHeight(Number(slider.value)); });
+
+    document.addEventListener("keydown", function (e) {
+      if (state.lightbox) {
+        if (e.key === "Escape") { e.preventDefault(); closeLightbox(); return; }
+        if (e.key === "ArrowLeft") { e.preventDefault(); lbNav(-1); return; }
+        if (e.key === "ArrowRight") { e.preventDefault(); lbNav(1); return; }
+        if (e.key === "+" || e.key === "=") { e.preventDefault(); stepLightboxZoom(1); return; }
+        if (e.key === "-" || e.key === "_") { e.preventDefault(); stepLightboxZoom(-1); return; }
+        if (e.key === "0") { e.preventDefault(); setLightboxZoom(1); return; }
+      }
+      if (e.key === "Escape") {
+        if (!$("#overlay").hidden) { e.preventDefault(); closeModal(); return; }
+        if (state.railOpen) { e.preventDefault(); closeRail(); return; }
+      }
+      if (e.key === "Tab" && !$("#overlay").hidden) {
+        var focusables = $$('#modal button, #modal [href], #modal input, #modal [tabindex]:not([tabindex="-1"])')
+          .filter(function (n) { return !n.disabled && n.offsetParent !== null; });
+        if (!focusables.length) return;
+        var first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    });
+
+    var resizeTimer = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () { syncControls(); renderResults(); }, 120);
+    });
+  }
+
+  /* ───────────────────────── 시작 ───────────────────────── */
+  function init() {
+    loadSettings();
+    loadMemos();
+    bindEvents();
+    renderControls();
+    var catalogRows = (CATALOG.rows || []);
+    var catBikes = catalogRows.length ? normalizeAll(catalogRows.map(catalogToRaw)) : [];
+    state.catalogCount = catBikes.length;
+    state.catalogByImporter = {};
+    catBikes.forEach(function (b) { state.catalogByImporter[b.importer] = (state.catalogByImporter[b.importer] || 0) + 1; });
+    state.bikes = normalizeAll(SAMPLE.bikes).concat(catBikes);
+    state.dataSource = catBikes.length ? "catalog" : "sample";
+    state.sheetState = CFG.sheetApiUrl ? "loading" : "idle";
+    renderAll();
+    if (CFG.sheetApiUrl) fetchSheetData(CFG.sheetApiUrl);
+    /* 오프라인 껍데기 캐시 — sales-v2 폴더 scope 로만 격리 등록 (루트 OPS 서비스워커와 캐시 분리) */
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register("./sw.js").catch(function () { /* 무시 */ });
+    }
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  /* 테스트·디버그용 공개 API */
+  window.YMBikeV2 = {
+    get state() { return state; },
+    scoreBike: scoreBike,
+    normalizeBike: normalizeBike,
+    normalizeAll: normalizeAll,
+    isImporterAllowed: isImporterAllowed,
+    computeResults: computeResults,
+    groupResults: groupResults,
+    importers: IMPORTERS,
+    config: CFG,
+    accessorySets: ACCESSORY_SETS,
+    isDeal: isDeal,
+    offPercent: offPercent,
+    hasOfficialFit: hasOfficialFit,
+    catalogGenreBucket: catalogGenreBucket,
+    catalogToRaw: catalogToRaw,
+    wheelRef: wheelRef,
+    catalog: CATALOG,
+    opsSaleUrl: opsSaleUrl,
+    instMonthly: instMonthly,
+    lightboxSlides: lightboxSlides,
+    compareSummaryText: compareSummaryText
+  };
+})();

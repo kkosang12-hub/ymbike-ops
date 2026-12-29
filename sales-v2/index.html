@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>YMBike 판매상담 V2 — 초고속 상담 추천 | 유명바이크</title>
+<meta name="description" content="유명바이크 판매상담 V2. 손님 키·예산·장르를 3초에 고르면 매장 보유와 수입사 8곳 실제 카탈로그 763개 모델을 반반 화면으로 나눠 추천합니다." />
+<meta name="theme-color" content="#F2F1EC" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="YMBike 상담 V2" />
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/icon-32.png" />
+<link rel="apple-touch-icon" href="./assets/icon-180.png" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/spoqa/spoqa-han-sans@3.3.0/css/SpoqaHanSansNeo.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" />
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-mode="owner" data-mobile-tab="stock">
+
+<div class="app" id="app">
+
+  <!-- ───────────── 좌측 슬림 사이드바 (확장 메뉴 자리) ───────────── -->
+  <aside class="rail" id="rail" aria-label="메뉴">
+    <div class="rail-top">
+      <a class="rail-brand" href="#" data-action="nav-home" aria-label="YMBike 판매상담 v2 상담 홈">
+        <img class="rail-logo-full" src="./assets/logo.png" alt="YMBike 유명바이크" width="120" height="34" />
+        <img class="rail-logo-mark" src="./assets/mark.png" alt="YM" width="28" height="16" />
+        <span class="rail-brand-txt">판매상담 <b>v2</b></span>
+      </a>
+      <button type="button" class="rail-toggle" data-action="toggle-rail" aria-label="사이드바 접기" title="사이드바 접기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+    </div>
+
+    <nav class="rail-nav" aria-label="주 메뉴">
+      <button type="button" class="rail-item is-active" data-action="nav-home" title="상담 홈">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span class="rail-label">상담 홈</span>
+      </button>
+      <button type="button" class="rail-item" data-action="open-compare" title="비교함">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="7.5" height="14" rx="2"/><rect x="13.5" y="5" width="7.5" height="14" rx="2"/></svg>
+        <span class="rail-label">비교함</span>
+        <span class="rail-badge" id="railCompareCount">0</span>
+      </button>
+      <button type="button" class="rail-item" data-action="open-memos" title="상담 메모 · 예약">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h4"/></svg>
+        <span class="rail-label">상담 메모</span>
+        <span class="rail-badge is-zero" id="railMemoCount">0</span>
+      </button>
+      <button type="button" class="rail-item" data-action="open-importers" title="수입사 8곳">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/><path d="M9 10h6"/></svg>
+        <span class="rail-label">수입사 8곳</span>
+      </button>
+      <button type="button" class="rail-item" data-action="open-settings" title="연동 설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>
+        <span class="rail-label">연동 설정</span>
+      </button>
+    </nav>
+
+    <div class="rail-foot">
+      <button type="button" class="rail-reset" data-action="reset" title="상담 조건 초기화 (키 170cm · 전체 · 전체 장르)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>
+        <span>조건 초기화</span>
+      </button>
+      <button type="button" class="rail-status" id="railStatus" data-state="pending" data-action="open-settings" title="시트 연동 상태 보기">
+        <i aria-hidden="true"></i><span id="railStatusTxt">시트 연결 대기</span>
+      </button>
+      <p class="rail-note">메뉴는 계속 추가됩니다</p>
+    </div>
+  </aside>
+  <div class="rail-backdrop" id="railBackdrop" hidden></div>
+
+  <!-- ───────────── 우측 메인 영역 ───────────── -->
+  <div class="workspace" id="workspace">
+
+    <!-- 상단 바: 메뉴 · 상태 · 재고 범위 · 사장님/손님 · 비교 -->
+    <header class="topbar">
+      <button type="button" class="hamburger" id="railOpenBtn" data-action="open-rail" aria-label="메뉴 열기" aria-controls="rail" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h12M4 17h16"/></svg>
+      </button>
+      <div class="topbar-title">
+        <span class="eyebrow">SALES CONSULT · V2</span>
+        <h1>상담 홈</h1>
+      </div>
+      <span class="status-chip owner-only" id="dataStatus" data-state="pending" role="status" aria-live="polite">
+        <i aria-hidden="true"></i><span id="dataStatusTxt">시트 연결 대기 · 카탈로그</span>
+      </span>
+      <div class="topbar-right">
+        <div class="scope-switch" id="stockChips" role="group" aria-label="재고 범위"></div>
+        <div class="mode-switch" role="group" aria-label="보기 모드">
+          <button type="button" data-action="mode" data-mode="owner" aria-pressed="true">사장님</button>
+          <button type="button" data-action="mode" data-mode="customer" aria-pressed="false">손님</button>
+        </div>
+        <button type="button" class="btn-compare-top" id="topCompareBtn" data-action="open-compare" aria-label="비교함 열기">
+          <span>비교</span><b id="topCompareCount">0</b><small>/3</small>
+        </button>
+      </div>
+    </header>
+
+    <!-- 초슬림 1줄 컨트롤 바: 01 키 · 02 예산 · 03 장르 -->
+    <div class="controlbar" id="controlbar" aria-label="상담 조건">
+      <section class="ctl ctl-height" id="ctrlHeight" aria-labelledby="lblHeight">
+        <div class="ctl-head"><span class="step">01</span><h2 id="lblHeight">손님 키</h2></div>
+        <div class="height-readout">
+          <button type="button" class="ht-step" data-action="height-step" data-step="-1" aria-label="1cm 줄이기">−</button>
+          <output id="heightValue" for="heightSlider">170</output>
+          <span class="ht-unit">cm</span>
+          <button type="button" class="ht-step" data-action="height-step" data-step="1" aria-label="1cm 늘리기">+</button>
+        </div>
+        <input type="range" id="heightSlider" min="100" max="200" step="1" value="170" aria-label="손님 키 (cm)" />
+        <div class="presets" id="heightPresets" role="group" aria-label="키 빠른 선택"></div>
+      </section>
+
+      <span class="ctl-sep" aria-hidden="true"></span>
+
+      <section class="ctl ctl-budget" aria-labelledby="lblBudget">
+        <div class="ctl-head"><span class="step">02</span><h2 id="lblBudget">예산</h2></div>
+        <div class="chips" id="budgetChips" role="group" aria-label="예산"></div>
+      </section>
+
+      <span class="ctl-sep" aria-hidden="true"></span>
+
+      <section class="ctl ctl-genre" aria-labelledby="lblGenre">
+        <div class="ctl-head"><span class="step">03</span><h2 id="lblGenre">장르</h2></div>
+        <div class="chips" id="genreChips" role="group" aria-label="장르"></div>
+      </section>
+
+      <button type="button" class="chip chip-deal" id="clearanceChip" data-action="toggle-clearance" aria-pressed="false" title="할인율 20% 이상 · 단종·이월 특가 모델만 보기">특가 -20%↑</button>
+    </div>
+
+    <!-- 모바일 상단 탭 (매장 보유 | 수입사 주문 가능) -->
+    <div class="mobile-tabs" id="mobileTabs" role="tablist" aria-label="재고 구분">
+      <button type="button" role="tab" data-action="mobile-tab" data-tab="stock" aria-selected="true">
+        <span class="mt-dot mt-dot-stock" aria-hidden="true"></span>매장 보유 <b id="mtStockCount">0</b>
+      </button>
+      <button type="button" role="tab" data-action="mobile-tab" data-tab="order" aria-selected="false">
+        <span class="mt-dot mt-dot-order" aria-hidden="true"></span>수입사 주문 가능 <b id="mtOrderCount">0</b>
+      </button>
+    </div>
+
+    <!-- 정확히 50:50 반반 분할: 왼쪽 매장 보유 | 오른쪽 수입사 주문 가능 -->
+    <main class="results" id="results">
+      <div class="split" id="split" data-scope="all">
+
+        <section class="col col-stock" id="colStock" aria-label="매장 보유 추천">
+          <header class="col-head">
+            <span class="col-dot" aria-hidden="true"></span>
+            <div class="col-titles">
+              <h2>매장 보유 <b class="col-count" id="countStock">0</b></h2>
+              <p id="subStock">지금 바로 출고 · 위치별 재고</p>
+            </div>
+            <button type="button" class="col-more" id="moreStock" data-action="col-more" data-col="stock" hidden></button>
+          </header>
+          <div class="col-body" id="listStock"></div>
+        </section>
+
+        <section class="col col-order" id="colOrder" aria-label="수입사 주문 가능 추천">
+          <header class="col-head">
+            <span class="col-dot" aria-hidden="true"></span>
+            <div class="col-titles">
+              <h2>수입사 주문 가능 <b class="col-count" id="countOrder">0</b></h2>
+              <p id="subOrder">주문 가능 수입사 8곳 기준</p>
+            </div>
+            <button type="button" class="col-more" id="moreOrder" data-action="col-more" data-col="order" hidden></button>
+          </header>
+          <div class="col-body" id="listOrder"></div>
+        </section>
+
+      </div>
+      <p class="results-foot" id="resultsFoot">손님 키에 맞는 순서 · 같은 점수면 매장 보유 우선</p>
+    </main>
+
+    <!-- 하단 비교 트레이 (최대 3대) -->
+    <aside class="compare-tray" id="compareTray" aria-label="비교 트레이" hidden></aside>
+  </div>
+</div>
+
+<!-- 모달 (상세 / 비교 / 수입사 8곳 / 연동 설정) -->
+<div class="overlay" id="overlay" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"></div>
+</div>
+
+<!-- 전체화면 사진 확대 갤러리 (라이트박스) -->
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="사진 확대 갤러리"></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="./config.js"></script>
+<script src="./catalog-data.js"></script>
+<script src="./data.js"></script>
+<script src="./qr.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
