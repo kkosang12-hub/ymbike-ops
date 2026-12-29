@@ -118,8 +118,13 @@
 
 ## 라이브 검증 (Playwright Chromium, 2026-12-29 · https://kkosang12-hub.github.io/ymbike-ops/sales-v2/)
 
-- 결과 파일: `downloads/sales-v2-live/verify_v2_result.json` · 스크린샷:
-  - `downloads/sales-v2-live/sales-v2-clean-desktop-1920.png`
-  - `downloads/sales-v2-live/sales-v2-clean-mtb-1920.png`
-  - `downloads/sales-v2-live/sales-v2-clean-compare-1920.png`
-- (검증 결과 상세는 `verify_v2_result.json` 참조)
+- 라이브 검증: **42/42 PASS** — 콘솔 에러 0 · 페이지 에러 0
+  - 카탈로그 759대(완성차 701·프레임 58) · 부품/비자전거 0건 · 10만원 미만 = 베베몽(90,000)만
+  - 공식 권장키 185개 반영 · 첫 화면 `공식` 배지 정상 · `미확인`/`추정` 0건 · `특가` 0건
+  - 화면 크기 자동 1920→110% · 1440→82% · 1366/1280→80% · 1280/1366/1440/1920 자동과 80~120% 선택 모두 가로 오버플로·잘림 0
+  - 경계선 드래그(비율 변경 → 새로고침 유지 → 최대 70% 제한 → 더블클릭 50:50) · 모바일 핸들/화면크기 숨김
+  - 비교함 할인 10% + 서비스 용품(후미등·물통케이지) → 총 혜택 135,000원 · QR 요약 · 손님 모드 입력칸 0
+- 결과 JSON: `downloads/sales-v2-live/verify_v2_result.json` · 스크린샷:
+  - `downloads/sales-v2-live/sales-v2-clean-desktop-1920.png` (부품 제거 + 공식 권장키 + 경계선 핸들 + 화면 크기)
+  - `downloads/sales-v2-live/sales-v2-clean-mtb-1920.png` (MTB + ~50만 저가 자전거만 · 행어 0건)
+  - `downloads/sales-v2-live/sales-v2-clean-compare-1920.png` (비교함 할인 10% + 서비스 용품 + 총 혜택)
