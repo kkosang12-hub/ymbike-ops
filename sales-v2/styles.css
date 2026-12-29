@@ -161,6 +161,24 @@ body[data-mode="owner"] .customer-only { display: none !important; }
 }
 .rail-reset svg { width: 13px; height: 13px; flex: none; stroke: currentColor; stroke-width: 1.9; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .rail-reset:hover { background: var(--panel-2); }
+.rail-install {
+  display: flex; align-items: center; gap: 7px;
+  width: 100%; height: 34px; padding: 0 9px;
+  border: 0; border-radius: 9px; background: var(--ink); color: #fff;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+  cursor: pointer; transition: background .12s;
+}
+.rail-install svg { width: 15px; height: 15px; flex: none; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rail-install-txt { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.rail-install em {
+  flex: none; padding: 2px 5px; border-radius: 99px;
+  background: rgba(255, 255, 255, .16); color: rgba(255, 255, 255, .9);
+  font-style: normal; font-family: var(--font-en); font-size: 9px; font-weight: 800; letter-spacing: .04em;
+}
+.rail-install:hover { background: #1E2226; }
+.rail-install.is-ready { background: var(--accent); }
+.rail-install.is-ready:hover { background: var(--accent-ink); }
+.rail-install.is-ready em { background: rgba(0, 0, 0, .18); color: #fff; }
 .rail-status {
   display: flex; align-items: center; gap: 6px;
   width: 100%; height: 30px; padding: 0 8px;
@@ -190,8 +208,11 @@ body[data-mode="owner"] .customer-only { display: none !important; }
   .app.rail-collapsed .rail-badge { position: absolute; top: 2px; right: 1px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 9px; }
   .app.rail-collapsed .rail-foot { align-items: center; width: 100%; }
   .app.rail-collapsed .rail-reset { width: 36px; padding: 0; justify-content: center; }
+  .app.rail-collapsed .rail-install { width: 36px; height: 36px; padding: 0; justify-content: center; }
   .app.rail-collapsed .rail-status { width: 36px; padding: 0; justify-content: center; }
   .app.rail-collapsed .rail-reset span,
+  .app.rail-collapsed .rail-install-txt,
+  .app.rail-collapsed .rail-install em,
   .app.rail-collapsed .rail-status span,
   .app.rail-collapsed .rail-note { display: none; }
 }
@@ -840,6 +861,27 @@ body.has-compare .results { padding-bottom: 60px; }
 .schema-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .schema-chips span { padding: 4px 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; font-size: 11px; font-weight: 600; color: var(--ink-2); }
 .set-tip { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--stock-bg); color: var(--stock-ink); font-size: 11.5px; font-weight: 600; line-height: 1.55; }
+
+/* ───────────── 앱 설치 안내 모달 ───────────── */
+.install-steps { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.install-step { padding: 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.install-step.is-current { border-color: var(--ink); background: var(--panel-2); }
+.install-step-head { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.install-step-head b { font-size: 13px; font-weight: 700; color: var(--ink); }
+.install-step-head em { padding: 2px 7px; border-radius: 99px; background: var(--accent); color: #fff; font-style: normal; font-size: 10px; font-weight: 700; }
+.install-list { margin: 0; padding: 0; list-style: none; counter-reset: ist; display: flex; flex-direction: column; gap: 3px; }
+.install-list li { position: relative; padding-left: 20px; counter-increment: ist; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.install-list li::before {
+  content: counter(ist); position: absolute; left: 0; top: 2px;
+  width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--ink); color: #fff;
+  font-family: var(--font-en); font-size: 9px; font-weight: 800;
+}
+.install-list li b { color: var(--ink); font-weight: 700; }
+.install-url-row { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.install-url-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-en); font-size: 11.5px; color: var(--ink-2); }
+.install-url-row .btn-ghost { flex: none; height: 32px; padding: 0 11px; font-size: 11.5px; }
+.install-note { margin-top: 10px; font-size: 11px; line-height: 1.5; color: var(--faint); }
 
 /* 토스트 */
 .toast {

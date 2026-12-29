@@ -4,15 +4,15 @@
 
 - **라이브**: https://kkosang12-hub.github.io/ymbike-ops/sales-v2/  (기존 `ymbike-ops` 저장소의 `sales-v2/` 하위 폴더 — OPS 루트 파일은 수정하지 않고 폴더만 갱신)
 - **원본 작업 폴더**: `work/ymbike-sales-v2/` · **배포 사본**: `tmp/ymbike-ops-sales-deploy/sales-v2/`
-- **서비스워커 캐시**: `ymbike-sales-v2-v3` (`sw.js`, scope `./` — 루트 OPS 캐시와 분리)
+- **서비스워커 캐시**: `ymbike-sales-v2-v4` (`sw.js`, scope `./` — 루트 OPS 캐시와 분리)
 
 ## 화면 구조 (레이아웃 v4)
 
 - **좌측 슬림 사이드바 `184px`** (접기 시 `62px`, 접힘 상태 저장)
   - 상단: YM 로고(`assets/logo.png` / 접힘 시 `assets/mark.png`) + `판매상담 v2`
   - 메뉴: **상담 홈** · **비교함**(배지) · **상담 메모**(배지) · **수입사 8곳**(목록 모달) · **연동 설정**
-  - 하단: `조건 초기화` · `시트 연결 대기` 상태 점 · "메뉴는 계속 추가됩니다"
-  - 모바일(≤1023px): 햄버거 → 드로어(백드롭 포함)
+  - 하단: **`앱 설치`**(앱으로 다운로드 — 접힘 시 아이콘만) · `조건 초기화` · `시트 연결 대기` 상태 점 · "메뉴는 계속 추가됩니다"
+  - 모바일(≤1023px): 햄버거 → 드로어(백드롭 포함) — 드로어 하단에 `앱 설치` 버튼
 - **오른쪽 메인**
   - 상단 바: `상담 홈` · 상태 칩(`시트 연결 대기 · 카탈로그 759대`) · 재고 범위 3단 · **사장님/손님 모드** · **비교 N/3**
   - **초슬림 1줄 컨트롤 바**: `01 손님 키` · `02 예산` · `03 장르`(전체·로드·MTB·하이브리드·그래블·미니벨로·전기·아동·**프레임**)
@@ -97,6 +97,16 @@
 | ⑨ | 상담 메모 / 예약 걸어두기 | 사이드바 `상담 메모` → 현재 키·예산·장르·관심 모델을 메모·재방문일과 함께 `localStorage`(`ymbike.salesV2.memos.v1`) 저장·불러오기·수정·삭제 |
 | ⑩ | 비교함 할인·추가 용품/서비스·총 혜택 | 위 표 참조 (기존 '특가' 필터는 사용자 지시로 완전 삭제) |
 
+## PWA `앱 설치` 버튼 (2026-12-30)
+
+- **위치**: 좌측 슬림 사이드바 하단 `#railInstallBtn`(`.rail-install`, `조건 초기화` 위) — 펼침 시 `↓ 앱 설치 APP`, 접힘(`rail-collapsed`) 시 36px 아이콘 전용. 모바일(≤1023px)은 햄버거 드로어 하단. 상단 바·컨트롤 바는 건드리지 않음
+- **동작**
+  - `beforeinstallprompt` 캐치(저장 + `preventDefault`) → 버튼 `is-ready`(오렌지) → 클릭 시 저장된 이벤트의 **`prompt()` 즉시 실행** → `userChoice` accepted 면 버튼 숨김 + 토스트, dismissed 면 버튼 유지(다음 클릭은 안내 모달)
+  - 이벤트가 없거나 iOS Safari 등 미지원 브라우저: 클릭 시 **설치 안내 모달**(`openModal("install")`) — Android Chrome(`⋮ → 앱 설치`) · iPhone/iPad Safari(`공유 → 홈 화면에 추가`) · PC Chrome/Edge(주소창 설치 아이콘 / `저장 및 공유 → 앱으로 설치`) · 기타 안내. UA로 판별한 '이 기기' 안내를 맨 위에 `이 기기` 배지로 강조 + 현재 URL 표시·**주소 복사** 버튼
+  - `appinstalled` 이벤트 또는 `display-mode: standalone`(설치된 앱으로 실행 중, iOS `navigator.standalone` 포함) → 버튼 숨김
+- **매니페스트/아이콘**: `manifest.json` — `name` `YMBike 판매상담 V2 — 초고속 상담` · `short_name` `YMBike 상담 V2` · `start_url: "./index.html"` · `scope: "./"` · `display: "standalone"` · 아이콘 `./assets/icon-192.png`(192) / `./assets/icon-512.png`(512, any+maskable) 모두 HTTP 200
+- **캐시**: `sw.js` `ymbike-sales-v2-v4`
+
 ## 파일
 
 | 파일 | 내용 |
@@ -108,9 +118,9 @@
 | `catalog-img/daejin/*.webp` · `catalog-img/vllu/*.webp` | 대진·블루레포츠 실제 사진 로컬 사본 (682장, 17MB) |
 | `data.js` | 매장 보유 미리보기 샘플 10대(공식 권장키 5대 · 비공식 5대). `colors` 포함 |
 | `qr.js` | 순수 로컬 QR 생성기 · `window.YMBikeQR.toSvg(text)` |
-| `app.js` | 정규화 · 추천 점수 · 필터 · 두 컬럼 렌더 · 경계선 드래그 · 비교/상세/수입사/연동설정/상담메모/QR 모달 · 할인·서비스 · 라이트박스 · 할부 · 색상 · 세트 |
+| `app.js` | 정규화 · 추천 점수 · 필터 · 두 컬럼 렌더 · 경계선 드래그 · 비교/상세/수입사/연동설정/상담메모/QR 모달 · 할인·서비스 · 라이트박스 · 할부 · 색상 · 세트 · PWA 앱 설치(`beforeinstallprompt` → 즉시 프롬프트, 미지원 시 설치 안내 모달) |
 | `manifest.json` | PWA 메타(`scope: "./"` → `/ymbike-ops/sales-v2/` 격리) |
-| `sw.js` | sales-v2 전용 서비스워커(`scope: ./`, 캐시 `ymbike-sales-v2-v3` — 코드·데이터 네트워크 우선, 이미지 캐시 우선) |
+| `sw.js` | sales-v2 전용 서비스워커(`scope: ./`, 캐시 `ymbike-sales-v2-v4` — 코드·데이터 네트워크 우선, 이미지 캐시 우선) |
 | `assets/icon-32/180/192/512.png` | **사용자 확정본(색반전 매트 올블랙 배경 + 화이트 YM) — 덮어쓰지 말 것** |
 | `assets/logo.png` · `mark.png` | 투명 배경 잉크 로고/심볼(라이트 UI용) |
 | `tools/` (gitignore) | `build_catalog_data.py`(catalog.json → catalog-data.js: 제거·권장키·이미지 큐레이션 반영), `curate_images.py`(해상도·내용 큐레이션), `verify.py` 등 개발 스크립트 |

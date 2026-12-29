@@ -127,7 +127,8 @@
     memoEditId: null,
     memoDeleteId: null,
     lightbox: null,                  /* { id, index, zoom } */
-    lightboxOpener: null
+    lightboxOpener: null,
+    installed: false                 /* PWA 설치 완료(appinstalled) → 앱 설치 버튼 숨김 */
   };
 
   /* ───────────────────────── 데이터 정규화 ───────────────────────── */
@@ -827,6 +828,7 @@
     var hb = $("#railOpenBtn");
     if (hb) hb.setAttribute("aria-expanded", state.railOpen ? "true" : "false");
     document.body.classList.toggle("rail-open", !!state.railOpen);
+    syncInstallUI();
   }
 
   function budgetLabel(id) {
@@ -1065,6 +1067,159 @@
     }
   }
 
+  /* ───────────────────────── PWA 앱 설치 ───────────────────────── */
+  var installPromptEvent = null;
+
+  function isStandaloneMode() {
+    try {
+      if (window.matchMedia) {
+        if (window.matchMedia("(display-mode: standalone)").matches) return true;
+        if (window.matchMedia("(display-mode: minimal-ui)").matches) return true;
+        if (window.matchMedia("(display-mode: fullscreen)").matches) return true;
+      }
+    } catch (e) { /* 무시 */ }
+    if (window.navigator && window.navigator.standalone === true) return true;
+    return false;
+  }
+  function syncInstallUI() {
+    var btn = $("#railInstallBtn");
+    if (!btn) return;
+    var installed = !!state.installed || isStandaloneMode();
+    btn.hidden = installed;
+    var ready = !!installPromptEvent;
+    btn.classList.toggle("is-ready", ready && !installed);
+    if (!installed) {
+      btn.title = ready ? "앱 설치 · 지금 바로 설치할 수 있습니다" : "앱 설치 · 설치 방법 보기";
+    }
+  }
+  function initInstallPrompt() {
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      installPromptEvent = e;
+      syncInstallUI();
+    });
+    window.addEventListener("appinstalled", function () {
+      installPromptEvent = null;
+      state.installed = true;
+      syncInstallUI();
+      toast("앱이 설치되었습니다 · 홈 화면·바탕화면에서 여세요");
+    });
+    try {
+      if (window.matchMedia) {
+        var mq = window.matchMedia("(display-mode: standalone)");
+        if (mq && mq.addEventListener) mq.addEventListener("change", syncInstallUI);
+        else if (mq && mq.addListener) mq.addListener(syncInstallUI);
+      }
+    } catch (e) { /* 무시 */ }
+    syncInstallUI();
+  }
+  function handleInstallClick() {
+    if (state.installed || isStandaloneMode()) { syncInstallUI(); return; }
+    if (installPromptEvent) {
+      var ev = installPromptEvent;
+      installPromptEvent = null;
+      syncInstallUI();
+      try {
+        ev.prompt();
+      } catch (err) {
+        closeRail();
+        openModal("install");
+        return;
+      }
+      var choice = ev.userChoice;
+      if (choice && typeof choice.then === "function") {
+        choice.then(function (res) {
+          if (res && res.outcome === "accepted") {
+            state.installed = true;
+            syncInstallUI();
+            toast("앱 설치를 시작했습니다 · 홈 화면·바탕화면 아이콘으로 열 수 있습니다");
+          } else {
+            toast("설치를 취소했습니다 · 다시 '앱 설치'를 누르면 안내를 보여 드립니다");
+          }
+        }).catch(function () { /* 무시 */ });
+      }
+      return;
+    }
+    closeRail();
+    openModal("install");
+  }
+  function detectInstallPlatform() {
+    var ua = navigator.userAgent || "";
+    var touchMac = /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+    if (/iPhone|iPad|iPod/.test(ua) || touchMac) return "ios";
+    if (/Android/.test(ua)) return "android";
+    if (/Edg\//.test(ua) || (/Chrome\//.test(ua) && !/OPR\//.test(ua))) return "pc";
+    return "other";
+  }
+  function renderInstallModal() {
+    var modal = $("#modal");
+    var platform = detectInstallPlatform();
+    var guides = [
+      { id: "android", title: "Android Chrome", steps: [
+        "오른쪽 위 <b>⋮</b> 메뉴를 탭",
+        "<b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 선택",
+        "<b>설치</b>를 누르면 홈 화면에 <b>YMBike 상담 V2</b> 아이콘이 생깁니다"
+      ] },
+      { id: "ios", title: "iPhone · iPad Safari", steps: [
+        "브라우저 <b>공유</b> 버튼(□↑)을 탭",
+        "목록에서 <b>홈 화면에 추가</b>를 선택",
+        "오른쪽 위 <b>추가</b>를 탭하면 홈 화면에 아이콘이 생깁니다"
+      ] },
+      { id: "pc", title: "PC Chrome · Edge", steps: [
+        "주소창 오른쪽의 <b>설치</b> 아이콘(모니터 ↓)을 클릭 — 안 보이면 메뉴 <b>⋮</b>",
+        "Chrome: <b>저장 및 공유 → 앱으로 설치</b> · Edge: <b>앱 → 이 사이트를 앱으로 설치</b>",
+        "<b>설치</b>를 누르면 바탕화면·앱 목록에 아이콘이 생기고 창으로 열립니다"
+      ] },
+      { id: "other", title: "기타 브라우저", steps: [
+        "Chrome · Edge · Android Chrome · iPhone Safari에서 설치할 수 있습니다",
+        "그 외 브라우저는 메뉴의 <b>앱 설치 / 홈 화면에 추가</b> 항목을 확인해 주세요"
+      ] }
+    ];
+    /* 이 기기 안내를 맨 위로 */
+    var ordered = guides.slice().sort(function (a, b) {
+      return (a.id === platform ? -1 : 0) - (b.id === platform ? -1 : 0);
+    });
+    var url = location.href.split("#")[0];
+    modal.className = "modal modal-narrow modal-install";
+    modal.innerHTML = '' +
+      modalHead("INSTALL · 앱 설치", "앱으로 설치하기") +
+      '<div class="modal-scroll">' +
+        '<p class="set-lead">이 판매상담 앱을 기기에 설치하면 홈 화면·바탕화면 아이콘으로 열리고, 브라우저 주소창 없이 <b>전체 화면</b>으로 실행됩니다.</p>' +
+        '<div class="install-steps">' +
+          ordered.map(function (g) {
+            var cur = g.id === platform;
+            return '<div class="install-step' + (cur ? ' is-current' : '') + '" data-platform="' + g.id + '">' +
+              '<div class="install-step-head"><b>' + esc(g.title) + '</b>' + (cur ? '<em>이 기기</em>' : '') + '</div>' +
+              '<ol class="install-list">' + g.steps.map(function (s) { return '<li>' + s + '</li>'; }).join("") + '</ol>' +
+            '</div>';
+          }).join("") +
+        '</div>' +
+        '<div class="install-url-row"><code id="installUrl">' + esc(url) + '</code><button type="button" class="btn-ghost" data-action="copy-install-url">주소 복사</button></div>' +
+        '<p class="install-note">이미 설치한 기기에서는 이 버튼이 자동으로 숨겨집니다. 열려 있는 앱 안에서 다시 설치할 필요는 없습니다.</p>' +
+      '</div>' +
+      '<div class="modal-foot"><span class="foot-note">Android Chrome · iPhone Safari · PC Chrome / Edge</span><button type="button" class="btn-primary" data-action="close-modal">닫기</button></div>';
+  }
+  function copyInstallUrl() {
+    var url = location.href.split("#")[0];
+    function fallback() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = url; ta.setAttribute("readonly", "");
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+    function done(ok) { toast(ok ? "설치 주소를 복사했습니다" : "주소를 복사하지 못했습니다 · 길게 눌러 복사해 주세요"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(fallback()); });
+    } else {
+      done(fallback());
+    }
+  }
+
   /* ───────────────────────── 모달 공통 ───────────────────────── */
   function modalHead(eyebrow, title) {
     return '<div class="modal-head">' +
@@ -1082,6 +1237,7 @@
     else if (type === "settings") renderSettingsModal();
     else if (type === "memos") renderMemosModal();
     else if (type === "qr") renderQrModal();
+    else if (type === "install") renderInstallModal();
     openOverlay();
   }
   function openDetail(id) {
@@ -2224,6 +2380,8 @@
       case "toggle-rail": toggleRail(); break;
       case "open-rail": openRailMobile(); break;
       case "close-rail": closeRail(); break;
+      case "install-app": handleInstallClick(); break;
+      case "copy-install-url": copyInstallUrl(); break;
       case "nav-home": closeRail(); if (!$("#overlay").hidden) closeModal(); break;
       default: break;
     }
@@ -2478,6 +2636,7 @@
     state.zoomPref = loadZoomPref();
     applyUiScale();
     bindEvents();
+    initInstallPrompt();
     bindSplitter();
     applySplitRatio(loadSplitRatio());
     renderControls();
@@ -2525,6 +2684,8 @@
     opsSaleUrl: opsSaleUrl,
     instMonthly: instMonthly,
     lightboxSlides: lightboxSlides,
-    compareSummaryText: compareSummaryText
+    compareSummaryText: compareSummaryText,
+    isStandaloneMode: isStandaloneMode,
+    detectInstallPlatform: detectInstallPlatform
   };
 })();
