@@ -460,6 +460,9 @@
     }
   }
 
+  /* 가격 미표기(전화문의, 0원)는 동점 정렬에서 유료 표기 모델 뒤로 — '접근성 좋은 대표'가 앞에 오게 */
+  function priceRank(p) { return (p > 0) ? p : Number.MAX_VALUE; }
+
   /* 조건(키·예산·장르)만 적용해 전체 후보를 점수순으로 반환 → 컬럼에서 매장/주문으로 나눔 */
   function computeResults() {
     var out = [];
@@ -475,15 +478,100 @@
     out.sort(function (a, c) {
       return (c.score.score - a.score.score) ||
         (stockRank(a.bike) - stockRank(c.bike)) ||
-        (a.bike.price - c.bike.price) ||
+        (priceRank(a.bike.price) - priceRank(c.bike.price)) ||
         String(a.bike.id).localeCompare(String(c.bike.id));
     });
     return out;
   }
+
+  /* ───────────────────────── 모델 시리즈 묶음 · 다양성 정렬 ─────────────────────────
+     같은 모델(브랜드+시리즈)의 트림이 한 화면을 도배하지 않도록 목록을
+     (브랜드|시리즈) 그룹의 라운드 로빈으로 다시 정렬한다.
+       · 1라운드 = 그룹마다 대표 1대(점수 최고 · 동점이면 가격이 낮은 접근성 좋은 모델)
+         → 서로 다른 브랜드 그룹을 먼저, 브랜드가 모두 쓰이면 같은 브랜드의 다른 시리즈
+       · 2라운드 이후 = 같은 시리즈의 나머지 트림(WILD M20 · WILD LT M10 …)을 그룹 순서대로 이어 붙임
+     시리즈 = 모델명에서 숫자(인치·휠 사이즈·연식: 27.5 · 29 · 700C · 23 · 26 …)와
+              수식어(더 · 뉴 · NEW · THE)를 건너뛴 첫 단어.
+       예) 오베아 'WILD LT M20 Mullet' → 오베아|WILD · 몬드래커 '20 F-포디엄 카본 29"' → 몬드래커|포디엄
+           비앙키 '더 뉴 스페셜리시마 …' → 비앙키|스페셜리시마 · 스마트 '700C 셔플' → 스마트|셔플 */
+  var SERIES_STOP = { "더": 1, "뉴": 1, "THE": 1, "NEW": 1 };
+  var SERIES_NUMERIC = /^\d+(?:[.,]\d+)?\s*(?:인치|inch|in|cm|mm|c)?["”']?$/i;
+  var SERIES_BRAND_ALIAS = { "페들나인": ["PEDL9"], "윌리어": ["WILIER"] };
+
+  function seriesBrandKey(brand) {
+    return str(brand).replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();   /* 비앙키(Bianchi) → 비앙키 */
+  }
+  function seriesKey(b) {
+    var brand = seriesBrandKey(b.brand);
+    var brandUp = brand.toUpperCase();
+    var tokens = str(b.model).replace(/[()\[\]{}\/]/g, " ").split(/\s+/).filter(Boolean);
+    var aliases = (SERIES_BRAND_ALIAS[brand] || []).map(function (s) { return s.toUpperCase(); });
+    var word = "";
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      var up = t.toUpperCase();
+      if (SERIES_NUMERIC.test(t)) continue;                  /* 27.5 · 29 · 700C · 23 · 26 … */
+      if (SERIES_STOP[up]) continue;                         /* 더 뉴 · NEW · THE */
+      if (aliases.indexOf(up) >= 0) continue;                /* PEDL9 · WILIER */
+      if (brandUp && up.indexOf(brandUp) === 0) {            /* 모델명 앞 브랜드: 트위터자전거 · 엘파마 · YT … */
+        t = t.slice(brand.length);
+        if (/^자전거/.test(t)) t = t.slice(3);
+        if (!t) continue;
+      }
+      if (/^F-/i.test(t) && t.length > 2) t = t.slice(2);    /* 몬드래커 F-포디엄 → 포디엄 */
+      if (/자전거$/.test(t) && t.length > 3) continue;       /* 그래블자전거 · MTB자전거 같은 설명 단어 */
+      if (!t) continue;
+      word = t.toUpperCase();
+      break;
+    }
+    if (!word) word = str(b.model).toUpperCase() || str(b.id);
+    return brand + "|" + word;
+  }
+
+  /* 한 컬럼 목록을 (브랜드|시리즈) 라운드 로빈으로 재정렬 — 같은 시리즈가 상단에 몰리지 않게
+     · 1라운드(첫 화면 Top N = PER_COL): 그룹마다 대표 1대씩, 서로 다른 브랜드를 먼저 → 같은 브랜드의 다른 시리즈
+     · 그다음: 남은 그룹 대표를 점수순으로 이어서
+     · 2라운드 이후: 같은 시리즈의 나머지 트림(WILD M20 · WILD LT M10 …)을 더보기 아래에 그룹 순서대로 */
+  function diversifyOrder(items) {
+    if (!items || items.length < 2) return items;
+    var groups = {}, order = [];
+    for (var i = 0; i < items.length; i++) {
+      var k = seriesKey(items[i].bike);
+      if (!groups[k]) { groups[k] = { key: k, brand: seriesBrandKey(items[i].bike.brand), items: [] }; order.push(groups[k]); }
+      groups[k].items.push(items[i]);             /* 그룹 안 순서 = 점수순 · 동점이면 가격 낮은 순 */
+    }
+    if (order.length < 2) return items;
+    var out = [], usedBrands = {};
+    var pool = order.slice(), round1 = [];
+    /* 1라운드 = 첫 화면(상단 PER_COL자리): 브랜드가 겹치지 않는 그룹을 먼저 고른다 */
+    while (pool.length && out.length < PER_COL) {
+      var pick = -1;
+      for (var p = 0; p < pool.length; p++) {
+        if (!usedBrands[pool[p].brand]) { pick = p; break; }
+      }
+      if (pick < 0) pick = 0;                    /* 남은 그룹이 모두 이미 쓴 브랜드면 점수순으로 */
+      var g = pool.splice(pick, 1)[0];
+      usedBrands[g.brand] = 1;
+      round1.push(g);
+      out.push(g.items[0]);
+    }
+    /* 남은 그룹 대표는 원래 점수순 그대로 이어서 */
+    for (var a = 0; a < pool.length; a++) { round1.push(pool[a]); out.push(pool[a].items[0]); }
+    /* 2라운드 이후 = 같은 시리즈의 나머지 트림 */
+    var maxLen = 0;
+    for (var o = 0; o < round1.length; o++) if (round1[o].items.length > maxLen) maxLen = round1[o].items.length;
+    for (var r = 1; r < maxLen; r++) {
+      for (var q = 0; q < round1.length; q++) {
+        if (round1[q].items[r]) out.push(round1[q].items[r]);
+      }
+    }
+    return out;
+  }
+
   function groupResults(results) {
     return {
-      stock: results.filter(function (r) { return r.bike.status === "stock" && r.bike.totalStock > 0; }),
-      order: results.filter(function (r) { return r.bike.status === "order" && r.bike.orderAllowed; })
+      stock: diversifyOrder(results.filter(function (r) { return r.bike.status === "stock" && r.bike.totalStock > 0; })),
+      order: diversifyOrder(results.filter(function (r) { return r.bike.status === "order" && r.bike.orderAllowed; }))
     };
   }
 
@@ -819,7 +907,7 @@
     } else if (state.stock === "order") {
       foot = "수입사 주문만 보기 · " + condText();
     } else {
-      foot = condText() + " · 왼쪽 매장 보유 " + g.stock.length + "대 · 오른쪽 수입사 주문 가능 " + g.order.length + "대 · 같은 점수면 매장 보유 우선";
+      foot = condText() + " · 왼쪽 매장 보유 " + g.stock.length + "대 · 오른쪽 수입사 주문 가능 " + g.order.length + "대 · 첫 화면 5대는 같은 모델(브랜드+시리즈) 없이 서로 다른 브랜드 우선";
     }
     $("#resultsFoot").textContent = foot;
 
@@ -2430,6 +2518,8 @@
     applyUiScale: applyUiScale,
     catalogGenreBucket: catalogGenreBucket,
     catalogToRaw: catalogToRaw,
+    seriesKey: seriesKey,
+    diversifyOrder: diversifyOrder,
     wheelRef: wheelRef,
     catalog: CATALOG,
     opsSaleUrl: opsSaleUrl,
