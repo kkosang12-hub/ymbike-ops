@@ -3,7 +3,7 @@
    앱 껍데기는 캐시해서 오프라인에서도 열리고,
    구글 시트(Apps Script) 호출은 캐시하지 않는다.
    ============================================================ */
-var VERSION = "ymbike-ops-v127";
+var VERSION = "ymbike-ops-v127b";
 var SHELL = [
   "./",
   "./index.html",
@@ -30,7 +30,8 @@ self.addEventListener("install", function (e) {
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return k === VERSION ? null : caches.delete(k); }));
+      /* OPS 캐시(ymbike-ops-*)만 정리한다 — 같은 origin 의 ymbike-sales-v2-* 캐시는 건드리지 않는다 */
+      return Promise.all(keys.map(function (k) { return (k !== VERSION && k.startsWith("ymbike-ops-")) ? caches.delete(k) : null; }));
     }).then(function () { return self.clients.claim(); })
   );
 });

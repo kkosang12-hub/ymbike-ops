@@ -6,7 +6,7 @@
   "dir": "ltr",
   "id": "/ymbike-ops/index.html",
   "start_url": "./index.html#/dash",
-  "scope": "/ymbike-ops/",
+  "scope": "/ymbike-ops/index.html",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#ECEAE4",
