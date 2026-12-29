@@ -157,3 +157,18 @@
   - `더보기 +228` → 233대 전체 펼침(첫 반복 시리즈는 63번째 `오베아|WILD`, WILD 7대 중 1대만 Top 5) → `접기` 정상
   - `sw.js` 캐시 버전 `ymbike-sales-v2-v3` 확인
 - 결과 JSON: `downloads/sales-v2-live/verify_diverse_result.json` · 스크린샷: `downloads/sales-v2-live/sales-v2-diverse-mtb185-1920.png`
+
+## PWA 앱 설치 버튼 라이브 검증 (Playwright Chromium, 2026-12-30 · 커밋 `5f0ac8a`)
+
+- **46/46 PASS** — 콘솔 에러 0 · 페이지 에러 0
+  - `manifest.json` HTTP 200 · JSON 유효 · `name`/`short_name`/`start_url: "./index.html"`/`scope: "./"`/`display: "standalone"` · icon 192/512 HTTP 200 (9,845 / 50,670 bytes)
+  - `sw.js` 캐시 버전 `ymbike-sales-v2-v4`
+  - 1920×1080: 사이드바 하단 `앱 설치` 버튼 노출(넘침 0) · 접힘 시 아이콘 전용 36px(배율 110% → 40px) · 클릭 → 설치 안내 모달(PC 안내 `이 기기` 맨 위·4개 플랫폼) · 현재 URL 표시 · 주소 복사 → 클립보드 일치 · 닫기 정상
+  - `beforeinstallprompt` 캐치 → `is-ready` → 클릭 시 `prompt()` 즉시 1회 실행 · accepted → 버튼 숨김(모달 안 뜸) / dismissed → 버튼 유지 후 재클릭 시 안내 모달
+  - `appinstalled` 이벤트 → 버튼 숨김 + 토스트 · `display-mode: standalone`(모의) → 처음부터 버튼 숨김
+  - 390×844 Android UA: 드로어 닫힘 시 숨김 → 햄버거 → 드로어 안 버튼(199×34) → 클릭 시 드로어 닫힘 + Android Chrome 안내 `이 기기` 우선 모달 · 가로 스크롤 0
+  - 1440×900 / 1366×768 / 1280×720 / 1024×600: 사이드바 넘침 0 · 메뉴 겹침 0 · 가로 스크롤 0
+- 결과 JSON: `downloads/sales-v2-live/verify_install_result.json` · 스크린샷:
+  - `downloads/sales-v2-live/sales-v2-install-btn-1920.png` (1920 · 설치 안내 모달 오픈)
+  - `downloads/sales-v2-live/sales-v2-install-drawer-390.png` (390 · 드로어 안 설치 버튼)
+  - `downloads/sales-v2-live/sales-v2-install-modal-390.png` (390 · Android 안내 모달)
