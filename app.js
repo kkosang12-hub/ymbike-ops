@@ -1304,7 +1304,10 @@
           var at = label.toLowerCase().indexOf(hl.toLowerCase());
           if (at >= 0) html = h(label.slice(0, at)) + "<mark>" + h(label.slice(at, at + hl.length)) + "</mark>" + h(label.slice(at + hl.length));
         }
-        return '<div class="sug-item' + (i === sel ? " sel" : "") + '" data-si="' + i + '"><span>' + html + "</span>" + (sub ? '<span class="s-sub">' + h(sub) + "</span>" : "") + "</div>";
+        /* v124: 이전 입력(학습) 항목에만 × 삭제 버튼 — 누르면 고르지 않고 그 항목만 지운다 */
+        var xbtn = (it && typeof it === "object" && it.removable) ?
+          '<button type="button" class="sug-x" data-sx="' + i + '" aria-label="이전 입력에서 지우기" title="이전 입력에서 지우기">×</button>' : "";
+        return '<div class="sug-item' + (i === sel ? " sel" : "") + '" data-si="' + i + '"><span class="sug-t">' + html + "</span>" + (sub ? '<span class="s-sub">' + h(sub) + "</span>" : "") + xbtn + "</div>";
       }).join("");
       box.classList.add("on");
     }
@@ -1344,6 +1347,16 @@
       if (e.target.closest("[data-si]")) e.preventDefault();
     });
     box.addEventListener("click", function (e) {
+      /* v124: × — 이전 입력 목록에서만 지우고 선택·닫기는 하지 않는다 */
+      var xnode = e.target && e.target.closest ? e.target.closest("[data-sx]") : null;
+      if (xnode) {
+        e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        var xit = items[+xnode.getAttribute("data-sx")];
+        if (xit && opts.onRemove) opts.onRemove(xit);
+        refresh();
+        return;
+      }
       var node = e.target.closest("[data-si]");
       if (!node) return;
       e.preventDefault();
@@ -1630,7 +1643,8 @@
     stats: '<path d="M4 20V10M10 20V5M16 20v-7M22 20H2"/>',
     cust: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11h5M18.5 8.5V14"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-    suppliers: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/>'
+    suppliers: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/>',
+    orders: '<path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M12 8v7m0 0l-3-3m3 3l3-3"/>'
   };
   var LOC_COLORS = { "1층": "#55cbcd", "복층": "#a2e1db", "2층조립": "#ffdbcc", "4층박스": "#fcb9aa" };
 
@@ -1681,6 +1695,7 @@
     { id: "sale", href: "#/sale", nav: "sale", ic: "sale", t: "판매등록" },
     { id: "stock", href: "#/stock", nav: "stock", ic: "stock", t: "재고조정" },
     { id: "suppliers", href: "#/suppliers", nav: "suppliers", ic: "suppliers", t: "수입사·거래처" },
+    { id: "orders", href: "#/orders", nav: "orders", ic: "orders", t: "발주 기록" },
     { id: "revenue", href: "#/revenue", nav: "revenue", ic: "stats", t: "매출현황" },
     { id: "customers", href: "#/customers", nav: "customers", ic: "cust", t: "통합조회" },
     { id: "consent", href: "#/consent", nav: "consent", ic: "consent", t: "정비동의서" },
@@ -2969,7 +2984,7 @@
      · 행을 누르면 상세 모달 — 입고 토글 · [닫기][삭제][수정] */
   var ORD_PAGE = 30; /* 한 번에 보여 줄 발주 기록 줄 수 (더 보기 30건씩) */
   function loadOrders() {
-    var o = { items: [], learned: [] };
+    var o = { items: [], learned: [], removed: [] };
     try {
       var raw = localStorage.getItem(ORDKEY);
       if (raw) {
@@ -2982,24 +2997,49 @@
           return n;
         });
         if (v && Array.isArray(v.learned)) o.learned = v.learned.map(function (s) { return String(s == null ? "" : s).trim(); }).filter(Boolean);
+        /* v124: × 로 지운 이전 입력 — 새로고침해도 다시 살아나지 않게 막아 둔다 */
+        if (v && Array.isArray(v.removed)) o.removed = v.removed.map(function (s) { return K.orderNormText(s); }).filter(Boolean);
       }
     } catch (e) { /* 저장소를 못 쓰면 메모리로만 동작 */ }
-    /* 예전 기록의 품목명도 자동 학습 목록에 합류시킨다 */
-    o.items.forEach(function (it) { ordLearnPush(o.learned, it.품목명); });
+    if (o.removed.length) o.learned = o.learned.filter(function (s) { return o.removed.indexOf(K.orderNormText(s)) < 0; });
+    /* 예전 기록의 품목명도 자동 학습 목록에 합류시킨다 (× 로 지운 항목은 빼고) */
+    o.items.forEach(function (it) { ordLearnPush(o.learned, it.품목명, o.removed); });
     return o;
   }
   function ordSaveLocal() {
     try { localStorage.setItem(ORDKEY, JSON.stringify(ORD)); } catch (e) { }
   }
-  function ordLearnPush(list, name) {
+  function ordLearnPush(list, name, removed) {
     var nm = String(name == null ? "" : name).trim();
     if (!nm) return;
     var key = K.orderNormText(nm);
+    if (removed && removed.indexOf(key) >= 0) return;
     for (var i = 0; i < list.length; i++) if (K.orderNormText(list[i]) === key) return;
     list.unshift(nm);
     if (list.length > 300) list.length = 300;
   }
-  function ordLearnAdd(name) { ordLearnPush(ORD.learned || (ORD.learned = []), name); }
+  function ordLearnAdd(name) {
+    /* 다시 직접 저장한 품목명은 '지운 이전 입력'에서 풀어 준다 */
+    var key = K.orderNormText(name);
+    if (ORD.removed && ORD.removed.length) {
+      var ri = ORD.removed.indexOf(key);
+      if (ri >= 0) ORD.removed.splice(ri, 1);
+    }
+    ordLearnPush(ORD.learned || (ORD.learned = []), name);
+  }
+  /* v124: 자동완성 '이전 입력' × 삭제 — 학습 목록에서만 지우고 기록·기본 후보는 건드리지 않는다 */
+  function ordLearnRemove(name) {
+    var nm = String(name == null ? "" : name).trim();
+    var key = K.orderNormText(nm);
+    if (!key) return;
+    ORD.learned = (ORD.learned || []).filter(function (s) { return K.orderNormText(s) !== key; });
+    if (!Array.isArray(ORD.removed)) ORD.removed = [];
+    if (ORD.removed.indexOf(key) < 0) ORD.removed.push(key);
+    if (ORD.removed.length > 300) ORD.removed = ORD.removed.slice(-300);
+    _ORD_CAND = null; _ORD_CAND_KEY = "";
+    ordSaveLocal();
+    toast("이전 입력에서 지웠습니다 · " + nm);
+  }
   function ordFind(key) {
     for (var i = 0; i < ORD.items.length; i++) if (ORD.items[i].id === key) return ORD.items[i];
     return null;
@@ -3009,15 +3049,15 @@
   var _ORD_CAND = null, _ORD_CAND_KEY = "";
   function buildOrderCandidates() {
     var out = [], seen = {};
-    function push(name, sub, type) {
+    function push(name, sub, type, removable) {
       var nm = String(name == null ? "" : name).trim();
       if (!nm) return;
       var k = K.orderNormText(nm);
       if (!k || seen[k]) return;
       seen[k] = 1;
-      out.push({ name: nm, label: nm, sub: sub || "", type: type || "" });
+      out.push({ name: nm, label: nm, sub: sub || "", type: type || "", removable: !!removable });
     }
-    (ORD.learned || []).forEach(function (nm) { push(nm, "이전 입력", K.orderTypeGuess(nm)); });
+    (ORD.learned || []).forEach(function (nm) { push(nm, "이전 입력", K.orderTypeGuess(nm), true); });
     K.orderItemDefaults().forEach(function (dd) { push(dd.name, "기본 " + dd.type, dd.type); });
     (BASE.inventory || []).forEach(function (r) { push(K.displayModel(r.모델명), "자전거 · " + (r.제조사 || "재고"), "자전거"); });
     (S.tires || []).forEach(function (t) { push(K.tireLabel(t, "tire"), "클린쳐타이어", "타이어"); });
@@ -3107,10 +3147,44 @@
       '<div class="ord-kpi' + (sum.unpaid ? " warn" : "") + '" id="ordKUnpaidBox"><span class="k-label">미입고</span><b class="k-val num" id="ordKUnpaid">' + K.comma(sum.unpaid) + '</b><small>건</small></div>' +
     '</div>';
   }
+  /* v124: 필수 칸 빨간 강조 — 정비접수·판매등록과 같은 필수 표시(reqMarks)를 쓰고,
+     비어 있으면 need(살구빛 빨강), 채우는 즉시 ok(민트)로 바꾼다. */
+  function ordReqCls(ok) { return "ord-fld field req " + (ok ? "ok" : "need"); }
+  function ordReqState() {
+    var f = UI.orders.form;
+    var supSel = el("ordSupplier");
+    var sv = supSel ? String(supSel.value || "") : String(f.supplier || "");
+    var ci = el("ordSupplierCustom");
+    var custom = String(ci ? ci.value : (f.custom || "")).trim();
+    var itemInp = el("ordItem");
+    var item = String(itemInp ? itemInp.value : (f.item || "")).trim();
+    var qtyInp = el("ordQty");
+    var qty = K.orderQty(qtyInp ? qtyInp.value : f.qty);
+    var supOk = sv === "__custom" ? !!custom : !!sv.trim();
+    return {
+      supplier: supOk, supplierCustom: sv === "__custom" ? !!custom : true,
+      type: K.ORDER_TYPES.indexOf(String(f.type || "")) >= 0,
+      item: !!item, qty: qty >= 1
+    };
+  }
+  function paintOrdRequired() {
+    var st = ordReqState();
+    ["supplier", "supplierCustom", "type", "item", "qty"].forEach(function (k) {
+      var box = el("ordReq_" + k);
+      if (!box || !box.classList) return;
+      box.classList.toggle("ok", !!st[k]);
+      box.classList.toggle("need", !st[k]);
+    });
+  }
   function ordFormHtml() {
     var f = UI.orders.form;
     var editing = !!f.editId;
     var amount = K.orderAmount(f.qty, f.price);
+    var supVal = f.supplier === "__custom" ? String(f.custom || "").trim() : String(f.supplier || "").trim();
+    var supOk = !!supVal;
+    var typeOk = K.ORDER_TYPES.indexOf(String(f.type || "")) >= 0;
+    var itemOk = !!String(f.item || "").trim();
+    var qtyOk = K.orderQty(f.qty) >= 1;
     return '<section class="card ord-form-card' + (editing ? " editing" : "") + '">' +
       '<div class="ord-fhead"><h2>' + (editing ? "발주 기록 수정" : "빠른 발주 기입") + '</h2>' +
         (editing ? '<span class="badge ord-edit-badge">수정 중</span>' : '<small>한 번 적은 품목은 다음부터 자동완성</small>') + '</div>' +
@@ -3123,17 +3197,17 @@
               (f.status === K.ORDER_DONE ? "✓ 입고완료" : "● 발주완료") + '</button></div>' +
         '</div>' +
         '<div class="ord-frow">' +
-          '<label class="ord-fld" for="ordSupplier"><span>수입사</span>' +
+          '<label class="' + ordReqCls(supOk) + '" id="ordReq_supplier" for="ordSupplier"><span>수입사' + reqMarks() + '</span>' +
             '<select class="inp" id="ordSupplier">' + ordSupplierOptionsHtml(f.supplier) + '</select></label>' +
         '</div>' +
-        (f.supplier === "__custom" ? '<div class="ord-frow"><label class="ord-fld" for="ordSupplierCustom"><span>수입사 직접입력</span>' +
+        (f.supplier === "__custom" ? '<div class="ord-frow"><label class="' + ordReqCls(!!String(f.custom || "").trim()) + '" id="ordReq_supplierCustom" for="ordSupplierCustom"><span>수입사 직접입력' + reqMarks() + '</span>' +
           '<input class="inp" id="ordSupplierCustom" type="text" placeholder="예) OO상사" value="' + h(f.custom) + '" /></label></div>' : "") +
-        '<div class="ord-frow"><div class="ord-fld"><span>구분</span>' +
+        '<div class="ord-frow"><div class="' + ordReqCls(typeOk) + '" id="ordReq_type"><span>구분' + reqMarks() + '</span>' +
           '<div class="chip-row ord-chips" role="group" aria-label="발주 구분">' + ordTypeChipsHtml("ordFormType", f.type, false) + '</div></div></div>' +
-        '<div class="ord-frow"><label class="ord-fld field" for="ordItem"><span>품목명</span>' +
+        '<div class="ord-frow"><label class="' + ordReqCls(itemOk) + '" id="ordReq_item" for="ordItem"><span>품목명' + reqMarks() + '</span>' +
           '<input class="inp" id="ordItem" type="text" placeholder="1~2글자만 쳐도 자동완성 (예: 후미, 컵홀, 700x25)" value="' + h(f.item) + '" /></label></div>' +
         '<div class="ord-frow ord-frow-qty">' +
-          '<div class="ord-fld"><span>수량</span><div class="ord-qty">' +
+          '<div class="' + ordReqCls(qtyOk) + '" id="ordReq_qty"><span>수량' + reqMarks() + '</span><div class="ord-qty">' +
             '<button type="button" class="ord-step" data-act="ordFormQty" data-d="-1" aria-label="수량 1 빼기">−</button>' +
             '<input class="inp num" id="ordQty" type="number" min="1" step="1" inputmode="numeric" value="' + h(f.qty) + '" aria-label="수량" />' +
             '<button type="button" class="ord-step" data-act="ordFormQty" data-d="1" aria-label="수량 1 더하기">+</button>' +
@@ -3265,30 +3339,32 @@
     var supc = el("ordSupplierCustom");
     if (supc) {
       supc.value = f.custom || "";
-      supc.addEventListener("input", function () { f.custom = supc.value || ""; });
+      supc.addEventListener("input", function () { f.custom = supc.value || ""; paintOrdRequired(); });
     }
     var item = el("ordItem");
     if (item) {
       item.value = f.item || "";
-      item.addEventListener("input", function () { f.item = item.value || ""; });
+      item.addEventListener("input", function () { f.item = item.value || ""; paintOrdRequired(); });
       suggest(item, orderItemCandidates, {
         onPick: function (it) {
           var label = (it && it.label) || (typeof it === "string" ? it : "");
           f.item = label;
           var t = (it && it.type) || K.orderTypeGuess(label);
           if (t && K.ORDER_TYPES.indexOf(t) >= 0) { f.type = t; paintOrdTypeChips(); }
-        }
+          paintOrdRequired();
+        },
+        onRemove: function (it) { ordLearnRemove(it && (it.name || it.label || it)); }
       });
     }
     var qty = el("ordQty");
     if (qty) {
       qty.value = f.qty;
-      qty.addEventListener("input", function () { f.qty = qty.value; paintOrderAmount(); });
+      qty.addEventListener("input", function () { f.qty = qty.value; paintOrderAmount(); paintOrdRequired(); });
       qty.addEventListener("change", function () {
         var n = K.orderQty(qty.value) || 1;
         f.qty = n;
         qty.value = n;
-        paintOrderAmount();
+        paintOrderAmount(); paintOrdRequired();
       });
     }
     var price = el("ordPrice");
@@ -3302,6 +3378,7 @@
       memo.addEventListener("input", function () { f.memo = memo.value || ""; });
     }
     paintOrderAmount();
+    paintOrdRequired();
     refreshOrdersList();
   }
   /* 저장 — 새 발주 기록 또는 수정 저장. 날짜·수입사·구분·상태는 다음 입력을 위해 그대로 둔다 */

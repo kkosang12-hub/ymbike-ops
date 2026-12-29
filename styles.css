@@ -4871,3 +4871,25 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @media (min-width: 1280px) {
   .ord-layout { grid-template-columns: 380px minmax(0, 1fr); }
 }
+
+/* ==========================================================================
+   v124 · 발주 기록 필수 칸 빨간 강조 — 정비접수·판매등록과 같은 필수 표시
+   비어 있으면 살구빛 빨강(need) · 값 입력/선택 즉시 민트(ok)
+   ========================================================================== */
+.ord-fld.req > span { display: inline-flex; align-items: center; gap: 4px; overflow: visible; }
+.ord-fld.req.need > span { color: var(--coral-ink); }
+.ord-fld.req.ok > span { color: var(--ink-2); }
+.ord-fld.req.ok .req-pill { display: none; }
+.ord-fld.req.ok .req-ok { display: grid; }
+.ord-fld.req.need .ord-chips,
+.ord-fld.req.ok .ord-chips { margin: -3px; padding: 3px; border-radius: 10px; }
+.ord-fld.req.need .ord-chips { background: #fff4ee; box-shadow: 0 0 0 1px var(--coral); }
+.ord-fld.req.ok .ord-chips { background: #f4fbf9; box-shadow: 0 0 0 1px var(--mint); }
+.ord-fld.req.need .ord-step { border-color: var(--coral); }
+.sug-item .sug-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sug-item .sug-x {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 1px solid var(--line-2); border-radius: 7px; background: var(--panel);
+  color: var(--muted); font-size: 0.8125rem; font-weight: 700; line-height: 1;
+}
+.sug-item .sug-x:hover, .sug-item .sug-x:active { background: #fff4ee; border-color: var(--coral); color: var(--coral-ink); }
