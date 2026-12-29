@@ -1599,6 +1599,21 @@
       return '<button type="button" class="pill' + (cur === p[0] ? " on" : "") + '" data-act="listRange" data-scope="' + scope + '" data-v="' + p[0] + '">' + h(p[1]) + "</button>";
     }).join("") + "</div>";
   }
+  /* v120: 화면(render)을 다시 그려도 검색 입력칸·필터·정렬이 상태(UI.*)와 100% 같도록 그리는 도구들.
+     검색어가 있으면 입력칸에 그대로 복원하고 × 지우기 버튼을 보여 준다(없으면 hidden). */
+  function sortBtnsHtml(scope, cur, list) {
+    return list.map(function (s) {
+      return '<button type="button" class="sort-btn' + (cur === s[0] ? " on" : "") + '" data-act="sort" data-scope="' + scope + '" data-v="' + s[0] + '">' + h(s[1]) + "</button>";
+    }).join("");
+  }
+  function searchClearHtml(inputId, val, label) {
+    var lb = h(label || "검색어 지우기");
+    return '<button type="button" class="search-clear" id="' + inputId + 'Clear" data-act="clearSearch" data-target="' + inputId + '" aria-label="' + lb + '" title="' + lb + '"' + (String(val || "").length ? "" : " hidden") + '>×</button>';
+  }
+  function paintSearchClear(clearId, val) {
+    var cb = el(clearId);
+    if (cb) cb.hidden = !String(val || "").length;
+  }
   function filterRange(list, dateField, mode, pendingFn) {
     if (!mode || mode === "all") return list;
     if (mode === "pending") return list.filter(pendingFn || function () { return true; });
@@ -3394,16 +3409,15 @@
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>동의 기록 <span class="muted" id="consentCount"></span></h2>' +
           '<span class="muted" id="consentState" style="font-size:.7rem;font-weight:600"></span></div>' +
           '<div class="tools"><div class="row1">' +
-            '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-              '<input id="consentQ" type="search" placeholder="고객명 · 전화번호 · 비고 검색" autocomplete="off" /></div>' +
+            '<div class="search-wrap has-clear"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+              '<input id="consentQ" type="search" placeholder="고객명 · 전화번호 · 비고 검색" autocomplete="off" value="' + h(UI.consent.q) + '" />' +
+              searchClearHtml("consentQ", UI.consent.q) + "</div>" +
             '<select class="select-mini" id="consentFilter">' +
-              '<option value="">동의 전체</option><option value="yes">동의함</option><option value="no">미동의</option></select>' +
+              '<option value=""' + (!UI.consent.filter ? " selected" : "") + '>동의 전체</option>' +
+              '<option value="yes"' + (UI.consent.filter === "yes" ? " selected" : "") + '>동의함</option>' +
+              '<option value="no"' + (UI.consent.filter === "no" ? " selected" : "") + '>미동의</option></select>' +
           '</div>' +
-          '<div class="sorts" id="consentSort">' +
-            '<button type="button" class="sort-btn on" data-act="sort" data-scope="consent" data-v="new">최신순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="consent" data-v="old">오래된순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="consent" data-v="name">이름순</button>' +
-          '</div>' +
+          '<div class="sorts" id="consentSort">' + sortBtnsHtml("consent", UI.consent.sort, [["new", "최신순"], ["old", "오래된순"], ["name", "이름순"]]) + '</div>' +
           '</div>' +
         '</div>' +
         '<div id="consentList" class="rows"></div>' +
@@ -3463,8 +3477,13 @@
   function bindConsent() {
     var q = el("consentQ");
     if (!q) return;
+    /* v120: render 로 다시 그린 화면에서도 입력칸·필터가 검색 상태(UI.consent.*)와 100% 같도록 맞춘다 */
+    q.value = UI.consent.q || "";
+    paintSearchClear("consentQClear", UI.consent.q);
+    setSelectValue(el("consentFilter"), UI.consent.filter || "");
     var timer;
     q.addEventListener("input", function () {
+      paintSearchClear("consentQClear", q.value);
       clearTimeout(timer);
       timer = setTimeout(function () {
         UI.consent.q = q.value; UI.consent.page = 1;
@@ -4444,19 +4463,15 @@
           rangePills("repair", pendRepairCount()) +
           '<div class="tools">' +
             '<div class="row1">' +
-              '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-                '<input id="repairQ" type="search" placeholder="고객 · 모델 · 내용 검색" autocomplete="off" /></div>' +
-              '<select class="select-mini" id="repairStatus">' + options(REPAIR_STATUS, "", "상태 전체") + "</select>" +
+              '<div class="search-wrap has-clear"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+                '<input id="repairQ" type="search" placeholder="고객 · 모델 · 내용 검색" autocomplete="off" value="' + h(UI.repair.q) + '" />' +
+                searchClearHtml("repairQ", UI.repair.q) + "</div>" +
+              '<select class="select-mini" id="repairStatus">' + options(REPAIR_STATUS, UI.repair.status, "상태 전체") + "</select>" +
             "</div>" +
             '<div class="row1">' +
-              '<select class="select-mini" id="repairBrand">' + options((SUG.brands || []).slice(0, 30), "", "브랜드 전체") + "</select>" +
+              '<select class="select-mini" id="repairBrand">' + options((SUG.brands || []).slice(0, 30), UI.repair.brand, "브랜드 전체") + "</select>" +
             "</div>" +
-            '<div class="sorts" id="repairSort">' +
-              '<button type="button" class="sort-btn on" data-act="sort" data-scope="repair" data-v="new">최신순</button>' +
-              '<button type="button" class="sort-btn" data-act="sort" data-scope="repair" data-v="old">오래된순</button>' +
-              '<button type="button" class="sort-btn" data-act="sort" data-scope="repair" data-v="amount">금액 높은순</button>' +
-              '<button type="button" class="sort-btn" data-act="sort" data-scope="repair" data-v="name">이름순</button>' +
-            "</div>" +
+            '<div class="sorts" id="repairSort">' + sortBtnsHtml("repair", UI.repair.sort, [["new", "최신순"], ["old", "오래된순"], ["amount", "금액 높은순"], ["name", "이름순"]]) + "</div>" +
           "</div>" +
         "</div>" +
         '<div id="repairList" class="rows"></div>' +
@@ -4884,8 +4899,14 @@
   function bindRepairList() {
     var q = el("repairQ");
     if (!q) return;
+    /* v120: render 로 다시 그린 화면에서도 입력칸·필터가 검색 상태(UI.repair.*)와 100% 같도록 맞춘다 */
+    q.value = UI.repair.q || "";
+    paintSearchClear("repairQClear", UI.repair.q);
+    setSelectValue(el("repairStatus"), UI.repair.status || "");
+    setSelectValue(el("repairBrand"), UI.repair.brand || "");
     var qTimer;
     q.addEventListener("input", function () {
+      paintSearchClear("repairQClear", q.value);
       clearTimeout(qTimer);
       qTimer = setTimeout(function () { UI.repair.q = q.value; UI.repair.page = 1; refreshRepairList(); }, 110);
     });
@@ -6164,19 +6185,15 @@
         '<div class="list-head"><div class="sec-head" style="margin:0"><h2>기록 <span class="muted" id="saleCount"></span></h2></div>' +
           rangePills("sale", pendSaleCount()) +
           '<div class="tools"><div class="row1">' +
-            '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-              '<input id="saleQ" type="search" placeholder="고객 · 모델 · 카드사 검색" autocomplete="off" /></div>' +
-            '<select class="select-mini" id="saleStatus">' + options(SALE_STATUS, "", "상태 전체") + "</select>" +
+            '<div class="search-wrap has-clear"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+              '<input id="saleQ" type="search" placeholder="고객 · 모델 · 카드사 검색" autocomplete="off" value="' + h(UI.sale.q) + '" />' +
+              searchClearHtml("saleQ", UI.sale.q) + "</div>" +
+            '<select class="select-mini" id="saleStatus">' + options(SALE_STATUS, UI.sale.status, "상태 전체") + "</select>" +
           "</div>" +
           '<div class="row1">' +
-            '<select class="select-mini" id="saleBrand">' + options((SUG.brands || []).slice(0, 30), "", "브랜드 전체") + "</select>" +
+            '<select class="select-mini" id="saleBrand">' + options((SUG.brands || []).slice(0, 30), UI.sale.brand, "브랜드 전체") + "</select>" +
           "</div>" +
-          '<div class="sorts" id="saleSort">' +
-            '<button type="button" class="sort-btn on" data-act="sort" data-scope="sale" data-v="new">최신순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="sale" data-v="old">오래된순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="sale" data-v="amount">금액 높은순</button>' +
-            '<button type="button" class="sort-btn" data-act="sort" data-scope="sale" data-v="name">이름순</button>' +
-          "</div></div>" +
+          '<div class="sorts" id="saleSort">' + sortBtnsHtml("sale", UI.sale.sort, [["new", "최신순"], ["old", "오래된순"], ["amount", "금액 높은순"], ["name", "이름순"]]) + "</div>" +
         "</div>" +
         '<div id="saleList" class="rows"></div>' +
       "</section>" +
@@ -6653,8 +6670,14 @@
   function bindSaleList() {
     var q = el("saleQ");
     if (!q) return;
+    /* v120: render 로 다시 그린 화면에서도 입력칸·필터가 검색 상태(UI.sale.*)와 100% 같도록 맞춘다 */
+    q.value = UI.sale.q || "";
+    paintSearchClear("saleQClear", UI.sale.q);
+    setSelectValue(el("saleStatus"), UI.sale.status || "");
+    setSelectValue(el("saleBrand"), UI.sale.brand || "");
     var timer;
     q.addEventListener("input", function () {
+      paintSearchClear("saleQClear", q.value);
       clearTimeout(timer);
       timer = setTimeout(function () { UI.sale.q = q.value; UI.sale.page = 1; refreshSaleList(); }, 110);
     });
@@ -8004,8 +8027,9 @@
       "</section>" +
       stockLogCardHtml() +
       '<div class="card stock-filterbar">' +
-        '<div class="search-wrap"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-          '<input id="stockQ" type="search" placeholder="모델명 · 제조사 · 색상 · 사이즈 검색" autocomplete="off" /></div>' +
+        '<div class="search-wrap has-clear"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
+          '<input id="stockQ" type="search" placeholder="모델명 · 제조사 · 색상 · 사이즈 검색" autocomplete="off" value="' + h(UI.stock.q) + '" />' +
+          searchClearHtml("stockQ", UI.stock.q) + "</div>" +
         '<select class="select-mini" id="stockCat" aria-label="상품분류">' + options(cats, UI.stock.cat, "전체 상품분류") + "</select>" +
         '<select class="select-mini" id="stockBrand" aria-label="제조사">' + options(brands, UI.stock.brand, "전체 제조사") + "</select>" +
         '<select class="select-mini" id="stockStatus" aria-label="재고 상태">' + statusOpts + "</select>" +
@@ -8244,10 +8268,16 @@
       shoeQTimer = setTimeout(function () { UI.shoe.q = shoeQ.value; refreshShoeList(); }, 110);
     });
     var q = el("stockQ"), timer;
-    if (q) q.addEventListener("input", function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () { UI.stock.q = q.value; UI.stock.page = 1; refreshStockList(); }, 110);
-    });
+    if (q) {
+      /* v120: render 로 다시 그린 화면에서도 입력칸이 검색 상태(UI.stock.q)와 100% 같도록 맞춘다 */
+      q.value = UI.stock.q || "";
+      paintSearchClear("stockQClear", UI.stock.q);
+      q.addEventListener("input", function () {
+        paintSearchClear("stockQClear", q.value);
+        clearTimeout(timer);
+        timer = setTimeout(function () { UI.stock.q = q.value; UI.stock.page = 1; refreshStockList(); }, 110);
+      });
+    }
     ["stockCat", "stockBrand", "stockStatus", "stockLoc"].forEach(function (id) {
       var node = el(id);
       if (!node) return;
@@ -10889,6 +10919,20 @@
     var act = btn.getAttribute("data-act");
     var key = btn.getAttribute("data-key");
 
+    /* v120: 검색창 × 지우기 — 입력칸과 검색 상태(UI.*.q)를 함께 비워 전체 목록으로 되돌린다 */
+    if (act === "clearSearch") {
+      var cid = btn.getAttribute("data-target") || "";
+      var cinp = el(cid);
+      if (cinp) cinp.value = "";
+      if (cid === "repairQ") { UI.repair.q = ""; UI.repair.page = 1; refreshRepairList(); }
+      else if (cid === "saleQ") { UI.sale.q = ""; UI.sale.page = 1; refreshSaleList(); }
+      else if (cid === "stockQ") { UI.stock.q = ""; UI.stock.page = 1; refreshStockList(); }
+      else if (cid === "consentQ") { UI.consent.q = ""; UI.consent.page = 1; refreshConsentList(); }
+      paintSearchClear(cid + "Clear", "");
+      if (cinp && cinp.focus) { try { cinp.focus(); } catch (err) { } }
+      return;
+    }
+
     if (act === "chart") { UI.chart = btn.getAttribute("data-v"); render(); return; }
     /* 홈 편집 — 이 기기에만 저장(시트 호출 없음) */
     if (act === "homeEdit") { UI.homeEdit = true; render(); window.scrollTo(0, 0); return; }
@@ -11920,6 +11964,15 @@
     consentWatchTick: function () { consentWatchTick(); return !!consentWatch.busy; },
     /* v67: 통합조회 상태 (스모크 테스트용) */
     custState: function () { return { q: UI.cust.q, filter: UI.cust.filter, sort: UI.cust.sort, open: CUST_OPEN_KEY }; },
+    /* v120: 목록 검색·필터·정렬 상태 (스모크 테스트용) — 입력칸·필터와 상태가 어긋나지 않는지 검증 */
+    searchState: function () {
+      return {
+        repair: { q: UI.repair.q, status: UI.repair.status, brand: UI.repair.brand, sort: UI.repair.sort, range: UI.repair.range, page: UI.repair.page },
+        sale: { q: UI.sale.q, status: UI.sale.status, brand: UI.sale.brand, sort: UI.sale.sort, range: UI.sale.range, page: UI.sale.page },
+        stock: { q: UI.stock.q, cat: UI.stock.cat, brand: UI.stock.brand, status: UI.stock.status, loc: UI.stock.loc, sort: UI.stock.sort, inch: UI.stock.inch, page: UI.stock.page },
+        consent: { q: UI.consent.q, filter: UI.consent.filter, sort: UI.consent.sort, page: UI.consent.page }
+      };
+    },
     /* v68: 홈 미출고·최근 내역 접힘 상태 (스모크 테스트용) */
     homeState: function () { var c = homeCfg(); return { collapsed: !!c.collapsed, collapsedManual: !!c.collapsedManual, tab: c.tab, mobile: homeMobileLayout() }; },
     /* v62: 사이드바 메뉴 순서 (스모크 테스트용) */

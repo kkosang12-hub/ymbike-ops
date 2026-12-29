@@ -4672,3 +4672,18 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 @media (min-width: 760px) {
   .sale-bike-card.is-multi .sale-money-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+
+/* ==========================================================================
+   v120 · 검색창 ↔ 필터 상태 동기화 + 검색어 지우기(×) 버튼
+   · 정비내역(#repairQ) · 판매내역(#saleQ) · 재고조정 자전거(#stockQ) · 정비동의서(#consentQ)
+   · 검색어가 있을 때만 보이고(.search-clear[hidden] 은 숨김), 누르면 입력칸과 검색 상태를 함께 비운다
+   ========================================================================== */
+.search-wrap.has-clear input { padding-right: 30px; }
+.search-wrap .search-clear {
+  position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+  width: 24px; height: 24px; min-width: 0; padding: 0; border: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--line); color: var(--ink-2); font-size: 15px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.search-wrap .search-clear[hidden] { display: none; }
+.search-wrap .search-clear:active { background: var(--mint); color: var(--ink); }
