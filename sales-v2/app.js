@@ -15,8 +15,20 @@
   var SAMPLE = window.YMBIKE_V2_SAMPLE || { bikes: [] };
   var CATALOG = window.YMBIKE_V2_CATALOG || { rows: [], importers: [] };
   var LS_KEY = "ymbike.salesV2.settings.v1";
+  var LS_DISCOUNT_KEY = "ymbike.salesV2.discounts.v1";
+  var LS_SERVICE_KEY = "ymbike.salesV2.services.v1";
+  var LS_SPLIT_KEY = "ymbike.salesV2.splitRatio.v1";
+  var SPLIT_MIN = 0.30, SPLIT_MAX = 0.70;
   var FLOORS = ["1층", "복층", "2층", "4층"];
   var PER_COL = CFG.columnTopCount || 5;
+
+  /* 비교함 할인 빠른 버튼 · 추가 용품/서비스 빠른 칩 (기본 참고 단가) */
+  var DISCOUNT_QUICK = [0, 5, 10, 15, 20];
+  var SERVICE_QUICK = [
+    { name: "헬멧", price: 50000 }, { name: "후미등", price: 25000 }, { name: "전조등", price: 30000 },
+    { name: "물통케이지", price: 15000 }, { name: "자물쇠", price: 20000 }, { name: "펌프", price: 25000 },
+    { name: "벨", price: 8000 }, { name: "거치대", price: 20000 }
+  ];
 
   var GENRE_META = {
     "로드":       { code: "ROAD",   tone: "road" },
@@ -72,7 +84,7 @@
     if (v === false || v == null) return false;
     if (typeof v === "number") return v !== 0;
     var s = String(v).trim().toLowerCase();
-    return s === "true" || s === "1" || s === "y" || s === "yes" || s === "예" || s === "특가" || s === "이월" || s === "단종" || s === "o";
+    return s === "true" || s === "1" || s === "y" || s === "yes" || s === "예" || s === "이월" || s === "단종" || s === "o";
   }
   function getAny(obj, keys) {
     for (var i = 0; i < keys.length; i++) {
@@ -104,7 +116,9 @@
     modal: null,
     modalOpener: null,
     installment: 6,                  /* 6 | 12 (무이자 기준) */
-    clearanceOnly: false,            /* 특가 -20%↑ 필터 */
+    discounts: {},                   /* 비교함 모델별 할인 { type:"percent"|"amount", value } */
+    services: {},                    /* 비교함 모델별 추가 용품/서비스 [{ name, price, service }] */
+    splitRatio: 0.5,                 /* PC 좌우 컬럼 비율 (0.30~0.70) */
     colorSel: {},                    /* bikeId → 색상 index */
     memos: [],                       /* 상담 메모 (localStorage) */
     memoEditId: null,
@@ -180,7 +194,6 @@
       원본장르: row.g || "",
       프레임사이즈: row.fs || "",
       판매가: row.pr || 0,
-      소비자가: row.lp || row.pr || 0,
       status: "order",
       수입사: imp,
       예상출고: "2~3일",
@@ -191,6 +204,10 @@
       wheel: row.wh || "",
       url: row.u || "",
       note: row.nt || "",
+      /* 공식 출처로 매칭된 권장키만: hm=최소 · hx=최대 · hb="공식" */
+      권장키_최소: (row.hb === "공식") ? row.hm : null,
+      권장키_최대: (row.hb === "공식") ? row.hx : null,
+      권장키_근거: (row.hb === "공식") ? "공식" : "",
       스펙: { 무게: row.w || "", 소재: row.mt || "", 휠: row.wh || "" }
     };
   }
@@ -239,7 +256,6 @@
     var total = stock.f1 + stock.mezz + stock.f2 + stock.f4;
     var colors = readColors(raw);
     var gallery = readGallery(raw);
-    var isClearance = truthy(getAny(raw, ["isClearance", "특가", "단종", "이월", "clearance"]));
 
     var basisRaw = str(getAny(raw, ["권장키_근거", "fitBasis", "근거"]));
     var basis = (basisRaw === "공식" || basisRaw === "추정" || basisRaw === "미확인") ? basisRaw : "미확인";
@@ -259,8 +275,6 @@
     if (status === "order" && !lead) lead = "2~3일";
 
     var price = num(getAny(raw, ["판매가", "price", "가격"])) || 0;
-    var listPrice = num(getAny(raw, ["소비자가", "정가", "listPrice", "소비자가격"])) || price;
-    if (listPrice < price) listPrice = price;
     /* 연식은 실제 4자리 연도(2015~2030)만 인정 — '미확인'·빈값·'-'은 아예 비운다 */
     var yearRaw = str(getAny(raw, ["연식", "year"]));
     var yearNum = Number(yearRaw);
@@ -293,9 +307,9 @@
       note: str(getAny(raw, ["note", "비고"])),
       frameSize: str(getAny(raw, ["프레임사이즈", "사이즈", "frameSize"])) || "-",
       color: str(getAny(raw, ["색상", "color"])) || (colors.length ? colors[0].name : ""),
-      colors: colors, gallery: gallery, isClearance: isClearance,
+      colors: colors, gallery: gallery,
       fitMin: fitMin, fitMax: fitMax, fitBasis: basis,
-      price: price, listPrice: listPrice, priceOnRequest: !(price > 0),
+      price: price, priceOnRequest: !(price > 0),
       stock: stock, totalStock: total,
       status: status, importer: importer, leadTime: lead, orderAllowed: orderAllowed,
       specs: specs, highlights: highlights,
@@ -320,11 +334,6 @@
     for (var i = 0; i < state.bikes.length; i++) if (state.bikes[i].id === id) return state.bikes[i];
     return null;
   }
-  function offPercent(b) {
-    if (!(b.listPrice > b.price) || !b.listPrice) return 0;
-    return Math.round((1 - b.price / b.listPrice) * 100);
-  }
-  function isDeal(b) { return b.isClearance === true || offPercent(b) >= 20; }
   function colorIndex(b) {
     var i = state.colorSel[b.id];
     if (typeof i === "number" && i >= 0 && i < (b.colors || []).length) return i;
@@ -454,7 +463,6 @@
     for (var i = 0; i < state.bikes.length; i++) {
       var b = state.bikes[i];
       if (!isAvailable(b)) continue;
-      if (state.clearanceOnly && !isDeal(b)) continue;
       /* 프레임셋은 기본 완성차 목록에서 제외 — '프레임' 장르 칩을 골랐을 때만 보여 준다 */
       if (b.genre === "프레임") { if (state.genre !== "프레임") continue; }
       else if (state.genre !== "all" && b.genre !== state.genre) continue;
@@ -605,16 +613,13 @@
     var isOwner = state.mode === "owner";
     var inCompare = state.compare.indexOf(b.id) >= 0;
     var official = hasOfficialFit(b);
-    var off = offPercent(b);
     var meta = genreMeta(b.genre);
-    var deal = isDeal(b);
     var sizeTxt = (b.frameSize && b.frameSize !== "-") ? (" " + b.frameSize) : "";
 
     return '' +
-      '<article class="card is-' + b.status + (idx === 0 ? ' is-top' : '') + (deal ? ' is-deal' : '') + '" data-id="' + esc(b.id) + '" data-rank="' + (idx + 1) + '">' +
+      '<article class="card is-' + b.status + (idx === 0 ? ' is-top' : '') + '" data-id="' + esc(b.id) + '" data-rank="' + (idx + 1) + '">' +
         '<button type="button" class="photo tone-' + meta.tone + '" data-action="lightbox" data-id="' + esc(b.id) + '" aria-label="' + esc(b.brand + " " + b.model) + ' 사진 확대">' +
           '<span class="rank-badge' + (idx === 0 ? ' is-top' : '') + '">' + pad2(idx + 1) + '</span>' +
-          (deal ? '<span class="deal-tag">특가' + (off > 0 ? ' -' + off + '%' : '') + '</span>' : '') +
           '<span class="genre-tag">' + esc(b.genre) + '</span>' +
           photoInner(b) +
         '</button>' +
@@ -637,7 +642,6 @@
           '</div>' +
           '<div class="price-row">' +
             '<span class="price' + (b.price > 0 ? '' : ' is-ask') + '">' + (b.price > 0 ? fmtWon(b.price) : '전화문의') + '</span>' +
-            (off > 0 ? '<span class="list-price">' + fmtWon(b.listPrice) + '</span><span class="off-chip">-' + off + '%</span>' : '') +
             instPillHTML(b) +
             '<div class="card-actions">' +
               '<button type="button" class="btn-compare' + (inCompare ? " is-on" : "") + '" data-action="compare" data-id="' + esc(b.id) + '" aria-pressed="' + (inCompare ? "true" : "false") + '">' +
@@ -705,11 +709,6 @@
       el.classList.toggle("is-on", on);
       el.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    var dealChip = $("#clearanceChip");
-    if (dealChip) {
-      dealChip.classList.toggle("is-on", !!state.clearanceOnly);
-      dealChip.setAttribute("aria-pressed", state.clearanceOnly ? "true" : "false");
-    }
     $$(".mode-switch button").forEach(function (el) {
       var on = el.dataset.mode === state.mode;
       el.classList.toggle("is-on", on);
@@ -905,6 +904,7 @@
     var i = state.compare.indexOf(id);
     if (i >= 0) {
       state.compare.splice(i, 1);
+      clearCompareExtras(id);
       toast("비교에서 뺐습니다");
     } else if (state.compare.length >= CFG.compareLimit) {
       toast("비교는 최대 " + CFG.compareLimit + "대까지 담을 수 있습니다");
@@ -924,6 +924,7 @@
     var i = state.compare.indexOf(id);
     if (i < 0) return;
     state.compare.splice(i, 1);
+    clearCompareExtras(id);
     renderResults();
     renderTray();
     if (state.modal && state.modal.type === "compare") {
@@ -932,6 +933,7 @@
     }
   }
   function clearCompare() {
+    state.compare.forEach(clearCompareExtras);
     state.compare = [];
     if (state.modal && state.modal.type === "compare") closeModal();
     renderResults();
@@ -1016,7 +1018,6 @@
     var sc = scoreBike(b, state.height);
     var mode = state.mode;
     var isOwner = mode === "owner";
-    var off = offPercent(b);
     var official = hasOfficialFit(b);
     var inCompare = state.compare.indexOf(b.id) >= 0;
     var impInfo = importerInfo(b.importer);
@@ -1068,7 +1069,6 @@
         '<div class="detail-photo-col">' +
           '<button type="button" class="detail-photo tone-' + genreMeta(b.genre).tone + '" data-action="lightbox" data-id="' + esc(b.id) + '" aria-label="' + esc(b.brand + " " + b.model) + ' 사진 확대">' +
             statusBadgeHTML(b, mode) +
-            (isDeal(b) ? '<span class="deal-tag">특가' + (off > 0 ? ' -' + off + '%' : '') + '</span>' : '') +
             '<span class="genre-tag">' + esc(b.genre) + '</span>' +
             photoInner(b) +
             '<span class="photo-zoom-hint" aria-hidden="true">사진 확대</span>' +
@@ -1099,7 +1099,6 @@
           '</div>' +
           '<div class="detail-price">' +
             '<span class="price' + (b.price > 0 ? '' : ' is-ask') + '">' + priceText(b) + '</span>' +
-            (off > 0 ? '<span class="list-price">' + fmtWon(b.listPrice) + '</span><span class="off-chip">-' + off + '%</span>' : '') +
           '</div>' +
           instBoxHTML(b) +
           stockSection +
@@ -1139,21 +1138,167 @@
     if (sc2) sc2.scrollTop = keepTop;
   }
 
+  /* ───────────────────────── 비교함 할인 · 추가 용품/서비스 ───────────────────────── */
+  function discountInfo(b) {
+    var d = state.discounts[b.id];
+    if (!d || !(b.price > 0)) return null;
+    var val = Number(d.value) || 0;
+    if (val <= 0) return null;
+    if (d.type === "amount") {
+      var amt = Math.min(Math.round(val), b.price);
+      if (amt <= 0) return null;
+      return { type: "amount", value: amt, amount: amt, pct: Math.round((amt / b.price) * 1000) / 10, label: "-" + fmtWon(amt) };
+    }
+    var pct = Math.min(val, 90);
+    if (pct <= 0) return null;
+    var amount = Math.round(b.price * pct / 100);
+    return { type: "percent", value: pct, amount: amount, pct: pct, label: "-" + pct + "% · -" + fmtWon(amount) };
+  }
+  function hasActiveDiscount(b) { return !!discountInfo(b); }
+  function serviceList(b) {
+    var arr = state.services[b.id];
+    return Array.isArray(arr) ? arr : [];
+  }
+  function serviceTotals(b) {
+    var list = serviceList(b);
+    var svcSum = 0, paidSum = 0, svc = [], paid = [];
+    list.forEach(function (it) {
+      var price = Math.max(0, Number(it.price) || 0);
+      if (it.service) { svcSum += price; svc.push(it); } else { paidSum += price; paid.push(it); }
+    });
+    return { list: list, svcSum: svcSum, paidSum: paidSum, svc: svc, paid: paid };
+  }
+  function finalInfo(b) {
+    var d = discountInfo(b);
+    var st = serviceTotals(b);
+    var disc = d ? d.amount : 0;
+    var base = Math.max(0, b.price - disc);
+    var grand = base + st.paidSum;
+    return { disc: d, svcSum: st.svcSum, paidSum: st.paidSum, base: base, grand: grand,
+             benefit: disc + st.svcSum, list: st.list, svcItems: st.svc, paidItems: st.paid };
+  }
+  function saveDiscounts() { try { localStorage.setItem(LS_DISCOUNT_KEY, JSON.stringify(state.discounts)); } catch (e) { /* 무시 */ } }
+  function loadDiscounts() {
+    try {
+      var raw = localStorage.getItem(LS_DISCOUNT_KEY);
+      var o = raw ? JSON.parse(raw) : {};
+      state.discounts = (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+    } catch (e) { state.discounts = {}; }
+  }
+  function saveServices() { try { localStorage.setItem(LS_SERVICE_KEY, JSON.stringify(state.services)); } catch (e) { /* 무시 */ } }
+  function loadServices() {
+    try {
+      var raw = localStorage.getItem(LS_SERVICE_KEY);
+      var o = raw ? JSON.parse(raw) : {};
+      state.services = (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+    } catch (e) { state.services = {}; }
+  }
+  function clearCompareExtras(id) {
+    if (state.discounts && Object.prototype.hasOwnProperty.call(state.discounts, id)) {
+      delete state.discounts[id]; saveDiscounts();
+    }
+    if (state.services && Object.prototype.hasOwnProperty.call(state.services, id)) {
+      delete state.services[id]; saveServices();
+    }
+  }
+  function setCompareDiscountPercent(id, pct) {
+    var b = findBike(id);
+    if (!b || !(b.price > 0)) return;
+    pct = Number(pct) || 0;
+    if (pct <= 0) { delete state.discounts[id]; }
+    else { state.discounts[id] = { type: "percent", value: clamp(pct, 0, 90) }; }
+    saveDiscounts();
+    if (state.modal && state.modal.type === "compare") rerenderCompareKeepScroll();
+  }
+  function setCompareDiscountUnit(id, unit) {
+    var b = findBike(id);
+    if (!b || !(b.price > 0)) return;
+    var cur = state.discounts[id];
+    var curType = (cur && cur.type === "amount") ? "amount" : "percent";
+    var next = (unit === "amount") ? "amount" : "percent";
+    if (cur && next !== curType && Number(cur.value) > 0) {
+      var v = Number(cur.value);
+      if (next === "amount") v = Math.min(b.price, Math.round(b.price * Math.min(v, 90) / 100));
+      else v = Math.round((v / b.price) * 1000) / 10;
+      state.discounts[id] = { type: next, value: v };
+    } else {
+      state.discounts[id] = { type: next, value: (cur && Number(cur.value) > 0) ? Number(cur.value) : 0 };
+    }
+    saveDiscounts();
+    if (state.modal && state.modal.type === "compare") rerenderCompareKeepScroll();
+  }
+  function setCompareDiscountValue(id, rawValue) {
+    var b = findBike(id);
+    if (!b || !(b.price > 0)) return;
+    var cur = state.discounts[id];
+    var type = (cur && cur.type === "amount") ? "amount" : "percent";
+    var v = Number(rawValue);
+    if (!isFinite(v) || v <= 0) { delete state.discounts[id]; }
+    else if (type === "amount") { state.discounts[id] = { type: "amount", value: clamp(Math.round(v), 0, b.price) }; }
+    else { state.discounts[id] = { type: "percent", value: clamp(v, 0, 90) }; }
+    saveDiscounts();
+  }
+  function toggleCompareServiceQuick(id, name, price) {
+    var b = findBike(id);
+    if (!b || !name) return;
+    var list = serviceList(b).slice();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].name === name) { idx = i; break; }
+    if (idx >= 0) list.splice(idx, 1);
+    else list.push({ name: name, price: Math.max(0, Number(price) || 0), service: true });
+    state.services[id] = list;
+    saveServices();
+    if (state.modal && state.modal.type === "compare") rerenderCompareKeepScroll();
+  }
+  function toggleCompareServicePaid(id, idx) {
+    var arr = state.services[id];
+    var list = Array.isArray(arr) ? arr.slice() : [];
+    if (!(idx >= 0 && idx < list.length)) return;
+    list[idx] = { name: list[idx].name, price: list[idx].price, service: !list[idx].service };
+    state.services[id] = list;
+    saveServices();
+    if (state.modal && state.modal.type === "compare") rerenderCompareKeepScroll();
+  }
+  function removeCompareService(id, idx) {
+    var arr = state.services[id];
+    var list = Array.isArray(arr) ? arr.slice() : [];
+    if (!(idx >= 0 && idx < list.length)) return;
+    list.splice(idx, 1);
+    if (list.length) state.services[id] = list; else delete state.services[id];
+    saveServices();
+    if (state.modal && state.modal.type === "compare") rerenderCompareKeepScroll();
+  }
+  function addCompareServiceCustom(id) {
+    var b = findBike(id);
+    if (!b) return;
+    var nameEl = $('[data-svc-new-name="' + id + '"]');
+    var priceEl = $('[data-svc-new-price="' + id + '"]');
+    var name = nameEl ? String(nameEl.value || "").trim() : "";
+    var price = priceEl ? Number(String(priceEl.value || "").replace(/[^\d.]/g, "")) : 0;
+    if (!name) { toast("추가할 용품 이름을 입력해 주세요"); if (nameEl) nameEl.focus(); return; }
+    if (!isFinite(price) || price < 0) price = 0;
+    var list = serviceList(b).slice();
+    list.push({ name: name, price: Math.round(price), service: true });
+    state.services[id] = list;
+    saveServices();
+    rerenderCompareKeepScroll();
+  }
+
   /* ───────────────────────── 비교 모달 ───────────────────────── */
   function compareRows(list, mode) {
     var rows = [];
     var anyOfficial = (list || []).some(hasOfficialFit);
     rows.push({
       label: "판매가",
-      render: function (b) {
-        var off = offPercent(b);
-        var m = state.installment || 6;
-        if (!(b.price > 0)) return '<div class="cmp-price"><b>전화문의</b></div><small class="cmp-inst">가격 미표기 모델</small>';
-        return '<div class="cmp-price"><b>' + fmtWon(b.price) + '</b>' +
-          (off > 0 ? '<span class="list-price">' + fmtWon(b.listPrice) + '</span><span class="off-chip">-' + off + '%</span>' : '') + '</div>' +
-          '<small class="cmp-inst">월 ' + fmtWon(instMonthly(b.price, m)) + ' · ' + m + '개월 무이자</small>';
-      }
+      render: function (b) { return comparePriceHTML(b); }
     });
+    /* 사장님 모드: 모델별 할인 설정 (빠른 % + 직접 금액/% 입력) — 손님 모드에서는 판매가 칸에 최종가만 */
+    if (mode === "owner") {
+      rows.push({ label: "할인 설정", render: function (b) { return compareDiscountHTML(b); } });
+    }
+    /* 추가 용품 / 서비스 — 사장님: 선택·편집, 손님: 증정·유료 추가 요약만 */
+    rows.push({ label: "추가 용품 · 서비스", render: function (b) { return compareServiceHTML(b, mode); } });
+    rows.push({ label: "총 혜택", render: function (b) { return compareBenefitHTML(b); } });
     rows.push({ label: "프레임", render: function (b) { return '<b>' + esc(b.frameSize && b.frameSize !== "-" ? b.frameSize : "—") + '</b>'; } });
     /* 권장 키·적합도는 '공식' 자료가 있는 모델만 — 하나도 없으면 줄 자체를 그리지 않는다 */
     if (anyOfficial) {
@@ -1210,6 +1355,98 @@
     return rows;
   }
 
+  function comparePriceHTML(b) {
+    if (!(b.price > 0)) return '<div class="cmp-price"><b>전화문의</b></div><small class="cmp-inst">가격 미표기 모델</small>';
+    var fi = finalInfo(b);
+    var m = state.installment || 6;
+    var html = '';
+    if (fi.disc) {
+      html += '<div class="cmp-price"><b>' + fmtWon(fi.base) + '</b>' +
+        '<span class="list-price">' + fmtWon(b.price) + '</span>' +
+        '<span class="off-chip">' + esc(fi.disc.label) + '</span></div>';
+    } else {
+      html += '<div class="cmp-price"><b>' + fmtWon(b.price) + '</b></div>';
+    }
+    if (fi.paidSum > 0) {
+      html += '<div class="cmp-grand">총 합계 <b>' + fmtWon(fi.grand) + '</b> <small>유료 용품 +' + fmtWon(fi.paidSum) + '</small></div>';
+    }
+    html += '<small class="cmp-inst">월 ' + fmtWon(instMonthly(fi.grand, m)) + ' · ' + m + '개월 무이자</small>';
+    return html;
+  }
+
+  function compareDiscountHTML(b) {
+    if (!(b.price > 0)) return '<span class="muted">가격 미표기</span>';
+    var d = state.discounts[b.id];
+    var type = (d && d.type === "amount") ? "amount" : "percent";
+    var val = (d && Number(d.value) > 0) ? d.value : "";
+    var active = hasActiveDiscount(b);
+    var quick = DISCOUNT_QUICK.map(function (pc) {
+      var on = pc === 0 ? !active : (active && type === "percent" && Number(val) === pc);
+      return '<button type="button" class="cmp-mini' + (on ? ' is-on' : '') + '" data-action="cmp-disc-quick" data-id="' + esc(b.id) + '" data-pct="' + pc + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + (pc === 0 ? '0' : pc + '%') + '</button>';
+    }).join('');
+    return '<div class="cmp-disc" data-disc="' + esc(b.id) + '">' +
+      '<div class="cmp-disc-quick" role="group" aria-label="빠른 할인율">' + quick + '</div>' +
+      '<div class="cmp-disc-direct">' +
+        '<input type="text" inputmode="decimal" class="cmp-input cmp-disc-input" data-disc-input="' + esc(b.id) + '" value="' + esc(val) + '" placeholder="직접" aria-label="할인 직접 입력" autocomplete="off">' +
+        '<button type="button" class="cmp-mini' + (type === "percent" ? ' is-on' : '') + '" data-action="cmp-disc-unit" data-id="' + esc(b.id) + '" data-unit="percent" aria-pressed="' + (type === "percent" ? 'true' : 'false') + '">%</button>' +
+        '<button type="button" class="cmp-mini' + (type === "amount" ? ' is-on' : '') + '" data-action="cmp-disc-unit" data-id="' + esc(b.id) + '" data-unit="amount" aria-pressed="' + (type === "amount" ? 'true' : 'false') + '">원</button>' +
+      '</div>' +
+      '<p class="cmp-hint">' + (type === "percent" ? '직접 입력 = 할인율 %' : '직접 입력 = 할인 금액 원') + '</p>' +
+    '</div>';
+  }
+
+  function compareServiceHTML(b, mode) {
+    var list = serviceList(b);
+    var st = serviceTotals(b);
+    if (mode !== "owner") {
+      if (!list.length) return '<span class="muted">—</span>';
+      var gift = [];
+      if (st.svc.length) {
+        gift.push('<div class="svc-gift">🎁 서비스 증정: <b>' + esc(st.svc.map(function (it) { return it.name + '(' + fmtWon(it.price) + ')'; }).join(' · ')) + '</b></div>');
+        gift.push('<div class="svc-gift-sum">총 ' + fmtWon(st.svcSum) + ' 상당 무료</div>');
+      }
+      if (st.paid.length) {
+        gift.push('<div class="svc-paid">유료 추가: <b>' + esc(st.paid.map(function (it) { return it.name + ' +' + fmtWon(it.price); }).join(' · ')) + '</b></div>');
+      }
+      return gift.join('');
+    }
+    var quick = SERVICE_QUICK.map(function (q) {
+      var on = list.some(function (it) { return it.name === q.name; });
+      return '<button type="button" class="cmp-mini cmp-svc-chip' + (on ? ' is-on' : '') + '" data-action="cmp-svc-quick" data-id="' + esc(b.id) + '" data-name="' + esc(q.name) + '" data-price="' + q.price + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(q.name) + '</button>';
+    }).join('');
+    var items = list.map(function (it, i) {
+      return '<div class="cmp-svc-item' + (it.service ? ' is-service' : ' is-paid') + '">' +
+        '<input type="text" class="cmp-input cmp-svc-name" data-svc-name="' + esc(b.id) + '" data-idx="' + i + '" value="' + esc(it.name) + '" aria-label="품목명">' +
+        '<input type="text" inputmode="numeric" class="cmp-input cmp-svc-price" data-svc-price="' + esc(b.id) + '" data-idx="' + i + '" value="' + esc(it.price) + '" aria-label="단가(원)">' +
+        '<button type="button" class="cmp-mini cmp-svc-toggle' + (it.service ? ' is-svc' : ' is-paid') + '" data-action="cmp-svc-toggle" data-id="' + esc(b.id) + '" data-idx="' + i + '" title="서비스(0원) ↔ 유료 추가">' + (it.service ? '서비스' : '유료') + '</button>' +
+        '<button type="button" class="cmp-mini cmp-svc-del" data-action="cmp-svc-remove" data-id="' + esc(b.id) + '" data-idx="' + i + '" aria-label="용품 빼기">×</button>' +
+        '<span class="cmp-svc-view">' + (it.service
+          ? '<s>' + fmtWon(it.price) + '</s> → <b>0원</b> <small>(서비스)</small>'
+          : '<b>+' + fmtWon(it.price) + '</b> <small>(유료 추가)</small>') + '</span>' +
+      '</div>';
+    }).join('');
+    var addRow = '<div class="cmp-svc-add">' +
+      '<input type="text" class="cmp-input" data-svc-new-name="' + esc(b.id) + '" placeholder="직접 품목명" aria-label="새 용품 품목명">' +
+      '<input type="text" inputmode="numeric" class="cmp-input cmp-svc-newprice" data-svc-new-price="' + esc(b.id) + '" placeholder="단가(원)" aria-label="새 용품 단가">' +
+      '<button type="button" class="cmp-mini cmp-svc-addbtn" data-action="cmp-svc-add" data-id="' + esc(b.id) + '">+ 추가</button>' +
+    '</div>';
+    var summary = st.svc.length ? '<div class="svc-gift-sum">총 ' + fmtWon(st.svcSum) + ' 상당 서비스 증정</div>' : '';
+    return '<div class="cmp-svc" data-svc="' + esc(b.id) + '">' +
+      '<div class="cmp-svc-quick" role="group" aria-label="빠른 용품">' + quick + '</div>' +
+      (items ? '<div class="cmp-svc-list">' + items + '</div>' : '') +
+      addRow + summary +
+    '</div>';
+  }
+
+  function compareBenefitHTML(b) {
+    var fi = finalInfo(b);
+    if (!(fi.benefit > 0)) return '<span class="muted">—</span>';
+    var parts = [];
+    if (fi.disc) parts.push('할인 ' + fmtWon(fi.disc.amount));
+    if (fi.svcSum > 0) parts.push('서비스 ' + fmtWon(fi.svcSum));
+    return '<div class="cmp-benefit"><b>총 혜택 ' + fmtWon(fi.benefit) + '</b><small>' + esc(parts.join(' + ')) + '</small></div>';
+  }
+
   function renderCompareModal() {
     var list = state.compare.map(findBike).filter(Boolean);
     if (list.length < 2) { closeModal(); return; }
@@ -1253,6 +1490,11 @@
       '</div>';
   }
 
+  function rerenderCompareKeepScroll() {
+    var sc = $("#modal .modal-scroll"); var top = sc ? sc.scrollTop : 0;
+    renderCompareModal();
+    var sc2 = $("#modal .modal-scroll"); if (sc2) sc2.scrollTop = top;
+  }
   /* ───────────────────────── 손님 폰 QR 모달 ───────────────────────── */
   function compactWon(n) {
     n = Number(n) || 0;
@@ -1264,8 +1506,16 @@
     if (state.genre !== "all") head += " · " + state.genre;
     var lines = [head];
     list.forEach(function (b, i) {
-      lines.push((i + 1) + ". " + b.brand + " " + b.model + " " + (b.price > 0 ? compactWon(b.price) : "전화문의") + " " +
-        (b.status === "order" ? ("주문" + (b.leadTime || "2~3일")) : "매장"));
+      var tail = (b.status === "order" ? ("주문" + (b.leadTime || "2~3일")) : "매장");
+      if (!(b.price > 0)) { lines.push((i + 1) + ". " + b.brand + " " + b.model + " 전화문의 " + tail); return; }
+      var fi = finalInfo(b);
+      var line = (i + 1) + ". " + b.brand + " " + b.model + " " + compactWon(fi.grand);
+      if (fi.disc) line += " (정가 " + compactWon(b.price) + (fi.disc.type === "percent" ? " · 할인 " + fi.disc.value + "%" : " · 할인금액") + " -" + compactWon(fi.disc.amount) + ")";
+      if (fi.paidSum > 0) line += " (유료 추가 +" + compactWon(fi.paidSum) + " 포함)";
+      lines.push(line + " " + tail);
+      if (fi.svcItems.length) lines.push("   서비스: " + fi.svcItems.map(function (it) { return it.name + "(" + fmtNum(it.price) + "원)"; }).join("·") + " / 총 " + fmtNum(fi.svcSum) + "원 상당 무료");
+      if (fi.paidItems.length) lines.push("   유료 추가: " + fi.paidItems.map(function (it) { return it.name + "(+" + fmtNum(it.price) + "원)"; }).join("·"));
+      if (fi.benefit > 0) lines.push("   총 혜택 " + fmtNum(fi.benefit) + "원" + (fi.disc && fi.svcSum ? " (할인 " + fmtNum(fi.disc.amount) + " + 서비스 " + fmtNum(fi.svcSum) + ")" : ""));
     });
     return lines.join("\n");
   }
@@ -1604,7 +1854,6 @@
     if (!b) { closeLightbox(); return; }
     var slides = lightboxSlides(b);
     var i = state.lightbox.index, total = slides.length, s = slides[i];
-    var off = offPercent(b);
     var cname = bikeColorName(b);
     var lb = $("#lightbox");
     var slideHTML;
@@ -1618,7 +1867,7 @@
       '<div class="lb-top">' +
         '<div class="lb-title"><span class="eyebrow">PHOTO GALLERY · <span id="lbCounter">' + (i + 1) + ' / ' + total + '</span></span>' +
           '<b>' + esc(b.brand) + ' ' + esc(b.model) + '</b>' +
-          '<span class="lb-sub">' + (b.importer && b.status === "order" ? esc(b.importer) + ' · ' : '') + esc(b.genre) + (cname ? ' · ' + esc(cname) : '') + (b.year ? ' · ' + esc(b.year) : '') + (isDeal(b) ? ' · 특가' + (off > 0 ? ' -' + off + '%' : '') : '') + '</span></div>' +
+          '<span class="lb-sub">' + (b.importer && b.status === "order" ? esc(b.importer) + ' · ' : '') + esc(b.genre) + (cname ? ' · ' + esc(cname) : '') + (b.year ? ' · ' + esc(b.year) : '') + '</span></div>' +
         '<button type="button" class="lb-close" data-action="lb-close" aria-label="사진 닫기">' + ICON_X + '</button>' +
       '</div>' +
       '<div class="lb-media" id="lbMedia" data-zoom="' + state.lightbox.zoom + '">' +
@@ -1729,12 +1978,6 @@
     setInstallment(state.installment === 6 ? 12 : 6);
     toast(state.installment + "개월 무이자 기준으로 표시 · 카드사별 조건 상이");
   }
-  function toggleClearance() {
-    state.clearanceOnly = !state.clearanceOnly;
-    state.expandedCols = { stock: false, order: false };
-    renderAll();
-    toast(state.clearanceOnly ? "특가 -20%↑ 모델만 표시" : "특가 필터 해제");
-  }
   function setColor(id, idx) {
     var b = findBike(id);
     if (!b || !b.colors || !b.colors.length) return;
@@ -1749,7 +1992,6 @@
     state.genre = CFG.defaultGenre;
     state.stock = CFG.defaultStock;
     state.mobileTab = "stock";
-    state.clearanceOnly = false;
     state.expandedCols = { stock: false, order: false };
     saveSettings(); renderAll();
     toast("조건을 초기화했습니다");
@@ -1860,7 +2102,12 @@
       case "open-importers": closeRail(); openImporters(); break;
       case "open-settings": closeRail(); openSettings(); break;
       case "open-memos": closeRail(); openMemos(); break;
-      case "toggle-clearance": toggleClearance(); break;
+      case "cmp-disc-quick": setCompareDiscountPercent(el.dataset.id, Number(el.dataset.pct)); break;
+      case "cmp-disc-unit": setCompareDiscountUnit(el.dataset.id, el.dataset.unit); break;
+      case "cmp-svc-quick": toggleCompareServiceQuick(el.dataset.id, el.dataset.name, Number(el.dataset.price)); break;
+      case "cmp-svc-toggle": toggleCompareServicePaid(el.dataset.id, Number(el.dataset.idx)); break;
+      case "cmp-svc-remove": removeCompareService(el.dataset.id, Number(el.dataset.idx)); break;
+      case "cmp-svc-add": addCompareServiceCustom(el.dataset.id); break;
       case "color": setColor(el.dataset.id, el.dataset.color); break;
       case "inst-toggle": toggleInstallment(); break;
       case "inst-set": setInstallment(el.dataset.months); break;
@@ -1888,6 +2135,80 @@
       case "nav-home": closeRail(); if (!$("#overlay").hidden) closeModal(); break;
       default: break;
     }
+  }
+
+  /* ───────────────────────── PC 가운데 경계선 드래그 (좌우 비율) ───────────────────────── */
+  function applySplitRatio(r) {
+    r = clamp(Number(r) || 0.5, SPLIT_MIN, SPLIT_MAX);
+    state.splitRatio = r;
+    var split = $("#split");
+    if (!split) return;
+    split.style.setProperty("--split-l", String(Math.round(r * 1000) / 500) + "fr");
+    split.style.setProperty("--split-r", String(Math.round((1 - r) * 1000) / 500) + "fr");
+    var handle = $("#splitHandle");
+    if (handle) handle.setAttribute("aria-valuenow", String(Math.round(r * 100)));
+  }
+  function saveSplitRatio() {
+    try { localStorage.setItem(LS_SPLIT_KEY, String(Math.round(state.splitRatio * 1000) / 1000)); } catch (e) { /* 무시 */ }
+  }
+  function loadSplitRatio() {
+    try {
+      var raw = localStorage.getItem(LS_SPLIT_KEY);
+      var n = Number(raw);
+      if (raw != null && raw !== "" && isFinite(n)) return clamp(n, SPLIT_MIN, SPLIT_MAX);
+    } catch (e) { /* 무시 */ }
+    return 0.5;
+  }
+  function bindSplitter() {
+    var handle = $("#splitHandle");
+    if (!handle) return;
+    var dragging = false;
+    function ratioFromX(clientX) {
+      var split = $("#split");
+      var rect = split.getBoundingClientRect();
+      var hw = handle.getBoundingClientRect().width || 14;
+      var usable = rect.width - hw;
+      if (usable <= 0) return 0.5;
+      return clamp((clientX - rect.left - hw / 2) / usable, SPLIT_MIN, SPLIT_MAX);
+    }
+    function applyFromEvent(e) {
+      applySplitRatio(Math.round(ratioFromX(e.clientX) * 1000) / 1000);
+    }
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      dragging = true;
+      handle.classList.add("is-dragging");
+      document.body.classList.add("is-col-resizing");
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      applyFromEvent(e);
+      e.preventDefault();
+    });
+    handle.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      applyFromEvent(e);
+    });
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      handle.classList.remove("is-dragging");
+      document.body.classList.remove("is-col-resizing");
+      saveSplitRatio();
+      if (e && e.pointerId != null) { try { handle.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ } }
+    }
+    handle.addEventListener("pointerup", endDrag);
+    handle.addEventListener("pointercancel", endDrag);
+    handle.addEventListener("dblclick", function (e) {
+      e.preventDefault();
+      applySplitRatio(0.5);
+      saveSplitRatio();
+      toast("컬럼 비율을 50:50으로 되돌렸습니다");
+    });
+    handle.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      applySplitRatio(clamp(state.splitRatio + (e.key === "ArrowRight" ? 0.02 : -0.02), SPLIT_MIN, SPLIT_MAX));
+      saveSplitRatio();
+    });
   }
 
   function bindEvents() {
@@ -1923,6 +2244,50 @@
     var slider = $("#heightSlider");
     slider.addEventListener("input", function () { setHeight(Number(slider.value)); });
 
+    /* 비교함 할인·용품 입력칸 — 실시간 반영 (숫자 칸은 input, 이름 칸은 change) */
+    document.addEventListener("input", function (e) {
+      var el = e.target;
+      if (!el || !el.dataset) return;
+      if (el.dataset.discInput) {
+        var id = el.dataset.discInput;
+        var raw = String(el.value || "").replace(/[^\d.]/g, "");
+        setCompareDiscountValue(id, raw === "" ? 0 : Number(raw));
+        var pos = el.selectionStart;
+        rerenderCompareKeepScroll();
+        var ni = $('[data-disc-input="' + id + '"]');
+        if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (err) { /* 무시 */ } }
+        return;
+      }
+      if (el.dataset.svcPrice) {
+        var sid = el.dataset.svcPrice; var idx = Number(el.dataset.idx);
+        var list = serviceList(findBike(sid) || {}).slice();
+        if (idx >= 0 && idx < list.length) {
+          var pv = Number(String(el.value || "").replace(/[^\d.]/g, ""));
+          list[idx] = { name: list[idx].name, price: isFinite(pv) ? Math.max(0, Math.round(pv)) : 0, service: list[idx].service };
+          state.services[sid] = list; saveServices();
+          var pos2 = el.selectionStart;
+          rerenderCompareKeepScroll();
+          var pi = $('[data-svc-price="' + sid + '"][data-idx="' + idx + '"]');
+          if (pi) { pi.focus(); try { pi.setSelectionRange(pos2, pos2); } catch (err) { /* 무시 */ } }
+        }
+        return;
+      }
+    });
+    document.addEventListener("change", function (e) {
+      var el = e.target;
+      if (!el || !el.dataset) return;
+      if (el.dataset.svcName) {
+        var sid = el.dataset.svcName; var idx = Number(el.dataset.idx);
+        var list = serviceList(findBike(sid) || {}).slice();
+        if (idx >= 0 && idx < list.length) {
+          var nm = String(el.value || "").trim() || list[idx].name;
+          list[idx] = { name: nm, price: list[idx].price, service: list[idx].service };
+          state.services[sid] = list; saveServices();
+          rerenderCompareKeepScroll();
+        }
+      }
+    });
+
     document.addEventListener("keydown", function (e) {
       if (state.lightbox) {
         if (e.key === "Escape") { e.preventDefault(); closeLightbox(); return; }
@@ -1957,7 +2322,11 @@
   function init() {
     loadSettings();
     loadMemos();
+    loadDiscounts();
+    loadServices();
     bindEvents();
+    bindSplitter();
+    applySplitRatio(loadSplitRatio());
     renderControls();
     var catalogRows = (CATALOG.rows || []);
     var catBikes = catalogRows.length ? normalizeAll(catalogRows.map(catalogToRaw)) : [];
@@ -1990,9 +2359,9 @@
     importers: IMPORTERS,
     config: CFG,
     accessorySets: ACCESSORY_SETS,
-    isDeal: isDeal,
-    offPercent: offPercent,
     hasOfficialFit: hasOfficialFit,
+    finalInfo: finalInfo,
+    applySplitRatio: applySplitRatio,
     catalogGenreBucket: catalogGenreBucket,
     catalogToRaw: catalogToRaw,
     wheelRef: wheelRef,

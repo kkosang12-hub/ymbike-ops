@@ -331,13 +331,37 @@ body[data-mode="owner"] .customer-only { display: none !important; }
 .split {
   flex: 1; min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, var(--split-l, 1fr)) 14px minmax(0, var(--split-r, 1fr));
+  gap: 0;
   align-items: stretch;
 }
 .split[data-scope="stock"], .split[data-scope="order"] { grid-template-columns: minmax(0, 1fr); }
 .split[data-scope="stock"] .col-order { display: none; }
 .split[data-scope="order"] .col-stock { display: none; }
+.split[data-scope="stock"] .split-handle, .split[data-scope="order"] .split-handle { display: none; }
+
+/* PC 좌우 컬럼 경계선 드래그 핸들 (30~70% · 더블클릭 50:50 · 모바일 숨김) */
+.split-handle {
+  position: relative; z-index: 5;
+  display: flex; align-items: center; justify-content: center;
+  min-width: 14px; cursor: col-resize; touch-action: none; user-select: none;
+  outline: none; border-radius: 10px;
+}
+.split-handle::before {
+  content: ""; position: absolute; top: 4px; bottom: 4px; left: 50%; width: 2px;
+  transform: translateX(-50%); border-radius: 2px; background: var(--line);
+  transition: background .12s, width .12s;
+}
+.split-grip {
+  position: relative; z-index: 1; width: 6px; height: 42px; border-radius: 999px;
+  background: #fff; border: 1px solid #CFCDC5; box-shadow: 0 1px 4px rgba(17, 19, 21, .12);
+  transition: background .12s, border-color .12s, transform .12s;
+}
+.split-handle:hover::before, .split-handle:focus-visible::before, .split-handle.is-dragging::before { background: var(--stock); width: 3px; }
+.split-handle:hover .split-grip, .split-handle:focus-visible .split-grip, .split-handle.is-dragging .split-grip { background: var(--stock); border-color: var(--stock); }
+.split-handle:focus-visible { box-shadow: 0 0 0 2px rgba(14, 138, 96, .35); }
+.split-handle.is-dragging .split-grip { transform: scaleY(1.12); }
+body.is-col-resizing, body.is-col-resizing * { cursor: col-resize !important; user-select: none !important; }
 
 .col {
   display: flex; flex-direction: column;
@@ -708,6 +732,50 @@ body.has-compare .results { padding-bottom: 60px; }
 .cmp-price { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
 .cmp-price b { font-family: var(--font-num); font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .cmp-price .list-price { font-size: 11px; }
+.cmp-grand { margin-top: 3px; font-size: 12px; color: var(--ink-2); }
+.cmp-grand b { font-family: var(--font-num); font-size: 14px; }
+.cmp-grand small { display: inline; margin-left: 3px; }
+/* 비교함 할인 설정 · 추가 용품/서비스 */
+.cmp-mini {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 24px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px;
+  background: #fff; font-family: var(--font); font-size: 11px; font-weight: 700; color: var(--ink-2);
+  white-space: nowrap; cursor: pointer; transition: border-color .12s, background .12s, color .12s;
+}
+.cmp-mini:hover { border-color: var(--ink); }
+.cmp-mini.is-on { border-color: var(--ink); background: var(--ink); color: #fff; }
+.cmp-mini.is-svc.is-on { border-color: var(--stock); background: var(--stock-bg); color: var(--stock-ink); }
+.cmp-mini.is-paid { border-color: #F0B429; background: #FFF7DA; color: #8A5A00; }
+.cmp-input {
+  height: 24px; padding: 0 6px; min-width: 0; width: 100%;
+  border: 1px solid var(--line); border-radius: 7px; background: #fff;
+  font-family: var(--font-num); font-size: 11.5px; font-weight: 600; color: var(--ink);
+}
+.cmp-input:focus { outline: none; border-color: var(--ink); }
+.cmp-disc, .cmp-svc { display: flex; flex-direction: column; gap: 5px; }
+.cmp-disc-quick, .cmp-svc-quick { display: flex; flex-wrap: wrap; gap: 3px; }
+.cmp-disc-direct { display: flex; gap: 3px; align-items: center; }
+.cmp-disc-direct .cmp-disc-input { flex: 1; width: auto; min-width: 44px; }
+.cmp-hint { margin: 0; font-size: 10px; color: var(--faint); line-height: 1.3; }
+.cmp-svc-list { display: flex; flex-direction: column; gap: 3px; }
+.cmp-svc-item { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 3px 4px; border-radius: 8px; background: #FAF9F6; border: 1px solid var(--line-2); }
+.cmp-svc-item.is-paid { background: #FFF9E6; border-color: #F5E3A6; }
+.cmp-svc-name { flex: 1 1 60px; width: auto; }
+.cmp-svc-price { flex: 0 0 62px; width: 62px; text-align: right; }
+.cmp-svc-view { flex-basis: 100%; font-size: 11px; line-height: 1.3; color: var(--muted); }
+.cmp-svc-view s { color: var(--faint); }
+.cmp-svc-view b { font-family: var(--font-num); }
+.cmp-svc-view small { display: inline; margin: 0; font-size: 10.5px; }
+.cmp-svc-add { display: flex; gap: 3px; align-items: center; }
+.cmp-svc-add .cmp-input { flex: 1; width: auto; }
+.cmp-svc-add .cmp-svc-newprice { flex: 0 0 60px; width: 60px; text-align: right; }
+.svc-gift { font-size: 12px; color: var(--ink-2); line-height: 1.45; }
+.svc-gift b { font-weight: 700; }
+.svc-gift-sum { display: inline-block; margin-top: 3px; padding: 2px 7px; border-radius: 6px; background: var(--stock-bg); color: var(--stock-ink); font-family: var(--font-num); font-size: 11px; font-weight: 700; }
+.svc-paid { margin-top: 3px; font-size: 11.5px; color: #8A5A00; }
+.cmp-benefit { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-radius: 9px; background: #EAF7F1; border: 1px solid #BFE5D5; }
+.cmp-benefit b { font-family: var(--font-num); font-size: 14px; font-weight: 800; color: var(--stock-ink); }
+.cmp-benefit small { display: block; margin: 0; font-size: 10.5px; color: #4E7A66; }
 .cmp-locs { display: flex; flex-wrap: wrap; gap: 4px; }
 .cmp-locs span { padding: 2px 6px; border-radius: 6px; background: #F3F2ED; font-family: var(--font-num); font-size: 11px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .cmp-locs span.zero { background: #FAF9F6; color: #B9B7AF; }
@@ -890,6 +958,7 @@ body.has-compare .results { padding-bottom: 60px; }
   .results { flex: none; padding: 8px 14px 26px; gap: 6px; }
   body.has-compare .results { padding-bottom: 92px; }
   .split, .split[data-scope] { display: block; }
+  .split-handle { display: none !important; }
   .col { border-radius: 15px; overflow: visible; }
   .col-body { overflow: visible; padding: 8px; gap: 8px; }
   .order-hint { flex: none; min-height: 0; }
@@ -975,7 +1044,7 @@ body.has-compare .results { padding-bottom: 60px; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   v2 업그레이드 8종 — 라이트박스 · 할부 · OPS 판매등록 · 색상 칩 · 세트 · QR · 상담메모 · 특가
+   v2 업그레이드 8종 — 라이트박스 · 할부 · OPS 판매등록 · 색상 칩 · 세트 · QR · 상담메모 · 비교함 할인/서비스
    ═══════════════════════════════════════════════════════════════════════ */
 .photo { cursor: zoom-in; }
 .color-dots { display: inline-flex; align-items: center; gap: 3px; margin-left: 2px; }
@@ -993,14 +1062,7 @@ body.has-compare .results { padding-bottom: 60px; }
 }
 .btn-ops:hover { background: #1E2226; }
 
-.deal-tag {
-  position: absolute; top: 7px; right: 7px; z-index: 3;
-  display: inline-flex; align-items: center; height: 20px; padding: 0 6px;
-  border-radius: 6px; background: var(--accent); color: #fff;
-  font-family: var(--font-en); font-size: 10px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
-}
-.chip-deal { border-color: #FFC9B3; background: #FFF1EA; color: var(--accent-ink); font-weight: 700; }
-.chip-deal.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.deal-tag-removed { display: none; }
 
 /* 할부 월 납입금 */
 .inst-pill {
@@ -1037,13 +1099,13 @@ body.has-compare .results { padding-bottom: 60px; }
 
 /* 상세 사진 버튼 + 확대 힌트 */
 button.detail-photo, button.cmp-photo { display: block; width: 100%; padding: 0; border: 0; text-align: left; cursor: zoom-in; }
-.detail-photo > .deal-tag { top: 11px; left: 11px; right: auto; }
+.detail-photo > .deal-tag-removed { display: none; }
 .photo-zoom-hint {
   position: absolute; right: 11px; bottom: 11px; z-index: 3;
   padding: 3px 8px; border-radius: 6px; background: rgba(17, 19, 21, .72); color: #fff;
   font-size: 10.5px; font-weight: 600;
 }
-.photo .deal-tag { top: 7px; right: 7px; }
+.photo .deal-tag-removed { display: none; }
 .bike-photo.is-broken, .lb-img.is-broken { display: none; }
 
 /* 함께 사면 좋은 세트 */

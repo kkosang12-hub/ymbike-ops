@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>YMBike 판매상담 V2 — 초고속 상담 추천 | 유명바이크</title>
-<meta name="description" content="유명바이크 판매상담 V2. 손님 키·예산·장르를 3초에 고르면 매장 보유와 수입사 8곳 실제 카탈로그 763개 모델을 반반 화면으로 나눠 추천합니다." />
+<meta name="description" content="유명바이크 판매상담 V2. 손님 키·예산·장르를 3초에 고르면 매장 보유와 수입사 8곳 실제 카탈로그 759개 모델을 반반 화면으로 나눠 추천합니다." />
 <meta name="theme-color" content="#F2F1EC" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -130,8 +130,6 @@
         <div class="ctl-head"><span class="step">03</span><h2 id="lblGenre">장르</h2></div>
         <div class="chips" id="genreChips" role="group" aria-label="장르"></div>
       </section>
-
-      <button type="button" class="chip chip-deal" id="clearanceChip" data-action="toggle-clearance" aria-pressed="false" title="할인율 20% 이상 · 단종·이월 특가 모델만 보기">특가 -20%↑</button>
     </div>
 
     <!-- 모바일 상단 탭 (매장 보유 | 수입사 주문 가능) -->
@@ -144,7 +142,7 @@
       </button>
     </div>
 
-    <!-- 정확히 50:50 반반 분할: 왼쪽 매장 보유 | 오른쪽 수입사 주문 가능 -->
+    <!-- 정확히 50:50 반반 분할(PC 경계선 드래그로 30~70% 조절 · 더블클릭 50:50 복귀): 왼쪽 매장 보유 | 오른쪽 수입사 주문 가능 -->
     <main class="results" id="results">
       <div class="split" id="split" data-scope="all">
 
@@ -159,6 +157,8 @@
           </header>
           <div class="col-body" id="listStock"></div>
         </section>
+
+        <div class="split-handle" id="splitHandle" role="separator" aria-orientation="vertical" aria-label="좌우 컬럼 경계선 · 드래그로 비율 조절, 더블클릭으로 50:50" aria-valuemin="30" aria-valuemax="70" aria-valuenow="50" tabindex="0" title="드래그해 좌우 비율 조절 (30~70%) · 더블클릭 50:50 복귀"><span class="split-grip" aria-hidden="true"></span></div>
 
         <section class="col col-order" id="colOrder" aria-label="수입사 주문 가능 추천">
           <header class="col-head">
