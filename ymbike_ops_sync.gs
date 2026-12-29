@@ -165,6 +165,15 @@
  *              쓰기는 7열만 기록한다. 새 탭을 만들 때만 SHOE_HEADERS 9열 머리글을 쓴다.
  *          - shoeRecordOf_ 가 소비자가(숫자) · 가격비고(문자) 를 함께 읽고 쓴다.
  *          - CACHE_VER ymops24 → ymops25 (열 구성 변경 · 헤더 매핑 캐시 비움).
+ *    · v37: 맨 아래 빈 여분 행 자동 +50줄 버퍼 (2026-12-29).
+ *          - 사용자 요청: "시트도 알아서 계속 여분행 늘려주면 안되나?? 한 50줄씩".
+ *          - ensureBufferRows_(sheet, targetRow, minBuffer=50) — 새 줄을 쓰기 전에
+ *            sheet.getMaxRows() - targetRow < 50 이면 sheet.insertRowsAfter(sheet.getMaxRows(), 50) 로
+ *            시트 맨 아래 빈 여분 행만 50줄 늘린다. 기존 데이터·수식·서식·셀 값은 건드리지 않는다.
+ *            시트 한도 등으로 늘리지 못해도 try/catch 로 기록은 그대로 진행한다.
+ *          - 적용 지점: doPost action:"add"(정비·판매·업무) · stock_add · tire_add(클린쳐·폴드) ·
+ *            shoe_add · appendStockLog(재고이력).
+ *          - 응답 형식·열 구조는 그대로라 CACHE_VER ymops25 유지.
  * ============================================================
  */
 
@@ -183,6 +192,8 @@ var CACHE_CHUNK = 90000;
 var CACHE_SLOTS = 8;
 /* 캐시 키 버전 (형식이 바뀌면 올린다) */
 var CACHE_VER = "ymops25";
+/* v37: 새 기록을 쓰기 전에 시트 맨 아래 빈 여분 행을 이만큼(50줄) 늘려 둔다 */
+var ROW_BUFFER_MIN = 50;
 
 /* action=recent / action=boot 가 돌려주는 최근 행 수 */
 var RECENT_REPAIR = 80;
@@ -783,6 +794,7 @@ function doPost(e) {
        붙인다. (2행에 끼워 넣지 않고, 중간의 빈 줄로도 들어가지 않는다.)
        바로 위 기록 줄의 서식을 복사해 날짜·금액·타임스탬프 표시 형식을 같게 맞춘다. */
     var target = nextRow(sheet, ix, def);
+    ensureBufferRows_(sheet, target, ROW_BUFFER_MIN); /* v37: 빈 여분 행 +50줄 버퍼 */
     if (target > 2) {
       try {
         var fmtCols = Math.max(sheet.getLastColumn(), 1);
@@ -1300,6 +1312,26 @@ function nextRow(sheet, ix, def) {
   return last + 1;
 }
 
+/* v37: 맨 아래 빈 여분 행 버퍼 — 새 줄을 쓰기 전에 시트 끝(getMaxRows) 아래로 빈 행을 minBuffer(50)줄 늘린다.
+   · sheet.getMaxRows() - targetRow < minBuffer 일 때만 sheet.insertRowsAfter(sheet.getMaxRows(), minBuffer).
+   · 기존 데이터·수식·서식·셀 값은 절대 건드리지 않고, 시트 맨 아래 빈 여분 행만 늘린다.
+   · 시트 최대 행 한도 등으로 늘리지 못해도 기록은 그대로 진행하도록 try/catch 로 감싼다.
+   돌려주는 값: 이번에 늘린 줄 수(늘리지 않았거나 실패하면 0). */
+function ensureBufferRows_(sheet, targetRow, minBuffer) {
+  if (!sheet) return 0;
+  var want = Math.floor(Number(minBuffer) || ROW_BUFFER_MIN);
+  if (!(want > 0)) return 0;
+  try {
+    var maxRows = sheet.getMaxRows();
+    var need = Math.floor(Number(targetRow) || 0);
+    if (maxRows - need >= want) return 0;
+    sheet.insertRowsAfter(maxRows, want);
+    return want;
+  } catch (e) {
+    return 0;
+  }
+}
+
 /* 잔액·잔금 수식 */
 function applyResid(row, ix, spec, target) {
   var at = ix[spec.k], a = ix[spec.a], b = ix[spec.b];
@@ -1726,6 +1758,7 @@ function addStock(body) {
 
   var target = nextRow(sheet, ix, def);
   target = Math.max(target || 0, 2);
+  ensureBufferRows_(sheet, target, ROW_BUFFER_MIN); /* v37: 빈 여분 행 +50줄 버퍼 */
   var lastCol = Math.max(sheet.getLastColumn(), 1);
 
   var range = sheet.getRange(target, 1, 1, lastCol);
@@ -1897,6 +1930,7 @@ function appendStockLog(logs) {
   }
   if (!rows.length) return accepted;
   var start = Math.max(sh.getLastRow() + 1, 2);
+  ensureBufferRows_(sh, start + rows.length - 1, ROW_BUFFER_MIN); /* v37: 빈 여분 행 +50줄 버퍼 */
   sh.getRange(start, 1, rows.length, STOCK_LOG_HEADERS.length).setValues(rows);
   /* 시트가 '일시' 문자열을 날짜로 읽어도 00:42:00 처럼 두 자리 시각으로 보이게 */
   try { sh.getRange(start, 1, rows.length, 1).setNumberFormat("yyyy-mm-dd hh:mm:ss"); } catch (ignore) { }
@@ -2115,6 +2149,7 @@ function tireWrite_(sh, ix, row, rec) {
 function tireAppend_(sh, ix, rec) {
   var last = findTableLastRow(sh, ix, TYPES.tire);
   var row = Math.max((last || 1) + 1, 2);
+  ensureBufferRows_(sh, row, ROW_BUFFER_MIN); /* v37: 빈 여분 행 +50줄 버퍼 */
   tireWrite_(sh, ix, row, rec);
   return row;
 }
@@ -2349,6 +2384,7 @@ function shoeWrite_(sh, ix, row, rec) {
 function shoeAppend_(sh, ix, rec) {
   var last = findTableLastRow(sh, ix, TYPES.shoes);
   var row = Math.max((last || 1) + 1, 2);
+  ensureBufferRows_(sh, row, ROW_BUFFER_MIN); /* v37: 빈 여분 행 +50줄 버퍼 */
   shoeWrite_(sh, ix, row, rec);
   return row;
 }

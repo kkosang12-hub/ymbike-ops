@@ -4707,3 +4707,45 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
   .stock-split { grid-template-columns: minmax(0, 1fr) minmax(260px, 368px); }
   .stock-detail { width: 100%; max-width: 100%; box-sizing: border-box; }
 }
+
+/* ==========================================================================
+   v122 · 수입사·거래처 — ★ 즐겨찾기 반반 분리
+   · PC(≥1024px): ★ 자전거 수입사(민트 헤더) | ★ 부품 · 용품 수입사(블루 헤더) 2열 반반 카드
+   · 모바일(≤1023px): 위/아래 1열로 쌓임 (가로 스크롤 0)
+   · 즐겨찾기 줄 오른쪽 ⇄ 버튼(반대쪽 묶음으로 이동) · 수정/추가 창에서 묶음 선택
+   ========================================================================== */
+.sup-list { display: flex; flex-direction: column; gap: 10px; }
+.sup-list > .sup-group + .sup-group { border-top: 0; }
+.sup-fav-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+@media (min-width: 1024px) {
+  .sup-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+}
+.sup-fav-card { overflow: hidden; min-width: 0; border-top-width: 2px; }
+.sup-fav-bike.sup-group { border-top-color: #5fd0c5; }
+.sup-fav-parts.sup-group { border-top-color: #7ea7ef; }
+.sup-fav-card .sup-group-head { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.sup-fav-bike .sup-group-head { background: #ccfbf1; border-bottom-color: #8fdcd2; }
+.sup-fav-bike .sup-group-head b, .sup-fav-bike .sup-group-head span { color: #0b4f4e; }
+.sup-fav-parts .sup-group-head { background: #dbeafe; border-bottom-color: #a9c4f2; }
+.sup-fav-parts .sup-group-head b, .sup-fav-parts .sup-group-head span { color: #1a4f9c; }
+.sup-fav-card .sup-group-head b small { font-size: 0.625rem; font-weight: 700; opacity: 0.85; }
+.sup-fav-card .sup-row:last-child { border-bottom: 0; }
+/* 줄 구성: 1줄 이름 + 분류 배지 / 2줄 메모 …… 주소 오른쪽 (미리보기와 같은 2줄) */
+.sup-fav-card .sup-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 1px; align-items: baseline; }
+.sup-fav-card .sup-name { grid-column: 1 / -1; max-width: 100%; }
+.sup-fav-card .sup-memo { grid-column: 1; min-width: 0; }
+.sup-fav-card .sup-url { grid-column: 2; text-align: right; }
+@media (min-width: 1024px) {
+  /* 반반 카드 안에서는 버튼이 빠듯하면 다음 줄 오른쪽으로 내려가게 */
+  .sup-fav-card .sup-row { flex-wrap: wrap; row-gap: 6px; }
+  .sup-fav-card .sup-hit { flex: 1 1 220px; }
+  .sup-fav-card .sup-actions { margin-left: auto; }
+}
+.sup-btn.move { padding: 0; width: 30px; font-size: 0.875rem; font-weight: 800; color: var(--brand-text); }
+.sup-btn.move:active { background: var(--brand-soft); }
+@media (max-width: 520px) {
+  .sup-fav-card .sup-row { flex-wrap: wrap; }
+  .sup-fav-card .sup-hit { flex-basis: 100%; }
+  .sup-fav-card .sup-actions { margin-left: auto; }
+  .sup-btn.move { width: 26px; }
+}

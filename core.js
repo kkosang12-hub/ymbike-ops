@@ -823,8 +823,54 @@
     if (/^[A-Za-z]+$/.test(word)) return word.toUpperCase();
     return word;
   }
-  function stockGroupKey(r) {
-    return stockGroupNorm(r && r.제조사) + "|" + stockGroupNorm(stockSeriesName(r && r.모델명));
+  function stockGroupKey(r, brandCtx) {
+    var br = stockRowBrand(r, brandCtx);
+    return stockGroupNorm(br.brand) + "|" + stockGroupNorm(stockSeriesName(r && r.모델명));
+  }
+  /* v122: 제조사 빈 칸 자동 추론 — 재고관리표의 제조사 칸이 비어 있거나 '-'(– · —) 인 줄
+     (예: '페이스 P6100 12단 29"' L 440 · 2대)은 같은 시리즈(또는 같은 모델명)를 가진
+     다른 줄들의 제조사가 전체 재고에서 딱 1곳일 때만 그 제조사를 빌려 와 같은 그룹으로 묶는다.
+     · 2곳 이상이면(수입사가 엇갈리면) 추측하지 않고 빈 제조사 그대로 둔다.
+     · 원본 시트·행 값은 절대 건드리지 않고 그룹 키·표시에만 쓴다.
+     · 기준이 되는 제조사는 제조사가 적힌 줄들에서만 모은다. */
+  function stockBrandBlank(r) {
+    if (!r) return true;
+    var b = stockTxt(r.제조사);
+    return !b || b === "-" || b === "–" || b === "—";
+  }
+  function stockBrandInfer(rows) {
+    var list = rows || [], bySeries = {}, byModel = {}, i;
+    function bump(map, k, b) {
+      if (!k || !b) return;
+      if (!map[k]) map[k] = {};
+      map[k][b] = (map[k][b] || 0) + 1;
+    }
+    function only(m) {
+      if (!m) return "";
+      var ks = Object.keys(m);
+      return ks.length === 1 ? ks[0] : "";
+    }
+    for (i = 0; i < list.length; i++) {
+      var r = list[i] || {};
+      if (stockBrandBlank(r)) continue; /* 기준은 제조사가 적힌 줄만 */
+      var b = stockTxt(r.제조사).replace(/\s+/g, " ");
+      bump(bySeries, stockGroupNorm(stockSeriesName(r.모델명)), b);
+      bump(byModel, stockGroupNorm(r.모델명), b);
+    }
+    var series = {}, model = {};
+    Object.keys(bySeries).forEach(function (k) { var b = only(bySeries[k]); if (b) series[k] = b; });
+    Object.keys(byModel).forEach(function (k) { var b = only(byModel[k]); if (b) model[k] = b; });
+    return { series: series, model: model };
+  }
+  /* 이 줄의 제조사 — 적혀 있으면 그대로, 비어 있으면 추론값(있을 때만). inferred = 추론임을 표시 */
+  function stockRowBrand(r, brandCtx) {
+    var raw = stockTxt(r && r.제조사).replace(/\s+/g, " ");
+    if (!stockBrandBlank(r)) return { brand: raw, inferred: false };
+    if (!brandCtx) return { brand: "", inferred: false };
+    var sk = stockGroupNorm(stockSeriesName(r && r.모델명));
+    var b = (brandCtx.series && brandCtx.series[sk]) || "";
+    if (!b) b = (brandCtx.model && brandCtx.model[stockGroupNorm(r && r.모델명)]) || "";
+    return b ? { brand: b, inferred: true } : { brand: "", inferred: false };
   }
   function stockPickDisplay(counts) {
     var best = "", bestN = -1;
@@ -835,37 +881,51 @@
     }
     return best;
   }
-  function stockGroups(list, deltas) {
+  function stockGroups(list, deltas, brandCtx) {
     var rows = list || [], out = [], map = {}, i, li;
+    var bctx = brandCtx || stockBrandInfer(rows);
     for (i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
       var k = (r.__key != null) ? String(r.__key) : String(i);
-      var gk = stockGroupKey(r);
+      var gk = stockGroupKey(r, bctx);
+      var rb = stockRowBrand(r, bctx);
       var g = map[gk];
       if (!g) {
         g = {
           key: gk, brand: "", model: "", series: "", rows: [],
-          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0, _brands: {}, _series: {}
+          total: 0, byLoc: {}, sizes: [], sizeKeys: [], sizeCount: 0, _brands: {}, _series: {}, _pos: i, _inferred: false
         };
         for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] = 0;
         map[gk] = g; out.push(g);
       }
       g.rows.push(r);
+      if (i < g._pos) g._pos = i;
+      if (rb.inferred) g._inferred = true;
       var s = stockOf(r, deltas && deltas[k]);
       g.total += s.총재고;
       for (li = 0; li < LOCS.length; li++) g.byLoc[LOCS[li]] += s[LOCS[li]];
       var sz = stockTxt(r.사이즈), sk = stockGroupNorm(sz);
       if (sk && g.sizeKeys.indexOf(sk) < 0) { g.sizeKeys.push(sk); g.sizes.push(sz); }
-      var bd = stockTxt(r.제조사).replace(/\s+/g, " "), sd = stockSeriesName(r.모델명);
+      var bd = rb.brand, sd = stockSeriesName(r.모델명);
       g._brands[bd] = (g._brands[bd] || 0) + 1;
       g._series[sd] = (g._series[sd] || 0) + 1;
     }
+    /* v122: 제조사 빈 칸을 추론해 합친 그룹은 원래 줄이 목록 맨 끝(빈 분류·빈 제조사)에 있어도
+       같은 제조사의 다른 줄 자리에 놓이도록 그룹 순서를 첫 등장 위치(_pos 최소)로 정한다. */
+    out.sort(function (a, b) { return a._pos - b._pos; });
+    function rowCmp(a, b) {
+      var c = stockNatCmp(a.모델명, b.모델명); if (c) return c;
+      c = stockSizeCmp(a.사이즈, b.사이즈); if (c) return c;
+      c = cmpText(stockGroupNorm(a.색상), stockGroupNorm(b.색상)); if (c) return c;
+      return stockYearCmp(a.연식, b.연식);
+    }
     for (i = 0; i < out.length; i++) {
       var gg = out[i];
+      if (gg._inferred) gg.rows.sort(rowCmp); /* 추론해 합친 줄은 같은 그룹 안 모델·사이즈 자리에 정렬 */
       gg.brand = stockPickDisplay(gg._brands);
       gg.series = stockPickDisplay(gg._series);
       gg.model = gg.series;
-      delete gg._brands; delete gg._series;
+      delete gg._brands; delete gg._series; delete gg._pos; delete gg._inferred;
       gg.sizeCount = gg.sizes.length || (gg.rows.length ? 1 : 0);
     }
     return out;
@@ -3278,6 +3338,8 @@
     WHEEL_ORDER_DESC: WHEEL_ORDER_DESC, displayModel: displayModel, displaySize: displaySize,
     /* v87 재고조정 같은 브랜드·모델명 그룹화 · v111 자연 숫자 정렬·그룹 키 정규화 */
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText, stockSeriesName: stockSeriesName,
+    /* v122 제조사 빈 칸 자동 추론 */
+    stockBrandBlank: stockBrandBlank, stockBrandInfer: stockBrandInfer, stockRowBrand: stockRowBrand,
     stockNatCmp: stockNatCmp, stockNatKey: stockNatKey, stockSizeRank: stockSizeRank, stockSizeCmp: stockSizeCmp, stockYearCmp: stockYearCmp, stockPickDisplay: stockPickDisplay,
     /* v97 타이어 재고 (브랜드 · 규격 · 수량 · 메모) */
     TIRE_MIN_DEFAULT: TIRE_MIN_DEFAULT, TIRE_OLD_SEED_SIZES: TIRE_OLD_SEED_SIZES, TIRE_SEED: TIRE_SEED, tireSeed: tireSeed, tireNorm: tireNorm, tireClone: tireClone,

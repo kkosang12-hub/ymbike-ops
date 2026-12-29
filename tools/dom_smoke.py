@@ -6349,7 +6349,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx93), ("121", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx93), ("122", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6456,7 +6456,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx94), ("121", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx94), ("122", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6556,7 +6556,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx97), ("121", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx97), ("122", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7169,7 +7169,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx99), ("121", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx99), ("122", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7364,7 +7364,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx100), ("121", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx100), ("122", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7537,7 +7537,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx101), ("121", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx101), ("122", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8272,7 +8272,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx106), ("121", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx106), ("122", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8425,7 +8425,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx107), ("121", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx107), ("122", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8552,7 +8552,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx108), ("121", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx108), ("122", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8696,7 +8696,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx109), ("121", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx109), ("122", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8817,7 +8817,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx110), ("121", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx110), ("122", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9189,7 +9189,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx112), ("121", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx112), ("122", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9328,7 +9328,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx113), ("121", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx113), ("122", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9433,7 +9433,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx114), ("121", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v122<' in idx114), ("122", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -10501,6 +10501,240 @@ function __change121(id, v) {
     except Exception as e:
         import traceback
         print("  ✗ v121 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # 63) v122: 수입사·거래처 즐겨찾기 반반 분리(8/5 · ⇄ 이동 · 수정 창 분류 · 추가 자동 분류 · localStorage)
+    # ============================================================
+    print()
+    print("v122: 수입사·거래처 반반 즐겨찾기 (자전거 8 / 부품·용품 5) · ⇄ 이동 · 수정 창 분류 · 자동 분류 · localStorage 유지")
+    try:
+        c122 = quickjs.Context()
+        c122.eval(PRELUDE)
+        # 이 기기에 저장된 즐겨찾기 수정값(대진인터내셔널 → 부품·용품)을 미리 넣고 앱을 연다 (읽기·유지 검증)
+        c122.eval('localStorage.setItem("ymbike.ops.suppliers.v1", %s);' % json.dumps(json.dumps({"custom": [], "hidden": [], "edits": {"daejin": {"fav": "parts"}}}, ensure_ascii=False)))
+        seed122 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "repair": [], "sales": [], "consent": [], "tasks": []}
+        c122.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed122, ensure_ascii=False)))
+        c122.eval('location.hash = "#/suppliers";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c122.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c122.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c122.eval(r"""
+globalThis.setTimeout = function (fn) { if (typeof fn === "function") fn(); return 0; };
+function __click122(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, hidden: false, setAttribute: function (k, v) { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); var kk = String(k || "").replace(/^data-/, ""); if (attrs[kk] != null) return String(attrs[kk]); return null; },
+    hasAttribute: function (k) { var kk = String(k || "").replace(/^data-/, ""); return k === "data-act" || attrs[k] != null || attrs[kk] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __change122(id, v) {
+  var t = document.getElementById(id);
+  t.value = v;
+  (t.__on.change || []).forEach(function (fn) { fn({ target: t }); });
+}
+function __submit122(id) {
+  /* 가짜 DOM 은 폼 요소가 렌더마다 새로 만들어지지 않아 submit 리스너가 쌓인다 — 실제 브라우저처럼 마지막 것만 부른다 */
+  var f = document.getElementById(id);
+  var arr = f.__on.submit || [];
+  if (arr.length) arr[arr.length - 1]({ preventDefault: function () { } });
+}
+function __supIds122(fav) {
+  var html = document.getElementById("supList").innerHTML;
+  var mark = "sup-fav-card sup-fav-" + fav;
+  var i = html.indexOf(mark);
+  if (i < 0) return [];
+  var seg = html.slice(i);
+  var end = seg.indexOf("</section>");
+  if (end >= 0) seg = seg.slice(0, end);
+  var ids = [], re = /data-act="supEdit" data-id="([^"]+)"/g, m;
+  while ((m = re.exec(seg))) ids.push(m[1]);
+  return ids;
+}
+function __supLs122() { try { return JSON.parse(localStorage.getItem("ymbike.ops.suppliers.v1") || "{}"); } catch (e) { return {}; } }
+""")
+
+        # 가짜 DOM 에는 생성자 URL 이 없다 — supUrlOk·supplierHost 가 쓰는 new URL 만 흉내 낸다
+        c122.eval("globalThis.URL = function (u) { var m = /^https?:\\/\\/([^\\/?#]+)/i.exec(String(u)); if (!m) throw new Error('bad url'); this.hostname = m[1]; };")
+
+        def js122(expr):
+            return c122.eval(expr)
+
+        def flush122():
+            while c122.execute_pending_job():
+                pass
+
+        def check122(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        html122 = js122('document.getElementById("supList").innerHTML')
+        check122("v122: 반반 카드 2장 — ★ 자전거 수입사(완성차) · ★ 부품 · 용품 수입사", ('sup-fav-card sup-fav-bike' in html122 and 'sup-fav-card sup-fav-parts' in html122 and '★ 자전거 수입사 <small>(완성차)</small>' in html122 and '★ 부품 · 용품 수입사' in html122), True)
+        check122("v122: 기본 자전거 수입사 8곳 중 대진(daejin)이 저장값대로 부품·용품으로 빠져 7 · 부품·용품 6", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))')))), (7, 6))
+        check122("v122: 자전거 수입사 가나다순(대진 제외 7곳)", json.loads(js122('JSON.stringify(__supIds122("bike"))')), ["vllu", "samchuly", "smartbike", "alton", "elfama", "glnco", "twitter"])
+        check122("v122: 저장된 수정값(daejin → parts)을 읽어 부품·용품 쪽에 있다 (자전거 7 · 부품 6)", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))'))), "daejin" in json.loads(js122('JSON.stringify(__supIds122("parts"))'))), (7, 6, True))
+        check122("v122: 그 외 거래처 한 목록 · 76곳 · 가나다순", ('그 외 거래처' in html122 and '76곳 · 가나다순' in html122), True)
+        check122("v122: ⇄ 이동 버튼 13곳(즐겨찾기 줄에만) · ☆ 버튼 supFav 89곳", (html122.count('data-act="supMove"'), html122.count('data-act="supFav"')), (13, 89))
+
+        # ⇄ : 대진인터내셔널 부품·용품 → 자전거 (원복)
+        js122('__click122("supMove", { id: "daejin" })')
+        check122("v122: ⇄ 클릭 → 대진인터내셔널 자전거로 원복 (8/5)", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))'))), "daejin" in json.loads(js122('JSON.stringify(__supIds122("bike"))'))), (8, 5, True))
+        check122("v122: 원복 뒤 localStorage edits 정리 (기본값과 같아지면 삭제)", js122('__supLs122().edits && Object.keys(__supLs122().edits).length'), 0)
+        # ⇄ : 삼천리 자전거 → 부품·용품 (8/5 → 7/6) · localStorage 저장
+        js122('__click122("supMove", { id: "samchuly" })')
+        check122("v122: ⇄ 클릭 → 삼천리 부품·용품으로 이동 (7/6)", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))'))), "samchuly" in json.loads(js122('JSON.stringify(__supIds122("parts"))'))), (7, 6, True))
+        check122("v122: localStorage edits.samchuly.fav = parts", js122('( __supLs122().edits || {} ).samchuly && __supLs122().edits.samchuly.fav'), "parts")
+
+        # 수정 창 — 즐겨찾기 분류 선택
+        js122('__click122("supEdit", { id: "smartbike" })')
+        edit_html122 = js122('document.getElementById("supList").innerHTML')
+        check122("v122: 수정 창에 즐겨찾기 선택(supEditFav) · 현재값 bike · 3개 선택지", ('id="supEditFav"' in edit_html122 and '>즐겨찾기 안 함</option>' in edit_html122 and 'value="bike" selected>★ 자전거 수입사</option>' in edit_html122 and '>★ 부품 · 용품 수입사</option>' in edit_html122 and 'supEditMain' not in edit_html122), True)
+        c122.eval('document.getElementById("supEditForm").setAttribute("data-id", "smartbike"); document.getElementById("supEditName").value = "스마트자전거"; document.getElementById("supEditUrl").value = "https://www.smartbike.co.kr/"; document.getElementById("supEditMemo").value = "스마트 · 대전대원"; document.getElementById("supEditCat").value = "제조·완성차"; document.getElementById("supEditFav").value = "";')
+        js122('__submit122("supEditForm")')
+        flush122()
+        h_after_edit = js122('document.getElementById("supList").innerHTML')
+        check122("v122: 수정 저장 — 스마트자전거 즐겨찾기 안 함 → 그 외 거래처로 (자전거 6 · 부품 6 · 그 외 77)", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))'))), '77곳 · 가나다순' in h_after_edit, js122('((__supLs122().edits||{}).smartbike||{}).fav')), (6, 6, True, ""))
+        # 수정 창에서 다시 자전거로
+        js122('__click122("supEdit", { id: "smartbike" })')
+        c122.eval('document.getElementById("supEditForm").setAttribute("data-id", "smartbike"); document.getElementById("supEditName").value = "스마트자전거"; document.getElementById("supEditUrl").value = "https://www.smartbike.co.kr/"; document.getElementById("supEditMemo").value = "스마트 · 대전대원"; document.getElementById("supEditCat").value = "제조·완성차"; document.getElementById("supEditFav").value = "bike";')
+        js122('__submit122("supEditForm")')
+        flush122()
+        check122("v122: 수정 창에서 다시 ★ 자전거 수입사로 (자전거 7 · 부품 6)", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))')))), (7, 6))
+
+        # ☆ 토글 — 그 외 거래처(경일스포츠 · 수입·유통) → 자동으로 ★ 자전거 수입사
+        js122('__click122("supFav", { id: "kevin" })')
+        check122("v122: ☆ 클릭(경일스포츠 · 수입·유통) → ★ 자전거 수입사 자동 분류 (8/6)", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), "kevin" in json.loads(js122('JSON.stringify(__supIds122("bike"))'))), (8, True))
+        js122('__click122("supFav", { id: "kevin" })')
+        check122("v122: ☆ 다시 클릭 → 즐겨찾기에서 빠짐 (7/6)", len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), 7)
+        js122('__click122("supFav", { id: "kohosis" })')
+        check122("v122: ☆ 클릭(코호시스 · 부품·도매) → ★ 부품 · 용품 수입사로 자동 분류", "kohosis" in json.loads(js122('JSON.stringify(__supIds122("parts"))')), True)
+        js122('__click122("supFav", { id: "kohosis" })')
+
+        # ＋ 거래처 추가 — 분류 고르면 즐겨찾기 자동 분류 · 저장
+        c122.eval("globalThis.URL = function (u) { var m = /^https?:\\/\\/([^\\/?#]+)/i.exec(String(u)); if (!m) throw new Error('bad url'); this.hostname = m[1]; };")
+        js122('__click122("supAddToggle")')
+        c122.eval('document.getElementById("supName").value = "테스트수입사"; document.getElementById("supUrl").value = "https://example.com/"; document.getElementById("supMemo").value = "테스트 메모";')
+        js122('__change122("supCat", "제조·완성차")')
+        check122("v122: 추가 폼 — 분류 제조·완성차 → 즐겨찾기 자동 = bike", js122('document.getElementById("supAddFav").value'), "bike")
+        js122('__change122("supCat", "부품·도매")')
+        check122("v122: 추가 폼 — 분류 부품·도매 → 즐겨찾기 자동 = parts", js122('document.getElementById("supAddFav").value'), "parts")
+        js122('__submit122("supAddForm")')
+        flush122()
+        check122("v122: 추가 저장 → 부품·용품 카드에 테스트수입사 (7곳) · custom.fav=parts", (len(json.loads(js122('JSON.stringify(__supIds122("parts"))'))), "테스트수입사" in js122('document.getElementById("supList").innerHTML'), js122('JSON.stringify(__supLs122().custom && __supLs122().custom[0] && __supLs122().custom[0].fav)')), (7, True, '"parts"'))
+
+        # 분류 드롭다운 — ★ 즐겨찾기만 보기
+        js122('__change122("supCatSel", "__main")')
+        h_main122 = js122('document.getElementById("supList").innerHTML')
+        check122("v122: 분류 ★ 즐겨찾기 보기 — 반반 카드 2장만 (그 외 거래처 없음)", ('sup-fav-bike' in h_main122 and 'sup-fav-parts' in h_main122 and '그 외 거래처' not in h_main122), True)
+        js122('__change122("supCatSel", "")')
+
+        # 기본 목록으로 되돌리기 (확인 모달)
+        js122('__click122("supReset")')
+        js122('window.__opsApp.confirmAnswer(true)')
+        flush122()
+        check122("v122: 기본 목록으로 되돌리기 → 8/5 · 그 외 76 · localStorage 비움", (len(json.loads(js122('JSON.stringify(__supIds122("bike"))'))), len(json.loads(js122('JSON.stringify(__supIds122("parts"))'))), '76곳 · 가나다순' in js122('document.getElementById("supList").innerHTML'), js122('localStorage.getItem("ymbike.ops.suppliers.v1")')), (8, 5, True, json.dumps({"custom": [], "hidden": [], "edits": {}}, ensure_ascii=False).replace(" ", "")))
+        check122("v122: 수입사 스모크 오류 없음", js122('JSON.stringify(window.__opsErrors || [])'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v122 수입사 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # 64) v122: 재고조정 — 제조사 빈 칸 자동 추론 그룹핑 (페이스 P6100 → 엘파마 · 페이스)
+    print()
+    print("v122: 재고조정 제조사 빈 칸 자동 추론 그룹핑 — 엘파마 · 페이스에 빈 제조사 P6100 2대 합류 · 페이지 경계 그룹 안 잘림")
+    try:
+        c122b = quickjs.Context()
+        c122b.eval(PRELUDE)
+        c122b.eval('location.hash = "#/stock";')
+        icols122b = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "1층", "복층", "2층조립", "4층박스", "총재고", "권장소비자가격"]
+
+        def irow122b(row, model, cat, brand, color, size, l1, l2, l3, l4, price=1360000):
+            d = {c: "" for c in icols122b}
+            d.update({"카테고리": cat, "제조사": brand, "연식": "22y", "모델명": model, "색상": color, "사이즈": size,
+                      "1층": l1, "복층": l2, "2층조립": l3, "4층박스": l4, "권장소비자가격": price, "_row": row, "__i": row})
+            return d
+
+        inv122b = [
+            irow122b(2, '페이스 P6100 12단 29"', "MTB", "엘파마", "블랙 레드", "M 400", 0, 1, 1, 1),     # 3대
+            irow122b(3, '페이스 P6100 12단 29"', "MTB", "엘파마", "블랙", "S 360", 0, 0, 1, 1),          # 2대
+            irow122b(4, '페이스 P8000 12단 29"', "MTB", "엘파마", "블랙(레드)", "L 440", 1, 0, 0, 0),     # 1대
+            irow122b(5, '페이스 P6100 12단 29"', "", "", "매트 다크 그레이", "L 440", 0, 0, 2, 0),        # 2대 · 제조사 빈 칸
+            irow122b(6, "테트라 HD", "MTB", "스마트", "블랙", "27.5(17)", 1, 0, 0, 0),
+            irow122b(7, "테트라300", "MTB", "스마트", "블랙", "27.5(M)", 0, 1, 0, 0),
+        ]
+        seed122b = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": inv122b, "repair": [], "sales": [], "consent": [], "tasks": []}
+        c122b.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed122b, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c122b.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c122b.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c122b.eval(r"""
+globalThis.setTimeout = function (fn) { if (typeof fn === "function") fn(); return 0; };
+function __click122b(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, hidden: false, setAttribute: function (k, v) { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); var kk = String(k || "").replace(/^data-/, ""); if (attrs[kk] != null) return String(attrs[kk]); return null; },
+    hasAttribute: function (k) { var kk = String(k || "").replace(/^data-/, ""); return k === "data-act" || attrs[k] != null || attrs[kk] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __change122b(id, v) {
+  var t = document.getElementById(id);
+  t.value = v;
+  (t.__on.change || []).forEach(function (fn) { fn({ target: t }); });
+}
+""")
+
+        def js122b(expr):
+            return c122b.eval(expr)
+
+        def check122b(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        js122b('window.__opsApp.go("stock")')
+        h122b = js122b('document.getElementById("stockList").innerHTML')
+        check122b("v122: 빈 제조사 페이스 P6100(L 440 · 2대)가 엘파마 · 페이스 그룹에 합류 — 별도 '|페이스' 그룹 없음",
+                  ('data-group="|페이스"' not in h122b and 'data-group="엘파마|페이스"' in h122b), True)
+        check122b("v122: 엘파마 · 페이스 그룹 머리줄 — 총 8대 · 4종(빈 제조사 줄 합류)", ('<span class="sg-brand">엘파마 · </span>페이스</b>' in h122b and '총 <b class="num">8</b>대' in h122b and '4종</span>' in h122b), True)
+        check122b("v122: 합류한 줄은 목록에서 '엘파마(추론)' 로 표시 · 원본 행 제조사는 여전히 빈 값(무수정)",
+                  ('엘파마(추론)' in h122b and js122b('window.__opsApp.inventory().filter(function(r){return r._row===5})[0].제조사') == ""), True)
+        js122b('__click122b("openStock", { key: "br5" })')
+        d122b = js122b('document.getElementById("stockDetail").innerHTML')
+        check122b("v122: 상세 패널 메타에 '엘파마 (추론)' 표시", '엘파마 (추론)' in d122b, True)
+        c122b.eval("(function(){var s=document.getElementById('stockBrand'); s.value='엘파마'; (s.__on.change||[]).forEach(function(fn){fn({target:s});});})()")
+        f122b = js122b('document.getElementById("stockList").innerHTML')
+        check122b("v122: 제조사=엘파마 필터에 추론된 빈 제조사 줄도 포함 (4행)", f122b.count("data-row="), 4)
+        c122b.eval("(function(){var s=document.getElementById('stockBrand'); s.value=''; (s.__on.change||[]).forEach(function(fn){fn({target:s});});})()")
+        js122b('__change122b("stockSortSel", "stock")')
+        g122b = js122b('document.getElementById("stockList").innerHTML')
+        check122b("v122: 재고순 — 스마트 · 테트라(3대) · 엘파마 · 페이스(8대) 두 그룹 모두 머리줄 있는 1그룹",
+                  (g122b.count('class="stock-group"') == 2 and 'data-group="스마트|테트라"' in g122b and 'data-group="엘파마|페이스"' in g122b), True)
+        check122b("v122: 재고 오류 없음", js122b('JSON.stringify(window.__opsErrors || [])'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v122 재고 스모크 실패:", e)
         traceback.print_exc()
         return 1
 
