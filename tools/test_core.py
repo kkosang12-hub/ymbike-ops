@@ -6435,10 +6435,15 @@ ico = {it["sizes"] + "|" + ("maskable" if it.get("purpose") == "maskable" else "
 def _png_wh(path):
     b = open(path, "rb").read(24)
     return _struct.unpack(">II", b[16:24]) if b[:8] == b"\x89PNG\r\n\x1a\n" else None
-check("v127 manifest.json: 유효 JSON · name 'YMBike OPS · 유명바이크 직원 업무관리' · short_name 'YMBike OPS' · start_url './index.html#/dash' · scope './' · display 'standalone' · orientation 'portrait-primary' · theme/background '#ECEAE4'",
-      (MANJ.get("name"), MANJ.get("short_name"), MANJ.get("start_url"), MANJ.get("scope"), MANJ.get("display"), MANJ.get("orientation"),
+check("v127 manifest.json: 유효 JSON · name 'YMBike OPS · 유명바이크 직원 업무관리' · short_name 'YMBike OPS' · id '/ymbike-ops/index.html' · start_url './index.html#/dash' · scope '/ymbike-ops/' · display 'standalone' · orientation 'portrait-primary' · theme/background '#ECEAE4'",
+      (MANJ.get("name"), MANJ.get("short_name"), MANJ.get("id"), MANJ.get("start_url"), MANJ.get("scope"), MANJ.get("display"), MANJ.get("orientation"),
        MANJ.get("theme_color"), MANJ.get("background_color")),
-      ("YMBike OPS · 유명바이크 직원 업무관리", "YMBike OPS", "./index.html#/dash", "./", "standalone", "portrait-primary", "#ECEAE4", "#ECEAE4"))
+      ("YMBike OPS · 유명바이크 직원 업무관리", "YMBike OPS", "/ymbike-ops/index.html", "./index.html#/dash", "/ymbike-ops/", "standalone", "portrait-primary", "#ECEAE4", "#ECEAE4"))
+_SV2MAN = json.loads(open(os.path.join(ROOT, "sales-v2", "manifest.json"), encoding="utf-8").read())
+_SV2SW = open(os.path.join(ROOT, "sales-v2", "sw.js"), encoding="utf-8").read()
+check("PWA id 분리(sales-v2): id '/ymbike-ops/sales-v2/' · start_url '/ymbike-ops/sales-v2/index.html' · scope '/ymbike-ops/sales-v2/' · OPS id와 다름 · sw 'ymbike-sales-v2-v5'",
+      (_SV2MAN.get("id"), _SV2MAN.get("start_url"), _SV2MAN.get("scope"), _SV2MAN.get("id") != MANJ.get("id"), 'var VERSION = "ymbike-sales-v2-v5";' in _SV2SW),
+      ("/ymbike-ops/sales-v2/", "/ymbike-ops/sales-v2/index.html", "/ymbike-ops/sales-v2/", True, True))
 check("v127 manifest.json: 아이콘 3종 ?v=127 — icon-192(192x192) · icon-512(512x512) · icon-maskable-512(maskable · 512x512) · 실제 PNG 파일 크기 일치",
       (ico.get("192x192|any"), ico.get("512x512|any"), ico.get("512x512|maskable"),
        _png_wh(os.path.join(ROOT, "assets", "icon-192.png")), _png_wh(os.path.join(ROOT, "assets", "icon-512.png")), _png_wh(os.path.join(ROOT, "assets", "icon-maskable-512.png"))),

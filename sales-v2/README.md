@@ -4,7 +4,8 @@
 
 - **라이브**: https://kkosang12-hub.github.io/ymbike-ops/sales-v2/  (기존 `ymbike-ops` 저장소의 `sales-v2/` 하위 폴더 — OPS 루트 파일은 수정하지 않고 폴더만 갱신)
 - **원본 작업 폴더**: `work/ymbike-sales-v2/` · **배포 사본**: `tmp/ymbike-ops-sales-deploy/sales-v2/`
-- **서비스워커 캐시**: `ymbike-sales-v2-v4` (`sw.js`, scope `./` — 루트 OPS 캐시와 분리)
+- **서비스워커 캐시**: `ymbike-sales-v2-v5` (`sw.js`, scope `./` — 루트 OPS 캐시와 분리)
+- **PWA 고유 id**: `manifest.json` `"id": "/ymbike-ops/sales-v2/"` · `"scope": "/ymbike-ops/sales-v2/"` · `"start_url": "/ymbike-ops/sales-v2/index.html"` (루트 OPS 앱 `id: "/ymbike-ops/index.html"` 와 본보기 — 안드로이드 크롬이 이미 설치된 OPS 앱과 같은 앱으로 보던 문제 수정, 2026-12-30)
 
 ## 화면 구조 (레이아웃 v4)
 
@@ -104,8 +105,8 @@
   - `beforeinstallprompt` 캐치(저장 + `preventDefault`) → 버튼 `is-ready`(오렌지) → 클릭 시 저장된 이벤트의 **`prompt()` 즉시 실행** → `userChoice` accepted 면 버튼 숨김 + 토스트, dismissed 면 버튼 유지(다음 클릭은 안내 모달)
   - 이벤트가 없거나 iOS Safari 등 미지원 브라우저: 클릭 시 **설치 안내 모달**(`openModal("install")`) — Android Chrome(`⋮ → 앱 설치`) · iPhone/iPad Safari(`공유 → 홈 화면에 추가`) · PC Chrome/Edge(주소창 설치 아이콘 / `저장 및 공유 → 앱으로 설치`) · 기타 안내. UA로 판별한 '이 기기' 안내를 맨 위에 `이 기기` 배지로 강조 + 현재 URL 표시·**주소 복사** 버튼
   - `appinstalled` 이벤트 또는 `display-mode: standalone`(설치된 앱으로 실행 중, iOS `navigator.standalone` 포함) → 버튼 숨김
-- **매니페스트/아이콘**: `manifest.json` — `name` `YMBike 판매상담 V2 — 초고속 상담` · `short_name` `YMBike 상담 V2` · `start_url: "./index.html"` · `scope: "./"` · `display: "standalone"` · 아이콘 `./assets/icon-192.png`(192) / `./assets/icon-512.png`(512, any+maskable) 모두 HTTP 200
-- **캐시**: `sw.js` `ymbike-sales-v2-v4`
+- **매니페스트/아이콘**: `manifest.json` — `name` `YMBike 판매상담 V2 — 초고속 상담` · `short_name` `YMBike 상담 V2` · `id: "/ymbike-ops/sales-v2/"` · `start_url: "/ymbike-ops/sales-v2/index.html"` · `scope: "/ymbike-ops/sales-v2/"` · `display: "standalone"` · 아이콘 `./assets/icon-192.png`(192) / `./assets/icon-512.png`(512, any+maskable) 모두 HTTP 200
+- **캐시**: `sw.js` `ymbike-sales-v2-v5`
 
 ## 파일
 
@@ -119,8 +120,8 @@
 | `data.js` | 매장 보유 미리보기 샘플 10대(공식 권장키 5대 · 비공식 5대). `colors` 포함 |
 | `qr.js` | 순수 로컬 QR 생성기 · `window.YMBikeQR.toSvg(text)` |
 | `app.js` | 정규화 · 추천 점수 · 필터 · 두 컬럼 렌더 · 경계선 드래그 · 비교/상세/수입사/연동설정/상담메모/QR 모달 · 할인·서비스 · 라이트박스 · 할부 · 색상 · 세트 · PWA 앱 설치(`beforeinstallprompt` → 즉시 프롬프트, 미지원 시 설치 안내 모달) |
-| `manifest.json` | PWA 메타(`scope: "./"` → `/ymbike-ops/sales-v2/` 격리) |
-| `sw.js` | sales-v2 전용 서비스워커(`scope: ./`, 캐시 `ymbike-sales-v2-v4` — 코드·데이터 네트워크 우선, 이미지 캐시 우선) |
+| `manifest.json` | PWA 메타(`id: "/ymbike-ops/sales-v2/"` · `scope: "/ymbike-ops/sales-v2/"` → OPS `/ymbike-ops/` 와 구분되는 고유 id) |
+| `sw.js` | sales-v2 전용 서비스워커(`scope: ./`, 캐시 `ymbike-sales-v2-v5` — 코드·데이터 네트워크 우선, 이미지 캐시 우선) |
 | `assets/icon-32/180/192/512.png` | **사용자 확정본(색반전 매트 올블랙 배경 + 화이트 YM) — 덮어쓰지 말 것** |
 | `assets/logo.png` · `mark.png` | 투명 배경 잉크 로고/심볼(라이트 UI용) |
 | `tools/` (gitignore) | `build_catalog_data.py`(catalog.json → catalog-data.js: 제거·권장키·이미지 큐레이션 반영), `curate_images.py`(해상도·내용 큐레이션), `verify.py` 등 개발 스크립트 |
