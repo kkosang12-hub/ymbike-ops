@@ -6326,8 +6326,10 @@ check("v126 core: K.repairRestOf — 잔액 칸이 있으면 그 값(음수는 0
 check("v126 core: 고객 통합조회 미수금과 같은 헬퍼(K.repairRestOf)를 그대로 쓴다 — 고객 집계 unpaid += repairRestOf",
       ("unpaid += repairRestOf(x.rec);" in open(os.path.join(ROOT, "core.js"), encoding="utf-8").read()
        and js("typeof K.repairRestOf") == "function"), True)
-check("v126 app: 미수금 헬퍼 — repairRest=K.repairRestOf · repairIsUnpaid(rest>0) · unpaidRepairCount",
-      ('function repairRest(r) { return K.repairRestOf(r); }' in APP
+check("v126 app: 미수금 헬퍼 — repairRest=K.repairRestOf(음수 잔액 글자는 0) · repairIsUnpaid(rest>0) · unpaidRepairCount",
+      ('function repairRest(r) {' in APP and 'return K.repairRestOf(r);' in APP
+       and '음수 잔액이 글자로 적힌 행(과입금·환급)은 미수금이 아니다' in APP
+       and 'K.num() 은 빼기 부호를 지우고 +20,000 으로 읽으므로 음수 표기 잔액은 여기서 0 으로 본다' in APP
        and 'function repairIsUnpaid(r) { return repairRest(r) > 0; }' in APP
        and 'function unpaidRepairCount() { return repairs().filter(repairIsUnpaid).length; }' in APP), True)
 check("v126 app: rangePills — 정비(scope==='repair')에만 pill-unpaid 칩 · N>0 이면 due · 활성 on · data-v=unpaid",

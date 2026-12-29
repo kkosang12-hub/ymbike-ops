@@ -1861,8 +1861,14 @@
   /* 내역 목록 위 빠른 기간 필터 — 오늘 / 이번 주 / 이번 달 / 전체 / 미출고 N건 */
   function pendRepairCount() { return repairs().filter(function (r) { return repStatus(r) !== "출고완료"; }).length; }
   function pendSaleCount() { return salesAll().filter(function (r) { return saleStatus(r) !== "출고완료"; }).length; }
-  /* v126: 정비 미수금 — 고객 통합조회·매출현황과 같은 K.repairRestOf(r) 계산식(잔액 > 0 또는 결제예정총액 − 선금 > 0) */
-  function repairRest(r) { return K.repairRestOf(r); }
+  /* v126: 정비 미수금 — 고객 통합조회·매출현황과 같은 K.repairRestOf(r) 계산식(잔액 > 0 또는 결제예정총액 − 선금 > 0).
+     다만 시트에 '-20,000원' 처럼 음수 잔액이 글자로 적힌 행(과입금·환급)은 미수금이 아니다 —
+     K.num() 은 빼기 부호를 지우고 +20,000 으로 읽으므로 음수 표기 잔액은 여기서 0 으로 본다. */
+  function repairRest(r) {
+    var b = r && r.잔액;
+    if (b !== null && b !== undefined && String(b).trim() !== "" && /^[\-−－]/.test(String(b).trim())) return 0;
+    return K.repairRestOf(r);
+  }
   function repairIsUnpaid(r) { return repairRest(r) > 0; }
   function unpaidRepairCount() { return repairs().filter(repairIsUnpaid).length; }
   function rangePills(scope, pendN) {

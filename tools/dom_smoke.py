@@ -11374,7 +11374,8 @@ function __click125(act, attrs) {
                 rep126(12, "차상령", "2026-12-22", "출고완료", 130000, 0, "", "타이어교환"),
                 rep126(13, "김주연", "2026-12-15", "출고완료", 50000, 0, 50000, "앞펑크"),
                 rep126(14, "홍길동", "2026-12-29", "출고완료", 30000, 30000, 0, "변속세팅"),
-                rep126(15, "김철수", "2026-12-28", "접수중", 40000, 10000, "", "브레이크 패드")
+                rep126(15, "김철수", "2026-12-28", "접수중", 40000, 10000, "", "브레이크 패드"),
+                rep126(16, "주영복", "2026-06-10", "출고완료", 360000, 380000, "-20,000원", "전체 정비")
             ],
             "sales": [
                 {"완료일시": "", "구분": "4.계약", "수입사": "스마트", "내용": "판매", "계약일": "2026-12-28", "예정일": "2026-12-28",
@@ -11424,11 +11425,11 @@ function __type126(id, v) {
         h126 = js126('document.getElementById("view").innerHTML')
         l126 = js126('document.getElementById("repairList").innerHTML')
         pill_pos = [h126.find('data-v="' + v + '"') for v in ["today", "week", "month", "all", "pending", "unpaid"]]
-        check126("v126: 첫 화면 — 기록 5건 · 행 5개 · 칩 미수금 4건(due) · 기간 칩(오늘·이번 주·이번 달·전체·미출고) 바로 오른쪽",
+        check126("v126: 첫 화면 — 기록 6건 · 행 6개 · 칩 미수금 4건(due) · 기간 칩(오늘·이번 주·이번 달·전체·미출고) 바로 오른쪽",
                  (js126('document.getElementById("repairCount").textContent'), l126.count('data-act="openRepair"'),
                   'class="pill pill-unpaid due" data-act="listRange" data-scope="repair" data-v="unpaid" aria-pressed="false">미수금 4건</button>' in h126,
                   all(x >= 0 for x in pill_pos) and pill_pos == sorted(pill_pos)),
-                 ("5건", 5, True, True))
+                 ("6건", 6, True, True))
         check126("v126: 미출고 N건 칩은 그대로 — 접수중 1건(김철수)", ('>미출고 1건</button>' in h126), True)
         check126("v126: 정비 행 미수금 배지 — 잔액 칸 있는 3건 + 잔액 빈칸(결제예정총액−선금) 2건 = 4개 · '미수금 2만/13만/5만/3만'",
                  (l126.count('badge due r-unpaid'), all(t in l126 for t in ['미수금 2만</span>', '미수금 13만</span>', '미수금 5만</span>', '미수금 3만</span>']),
@@ -11437,6 +11438,9 @@ function __type126(id, v) {
         check126("v126: 미수금 0원 홍길동(잔액 0 · 결제=선금) 행에는 배지 없음 — 상태 배지 출고완료만",
                  ('<span class="r-name">홍길동</span><span class="badge grey">출고완료</span></div>' in l126 and l126.count('홍길동') == 1),
                  True)
+        check126("v126: 음수 잔액 주영복(360,000 · 선금 380,000 · 잔액 '-20,000원')은 미수금 아님 — 배지 없음 · 4건에 안 셈",
+                 ('<span class="r-name">주영복</span><span class="badge grey">출고완료</span></div>' in l126, '주영복</span><span class="badge grey">출고완료</span><span class="badge due' not in l126),
+                 (True, True))
 
         # 2) 판매내역에는 미수금 칩 없음(기존 잔금 배지·기간 칩 그대로) — 미수금 칩은 정비내역에만
         js126('window.__opsApp.go("sale-list")')
@@ -11453,7 +11457,7 @@ function __type126(id, v) {
         check126("v126: '미수금 4건' 칩 클릭 — range='unpaid' · 기록 4건 · 미수금 있는 4명만(홍길동 제외) · 활성 표시",
                  (js126('window.__opsApp.searchState().repair.range'), js126('document.getElementById("repairCount").textContent'),
                   l126f.count('data-act="openRepair"'), all(n in l126f for n in ["신이섭", "차상령", "김주연", "김철수"]),
-                  '홍길동' not in l126f, l126f.count('badge due r-unpaid')),
+                  '홍길동' not in l126f and '주영복' not in l126f, l126f.count('badge due r-unpaid')),
                  ("unpaid", "4건", 4, True, True, 4))
 
         # 4) ★ 다른 탭 갔다 복귀(re-render) — 미수금 필터·칩 활성 상태 유지
@@ -11484,10 +11488,10 @@ function __type126(id, v) {
         js126('__click126("listRange", {"data-scope": "repair", "data-v": "pending"})')
         check126("v126: '미출고' 칩 → 접수중 1건(김철수) · range=pending", (js126('document.getElementById("repairCount").textContent'), js126('window.__opsApp.searchState().repair.range')), ("1건", "pending"))
         js126('__click126("listRange", {"data-scope": "repair", "data-v": "all"})')
-        check126("v126: '전체' 칩 → 5건 · 홍길동도 다시 보임", (js126('document.getElementById("repairCount").textContent'), '홍길동' in js126('document.getElementById("repairList").innerHTML')), ("5건", True))
+        check126("v126: '전체' 칩 → 6건 · 홍길동·주영복도 다시 보임", (js126('document.getElementById("repairCount").textContent'), '홍길동' in js126('document.getElementById("repairList").innerHTML')), ("6건", True))
         js126('__click126("listRange", {"data-scope": "repair", "data-v": "unpaid"})')
         js126('__click126("listRange", {"data-scope": "repair", "data-v": "month"})')
-        check126("v126: '이번 달' 칩 → 기간 필터로 바뀜 · 미수금 필터는 풀림(2026-12 기준 정비 5건 중 이번 달만)",
+        check126("v126: '이번 달' 칩 → 기간 필터로 바뀜 · 미수금 필터는 풀림(2026-12 정비 5건 · 주영복 6/10 은 빠짐)",
                  (js126('window.__opsApp.searchState().repair.range') != "unpaid", js126('document.getElementById("repairCount").textContent')),
                  (True, "5건"))
 
@@ -11514,7 +11518,8 @@ function __type126(id, v) {
         seed126z = {
             "at": 1, "fullAt": 1, "consentFull": True, "inventory": [], "sales": [], "consent": [], "tasks": [],
             "repair": [rep126(11, "홍길동", "2026-12-29", "출고완료", 30000, 30000, 0, "변속세팅"),
-                       rep126(12, "김철수", "2026-12-28", "접수중", 40000, 40000, "", "브레이크 패드")]
+                       rep126(12, "김철수", "2026-12-28", "접수중", 40000, 40000, "", "브레이크 패드"),
+                       rep126(13, "주영복", "2026-06-10", "출고완료", 360000, 380000, "-20,000원", "전체 정비")]
         }
         c126z.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed126z, ensure_ascii=False)))
         for f in ["config.js", "data.js", "core.js", "app.js"]:
