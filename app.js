@@ -1387,6 +1387,7 @@
       paintRepairExtraCalc(rp); /* v87: 추가 카드 행별 소계 · '총 N대 합산' 안내 */
     } else if (form.id === "formSale") {
       applySaleDiscPct(); /* % 칩이 켜져 있으면 판매가에 맞춰 할인 금액을 다시 맞춘다 */
+      applySaleExtraDiscPct(); /* v119: 2번 이상 카드도 각 카드의 % 칩에 맞춰 할인 금액을 다시 맞춘다 */
       /* v84: 1번 자전거 + 추가 자전거 행을 모두 합산한 결제총액·잔금 */
       var plan = saleFormPlan();
       var s = { total: plan.total, paid: plan.paid, rest: plan.rest, change: plan.change };
@@ -1462,6 +1463,8 @@
     if (!target) return;
     if (amount === 0) target.value = "";
     else target.value = K.comma(K.num(target.value) + amount);
+    /* v119: 추가 자전거 카드의 빠른 금액 버튼은 입력칸만 고치면 syncSaleExtraDom 이 상태값으로 되돌리므로 먼저 상태에 반영한다 */
+    if (target.getAttribute && target.getAttribute("data-extra-id")) saleExtraSyncField(target);
     recalc(target.form);
   }
   /* v80: 결제예정총액(정비)·결제총액(판매) 전액을 선금(f_paid)·입금액(s_paid) 한 칸에 원클릭으로 채운다 */
@@ -1539,6 +1542,14 @@
       var p2 = el("salePaidQuick"); if (p2) p2.innerHTML = moneyQuickInnerHtml(b.quick, "s_paid", "입금액", false);
       var pr = el("salePctRow"); if (pr) pr.innerHTML = pctBtnListHtml(b.pct, "salePct", "sale");
       paintSalePct();
+      /* v119: 2번 이상 자전거 카드의 빠른 금액 버튼·% 칩도 지금 화면에서 바로 다시 그린다 */
+      SALE_EXTRA.forEach(function (it) {
+        if (it.pct !== null && it.pct !== undefined && b.pct.indexOf(it.pct) < 0) it.pct = null;
+        var x1 = el("sx_step_" + it.id); if (x1) x1.innerHTML = moneyQuickInnerHtml(b.step, "sx_price_" + it.id, "자전거 금액", true);
+        var x2 = el("sx_quick_" + it.id); if (x2) x2.innerHTML = moneyQuickInnerHtml(b.quick, "sx_price_" + it.id, "자전거 금액", false);
+        var xr = el("sx_pct_row_" + it.id); if (xr) xr.innerHTML = saleExtraPctBtnsHtml(it);
+        paintSaleExtraPct(it);
+      });
     } else {
       var r1 = el("repairPriceStep"); if (r1) r1.innerHTML = moneyQuickInnerHtml(b.step, "f_price", "정비 금액", true);
       var r2 = el("repairPriceQuick"); if (r2) r2.innerHTML = moneyQuickInnerHtml(b.quick, "f_price", "정비 금액", false);
@@ -3907,8 +3918,8 @@
   function partSheetValue() {
     return K.partsSheetText(K.tagsFrom(tagValue("f_part")), SET.partPrices);
   }
-  function brandField(id, label, ph, req) {
-    return '<div class="field' + (req ? " req need" : "") + '"><label for="' + id + '">' + h(label) +
+  function brandField(id, label, ph, req, cls) {
+    return '<div class="field' + (req ? " req need" : "") + (cls ? " " + cls : "") + '"><label for="' + id + '">' + h(label) +
       (req ? reqMarks() : "") + "</label>" +
       '<div class="inp-wrap"><input class="inp" id="' + id + '" type="text" placeholder="' + h(ph) + '" autocomplete="off" /></div>' +
       chips(["삼천리", "엘파마", "스마트"], id) + "</div>";
@@ -5064,6 +5075,38 @@
     if (!salePctOn()) return;
     setMoney("s_disc", Math.round(numOf("s_price") * UI.salePct / 100));
   }
+  /* v119: 2번 이상 자전거 카드도 카드별 % 칩(it.pct)을 따로 갖는다 — 판매가가 바뀌면 그 카드의 할인 금액을 다시 맞춘다.
+     할인 칸에 직접 적으면 그 금액이 우선이라 그 카드의 % 는 해제된다. */
+  function applySaleExtraDiscPct() {
+    SALE_EXTRA.forEach(function (it) {
+      if (it.pct === null || it.pct === undefined) return;
+      var n = Math.round(K.num(it.price) * it.pct / 100);
+      it.disc = n > 0 ? K.digits(n) : "";
+      var dIn = el("sx_disc_" + it.id);
+      if (dIn) dIn.value = n > 0 ? K.comma(n) : "";
+    });
+  }
+  function saleExtraPctBtnsHtml(it) {
+    return moneyBtnsFor("sale").pct.map(function (p) {
+      var on = it.pct !== null && it.pct !== undefined && it.pct === p;
+      return '<button type="button" class="pill pct' + (on ? " on" : "") +
+        '" data-act="saleExtraPct" data-id="' + h(it.id) + '" data-v="' + p + '">' + p + "%</button>";
+    }).join("");
+  }
+  function paintSaleExtraPct(it) {
+    if (!it) return;
+    var on = it.pct !== null && it.pct !== undefined;
+    var row = el("sx_pct_row_" + it.id);
+    if (row) {
+      $$(".pill.pct", row).forEach(function (b) {
+        b.classList.toggle("on", on && String(it.pct) === b.getAttribute("data-v"));
+      });
+    }
+    var hint = el("sx_pct_hint_" + it.id);
+    if (!hint) return;
+    hint.classList.toggle("on", on);
+    hint.textContent = on ? it.pct + "% = " + K.won(Math.round(K.num(it.price) * it.pct / 100)) + " 할인" : "";
+  }
   function paintSalePct() {
     var row = el("salePctRow"), on = salePctOn();
     if (!row) return;
@@ -5400,7 +5443,7 @@
   }
   function saleExtraNewItem() {
     SALE_EXTRA_SEQ += 1;
-    return { id: "sx" + SALE_EXTRA_SEQ, brand: "", model: "", size: "", qty: "1", price: "", disc: "", deduct: false, loc: NO_DEDUCT, _modelKey: "", _rowKey: "", _manualLoc: false };
+    return { id: "sx" + SALE_EXTRA_SEQ, brand: "", model: "", size: "", qty: "1", price: "", disc: "", pct: null, deduct: false, loc: NO_DEDUCT, _modelKey: "", _rowKey: "", _manualLoc: false };
   }
   function saleExtraStockText(it) {
     var model = String(it && it.model || "").trim();
@@ -5529,6 +5572,7 @@
     var pv = K.digits(it.price) ? K.comma(K.num(it.price)) : "";
     var dv = K.digits(it.disc) ? K.comma(K.num(it.disc)) : "";
     var xa = ' data-extra-id="' + id + '"';
+    var mbE = moneyBtnsFor("sale"); /* v119: 추가 자전거 카드도 메인과 같은 빠른 금액 버튼·% 할인 버튼 */
     return '<div class="sale-extra-card" id="saleExtraCard_' + id + '" data-extra-card="' + id + '">' +
       '<div class="sale-extra-head">' +
         '<span class="sale-extra-badge">' + n + "번 자전거</span>" +
@@ -5552,9 +5596,17 @@
           '<div class="size-chips sx-size-chips sx-three-chips" id="sx_size_chips_' + id + '" hidden></div>' +
         "</div>" +
         '<div class="field sx-price"><label for="sx_price_' + id + '">자전거 금액</label>' +
-          '<div class="inp-wrap"><input class="inp money" id="sx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="price" value="' + pv + '" /><span class="unit">원</span></div></div>' +
+          '<div class="inp-wrap"><input class="inp money" id="sx_price_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="price" value="' + pv + '" /><span class="unit">원</span></div>' +
+          moneyQuickGroupHtml(mbE.step, "sx_price_" + id, "sx_step_" + id, "quick-step", n + "번 자전거 금액 조정", "자전거 금액", true) +
+          moneyQuickGroupHtml(mbE.quick, "sx_price_" + id, "sx_quick_" + id, "quick-paid", n + "번 자전거 금액 빠른 금액", "자전거 금액", false) +
+        "</div>" +
         '<div class="field sx-disc"><label for="sx_disc_' + id + '">할인</label>' +
-          '<div class="inp-wrap"><input class="inp money" id="sx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="disc" value="' + dv + '" /><span class="unit">원</span></div></div>' +
+          '<div class="inp-wrap"><input class="inp money" id="sx_disc_' + id + '" type="text" inputmode="numeric" placeholder="0" autocomplete="off"' + xa + ' data-extra-k="disc" value="' + dv + '" /><span class="unit">원</span></div>' +
+          '<div class="pct-wrap" id="sx_pct_wrap_' + id + '">' +
+            '<div class="pct-row" id="sx_pct_row_' + id + '">' + saleExtraPctBtnsHtml(it) + '</div>' +
+            '<span class="pct-hint" id="sx_pct_hint_' + id + '"></span>' +
+          '</div>' +
+        "</div>" +
       "</div>" +
       '<div class="sale-extra-foot">' +
         '<span class="hint sale-extra-stock" id="sx_stock_' + id + '"></span>' +
@@ -5608,12 +5660,40 @@
   function paintSaleExtra() {
     var box = el("saleExtraList");
     if (box) box.innerHTML = SALE_EXTRA.map(saleExtraCardHtml).join("");
-    var cnt = el("saleExtraCount");
-    if (cnt) cnt.textContent = SALE_EXTRA.length ? "총 " + (SALE_EXTRA.length + 1) + "대 입력 중" : "";
-    SALE_EXTRA.forEach(function (it) { paintSaleExtraStock(it); paintSaleExtraSizes(it); });
+    applySaleBikeMode(); /* v119: 1대면 v118 그대로, 2대 이상이면 1번도 카드로 묶고 합계 박스를 아래로 */
+    SALE_EXTRA.forEach(function (it) { paintSaleExtraStock(it); paintSaleExtraSizes(it); paintSaleExtraPct(it); });
     bindSaleExtraInputs();
     /* v89: 카드 목록을 다시 그릴 때도 합산 식·'1번 자전거' 표식·카드 소계를 함께 맞춘다 */
     paintSaleExtraCalc(saleFormPlan());
+  }
+  /* v119: 1번 자전거 카드 ↔ 2번 이상 카드 모드 전환
+     - 1대 기본(SALE_EXTRA 0): v118 DOM·CSS 그대로 (1번은 배지 없는 기본 칸, 자전거 합계는 금액 3열 그리드의 3번째 칸)
+     - 2대 이상: 1번 자전거도 2번과 같은 민트 카드(.sale-extra-card)로 묶고 1번 배지·소계를 켜며,
+       '자전거 합계' 박스는 모든 자전거 카드 아래(#saleBikeTotalWrap)로 옮긴다 — 총액 합산 전용 */
+  function applySaleBikeMode() {
+    var multi = SALE_EXTRA.length > 0;
+    var card = el("saleBikeCard");
+    if (card) card.classList.toggle("is-multi", multi);
+    var mainHead = el("saleMainHead");
+    if (mainHead) mainHead.hidden = !multi;
+    var mainCard = el("saleMainCard");
+    if (mainCard) mainCard.classList.toggle("sale-extra-card", multi);
+    var mainGrid = el("saleMainGrid");
+    if (mainGrid) { mainGrid.classList.toggle("sale-extra-grid", multi); mainGrid.classList.toggle("form-grid", !multi); }
+    var mainThree = el("saleMainThree");
+    if (mainThree) mainThree.classList.toggle("sx-three", multi);
+    var moneyGrid = el("saleMoneyGrid"), summary = el("saleBikeSummary"), totalWrap = el("saleBikeTotalWrap");
+    if (summary && totalWrap && moneyGrid) {
+      if (multi) {
+        if (summary.parentNode !== totalWrap) totalWrap.appendChild(summary);
+        totalWrap.hidden = false;
+      } else {
+        if (summary.parentNode !== moneyGrid) moneyGrid.appendChild(summary);
+        totalWrap.hidden = true;
+      }
+    }
+    var cnt = el("saleExtraCount");
+    if (cnt) cnt.textContent = multi ? "총 " + (SALE_EXTRA.length + 1) + "대 입력 중" : "";
   }
   /* v104: 판매 등록 3카드 합계 요약 — 자전거 판매 카드 하단 '자전거 합계', 용품 판매 카드 하단 '용품 합계'
      자전거 합계 = (1번 자전거 금액 × 수량 − 할인) + 추가 자전거 합계 (용품 제외)
@@ -5649,9 +5729,12 @@
   function paintSaleExtraCalc(plan) {
     var lines = (plan && plan.lines) || [];
     syncSaleExtraDom(); /* v88: 표시값이 상태와 어긋나 있으면 먼저 맞춘다 */
+    var mainSub = el("sx_sub_main"); /* v119: 2대 이상일 때 1번 자전거 카드의 소계 = 1번 자전거 금액×수량−할인 (용품 제외) */
+    if (mainSub) mainSub.textContent = K.won(lines[0] ? Math.max(0, K.num(lines[0].total) - K.num(lines[0].goods)) : 0);
     SALE_EXTRA.forEach(function (it, i) {
       var sub = el("sx_sub_" + it.id);
       if (sub) sub.textContent = K.won(lines[i + 1] ? lines[i + 1].total : 0);
+      paintSaleExtraPct(it); /* v119: 카드별 % 칩 표시·힌트 갱신 */
     });
     var multi = SALE_EXTRA.length > 0;
     var sitems = saleFormItems();
@@ -5675,6 +5758,19 @@
       var bexprTxt = saleBikeSumExprText(sitems, lines, bikeSum);
       bexpr.textContent = bexprTxt;
       bexpr.hidden = !bexprTxt;
+    }
+    /* v119: 2대 이상 — '자전거 합계' 박스에 총 N대 표시 (1대 기본은 숨김 그대로) */
+    var bcnt = el("saleBikeSumCount");
+    if (bcnt) {
+      if (multi) {
+        var units = 0;
+        sitems.forEach(function (x) { units += saleQtyOf(x.qty); });
+        bcnt.textContent = "총 " + units + "대";
+        bcnt.hidden = false;
+      } else {
+        bcnt.textContent = "";
+        bcnt.hidden = true;
+      }
     }
     var gsum = el("saleGoodsSum"), gexpr = el("saleGoodsSumExpr");
     if (gsum) gsum.textContent = K.won(goodsSum);
@@ -5717,7 +5813,7 @@
     if (!it) return false;
     if (k === "deduct") it.deduct = !!t.checked;
     else if (k === "loc") { it.loc = String(t.value == null ? "" : t.value); it._manualLoc = true; }
-    else if (k === "price" || k === "disc") it[k] = K.digits(t.value);
+    else if (k === "price" || k === "disc") { it[k] = K.digits(t.value); if (k === "disc") it.pct = null; } /* v119: 할인 칸에 직접 적으면 그 카드 % 해제 */
     else if (k === "qty") it.qty = String(t.value == null ? "" : t.value).replace(/[^\d]/g, "");
     else if (k === "brand" || k === "model" || k === "size") it[k] = String(t.value == null ? "" : t.value);
     else return false;
@@ -5924,12 +6020,24 @@
         /* v93: 1번 자전거 영역(수입사·브랜드 ~ 출고 층 + 브랜드/사이즈 칩 + + 자전거 추가 + 추가 자전거 목록)을
            '자전거 판매' 카드 하나로 묶어 '용품 판매' · 금액(.money-block) 카드와 같은 박스 스타일로 통일한다. */
         '<div class="sale-bike-card" id="saleBikeCard">' +
-          '<div class="sale-card-head"><span class="sale-card-title">자전거 판매</span><span class="opt">1대 기본 · 여러 대는 추가</span></div>' +
-          '<div class="form-grid sale-bike-grid">' +
-          brandField("s_brand", "수입사 · 브랜드", "스마트", true) +
-          field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라", req: true }) +
+          /* v119: '+ 자전거 추가' 버튼을 '자전거 판매' 카드 헤더 우측으로 옮겼다 — 1번과 2번 카드 사이에 끼지 않는다 (수정 모드는 단일 행이라 버튼 숨김) */
+          '<div class="sale-card-head sale-bike-head"><span class="sale-card-title">자전거 판매</span><span class="opt">1대 기본 · 여러 대는 추가</span>' +
+            (editingSale ? "" : '<span class="sale-extra-tools-inline"><span class="sale-extra-count" id="saleExtraCount"></span>' +
+              '<button type="button" class="btn sm sale-add-btn sale-add-head" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button></span>') +
+          "</div>" +
+          '<div class="sale-bike-cards" id="saleBikeCards">' +
+          /* v119: 1번 자전거 — 1대만 입력할 때는 v118 DOM 그대로, 2대 이상이면 #saleMainCard 에 .sale-extra-card 가 붙어
+             2번 카드와 같은 민트 카드 안에 1번 배지 · 소계 · 스펙 · 자전거 금액 · 할인 · 빠른 금액/할인 버튼이 함께 들어간다 */
+          '<div class="sale-bike-slot" id="saleMainCard">' +
+          '<div class="sale-extra-head sale-main-head" id="saleMainHead" hidden>' +
+            '<span class="sale-extra-badge">1번 자전거</span>' +
+            '<span class="sale-extra-sub">소계 <b class="num" id="sx_sub_main">0원</b></span>' +
+          "</div>" +
+          '<div class="form-grid sale-bike-grid" id="saleMainGrid">' +
+          brandField("s_brand", "수입사 · 브랜드", "스마트", true, "sx-brand") +
+          field({ id: "s_model", key: "model", label: "모델명", ph: "27.5 테트라", req: true, cls: "sx-model" }) +
           /* v86: 사이즈·규격 | 수량 | 출고 층 3칸을 오른쪽 절반에 한 줄로 (재고 있는 모델을 고르면 1층→복층→2층조립 순 자동 선택, 없으면 차감 안 함) */
-          '<div class="sale-three">' +
+          '<div class="sale-three" id="saleMainThree">' +
             field({ id: "s_size", key: "size", label: "사이즈 · 규격", opt: "선택", ph: "M · 27.5" }) +
             field({ id: "s_qty", key: "qty", label: "수량", opt: "기본 1대", inputmode: "numeric", value: "1" }) +
             '<div class="field sale-loc-field"><label for="s_deductLoc">출고 층</label>' +
@@ -5938,16 +6046,9 @@
           "</div>" +
           "</div>" +
           '<p class="hint sale-stock-hint" id="saleStockHint"></p>' +
-          /* v84: 한 고객이 여러 대를 살 때 — 추가 자전거 칸을 아래에 붙인다 (수정 모드는 단일 행이라 버튼 숨김) */
-          (editingSale ? "" : '<div class="sale-extra-tools">' +
-            '<button type="button" class="btn sm sale-add-btn" data-act="addSaleItem" aria-label="자전거 추가">+ 자전거 추가</button>' +
-            '<span class="sale-extra-count" id="saleExtraCount"></span>' +
-          "</div>") +
-          '<div class="sale-extra-list" id="saleExtraList"></div>' +
-          /* v105: 자전거 판매 카드 하단 3열 — 1열 자전거 금액 · 2열 할인 · 3열 자전거 합계 요약 박스.
-             요약 박스 폭(--sale-sum-col: 27%)은 용품 판매 카드의 '용품 합계' 박스와 수직으로 맞춘다. */
+          /* v105: 자전거 금액 · 할인 · 자전거 합계 요약 박스 (1대 기본은 3열, 2대 이상은 요약 박사가 #saleBikeTotalWrap 로 이동) */
           '<div class="sale-bike-money" id="saleBikeMoney">' +
-            '<div class="sale-money-grid">' +
+            '<div class="sale-money-grid" id="saleMoneyGrid">' +
               '<div class="money-col money-col-price" data-col="price">' +
                 field({ id: "s_price", key: "price", label: "자전거 금액", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
                 /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) — v79: 기기에서 바꾼 버튼 목록(mbS) */
@@ -5962,9 +6063,15 @@
                 '<span class="sale-sum-label">자전거 합계</span>' +
                 '<span class="sale-sum-expr" id="saleBikeSumExpr" hidden></span>' +
                 '<b class="sale-sum-value" id="saleBikeSum">0원</b>' +
+                '<span class="sale-sum-count" id="saleBikeSumCount" hidden></span>' +
               "</div>" +
             "</div>" +
           "</div>" +
+          "</div>" +
+          '<div class="sale-extra-list" id="saleExtraList"></div>' +
+          "</div>" +
+          /* v119: 2대 이상일 때 '자전거 합계' 박스가 이 자리(모든 자전거 카드 아래)로 옮겨진다 — 총액 합산 전용 */
+          '<div class="sale-bike-total" id="saleBikeTotalWrap" hidden></div>' +
         "</div>" +
 
         /* v92: 용품 판매 카드 — '+ 자전거 추가' 아래 · 금액 상자 위.
@@ -6002,7 +6109,13 @@
               '<div class="sale-check-total">' +
                 '<span class="sale-check-valrow"><span class="c-value big" id="saleTotal">0원</span></span>' +
               "</div>" +
-              '<div class="sale-check-fillrow"><button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid" aria-label="결제총액을 입금액에 모두 반영" title="결제총액 전액을 입금액에 넣습니다">입금 반영 →</button></div>' +
+              '<div class="sale-check-fillrow"><button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid" aria-label="결제총액을 입금액에 모두 반영" title="결제총액 전액을 입금액에 넣습니다">입금 반영 →</button>' +
+                /* v119: '입금액 0원 · 잔금 0원' 표시를 아래 한 줄에서 판매가 열의 '입금 반영 →' 버튼 오른쪽으로 옮겼다 — 최종 결제 카드가 그만큼 짧아진다 (ID·실시간 갱신 그대로) */
+                '<div class="calc sale-check-calc">' +
+                  '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
+                  '<span class="calc-i"><span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span></span>' +
+                "</div>" +
+              "</div>" +
             "</div>" +
             '<div class="money-col money-col-paid" data-col="paid">' +
               field({ id: "s_paid", key: "paid", label: "입금액", money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
@@ -6010,10 +6123,6 @@
               moneyQuickGroupHtml(mbS.step, "s_paid", "salePaidStep", "quick-step", "입금액 조정", "입금액", true) +
               moneyQuickGroupHtml(mbS.quick, "s_paid", "salePaidQuick", "quick-paid", "입금액 빠른 금액", "입금액", false) +
             "</div>" +
-          "</div>" +
-          '<div class="calc sale-check-calc">' +
-            '<span class="calc-i"><span class="c-label">입금액</span><span class="c-value ok" id="salePaid">0원</span></span>' +
-            '<span class="calc-i"><span class="c-label" id="saleRestLabel">잔금</span><span class="c-value ok" id="saleRest">0원</span></span>' +
           "</div>" +
           /* v89/v92: 추가 자전거·용품이 있으면 '1번 N원 + 2번 M원 [+ 용품 G원] = 판매가' 합산 식을 보여 준다 */
           '<p class="calc-note sale-sum-line" id="saleSumLine" hidden></p>' +
@@ -11287,6 +11396,18 @@
       UI.salePct = (salePctOn() && UI.salePct === pct) ? null : pct;
       recalc(saleForm);
       paintSalePct();
+      return;
+    }
+    /* v119: 2번 이상 자전거 카드의 % 칩 — 카드별로 따로 계산 (그 카드 판매가 × % → 할인 금액 · 소계·합계 즉시 반영) */
+    if (act === "saleExtraPct") {
+      var xForm = el("formSale");
+      if (!xForm) return;
+      var xIt = saleExtraById(btn.getAttribute("data-id"));
+      if (!xIt) return;
+      var xPct = +btn.getAttribute("data-v");
+      xIt.pct = (xIt.pct !== null && xIt.pct !== undefined && xIt.pct === xPct) ? null : xPct;
+      recalc(xForm);
+      paintSaleExtraPct(xIt);
       return;
     }
     if (act === "chip") {

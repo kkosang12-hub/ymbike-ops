@@ -361,14 +361,14 @@ function __click(act, attrs) {
     html_sale = js('document.getElementById("view").innerHTML')
     check("v77/v104: 금액 그리드 — 자전거 판매 카드 안 sale-money-grid(2열) · 최종 결제 카드 안 sale-check-grid(money-col 3개)", 'class="sale-money-grid"' in html_sale and 'class="sale-check-grid"' in html_sale and html_sale.count('class="money-col ') == 3, True)
     i_price = html_sale.index('data-col="price"'); i_disc = html_sale.index('data-col="disc"'); i_goods = html_sale.index('id="saleGoodsCard"'); i_paid = html_sale.index('data-col="paid"'); i_calc = html_sale.index('<div class="calc sale-check-calc">')
-    col_price = html_sale[i_price:i_disc]; col_disc = html_sale[i_disc:i_goods]; col_paid = html_sale[i_paid:i_calc]
-    check("v77/v104: 칸 순서 — 자전거 판매 카드의 자전거 금액 → 할인 → (용품 판매 카드) → 최종 결제 카드의 입금액 → 잔금 계산 줄", i_price < i_disc < i_goods < i_paid < i_calc, True)
+    col_price = html_sale[i_price:i_disc]; col_disc = html_sale[i_disc:i_goods]; col_paid = html_sale[i_paid:html_sale.index('id="saleSumLine"')]
+    check("v77/v104/v119: 칸 순서 — 자전거 판매 카드의 자전거 금액 → 할인 → (용품 판매 카드) → 판매가 열(입금 반영 → + calc 입금액·잔금) → 입금액 칸", i_price < i_disc < i_goods < i_calc < i_paid, True)
     check("v77/v78: 1열 자전거 금액 칸 — 입력칸 아래 +1천~초기화(위) → +30만~+100만(아래)", 'id="s_price"' in col_price and col_price.index('id="s_price"') < col_price.index('id="salePriceStep"') < col_price.index('id="salePriceQuick"') and col_price.count('data-act="salePct"') == 0 and col_price.count('data-target="s_paid"') == 0, True)
     check("v77: 자전거 금액 큰 버튼 4개(+30만·+50만·+70만·+100만) 모두 data-target=s_price", all(('data-target="s_price" data-add="%s"' % a) in col_price and ('>%s</button>' % t) in col_price for a, t in [("300000", "+30만"), ("500000", "+50만"), ("700000", "+70만"), ("1000000", "+100만")]), True)
     check("v77: 자전거 금액 조정 버튼 5개(+1천·+5천·+1만·+5만·초기화) 모두 data-target=s_price", all(('data-target="s_price" data-add="%s"' % a) in col_price for a in ["1000", "5000", "10000", "50000", "0"]) and 'data-target="s_price" data-add="0">초기화</button>' in col_price, True)
     check("v77: 2열 할인 칸 — 입력칸 아래 % 칩 5개 · 할인율 라벨 없음 · 힌트는 칸 안", 'id="s_disc"' in col_disc and col_disc.index('id="s_disc"') < col_disc.index('id="salePctRow"') and col_disc.count('data-act="salePct"') == 5 and "할인율" not in col_disc and 'id="salePctHint"' in col_disc and col_disc.count('data-act="addMoney"') == 0, True)
     check("v77/v78: 3열 입금액 칸 — 입력칸 아래 +1천~초기화 → +30만~+100만(data-target=s_paid 9개)", 'id="s_paid"' in col_paid and col_paid.index('id="s_paid"') < col_paid.index('id="salePaidStep"') < col_paid.index('id="salePaidQuick"') and col_paid.count('data-target="s_paid"') == 9 and col_paid.count('data-target="s_price"') == 0, True)
-    check("v77/v104: 최종 결제 카드 — 판매가(#saleTotal)가 입금액 칸 앞 왼쪽 · 계산 줄(입금액·잔금)은 그 아래", 'id="saleTotal"' in html_sale and 'id="salePaid"' in html_sale and 'id="saleRest"' in html_sale and html_sale.index('id="saleTotal">0원</span>') < i_paid < i_calc < html_sale.index('id="salePaid"'), True)
+    check("v77/v104/v119: 최종 결제 카드 — 판매가(#saleTotal) 앞 왼쪽 → 판매가 열·'입금 반영 →' 오른쪽 calc(입금액 #salePaid · 잔금 #saleRest) → 입금액 칸(#s_paid)", 'id="saleTotal"' in html_sale and 'id="salePaid"' in html_sale and 'id="saleRest"' in html_sale and html_sale.index('id="saleTotal">0원</span>') < html_sale.index('data-act="fillPaid" data-target="s_paid"') < i_calc < html_sale.index('id="salePaid"') < html_sale.index('id="saleRest"') < i_paid, True)
 
     # v77 동작: % 칩(10%) → 판매가 +30만/+100만 → 판매가만 오르고 할인도 따라 오른다
     ctx.eval(r"""
@@ -3697,7 +3697,7 @@ function __click78(act, attrs) {
         js78('window.__opsApp.go("sale")')
         h78 = js78('document.getElementById("view").innerHTML')
         ip78 = h78.index('data-col="price"'); id78 = h78.index('data-col="disc"'); ig78 = h78.index('id="saleGoodsCard"'); ia78 = h78.index('data-col="paid"'); ic78 = h78.index('<div class="calc sale-check-calc">')
-        cp78 = h78[ip78:id78]; cd78 = h78[id78:ig78]; ca78 = h78[ia78:ic78]
+        cp78 = h78[ip78:id78]; cd78 = h78[id78:ig78]; ca78 = h78[ia78:h78.index('id="saleSumLine"')]
         want_order = ["+1천", "+5천", "+1만", "+5만", "초기화", "+30만", "+50만", "+70만", "+100만"]
         rx78 = r'>(\+1천|\+5천|\+1만|\+5만|초기화|\+30만|\+50만|\+70만|\+100만)</button>'
         check78("v78: 판매가 칸 — 입력칸 → 위줄 salePriceStep(+1천~초기화) → 아래줄 salePriceQuick(+30만~+100만)",
@@ -4333,10 +4333,10 @@ var __fr80 = document.getElementById("formRepair");
         check("v80/v104: 판매 — 판매가(saleTotal) 바로 옆 → 입금 반영 버튼 → 입금액(salePaid) 순서",
               calc_s80.index('id="saleTotal">0원</span>') < calc_s80.index('data-act="fillPaid" data-target="s_paid"')
               < calc_s80.index('>입금 반영 →</button>') < calc_s80.index('id="salePaid"'), True)
-        check("v80/v105: 판매 — 판매가(#saleTotal) 박스 바로 아래 .sale-check-fillrow 안 '입금 반영 →' 버튼 · 입금액 칸이 그 옆 · 그 아래 입금액·잔금 calc 줄",
+        check("v80/v105/v119: 판매 — 판매가(#saleTotal) 박스 바로 아래 .sale-check-fillrow 안 '입금 반영 →' 버튼 · 그 오른쪽 calc 입금액·잔금 · 입금액 칸이 그 옆",
               'id="saleTotal">0원</span></span></div><div class="sale-check-fillrow"><button type="button" class="calc-fill"' in calc_s80
-              and '입금 반영 →</button></div></div><div class="money-col money-col-paid"' in calc_s80
-              and calc_s80.index('data-col="paid"') < calc_s80.index('<div class="calc sale-check-calc">'), True)
+              and '입금 반영 →</button><div class="calc sale-check-calc">' in calc_s80
+              and calc_s80.index('data-act="fillPaid" data-target="s_paid"') < calc_s80.index('<div class="calc sale-check-calc">') < calc_s80.index('data-col="paid"'), True)
 
         ctx80.eval(r"""
 var __fs80 = document.getElementById("formSale");
@@ -6345,16 +6345,17 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx93), ("118", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx93), ("119", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
                  and '<span class="opt">1대 기본 · 여러 대는 추가</span>' in h93), True)
-        check93("v93/v104: 카드 안 1번 자전거 — 수입사·브랜드 → 모델명 → 사이즈·규격 → 수량 → 출고 층 → 재고 힌트 → '+ 자전거 추가' → #saleExtraList → v104 자전거 금액·할인·자전거 합계(#saleBikeMoney)",
-                (h93.index('id="s_phone"') < h93.index('id="saleBikeCard"') < h93.index('id="s_brand"') < h93.index('id="s_model"')
+        check93("v93/v104/v119: 카드 안 1번 자전거 — 수입사·브랜드 → 모델명 → 사이즈·규격 → 수량 → 출고 층 → 재고 힌트 → v104 자전거 금액·할인·자전거 합계(#saleBikeMoney) · '+ 자전거 추가'는 헤더 우측 → #saleExtraList → #saleBikeTotalWrap",
+                (h93.index('id="s_phone"') < h93.index('id="saleBikeCard"') < h93.index('data-act="addSaleItem"') < h93.index('id="saleMainCard"')
+                 < h93.index('id="s_brand"') < h93.index('id="s_model"')
                  < h93.index('id="s_size"') < h93.index('id="s_qty"') < h93.index('id="s_deductLoc"') < h93.index('id="s_size_chips"')
-                 < h93.index('id="saleStockHint"') < h93.index('data-act="addSaleItem"') < h93.index('id="saleExtraList"')
-                 < h93.index('id="saleBikeMoney"') < h93.index('id="saleBikeSummary"')
+                 < h93.index('id="saleStockHint"') < h93.index('id="saleBikeMoney"') < h93.index('id="saleBikeSummary"')
+                 < h93.index('id="saleExtraList"') < h93.index('id="saleBikeTotalWrap"')
                  < h93.index('id="saleGoodsCard"') < h93.index('id="saleGoodsSummary"') < h93.index('class="money-block sale-checkout"')), True)
         check93("v93: 상단 공통 4칸(계약일·인수 예정일·고객명·전화번호)은 '자전거 판매' 카드 밖 — 카드 안에는 자전거만",
                 (h93.index('id="s_date"') < h93.index('id="s_due"') < h93.index('id="s_cust"') < h93.index('id="s_phone"') < h93.index('id="saleBikeCard"')), True)
@@ -6451,7 +6452,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx94), ("118", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx94), ("119", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6551,7 +6552,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx97), ("118", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx97), ("119", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7164,7 +7165,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx99), ("118", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx99), ("119", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7359,7 +7360,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx100), ("118", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx100), ("119", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7532,7 +7533,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx101), ("118", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx101), ("119", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -7994,11 +7995,11 @@ function __typeGoods104(v) { __e104("s_goods").value = v; __click104("tagAdd", {
         check104("v104: Card 2 '용품 판매' 안쪽 하단 — 용품 합계(#saleGoodsSummary · #saleGoodsSum · #saleGoodsSumExpr) · 최종 결제 카드 앞",
                  (h104.index('id="saleGoodsCard"') < h104.index('id="saleGoodsSummary"') < h104.index('id="saleGoodsSumExpr"') < h104.index('id="saleGoodsSum">0원</b>')
                   < h104.index('id="saleCheckoutCard"') and '<span class="sale-sum-label">용품 합계</span>' in h104), True)
-        check104("v104: Card 3 최종 결제 — 라벨 '판매가'(총 판매가 아님) → 큰 #saleTotal → 입금 반영 → 입금액(#s_paid) → calc(입금액·잔금) → 합산 식 → 안내",
+        check104("v104/v119: Card 3 최종 결제 — 라벨 '판매가'(총 판매가 아님) → 큰 #saleTotal → 입금 반영 → 그 오른쪽 calc(입금액·잔금) → 입금액(#s_paid) → 합산 식 → 안내",
                  (h104.index('id="saleCheckoutCard"') < h104.index('<span class="sale-check-label">판매가</span>')
                   < h104.index('class="c-value big" id="saleTotal">0원</span>') < h104.index('data-act="fillPaid" data-target="s_paid"')
-                  < h104.index('data-col="paid"') < h104.index('id="s_paid"') < h104.index('<div class="calc sale-check-calc">')
-                  < h104.index('id="salePaid"') < h104.index('id="saleRest"') < h104.index('id="saleSumLine"') < h104.index('id="saleTotalNote"')
+                  < h104.index('<div class="calc sale-check-calc">') < h104.index('id="salePaid"') < h104.index('id="saleRest"')
+                  < h104.index('data-col="paid"') < h104.index('id="s_paid"') < h104.index('id="saleSumLine"') < h104.index('id="saleTotalNote"')
                   and '총 판매가' not in h104 and 'sPriceGoodsTag' not in h104), True)
 
         # 2) 예시 — 자전거 640,000원 · 10% 할인 + 용품 후미등 20,000 + 헬멧 50,000 → 판매가 646,000원
@@ -8186,9 +8187,10 @@ function __click105(act, attrs) {
         check105("v105: 용품 판매 — .sale-goods-grid 안 왼쪽 용품 입력(#s_goods) → 오른쪽 sale-sum-box(#saleGoodsSummary · #saleGoodsSumExpr · #saleGoodsSum)",
                  (h105.index('<div class="sale-goods-grid">') < h105.index('id="s_goods"') < h105.index('<div class="sale-sum sale-goods-sum sale-sum-box" id="saleGoodsSummary">')
                   < h105.index('id="saleGoodsSumExpr"') < h105.index('id="saleGoodsSum">0원</b>') < h105.index('id="saleCheckoutCard"')), True)
-        check105("v105: 최종 결제 — '판매가' 라벨이 박스 밖 위(.sale-check-total-col > .sale-check-label) · 박스(#saleTotal) → '입금 반영 →' 버튼은 .sale-check-fillrow 로 박스 바로 아래 · 입금액 옆",
+        check105("v105/v119: 최종 결제 — '판매가' 라벨이 박스 밖 위(.sale-check-total-col > .sale-check-label) · 박스(#saleTotal) → '입금 반영 →' 버튼은 .sale-check-fillrow 로 박스 바로 아래 · 그 오른쪽에 입금액·잔금 calc · 입금액 칸은 그 옆",
                  (h105.index('id="saleCheckoutCard"') < h105.index('<div class="sale-check-total-col"><span class="sale-check-label">판매가</span><div class="sale-check-total"><span class="sale-check-valrow"><span class="c-value big" id="saleTotal">0원</span></span></div><div class="sale-check-fillrow"><button type="button" class="calc-fill" data-act="fillPaid" data-target="s_paid"')
-                  < h105.index('>입금 반영 →</button></div></div><div class="money-col money-col-paid" data-col="paid">') < h105.index('id="s_paid"')), True)
+                  and '입금 반영 →</button><div class="calc sale-check-calc">' in h105
+                  and h105.index('입금 반영 →</button>') < h105.index('<div class="calc sale-check-calc">') < h105.index('<div class="money-col money-col-paid" data-col="paid">') < h105.index('id="s_paid"')), True)
         check105("v105: 판매 오류 없음", js105("JSON.stringify(window.__opsErrors)"), "[]")
 
         # 8) index.html · styles.css — 상단 바 버튼 자리 + 데스크톱 전체 zoom + 모바일 숨김
@@ -8266,7 +8268,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx106), ("118", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx106), ("119", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8419,7 +8421,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx107), ("118", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx107), ("119", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8546,7 +8548,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx108), ("118", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx108), ("119", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8690,7 +8692,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx109), ("118", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx109), ("119", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8811,7 +8813,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx110), ("118", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx110), ("119", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9183,7 +9185,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx112), ("118", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx112), ("119", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9322,7 +9324,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx113), ("118", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx113), ("119", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9427,7 +9429,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v118<' in idx114), ("118", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v119<' in idx114), ("119", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -9918,6 +9920,188 @@ function __click117(act, attrs) {
     except Exception as e:
         import traceback
         print("  ✗ v117 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+    # ============================================================
+    # 60) v119: 판매 등록 1번·2번(이상) 자전거 카드 통일 · 2번 카드 빠른 금액/할인 버튼
+    #     · '+ 자전거 추가' 헤더 우측 · '자전거 합계' 하단 총액 전용 · 최종 결제 '입금액·잔금' 판매가 열 이동
+    # ============================================================
+    print()
+    print("v119: 판매 등록 — 1번·2번 카드 통일 · 2번 카드 10% 할인 버튼 → 소계·자전거 합계·판매가 즉시 재계산 · 입금액·잔금 판매가 열 이동")
+    try:
+        c119 = quickjs.Context()
+        c119.eval(PRELUDE)
+        c119.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c119.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c119.eval(r"""
+var __posts119 = [];
+function __then119(v, err) {
+  return {
+    then: function (f) { if (err) return __then119(v, err); try { var r = f(v); return (r && r.then) ? r : __then119(r, null); } catch (e) { return __then119(null, e); } },
+    catch: function (f) { if (err) { try { return __then119(f(err), null); } catch (e) { return __then119(null, e); } } return __then119(v, null); }
+  };
+}
+function __resp119(obj) { var s = JSON.stringify(obj); return { text: function () { return __then119(s); }, json: function () { return __then119(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts119.push(b);
+    return __then119(__resp119({ ok: true, row: 30 + __posts119.length, record: b.record }), null);
+  }
+  return __then119(__resp119({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click119(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c119.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c119.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c119.eval(r"""
+var __fs119 = document.getElementById("formSale");
+function __e119(id) { return document.getElementById(id); }
+function __att119(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs119; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set119(id, v, eid, k, type) {
+  var t = __e119(id);
+  __att119(t, eid, k);
+  if (v !== undefined) t.value = v;
+  (__docOn[type || (k === "loc" ? "change" : "input")] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att119(__e119(id), null, null); });
+var __mainIds119 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo", "s_goods"];
+__fs119.reset = function () { __mainIds119.forEach(function (id) { __e119(id).value = ""; }); };
+""")
+
+        def js119(expr):
+            return c119.eval(expr)
+
+        def flush119():
+            while c119.execute_pending_job():
+                pass
+
+        def check119(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        # 1) 1대 기본 — v118 그대로 (카드 모드 꺼짐·1번 배지 숨김·합계 박스는 금액 그리드 안 총액 박스)
+        js119('window.__opsApp.go("sale")')
+        h119 = js119('document.getElementById("view").innerHTML')
+        check119("v119: 1대 기본 — .sale-bike-card.is-multi 없음 · #saleMainHead 숨김 · #saleBikeSummary 는 sale-money-grid 안 · #saleBikeTotalWrap 숨김",
+                 (js119('document.getElementById("saleBikeCard").classList.contains("is-multi")'),
+                  js119('document.getElementById("saleMainHead").hidden'),
+                  js119('document.getElementById("saleBikeSummary").parentNode.id'),
+                  js119('document.getElementById("saleBikeTotalWrap").hidden'),
+                  js119('document.getElementById("saleBikeSumCount").hidden'),
+                  js119('document.getElementById("saleExtraCount").textContent')),
+                 (False, True, "saleMoneyGrid", True, True, ""))
+        check119("v119: 구조 — '+ 자전거 추가'는 '자전거 판매' 헤더(.sale-bike-head) 우측 · 카드 안 순서: 헤더 → #saleMainCard → #saleExtraList → #saleBikeTotalWrap",
+                 ('<div class="sale-card-head sale-bike-head">' in h119
+                  and h119.index('id="saleBikeCard"') < h119.index('sale-bike-head') < h119.index('data-act="addSaleItem"') < h119.index('id="saleMainCard"')
+                  < h119.index('id="saleMainGrid"') < h119.index('id="saleBikeMoney"') < h119.index('id="saleExtraList"') < h119.index('id="saleBikeTotalWrap"')
+                  < h119.index('id="saleGoodsCard"')), True)
+        check119("v119: 최종 결제 — '입금 반영 →' 바로 오른쪽에 .calc.sale-check-calc(입금액 #salePaid · 잔금 #saleRest) · 입금액 칸(#s_paid)은 그 뒤 · 아래 별도 calc 줄 없음",
+                 (h119.index('data-act="fillPaid" data-target="s_paid"') < h119.index('<div class="calc sale-check-calc">')
+                  < h119.index('id="salePaid"') < h119.index('id="saleRest"') < h119.index('data-col="paid"') < h119.index('id="s_paid"')
+                  and h119.count('<div class="calc sale-check-calc">') == 1), True)
+
+        # 2) 1번 자전거 금액 635,000 · + 자전거 추가 → 2번 카드에 빠른 금액 버튼 9개 · % 칩 5개
+        js119('__set119("s_price", "635000");')
+        check119("v119: 1번 635,000원 → 자전거 합계 635,000원 · 1대 기본은 합산 식 없음",
+                 (js119('document.getElementById("saleBikeSum").textContent'), js119('document.getElementById("saleBikeSumExpr").hidden'),
+                  js119('document.getElementById("saleTotal").textContent')), ("635,000원", True, "635,000원"))
+        js119('__click119("addSaleItem");')
+        eid = js119('window.__opsApp.saleExtra()[0].id')
+        hx = js119('document.getElementById("saleExtraList").innerHTML')
+        check119("v119: '+ 자전거 추가' → 카드 모드 ON — #saleMainCard 에 sale-extra-card · #saleMainHead 표시 · #saleMainGrid sale-extra-grid · 합계 박스가 #saleBikeTotalWrap 로 이동",
+                 (js119('window.__opsApp.saleExtra().length'), js119('document.getElementById("saleBikeCard").classList.contains("is-multi")'),
+                  js119('document.getElementById("saleMainCard").classList.contains("sale-extra-card")'),
+                  js119('document.getElementById("saleMainHead").hidden'),
+                  js119('document.getElementById("saleMainGrid").classList.contains("sale-extra-grid")'),
+                  js119('document.getElementById("saleBikeSummary").parentNode.id'),
+                  js119('document.getElementById("saleBikeTotalWrap").hidden'),
+                  js119('document.getElementById("saleExtraCount").textContent')),
+                 (1, True, True, False, True, "saleBikeTotalWrap", False, "총 2대 입력 중"))
+        check119("v119: 2번 카드 — 빠른 금액 버튼 9개(data-target=sx_price_<id> · +1천~초기화 / +30만~+100만) · 빠른 할인 버튼 5개(saleExtraPct 0·5·10·15·20%) · 1번 카드도 % 칩 5개",
+                 (hx.count('data-target="sx_price_%s"' % eid) == 9,
+                  hx.count('data-act="saleExtraPct"') == 5,
+                  all(('data-act="saleExtraPct" data-id="%s" data-v="%d">%d%%</button>' % (eid, p, p)) in hx for p in [0, 5, 10, 15, 20]),
+                  hx.count('data-target="sx_disc_%s"' % eid) == 0,
+                  '[data-act="saleExtraPct"]' not in h119 and 'id="salePctRow"' in h119),
+                 (True, True, True, True, True))
+
+        # 3) 2번 자전거 금액 640,000 → 10% 할인 버튼 클릭 → 소계·자전거 합계·판매가 즉시 재계산
+        js119('__set119("sx_price_%s", "640000", "%s", "price");' % (eid, eid))
+        check119("v119: 2번 640,000원 입력 → 1번 소계 635,000원 · 2번 소계 640,000원 · 자전거 합계 1,275,000원 · 식 '1번 635,000원 + 2번 640,000원 = 1,275,000원' · 총 2대",
+                 (js119('document.getElementById("sx_sub_main").textContent'), js119('document.getElementById("sx_sub_%s").textContent' % eid),
+                  js119('document.getElementById("saleBikeSum").textContent'), js119('document.getElementById("saleBikeSumExpr").textContent'),
+                  js119('document.getElementById("saleBikeSumExpr").hidden'), js119('document.getElementById("saleBikeSumCount").textContent'),
+                  js119('document.getElementById("saleBikeSumCount").hidden'), js119('document.getElementById("saleTotal").textContent')),
+                 ("635,000원", "640,000원", "1,275,000원", "1번 635,000원 + 2번 640,000원 = 1,275,000원", False, "총 2대", False, "1,275,000원"))
+        js119('__click119("saleExtraPct", { "data-id": "%s", "data-v": "10" });' % eid)
+        check119("v119: 2번 카드 10% 버튼 → 2번 할인 64,000 · 2번 소계 576,000원 · 1번은 그대로 635,000원 · 자전거 합계 1,211,000원 · 식 '1번 635,000원 + 2번 640,000원 − 64,000원 = 1,211,000원' · 판매가 1,211,000원",
+                 (js119('document.getElementById("sx_disc_%s").value' % eid), js119('document.getElementById("sx_disc_%s").value' % eid) == "64,000",
+                  js119('document.getElementById("sx_disc").value'), js119('document.getElementById("sx_sub_%s").textContent' % eid),
+                  js119('document.getElementById("sx_sub_main").textContent'),
+                  js119('document.getElementById("saleBikeSum").textContent'),
+                  js119('document.getElementById("saleBikeSumExpr").textContent'),
+                  js119('document.getElementById("saleTotal").textContent'),
+                  js119('document.getElementById("sx_pct_hint_%s").textContent' % eid),
+                  js119('document.getElementById("saleSumLine").textContent')),
+                 ("64,000", True, "", "576,000원", "635,000원", "1,211,000원", "1번 635,000원 + 2번 640,000원 − 64,000원 = 1,211,000원", "1,211,000원", "10% = 64,000원 할인", "1번 635,000원 + 2번 576,000원 = 1,211,000원"))
+
+        # 4) % 가 켜진 채 2번 빠른 금액(+1만 → 650,000) → 할인 65,000 재계산 · 빠른 금액 버튼이 상태를 먼저 반영
+        js119('__click119("addMoney", { "data-target": "sx_price_%s", "data-add": "10000" });' % eid)
+        check119("v119: 2번 카드 +1만 버튼 → 650,000 · 10% 자동 재계산 65,000 · 소계 585,000원 · 자전거 합계 1,220,000원 · 판매가 1,220,000원",
+                 (js119('document.getElementById("sx_price_%s").value' % eid), js119('document.getElementById("sx_disc_%s").value' % eid),
+                  js119('document.getElementById("sx_sub_%s").textContent' % eid), js119('document.getElementById("saleBikeSum").textContent'),
+                  js119('document.getElementById("saleTotal").textContent')), ("650,000", "65,000", "585,000원", "1,220,000원", "1,220,000원"))
+
+        # 5) 2번 할인 칸에 직접 적으면 그 카드의 % 해제 · 다시 10% 버튼을 누르면 같은 % 토글로 해제
+        js119('__set119("sx_disc_%s", "50000", "%s", "disc");' % (eid, eid))
+        check119("v119: 2번 할인 칸 직접 입력 50,000 → 그 카드 % 해제(힌트 빈 값) · 소계 600,000원 · 자전거 합계 1,235,000원",
+                 (js119('document.getElementById("sx_disc_%s").value' % eid), js119('document.getElementById("sx_pct_hint_%s").textContent' % eid),
+                  js119('document.getElementById("sx_sub_%s").textContent' % eid), js119('document.getElementById("saleBikeSum").textContent'),
+                  js119('window.__opsApp.saleExtra()[0].pct')), ("50,000", "", "600,000원", "1,235,000원", None))
+        js119('__click119("saleExtraPct", { "data-id": "%s", "data-v": "5" });' % eid)
+        check119("v119: 2번 5% 버튼 → 650,000 의 5% = 32,500 할인 · 소계 617,500원 · 자전거 합계 1,252,500원 · 판매가 1,252,500원",
+                 (js119('document.getElementById("sx_disc_%s").value' % eid), js119('document.getElementById("sx_sub_%s").textContent' % eid),
+                  js119('document.getElementById("saleBikeSum").textContent'), js119('document.getElementById("saleTotal").textContent')),
+                 ("32,500", "617,500원", "1,252,500원", "1,252,500원"))
+        js119('__click119("saleExtraPct", { "data-id": "%s", "data-v": "5" });' % eid)
+        check119("v119: 같은 5% 버튼 다시 누르면 해제 — 계산된 32,500 은 직접 적은 할인으로 남음 · 소계 617,500원 유지",
+                 (js119('window.__opsApp.saleExtra()[0].pct'), js119('document.getElementById("sx_pct_hint_%s").textContent' % eid),
+                  js119('document.getElementById("sx_disc_%s").value' % eid), js119('document.getElementById("sx_sub_%s").textContent' % eid)),
+                 (None, "", "32,500", "617,500원"))
+
+        # 6) 2번 카드 삭제 → 1대 기본 모드 복귀 (#saleBikeSummary 가 saleMoneyGrid 로 돌아옴)
+        js119('__click119("delSaleItem", { "data-id": "%s" });' % eid)
+        js119('window.__opsApp.confirmAnswer(true);')
+        flush119()
+        check119("v119: 2번 카드 삭제 → 1대 기본 복귀 — is-multi 해제 · #saleMainHead 숨김 · #saleBikeSummary 가 sale-money-grid 로 복귀 · #saleBikeTotalWrap 숨김 · 판매가 635,000원",
+                 (js119('window.__opsApp.saleExtra().length'), js119('document.getElementById("saleBikeCard").classList.contains("is-multi")'),
+                  js119('document.getElementById("saleMainHead").hidden'), js119('document.getElementById("saleBikeSummary").parentNode.id'),
+                  js119('document.getElementById("saleBikeTotalWrap").hidden'), js119('document.getElementById("saleBikeSumCount").hidden'),
+                  js119('document.getElementById("saleBikeSum").textContent'), js119('document.getElementById("saleTotal").textContent')),
+                 (0, False, True, "saleMoneyGrid", True, True, "635,000원", "635,000원"))
+        check119("v119: 오류 없음", js119('JSON.stringify(window.__opsErrors)'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v119 스모크 실패:", e)
         traceback.print_exc()
         return 1
 
