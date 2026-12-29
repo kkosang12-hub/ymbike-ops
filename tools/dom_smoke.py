@@ -6348,7 +6348,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx93), ("126", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx93), ("127", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6455,7 +6455,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx94), ("126", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx94), ("127", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6555,7 +6555,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx97), ("126", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx97), ("127", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7168,7 +7168,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx99), ("126", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx99), ("127", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7363,7 +7363,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx100), ("126", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx100), ("127", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7536,7 +7536,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx101), ("126", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx101), ("127", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8199,9 +8199,10 @@ function __click105(act, attrs) {
         # 8) index.html · styles.css — 상단 바 버튼 자리 + 데스크톱 전체 zoom + 모바일 숨김
         idx105 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         css105 = open(os.path.join(ROOT, "styles.css"), encoding="utf-8").read()
-        check105("v105: 상단 바 — syncChip 뒤 · installBtn 앞에 uiScaleWrap(uiScaleBtn · uiScaleBtnTxt · uiScalePop hidden) · 설정/잠금 옆 슬림 버튼",
+        check105("v105+v127: 상단 바 — syncChip 뒤 · uiScaleWrap(uiScaleBtn · uiScaleBtnTxt · uiScalePop hidden) · 잠금 · 설정 (v127: 헤더 installBtn 제거 → 사이드바 하단으로)",
                  (idx105.index('id="syncChip"') < idx105.index('<span class="ui-scale-wrap" id="uiScaleWrap">') < idx105.index('id="uiScaleBtn"') < idx105.index('id="uiScaleBtnTxt">자동</span>')
-                  < idx105.index('<div class="ui-scale-pop" id="uiScalePop" role="dialog" aria-label="화면 크기 조절" hidden></div>') < idx105.index('id="installBtn"') < idx105.index('id="lockBtn"') < idx105.index('id="settingsBtn"')), True)
+                  < idx105.index('<div class="ui-scale-pop" id="uiScalePop" role="dialog" aria-label="화면 크기 조절" hidden></div>') < idx105.index('id="lockBtn"') < idx105.index('id="settingsBtn"')
+                  and 'id="installBtn"' not in idx105), True)
         check105("v105 css: .ui-scale-wrap 기본 숨김(모바일) · @media (min-width: 901px) 에서만 inline-flex · 데스크톱 전체(901px~) .app { zoom: var(--ui-scale, 1) }",
                  ('.ui-scale-wrap { position: relative; display: none; }' in css105
                   and '@media (min-width: 901px) { .ui-scale-wrap { display: inline-flex; align-items: center; } }' in css105
@@ -8271,7 +8272,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx106), ("126", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx106), ("127", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8424,7 +8425,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx107), ("126", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx107), ("127", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8551,7 +8552,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx108), ("126", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx108), ("127", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8695,7 +8696,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx109), ("126", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx109), ("127", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8816,7 +8817,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx110), ("126", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx110), ("127", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9188,7 +9189,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx112), ("126", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx112), ("127", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9327,7 +9328,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx113), ("126", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx113), ("127", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9432,7 +9433,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v126<' in idx114), ("126", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx114), ("127", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -11554,6 +11555,161 @@ function __click126z(act, attrs) {
         traceback.print_exc()
         return 1
 
+
+    # 69) v127: PWA 앱 설치 버튼 — 설치 안내 모달 · 주소 복사 · beforeinstallprompt · appinstalled · standalone
+    print("v127: PWA 앱 설치 버튼 (사이드바 하단 · 모바일 홈 · 설정) · 설치 안내 모달 · 주소 복사 · beforeinstallprompt/appinstalled/standalone")
+    try:
+        def _mk127(standalone=False):
+            c = quickjs.Context()
+            c.eval(PRELUDE)
+            if standalone:
+                c.eval('globalThis.matchMedia = function (q) { return { matches: q === "(display-mode: standalone)", addListener: function () { }, addEventListener: function () { } }; };')
+            c.eval('location.hash = "#/home";')
+            for f in ["config.js", "data.js", "core.js", "app.js"]:
+                c.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+            c.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+            c.eval(r"""
+globalThis.__copied127 = "";
+globalThis.__prompted127 = 0;
+globalThis.__pd127 = 0;
+function __click127(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, hidden: false, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __elClick127(id) {
+  var e = document.getElementById(id);
+  ((e.__on && e.__on.click) || []).forEach(function (fn) { fn({ preventDefault: function () { }, target: e }); });
+}
+function __winEv127(type, ev) { (__winOn[type] || []).forEach(function (fn) { fn(ev); }); }
+function __key127(k) { (__docOn.keydown || []).forEach(function (fn) { fn({ key: k, preventDefault: function () { } }); }); }
+function __bip127(outcome, throwPrompt) {
+  var ev = { preventDefault: function () { __pd127++; },
+    prompt: function () { if (throwPrompt) throw new Error("blocked"); __prompted127++; },
+    userChoice: { then: function (f) { f({ outcome: outcome }); } } };
+  __winEv127("beforeinstallprompt", ev);
+  return ev;
+}
+""")
+            return c
+
+        def _st127(c):
+            return json.loads(c.eval('JSON.stringify(window.__opsApp.installState())'))
+
+        c127 = _mk127()
+        st0 = _st127(c127)
+        check("v127: 첫 상태 — 앱으로 실행 중 아님 · beforeinstallprompt 아직 없음 · 안내 모달 닫힘 · 세 버튼(사이드바·홈·설정) 보임",
+              (st0["standalone"], st0["installed"], st0["hasPrompt"], st0["guideOpen"], st0["railHidden"], st0["hmHidden"], st0["setHidden"]),
+              (False, False, False, False, False, False, False))
+        h127 = c127.eval('document.getElementById("view").innerHTML')
+        check("v127: 홈 머리글에 모바일 앱 설치 버튼 #hmInstallBtn(data-act=installApp · .hm-head-btns 안 · 홈 편집 왼쪽 · hidden 없음)",
+              ('<span class="hm-head-btns">' in h127 and 'id="hmInstallBtn" data-act="installApp" aria-label="앱 설치">' in h127
+               and h127.index('id="hmInstallBtn"') < h127.index('class="hm-edit-btn" data-act="homeEdit"')), True)
+        c127.eval('(__els["settingsBtn"].__on.click || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });')
+        sch127 = c127.eval('document.getElementById("sheetContent").innerHTML')
+        check("v127: 설정 시트 맨 위 앱 설치 칸 — 제목 '앱 설치' · 안내 · #setInstallBtn(📲 앱 설치 · data-act=installApp) · 화면 잠금 칸보다 위",
+              ('<h3>앱 설치</h3>' in sch127 and '홈 화면에 추가하면 일반 앱처럼' not in sch127 and '휴대폰 홈 화면 · PC 바탕화면에 앱으로 설치하면' in sch127
+               and '<button class="btn sm lime block" type="button" id="setInstallBtn" data-act="installApp">📲 앱 설치</button>' in sch127
+               and sch127.index('id="setInstallBtn"') < sch127.index('<h3>화면 잠금</h3>')), True)
+
+        # beforeinstallprompt 없음 → 클릭 시 설치 안내 모달 + 현재 주소
+        c127.eval('__click127("installApp")')
+        st1 = _st127(c127)
+        check("v127: beforeinstallprompt 없을 때 클릭 → 설치 안내 모달 열림 · #instUrl 에 현재 주소(location.href) 채움 · 세 버튼 그대로 보임",
+              (st1["guideOpen"], st1["url"], st1["hasPrompt"], st1["railHidden"], st1["hmHidden"]),
+              (True, "https://example.test/ymbike-ops/#/repair", False, False, False))
+        # 주소 복사
+        c127.eval('navigator.clipboard = { writeText: function (v) { __copied127 = v; return { then: function (f) { f(); return { then: function () { return this; }, catch: function () { } }; }, catch: function () { } }; } };')
+        c127.eval('__elClick127("instCopy")')
+        check("v127: '주소 복사' 버튼 → 현재 주소를 클립보드로 복사 · 토스트 '앱 주소를 복사했습니다'",
+              (c127.eval('__copied127'), c127.eval('document.getElementById("toast").textContent')),
+              ("https://example.test/ymbike-ops/#/repair", "앱 주소를 복사했습니다"))
+        # 닫기 버튼
+        c127.eval('__elClick127("instClose")')
+        check("v127: '닫기' 버튼 → 안내 모달 닫힘", _st127(c127)["guideOpen"], False)
+        # 다시 열고 Esc
+        c127.eval('__click127("installApp")')
+        c127.eval('__key127("Escape")')
+        check("v127: 다시 열고 Esc → 안내 모달 닫힘", _st127(c127)["guideOpen"], False)
+        # 다시 열고 바깥(#instBack) 클릭
+        c127.eval('__click127("installApp")')
+        c127.eval('__elClick127("instBack")')
+        check("v127: 다시 열고 바깥(#instBack) 클릭 → 안내 모달 닫힘", _st127(c127)["guideOpen"], False)
+        # 클립보드 없음 → execCommand 폴백
+        c127.eval('navigator.clipboard = null; document.execCommand = function (c) { __copied127 = "exec:" + c; return true; };')
+        c127.eval('__click127("installApp"); __elClick127("instCopy");')
+        check("v127: 클립보드 API 없을 때 → 입력칸 선택 + execCommand('copy') 폴백 · 토스트 그대로",
+              (c127.eval('__copied127'), c127.eval('document.getElementById("toast").textContent')),
+              ("exec:copy", "앱 주소를 복사했습니다"))
+        c127.eval('__elClick127("instClose")')
+
+        # beforeinstallprompt 도착 → 클릭 시 네이티브 prompt() 실행 · 수락(accepted) → 설치됨 · 버튼 3곳 숨김
+        c127.eval('__bip127("accepted", false)')
+        st2 = _st127(c127)
+        check("v127: beforeinstallprompt 캐치 — preventDefault 1회 · 보관(hasPrompt=true) · 버튼 유지",
+              (st2["hasPrompt"], c127.eval('__pd127'), st2["railHidden"], st2["hmHidden"]), (True, 1, False, False))
+        c127.eval('__click127("installApp")')
+        st3 = _st127(c127)
+        check("v127: 클릭 → 네이티브 설치 창 prompt() 1회 실행 · accepted → installed=true · 안내 모달 안 엶 · 세 버튼 모두 숨김",
+              (c127.eval('__prompted127'), st3["installed"], st3["guideOpen"], st3["hasPrompt"], st3["railHidden"], st3["hmHidden"], st3["setHidden"]),
+              (1, True, False, False, True, True, True))
+        c127.eval('__click127("installApp")')
+        check("v127: 이미 설치됨 — 다시 눌러도 아무 일 없음(prompt 1회 그대로 · 모달 안 엶)", (c127.eval('__prompted127'), _st127(c127)["guideOpen"]), (1, False))
+        check("v127: 설치된 뒤 홈을 다시 그려도 hmInstallBtn 은 hidden — viewHome 이 installHidden() 반영",
+              (c127.eval('window.__opsApp.go("home"); document.getElementById("view").innerHTML.indexOf(\'id="hmInstallBtn" data-act="installApp" aria-label="앱 설치" hidden\') >= 0'),), (True,))
+        check("v127: 오류 없음 (기본 흐름)", c127.eval('JSON.stringify(window.__opsErrors || [])'), "[]")
+
+        # 설치 창에서 취소(dismissed) → 설치 안 하면 버튼 유지 · 다음 클릭은 안내 모달
+        c127b = _mk127()
+        c127b.eval('__bip127("dismissed", false); __click127("installApp");')
+        stb = _st127(c127b)
+        check("v127: 설치 창에서 취소(dismissed) → installed=false · 버튼 그대로 · hasPrompt 소비 · 토스트 '설치를 취소했습니다…'",
+              (c127b.eval('__prompted127'), stb["installed"], stb["railHidden"], stb["hmHidden"], stb["hasPrompt"],
+               c127b.eval('document.getElementById("toast").textContent')),
+              (1, False, False, False, False, "설치를 취소했습니다 · 다시 누르면 설치 방법을 안내해 드려요"))
+        c127b.eval('__click127("installApp")')
+        check("v127: 취소 뒤 다시 클릭 → 기본 설치 창이 이미 소비되어 설치 안내 모달로 안내", _st127(c127b)["guideOpen"], True)
+
+        # prompt() 가 막히는 환경 → 안내 모달로 떨어짐
+        c127c = _mk127()
+        c127c.eval('__bip127("accepted", true); __click127("installApp");')
+        stc = _st127(c127c)
+        check("v127: prompt() 가 예외를 던지는 환경 → 기본 창 대신 설치 안내 모달로 떨어짐 (installed=false)",
+              (stc["guideOpen"], stc["installed"], stc["hasPrompt"]), (True, False, False))
+
+        # appinstalled 이벤트 → 버튼 숨김
+        c127d = _mk127()
+        c127d.eval('__winEv127("appinstalled", {});')
+        std = _st127(c127d)
+        check("v127: appinstalled 이벤트 → installed=true · 세 버튼 숨김", (std["installed"], std["railHidden"], std["hmHidden"], std["setHidden"]), (True, True, True, True))
+
+        # 이미 앱으로 실행 중(display-mode: standalone) → 처음부터 숨김 · 클릭해도 안내 모달 안 엶
+        c127e = _mk127(standalone=True)
+        ste = _st127(c127e)
+        check("v127: display-mode: standalone(이미 앱으로 실행 중) → 처음부터 standalone=true · 세 버튼 숨김",
+              (ste["standalone"], ste["railHidden"], ste["hmHidden"], ste["setHidden"]), (True, True, True, True))
+        he = c127e.eval('document.getElementById("view").innerHTML')
+        check("v127: standalone 홈 HTML — hmInstallBtn 에 hidden 속성 · 설정 칸은 버튼 대신 '이미 앱으로 실행 중' 안내",
+              ('id="hmInstallBtn" data-act="installApp" aria-label="앱 설치" hidden>' in he,), (True,))
+        c127e.eval('(__els["settingsBtn"].__on.click || []).forEach(function (fn) { fn({ preventDefault: function () { } }); });')
+        sche = c127e.eval('document.getElementById("sheetContent").innerHTML')
+        check("v127: standalone 설정 시트 — #setInstallBtn 없음 · '지금 이 기기에서는 이미 앱으로 실행 중입니다.' 안내",
+              ('id="setInstallBtn"' not in sche and '지금 이 기기에서는 이미 앱으로 실행 중입니다.' in sche), True)
+        ret = c127e.eval('window.__opsApp.installPrompt()')
+        check("v127: standalone 에서 installPrompt() → false · 안내 모달 안 엶", (ret, _st127(c127e)["guideOpen"]), (False, False))
+        check("v127: 오류 없음 (전체)", c127e.eval('JSON.stringify(window.__opsErrors || [])'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v127 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
 
     print()
     if not ok:

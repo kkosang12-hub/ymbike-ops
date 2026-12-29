@@ -2013,8 +2013,13 @@
     if (!body) body = '<section class="card empty hm-none"><b>홈에 표시할 항목이 모두 꺼져 있어요</b>오른쪽 위 <b>홈 편집</b>에서 다시 켤 수 있습니다.</section>';
     return '<section class="hm-head">' +
         '<span class="hm-date">' + h(K.dateText(today)) + '</span>' +
-        '<button type="button" class="hm-edit-btn" data-act="homeEdit" aria-label="홈 편집">' +
-          '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/></svg><span>홈 편집</span></button>' +
+        '<span class="hm-head-btns">' +
+          /* v127: 모바일(≤900px) 홈에서 바로 누르는 앱 설치 버튼 — PC 는 사이드바 하단에 있다 */
+          '<button type="button" class="hm-install-btn" id="hmInstallBtn" data-act="installApp" aria-label="앱 설치"' + (installHidden() ? " hidden" : "") + '>' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg><span>앱 설치</span></button>' +
+          '<button type="button" class="hm-edit-btn" data-act="homeEdit" aria-label="홈 편집">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 7.5l3 3"/></svg><span>홈 편집</span></button>' +
+        '</span>' +
       '</section>' + body;
   }
 
@@ -10262,6 +10267,127 @@
     if (!pop) return;
     if (pop.hidden) openUiScalePop(); else closeUiScalePop();
   }
+
+  /* ---------------------------------------------------------- v127. 앱 설치 (PWA)
+     버튼은 세 곳 — 사이드바 하단 `📲 앱 설치`(#railInstallBtn, 데스크톱) · 모바일 홈 머리글 `앱 설치`(#hmInstallBtn) · 설정 `📲 앱 설치`(#setInstallBtn).
+     · beforeinstallprompt 를 잡아 두면 클릭 즉시 브라우저 기본 설치 창(prompt())을 띄운다 (Android Chrome · PC Chrome / Edge)
+     · appinstalled 가 오거나 이미 앱으로 실행 중(display-mode: standalone)이면 버튼을 숨긴다
+     · beforeinstallprompt 가 없거나 아직 안 온 브라우저(iOS Safari 등)에서 누르면 설치 방법 안내 모달(#instGuide) + 현재 주소 복사 */
+  var INSTALL = { evt: null, installed: false, prevFocus: null };
+  function installStandalone() {
+    try {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    } catch (e) { }
+    try { return !!(navigator && navigator.standalone === true); } catch (e2) { return false; }
+  }
+  function installHidden() { return !!(INSTALL.installed || installStandalone()); }
+  function paintInstallButtons() {
+    var hide = installHidden();
+    var ids = ["railInstallBtn", "hmInstallBtn", "setInstallBtn"];
+    for (var i = 0; i < ids.length; i++) {
+      var b = el(ids[i]);
+      if (b) b.hidden = hide;
+    }
+  }
+  function installGuideOpen() { var g = el("instGuide"); return !!(g && !g.hidden); }
+  function installGuideUrl() {
+    try { return String(location.href || ""); } catch (e) { return ""; }
+  }
+  function openInstallGuide() {
+    var box = el("instGuide");
+    if (!box) return;
+    var u = el("instUrl");
+    if (u) u.value = installGuideUrl();
+    INSTALL.prevFocus = document.activeElement || null;
+    box.hidden = false;
+    var c = el("instClose");
+    if (c && c.focus) { try { c.focus(); } catch (e) { } }
+  }
+  function closeInstallGuide() {
+    var box = el("instGuide");
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    var p = INSTALL.prevFocus;
+    INSTALL.prevFocus = null;
+    if (p && p.focus) { try { p.focus(); } catch (e) { } }
+  }
+  function installMarkDone() {
+    INSTALL.installed = true;
+    INSTALL.evt = null;
+    paintInstallButtons();
+    if (installGuideOpen()) closeInstallGuide();
+  }
+  function installAppPrompt() {
+    if (installHidden()) { paintInstallButtons(); return false; }
+    var evt = INSTALL.evt;
+    if (evt && typeof evt.prompt === "function") {
+      INSTALL.evt = null; /* 한 번 띄운 설치 창은 다시 못 쓴다 */
+      try {
+        var choice = evt.userChoice;
+        evt.prompt();
+        if (choice && choice.then) {
+          choice.then(function (c) {
+            if (c && c.outcome === "accepted") { installMarkDone(); toast("앱으로 설치를 시작했습니다"); }
+            else { toast("설치를 취소했습니다 · 다시 누르면 설치 방법을 안내해 드려요"); }
+          }, function () { });
+        }
+        return true;
+      } catch (e) {
+        /* prompt() 가 막힌 환경이면 아래 안내 모달로 */
+      }
+    }
+    openInstallGuide();
+    return true;
+  }
+  function installCopyUrl() {
+    var v = installGuideUrl();
+    var inp = el("instUrl");
+    if (inp) inp.value = v;
+    function done() { toast("앱 주소를 복사했습니다"); }
+    function fallback() {
+      if (inp && inp.select) { try { inp.select(); } catch (e) { } }
+      try {
+        if (document.execCommand && document.execCommand("copy")) { done(); return; }
+      } catch (e2) { }
+      toast("주소를 복사하지 못했습니다 · 주소를 길게 눌러 복사해 주세요", true);
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        var pr = navigator.clipboard.writeText(v);
+        if (pr && pr.then) { pr.then(done, fallback); return true; }
+        done(); return true;
+      }
+    } catch (e3) { }
+    fallback();
+    return true;
+  }
+  function bindInstallUi() {
+    window.addEventListener("beforeinstallprompt", function (e) {
+      if (e && e.preventDefault) e.preventDefault(); /* 브라우저 자체 배너 대신 우리 버튼에서 띄운다 */
+      INSTALL.evt = e;
+      paintInstallButtons();
+    });
+    window.addEventListener("appinstalled", function () { installMarkDone(); });
+    try {
+      if (window.matchMedia) {
+        var mq = window.matchMedia("(display-mode: standalone)");
+        var onMq = function () { paintInstallButtons(); if (installHidden() && installGuideOpen()) closeInstallGuide(); };
+        if (mq && mq.addEventListener) mq.addEventListener("change", onMq);
+        else if (mq && mq.addListener) mq.addListener(onMq);
+      }
+    } catch (e) { }
+    var box = el("instGuide");
+    if (box) box.hidden = true;
+    var close = el("instClose"), back = el("instBack"), copy = el("instCopy");
+    if (close) close.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); closeInstallGuide(); });
+    if (back) back.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); closeInstallGuide(); });
+    if (copy) copy.addEventListener("click", function (e) { if (e && e.preventDefault) e.preventDefault(); installCopyUrl(); });
+    document.addEventListener("keydown", function (e) {
+      if (!installGuideOpen()) return;
+      if (e && (e.key === "Escape" || e.key === "Esc")) { if (e.preventDefault) e.preventDefault(); closeInstallGuide(); }
+    }, true);
+    paintInstallButtons();
+  }
   /* 홈 편집 화면의 글씨 크기 — ⚙ 설정과 같은 값(SET.fontScale)을 본다 */
   function homeFontBlock() {
     var cur = Number(SET.fontScale) || 1;
@@ -10295,6 +10421,14 @@
     setPageTitle("설정");
     openSheet(
       '<h2 class="sheet-title">설정</h2><p class="sheet-sub">v' + h(CFG.version || "1.0") + " · 데이터 " + h(D.meta && D.meta.generated || "") + "</p>" +
+
+      /* v127: 앱 설치 — 설정 메뉴에서도 어느 화면(모바일 포함)에서나 바로 누를 수 있다 */
+      '<div class="set-block"><h3>앱 설치</h3>' +
+        "<p>휴대폰 홈 화면 · PC 바탕화면에 앱으로 설치하면 일반 앱처럼 한 번에 열립니다</p>" +
+        (installHidden()
+          ? '<p class="hint">지금 이 기기에서는 이미 앱으로 실행 중입니다.</p>'
+          : '<div class="sheet-actions"><button class="btn sm lime block" type="button" id="setInstallBtn" data-act="installApp">📲 앱 설치</button></div>') +
+      "</div>" +
 
       '<div class="set-block"><h3>화면 잠금</h3>' +
         "<p>4자리 PIN · 기본 0000</p>" +
@@ -12586,6 +12720,8 @@
       else toast(v);
       return;
     }
+    /* v127: 앱 설치 — beforeinstallprompt 가 있으면 기본 설치 창, 없으면 설치 방법 안내 모달 */
+    if (act === "installApp") { installAppPrompt(); return; }
     /* 수입사·거래처 (v45 → v48: ★ 주수입사 토글 · 셀프 수정 → v122: 즐겨찾기 두 묶음 · ⇄ 이동) */
     if (act === "supAddToggle") { UI.sup.add = !UI.sup.add; UI.sup.edit = null; render(); return; }
     if (act === "supDel") { removeSupplier(btn.getAttribute("data-id")); return; }
@@ -12868,20 +13004,6 @@
     if (!sheetConn().url) openSettings(); else syncNow(null);
   });
 
-  /* 설치 배너 */
-  var installEvt = null;
-  window.addEventListener("beforeinstallprompt", function (e) {
-    e.preventDefault();
-    installEvt = e;
-    el("installBtn").hidden = false;
-  });
-  el("installBtn").addEventListener("click", function () {
-    if (!installEvt) return;
-    installEvt.prompt();
-    installEvt = null;
-    el("installBtn").hidden = true;
-  });
-
   window.addEventListener("hashchange", function () {
     var t = parseHash();
     if (t !== UI.tab) { UI.tab = t; if (t !== "home") UI.homeEdit = false; render(); }
@@ -12938,6 +13060,7 @@
     if (skq) { if (e.preventDefault) e.preventDefault(); shoeSetQty(skq, t.value); }
   });
   bindConfirmDialog(); /* v75: 커스텀 확인 모달 버튼·Esc·바깥 클릭 */
+  bindInstallUi(); /* v127: 앱 설치 버튼 · beforeinstallprompt · 설치 안내 모달 */
   UI.tab = parseHash();
   applyFontScale();
   applyUiScale(); /* v105: 화면 크기 (자동 1680px 기준 · 이 기기 저장) */
@@ -13126,6 +13249,18 @@
       };
     },
     confirmAnswer: function (ok) { if (!confirmIsOpen()) return false; confirmClose(!!ok); return true; },
+    /* v127: 앱 설치 상태·동작 (스모크 테스트용) */
+    installState: function () {
+      var g = el("instGuide"), u = el("instUrl"), r = el("railInstallBtn"), hm = el("hmInstallBtn"), st = el("setInstallBtn");
+      return {
+        standalone: installStandalone(), installed: !!INSTALL.installed, hasPrompt: !!INSTALL.evt,
+        guideOpen: !!(g && !g.hidden), url: u ? u.value : "",
+        railHidden: r ? !!r.hidden : null, hmHidden: hm ? !!hm.hidden : null, setHidden: st ? !!st.hidden : null
+      };
+    },
+    installPrompt: installAppPrompt,
+    installGuideClose: closeInstallGuide,
+    installCopy: installCopyUrl,
     /* v76: 매출현황 결제수단 정산 · 미진행 패널 (스모크 테스트용) */
     statsState: function () {
       return { view: UI.stats.view, preset: UI.stats.preset, payFilter: UI.stats.payFilter, start: UI.stats.start, end: UI.stats.end, day: UI.stats.day };

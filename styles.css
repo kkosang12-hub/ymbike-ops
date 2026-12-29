@@ -5000,3 +5000,69 @@ body.is-dnd * { cursor: grabbing !important; }
   .sup-fav-grid.has-sup-split > .sup-fav-parts { grid-column: 3; grid-row: 1; min-width: 0; }
   .sup-fav-grid.has-sup-split > .sup-split { grid-column: 2; grid-row: 1; display: flex; }
 }
+
+/* ==========================================================================
+   v127 · 앱 설치 버튼 (PWA) — 사이드바 하단 · 모바일 홈 · 설정 + 설치 안내 모달
+   · 사이드바 하단 `📲 앱 설치`(.rail-install, 데스크톱 ≥901px 레일 안)
+   · 모바일 홈 머리글 `앱 설치`(.hm-install-btn, ≤900px 에서만 표시)
+   · 설정 시트 `📲 앱 설치`(#setInstallBtn, 모든 화면)
+   · 이미 앱으로 설치·실행 중(display-mode: standalone · appinstalled)이면 숨김
+   · beforeinstallprompt 가 없거나 아직 안 온 브라우저는 설치 안내 모달(#instGuide) + 주소 복사
+   ========================================================================== */
+.rail-install {
+  flex: 1 1 100%; display: flex; align-items: center; justify-content: center; gap: 5px;
+  height: 26px; padding: 0 8px; border-radius: 9px;
+  border: 1px solid rgba(58, 176, 178, 0.38); background: var(--brand-soft);
+  font-family: inherit; font-size: 0.6875rem; font-weight: 800; color: var(--brand-text); white-space: nowrap;
+}
+.rail-install svg { width: 13px; height: 13px; }
+.rail-install:hover { background: var(--brand); border-color: transparent; color: var(--brand-ink); }
+.rail-install:active { transform: scale(0.97); }
+.rail-install[hidden] { display: none; }
+
+.hm-head-btns { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.hm-install-btn {
+  display: none; align-items: center; gap: 5px; flex: none;
+  height: calc(32px * var(--ctl)); padding: 0 11px; border-radius: 10px;
+  background: var(--brand-soft); border: 1px solid rgba(58, 176, 178, 0.4);
+  font-family: inherit; font-size: 0.75rem; font-weight: 800; color: var(--brand-text); white-space: nowrap;
+}
+.hm-install-btn svg { width: 14px; height: 14px; }
+.hm-install-btn:active { transform: scale(0.97); }
+.hm-install-btn[hidden] { display: none !important; }
+@media (max-width: 900px) { .hm-install-btn { display: inline-flex; } }
+@media (max-width: 420px) { .hm-head-btns { gap: 4px; } .hm-install-btn { padding: 0 9px; } }
+
+.inst { position: fixed; inset: 0; z-index: 96; display: grid; place-items: center; padding: 18px; }
+.inst[hidden] { display: none; }
+.inst-back { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(3px); }
+.inst-box {
+  position: relative; width: 100%; max-width: 400px; max-height: calc(100vh - 36px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  padding: 16px 16px 12px; box-shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.5);
+}
+.inst-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.inst-ic {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--brand-soft); color: var(--brand-text);
+}
+.inst-ic svg { width: 21px; height: 21px; }
+.inst-head-txt { min-width: 0; }
+.inst-title { margin: 0; font-family: var(--font-head); font-size: 1rem; font-weight: 800; letter-spacing: -0.3px; }
+.inst-sub { margin: 2px 0 0; font-size: 0.71875rem; color: var(--muted); }
+.inst-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.inst-list li {
+  display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 11px;
+  background: var(--panel-3); border: 1px solid var(--line);
+}
+.inst-list b { font-size: 0.75rem; font-weight: 800; color: var(--ink); }
+.inst-list span { font-size: 0.75rem; color: var(--ink-2); line-height: 1.45; }
+.inst-list span b { font-size: inherit; color: var(--brand-text); }
+.inst-url-row { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.inst-url { flex: 1 1 auto; min-width: 0; font-size: 0.6875rem; color: var(--ink-2); background: var(--panel-2); }
+.inst-url-row .btn { flex: none; white-space: nowrap; }
+.inst-actions { display: flex; gap: 8px; }
+.inst-actions .btn { flex: 1; height: 40px; font-size: 0.8125rem; border-radius: 11px; }
+@media (max-width: 420px) {
+  .inst-box { padding: 14px 12px 10px; border-radius: 16px; }
+}
