@@ -6958,9 +6958,21 @@
     var list = K.uniq(invAll().map(function (r) { return String(r.카테고리 || "").trim(); })).filter(Boolean).sort(K.cmpText);
     return list.length ? list : (SUG.categories || []);
   }
-  /* v73: 인치수 칩 — invAll() 전체 재고(조정 반영) 중 보유(총재고>0)인 인치만 판매상담 앱 v64와 같은 순서로 셉니다 */
+  /* v121: 재고 목록의 기본 필터(검색·상품분류·제조사·위치·재고상태)를 한 번에 적용한 목록.
+     인치 칩 숫자(stockInches)와 실제 목록 필터가 **같은 이 목록**에서 나오므로,
+     칩에 N대라고 적힌 인치는 무엇을 눌러도 그 N대가 그대로 목록에 나온다 (v73의 전체 재고 기준 → 필터 반영 기준으로 수정). */
+  function stockFilterBase(allInv) {
+    var list = K.search(allInv, UI.stock.q, ["모델명", "제조사", "색상", "카테고리", "사이즈", "연식", "비고"]);
+    if (UI.stock.cat) list = list.filter(function (r) { return r.카테고리 === UI.stock.cat; });
+    if (UI.stock.brand) list = list.filter(function (r) { return r.제조사 === UI.stock.brand; });
+    if (UI.stock.loc) list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key])[UI.stock.loc] > 0; });
+    if (UI.stock.status === "in") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 > 0; });
+    else if (UI.stock.status === "out") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 === 0; });
+    return list;
+  }
+  /* v73: 인치수 칩 — 지금 다른 필터가 적용된 재고 중 보유(총재고>0)인 인치만 큰 → 작은 순서로 셉니다 (v121: 큰 순 · 필터 반영) */
   function stockInches() {
-    return K.stockInchSummary(invAll(), S.stock);
+    return K.stockInchSummary(stockFilterBase(invAll()), S.stock);
   }
   function stockInchButtonsHtml() {
     var list = stockInches();
@@ -8067,8 +8079,8 @@
     }).join("");
     return '<article class="stock-row" data-row="' + h(r.__key) + '">' +
       '<button class="st-main" type="button" data-act="openStock" data-key="' + h(r.__key) + '">' +
-        '<span class="st-name">' + h(r.모델명 || "이름 없음") + (r.색상 ? " <em>" + h(r.색상) + "</em>" : "") + "</span>" +
-        '<span class="st-meta">' + h([r.카테고리, r.제조사, r.연식, r.사이즈].filter(Boolean).join(" · ")) + "</span>" +
+        '<span class="st-name">' + h(K.displayModel(r.모델명) || "이름 없음") + (r.색상 ? " <em>" + h(r.색상) + "</em>" : "") + "</span>" +
+        '<span class="st-meta">' + h([r.카테고리, r.제조사, r.연식, K.displaySize(r.사이즈)].filter(Boolean).join(" · ")) + "</span>" +
       "</button>" +
       '<div class="st-total' + (s.총재고 ? "" : " zero") + (changed ? " chg" : "") + '"><b>' + s.총재고 + "</b><small>대</small></div>" +
       '<div class="locs">' + locs + "</div>" +
@@ -8081,8 +8093,8 @@
     var price = K.num(r.권장소비자가격);
     var sel = UI.stock.sel === r.__key;
     return '<button type="button" class="stock-tr' + (sel ? " on" : "") + '" data-row="' + h(r.__key) + '" data-act="openStock" data-key="' + h(r.__key) + '">' +
-      '<span class="stc-model"><b>' + h(r.모델명 || "이름 없음") + '</b><small>' + h([r.제조사, r.카테고리, r.연식].filter(Boolean).join(" · ") || "–") + '</small></span>' +
-      '<span class="stc-var">' + h([r.색상, r.사이즈].filter(Boolean).join(" / ") || "–") + '</span>' +
+      '<span class="stc-model"><b>' + h(K.displayModel(r.모델명) || "이름 없음") + '</b><small>' + h([r.제조사, r.카테고리, r.연식].filter(Boolean).join(" · ") || "–") + '</small></span>' +
+      '<span class="stc-var">' + h([r.색상, K.displaySize(r.사이즈)].filter(Boolean).join(" / ") || "–") + '</span>' +
       '<span class="stc-qty num' + (s.총재고 ? "" : " z") + '">' + s.총재고 + '</span>' +
       '<span class="stc-price num">' + (price ? K.won(price) : "–") + '</span></button>';
   }
@@ -8092,7 +8104,7 @@
     var locTxt = K.stockGroupLocText(g.byLoc);
     var kinds = g.rows.length >= 2 ? '<span class="sg-badge sg-kinds">' + g.rows.length + "종</span>" : "";
     return '<div class="stock-ghead" data-group-head="' + h(g.key) + '">' +
-      '<div class="sg-title"><b class="sg-name">' + (g.brand ? '<span class="sg-brand">' + h(g.brand) + " · </span>" : "") + h(g.model || "이름 없음") + '</b>' +
+      '<div class="sg-title"><b class="sg-name">' + (g.brand ? '<span class="sg-brand">' + h(g.brand) + " · </span>" : "") + h(K.displayModel(g.model) || "이름 없음") + '</b>' +
         '<span class="sg-badge sg-total">총 <b class="num">' + K.comma(g.total) + "</b>대</span>" + kinds + "</div>" +
       (locTxt ? '<div class="sg-locs">' + h(locTxt) + "</div>" : "") +
       "</div>";
@@ -8157,13 +8169,13 @@
     var allLogs = stockLogsForRow(r);
     var logs = allLogs.slice(0, 8);
     return '<div class="sd-head">' +
-        '<div class="sd-title"><b class="sd-name">' + h(r.모델명 || "이름 없음") + '</b>' +
+        '<div class="sd-title"><b class="sd-name">' + h(K.displayModel(r.모델명) || "이름 없음") + '</b>' +
           '<span class="sd-meta">' + h([r.제조사, r.카테고리, r.연식].filter(Boolean).join(" · ") || "–") + "</span></div>" +
         '<div class="sd-price"><span>소비자가</span><b class="num">' + (price ? K.won(price) : "–") + "</b></div>" +
       "</div>" +
       '<div class="sd-tags">' +
         (r.색상 ? '<span class="badge grey">' + h(r.색상) + "</span>" : "") +
-        (r.사이즈 ? '<span class="badge grey">' + h(r.사이즈) + "</span>" : "") +
+        (r.사이즈 ? '<span class="badge grey">' + h(K.displaySize(r.사이즈)) + "</span>" : "") +
       "</div>" +
       '<div class="sd-toolrow">' +
         '<button type="button" class="btn sm lime sd-edit" data-act="stockEdit" data-key="' + h(r.__key) + '">상품 수정</button>' +
@@ -8195,25 +8207,23 @@
 
   function refreshStockList() {
     var allInv = invAll();
-    /* v73: 보유 인치가 사라졌으면 선택도 풀고, 칩·개수를 지금 재고 기준으로 다시 그린다 */
-    if (UI.stock.inch) {
-      var still = K.stockInchSummary(allInv, S.stock).some(function (x) { return x.inch === UI.stock.inch; });
-      if (!still) UI.stock.inch = "";
-    }
-    var list = K.search(allInv, UI.stock.q, ["모델명", "제조사", "색상", "카테고리", "사이즈", "연식", "비고"]);
-    if (UI.stock.cat) list = list.filter(function (r) { return r.카테고리 === UI.stock.cat; });
-    if (UI.stock.brand) list = list.filter(function (r) { return r.제조사 === UI.stock.brand; });
-    if (UI.stock.loc) list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key])[UI.stock.loc] > 0; });
+    /* v121: 다른 필터(검색·분류·제조사·위치·재고상태)를 먼저 적용한 목록에서 칩과 인치 필터를 함께 계산한다.
+       → 칩 숫자(보유 대수)는 반드시 클릭 후 목록의 총재고 합과 같고, 0인 인치는 칩에 아예 나오지 않는다. */
+    var base = stockFilterBase(allInv);
+    var inches = K.stockInchSummary(base, S.stock);
+    /* 지금 필터 기준으로 보유 인치가 사라졌으면 인치 선택도 푼다 */
+    if (UI.stock.inch && !inches.some(function (x) { return x.inch === UI.stock.inch; })) UI.stock.inch = "";
+    var list = base;
     if (UI.stock.inch) {
       var wmap = K.stockWheelMap(allInv);
-      list = list.filter(function (r) {
+      list = base.filter(function (r) {
         var k = (r.__key != null) ? String(r.__key) : String(allInv.indexOf(r));
         return wmap[k] === UI.stock.inch;
       });
     }
-    if (UI.stock.status === "in") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 > 0; });
-    else if (UI.stock.status === "out") list = list.filter(function (r) { return K.stockOf(r, S.stock[r.__key]).총재고 === 0; });
     list = K.stockSort(list, UI.stock.sort, S.stock);
+    /* v121: 인치·필터를 바꿔 지금 목록에 없는 상품이 선택돼 있으면 선택을 풀어 이전 상세 패널을 닫는다 */
+    if (UI.stock.sel && !list.some(function (r) { return r.__key === UI.stock.sel; })) UI.stock.sel = null;
     /* v57: 방금 추가한 상품이 목록 뒤쪽(다음 페이지)에 있어도 바로 보이게 페이지를 맞춘다 */
     if (UI.stock.reveal) {
       for (var rv = 0; rv < list.length; rv++) {
@@ -8829,8 +8839,8 @@
     if (!r) return;
     var s = K.stockOf(r, S.stock[key]);
     openSheet(
-      '<h2 class="sheet-title">' + h(r.모델명 || "이름 없음") + (r.색상 ? " · " + h(r.색상) : "") + "</h2>" +
-      '<p class="sheet-sub">' + h([r.카테고리, r.제조사, r.연식, r.사이즈].filter(Boolean).join(" · ")) + "</p>" +
+      '<h2 class="sheet-title">' + h(K.displayModel(r.모델명) || "이름 없음") + (r.색상 ? " · " + h(r.색상) : "") + "</h2>" +
+      '<p class="sheet-sub">' + h([r.카테고리, r.제조사, r.연식, K.displaySize(r.사이즈)].filter(Boolean).join(" · ")) + "</p>" +
       '<dl class="kv">' +
         "<dt>총재고</dt><dd class=\"big\">" + s.총재고 + "대</dd>" +
         "<dt>위치</dt><dd>" + LOCS.map(function (l) { return l + " " + s[l]; }).join(" · ") + "</dd>" +

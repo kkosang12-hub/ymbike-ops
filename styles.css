@@ -4687,3 +4687,23 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 }
 .search-wrap .search-clear[hidden] { display: none; }
 .search-wrap .search-clear:active { background: var(--mint); color: var(--ink); }
+
+/* ==========================================================================
+   v121 · 재고조정 자전거 탭 반응형 가드 — 1280/1440/1920 어느 폭에서도
+   상단 필터 바(검색·드롭다운·조회 결과·인치 칩)와 우측 상세 패널(상품 수정·층별 − +)이
+   오른쪽 밖으로 잘리지 않게 한다.
+   · 필터 바: flex-wrap 유지 + 모든 자식 min-width:0 · max-width:100%
+   · 좌우 분할: 상세 패널을 260px~368px 사이에서 줄어들게(minmax) 해 아주 좁은 데스크톱에서도 넘치지 않게
+   · 상세 패널: 머리줄·버튼줄 줄바꿈 허용, 긴 모델명은 어디서든 줄바꿈
+   ========================================================================== */
+.stock-filterbar { min-width: 0; max-width: 100%; }
+.stock-filterbar > * { min-width: 0; }
+.stock-filterbar .select-mini { min-width: 0; }
+.stock-filterbar .stock-count { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.stock-detail .sd-head, .stock-detail .sd-toolrow, .stock-detail .sd-tags { flex-wrap: wrap; }
+.stock-detail .sd-name { overflow-wrap: anywhere; }
+.stock-detail .sd-price b { white-space: nowrap; }
+@media (min-width: 901px) {
+  .stock-split { grid-template-columns: minmax(0, 1fr) minmax(260px, 368px); }
+  .stock-detail { width: 100%; max-width: 100%; box-sizing: border-box; }
+}

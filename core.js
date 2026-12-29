@@ -642,6 +642,9 @@
      4) 카테고리 기본값: 로드 · 픽시 · 하이브리드 → 700C
      그래도 모르면 빈 값 — 인치 칩에 나오지 않습니다. */
   var WHEEL_ORDER = ["12", "14", "16", "18", "20", "22", "24", "26", "27.5", "29", "650B", "700C"];
+  /* v121: 재고조정 인치 칩 순서 — 클린쳐타이어·폴드타이어와 같은 큰 → 작은 순서.
+     700C → 29 → 27.5 → (650B) → 26 → 24 → 22 → 20 → 18 → 16 → 14 → 12, 그 밖의 인치는 뒤쪽에 숫자 내림차순 */
+  var WHEEL_ORDER_DESC = ["700C", "29", "27.5", "650B", "26", "24", "22", "20", "18", "16", "14", "12"];
   function wheelFromSize(sizeStr) {
     var s = String(sizeStr == null ? "" : sizeStr).toLowerCase().replace(/[″＂]/g, "\"").replace(/\s+/g, " ").trim();
     if (!s) return "";
@@ -715,15 +718,43 @@
     var i = WHEEL_ORDER.indexOf(String(inch == null ? "" : inch));
     return i < 0 ? WHEEL_ORDER.length : i;
   }
-  /* 인치 키를 작은 숫자 오름차순 → 650B → 700C 순서로 정렬하고 중복·빈 값을 뺀다 */
+  /* v121: 인치 키를 큰 → 작은 순서(700C → 29 → 27.5 → 650B → 26 … → 14 → 12 → 그 외 숫자 내림차순)로 정렬하고 중복·빈 값을 뺀다 */
   function sortInchKeys(list) {
     return uniq((list || []).map(function (x) { return String(x == null ? "" : x); }))
-      .sort(function (a, b) { return wheelRank(a) - wheelRank(b) || cmpText(a, b); });
+      .sort(function (a, b) {
+        if (a === "") return 1;
+        if (b === "") return -1;
+        var ia = WHEEL_ORDER_DESC.indexOf(a), ib = WHEEL_ORDER_DESC.indexOf(b);
+        if (ia >= 0 || ib >= 0) { if (ia < 0) return 1; if (ib < 0) return -1; return ia - ib; }
+        var na = Number(a), nb = Number(b);
+        if (a !== "" && b !== "" && isFinite(na) && isFinite(nb)) return nb - na;
+        return cmpText(b, a);
+      });
   }
   function inchLabel(inch) {
     var w = String(inch == null ? "" : inch);
     if (!w) return "";
     return (w === "700C" || w === "650B") ? w : w + "인치";
+  }
+  /* v121: 화면 표시용 표기 통일 — 원본 시트 데이터는 건드리지 않고 '보여 줄 때만' 바꾼다.
+     · 모델명의 700c → 700C (대소문자 무시 · 숫자/영문에 붙은 1700c 같은 것은 그대로)
+     · 사이즈의 단독 소문자 xs/s/m/l/xl/xxs → 대문자 (괄호·슬래시 안 토큰도: 27.5(340xs) → 27.5(340XS))
+     · 사이즈 글자 + 공백 + 숫자('XS 440' · 'M 400' · 'L  44') → 'XS(440)' · 'M(400)' · 'L(44)' 로 통일 */
+  function displayModel(v) {
+    var s = String(v == null ? "" : v);
+    if (!s) return "";
+    return s.replace(/(^|[^0-9A-Za-z])700\s*c(?![A-Za-z])/gi, function (m, pre) { return pre + "700C"; });
+  }
+  function displaySize(v) {
+    var s = String(v == null ? "" : v);
+    if (!s) return "";
+    s = displayModel(s);
+    s = s.replace(/[A-Za-z]+/g, function (t) {
+      var u = t.toUpperCase();
+      return (u === "XXS" || u === "XS" || u === "XL" || u === "S" || u === "M" || u === "L") ? u : t;
+    });
+    s = s.replace(/(^|[^A-Za-z0-9])(XXS|XS|XL|S|M|L)[ \t]+(\d+)(?![0-9])/g, "$1$2($3)");
+    return s;
   }
   /* 인치별 보유 현황 — 모델 수(models)와 보유 대수(units, 조정 반영·총재고>0)를 작은 인치부터 */
   function stockInchSummary(rows, deltas) {
@@ -3244,6 +3275,7 @@
     WHEEL_ORDER: WHEEL_ORDER, wheelFromSize: wheelFromSize, wheelFromModel: wheelFromModel, wheelDefault: wheelDefault,
     wheelInch: wheelInch, wheelKey: wheelKey, stockWheelMap: stockWheelMap, wheelRank: wheelRank,
     sortInchKeys: sortInchKeys, inchLabel: inchLabel, stockInchSummary: stockInchSummary,
+    WHEEL_ORDER_DESC: WHEEL_ORDER_DESC, displayModel: displayModel, displaySize: displaySize,
     /* v87 재고조정 같은 브랜드·모델명 그룹화 · v111 자연 숫자 정렬·그룹 키 정규화 */
     stockGroupNorm: stockGroupNorm, stockGroupKey: stockGroupKey, stockGroups: stockGroups, stockGroupLocText: stockGroupLocText, stockSeriesName: stockSeriesName,
     stockNatCmp: stockNatCmp, stockNatKey: stockNatKey, stockSizeRank: stockSizeRank, stockSizeCmp: stockSizeCmp, stockYearCmp: stockYearCmp, stockPickDisplay: stockPickDisplay,

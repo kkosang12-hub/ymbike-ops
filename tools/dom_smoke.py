@@ -2835,8 +2835,8 @@ function __click73(act, attrs) {
         check("v73: 칩 버튼은 data-act=stockInchFilter · 전체 + 보유 인치만",
               h73.count('data-act="stockInchFilter"') == 4 and 'data-inch=""' in h73, True)
         chips73 = c73.eval('document.getElementById("stockInchHost").innerHTML')
-        check("v73: 칩 순서 20인치 → 27.5인치 → 700C (숫자 오름차순 → 700C)",
-              chips73.index('data-inch="20"') < chips73.index('data-inch="27.5"') < chips73.index('data-inch="700C"'), True)
+        check("v73/v121: 칩 순서 700C → 27.5인치 → 20인치 (큰 → 작은 순)",
+              chips73.index('data-inch="700C"') < chips73.index('data-inch="27.5"') < chips73.index('data-inch="20"'), True)
         check("v73: 보유 대수 표시 — 20인치 3 · 27.5인치 3 · 700C 4 (같은 모델 다른 행·카테고리 기본값 합산)",
               ('20인치 <b>3</b>' in chips73 and '27.5인치 <b>3</b>' in chips73 and '700C <b>4</b>' in chips73), True)
         check("v73: 프레임 사이즈(440) · 모델 번호(R16·자비스 18) · 총재고 0(29)은 칩에 나오지 않는다",
@@ -2875,25 +2875,29 @@ function __click73(act, attrs) {
         c73.eval('var __st73 = globalThis.setTimeout; globalThis.setTimeout = function (fn) { fn(); return 0; };')
         c73.eval('document.getElementById("stockQ").value = "T20"; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
         check("v73: 검색어 T20 검색 → 2종", c73.eval('document.getElementById("stockCount").textContent'), "2종")
+        chips73q = c73.eval('document.getElementById("stockInchHost").innerHTML')
+        check("v121: 검색어 T20 기준 칩 — 20인치만 남고 700C·27.5 등은 칩에서 사라진다(칩 숫자 = 실제 목록)",
+              ('data-inch="20"' in chips73q and '20인치 <b>3</b>' in chips73q and 'data-inch="700C"' not in chips73q and 'data-inch="27.5"' not in chips73q), True)
         c73.eval('__click73("stockInchFilter", { "data-inch": "20" })')
         check("v73: 검색어 + 20인치 조합 → 2종 · 20인치만",
               c73.eval('document.getElementById("stockCount").textContent'), "2종 · 20인치만")
         c73.eval('__click73("stockInchFilter", { "data-inch": "700C" })')
-        check("v73: 검색어와 맞지 않는 700C → 0종 · 700C만",
-              (c73.eval('document.getElementById("stockCount").textContent'), '조건에 맞는 재고가 없습니다' in c73.eval('document.getElementById("stockList").innerHTML')), ("0종 · 700C만", True))
+        check("v121: 검색 결과에 없는 인치(700C)를 눌러도 선택이 남지 않는다 → 2종 (0건 아님)",
+              (json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], c73.eval('document.getElementById("stockCount").textContent')), ("", "2종"))
         c73.eval('document.getElementById("stockQ").value = ""; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
         c73.eval('globalThis.setTimeout = __st73;')
-        l73c = c73.eval('document.getElementById("stockList").innerHTML')
-        check("v73: 검색어를 지우면 700C만 3종(로드A 두 행 + 픽시D) — v87/v114 로드A 두 행은 시리즈 '로드' 머리줄 아래 묶임(한글↔영문 경계 분리)",
-              (c73.eval('document.getElementById("stockCount").textContent'), l73c.count('class="stock-tr') == 3 and l73c.count('로드A') == 2 and l73c.count('class="stock-ghead"') == 1 and '<span class="sg-brand">브랜드A · </span>로드</b>' in l73c and '픽시D' in l73c and '코디악 T20' not in l73c), ("3종 · 700C만", True))
+        check("v121: 검색어를 지우면 칩이 다시 700C·27.5·20 전부로 돌아온다",
+              ('data-inch="700C"' in c73.eval('document.getElementById("stockInchHost").innerHTML')
+               and 'data-inch="27.5"' in c73.eval('document.getElementById("stockInchHost").innerHTML')), True)
         # 전체 칩을 누르면 해제
         c73.eval('__click73("stockInchFilter", { "data-inch": "" })')
         check("v73: 전체 칩 클릭 → 인치 필터 해제",
               (json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], c73.eval('document.getElementById("stockCount").textContent')), ("", "8종"))
         # 같은 칩 다시 클릭 → 해제
         c73.eval('__click73("stockInchFilter", { "data-inch": "700C" })')
-        check("v73: 700C 다시 클릭 → 3종",
-              c73.eval('document.getElementById("stockCount").textContent'), "3종 · 700C만")
+        l73c = c73.eval('document.getElementById("stockList").innerHTML')
+        check("v73: 700C 클릭 → 3종 · 시리즈 '로드' 머리줄 아래 로드A 두 행 + 픽시D (v87/v114 묶임)",
+              (c73.eval('document.getElementById("stockCount").textContent'), l73c.count('class="stock-tr') == 3 and l73c.count('로드A') == 2 and l73c.count('class="stock-ghead"') == 1 and '<span class="sg-brand">브랜드A · </span>로드</b>' in l73c and '픽시D' in l73c and '코디악 T20' not in l73c), ("3종 · 700C만", True))
         c73.eval('__click73("stockInchFilter", { "data-inch": "700C" })')
         check("v73: 같은 인치 칩 다시 클릭 → 해제(전체 8종)",
               (json.loads(c73.eval('JSON.stringify(window.__opsApp.stock())'))["inch"], c73.eval('document.getElementById("stockCount").textContent')), ("", "8종"))
@@ -6345,7 +6349,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx93), ("120", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx93), ("121", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6452,7 +6456,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx94), ("120", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx94), ("121", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6552,7 +6556,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx97), ("120", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx97), ("121", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7165,7 +7169,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx99), ("120", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx99), ("121", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7360,7 +7364,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx100), ("120", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx100), ("121", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7533,7 +7537,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx101), ("120", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx101), ("121", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8268,7 +8272,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx106), ("120", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx106), ("121", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8421,7 +8425,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx107), ("120", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx107), ("121", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8548,7 +8552,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx108), ("120", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx108), ("121", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8692,7 +8696,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx109), ("120", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx109), ("121", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8813,7 +8817,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx110), ("120", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx110), ("121", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9185,7 +9189,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx112), ("120", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx112), ("121", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9324,7 +9328,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx113), ("120", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx113), ("121", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9429,7 +9433,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v120<' in idx114), ("120", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v121<' in idx114), ("121", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -10342,6 +10346,161 @@ function __change120(id, v) {
     except Exception as e:
         import traceback
         print("  ✗ v120 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # 62) v121: 인치 칩 큰 순 정렬 · 필터 반영 칩 숫자(=목록 총재고 합) · 상세 자동 닫기 · 표시 통일
+    # ============================================================
+    print()
+    print("v121: 인치 칩 큰 순(700C→14) · 칩 숫자=목록 총재고 100% 일치 · 위치/검색 필터 반영 · 상세 자동 닫기 · 표기 통일")
+    try:
+        c121 = quickjs.Context()
+        c121.eval(PRELUDE)
+        c121.eval('location.hash = "#/stock";')
+        icols121 = ["카테고리", "제조사", "연식", "모델명", "색상", "사이즈", "1층", "복층", "2층조립", "4층박스", "총재고", "권장소비자가격"]
+
+        def irow121(row, model, cat, brand, color, size, l1, l2, l3, l4, price=500000):
+            d = {c: "" for c in icols121}
+            d.update({"카테고리": cat, "제조사": brand, "연식": "27", "모델명": model, "색상": color, "사이즈": size,
+                      "1층": l1, "복층": l2, "2층조립": l3, "4층박스": l4, "권장소비자가격": price, "_row": row, "__i": row})
+            return d
+
+        # 실제 시트(재고관리표 ver2)와 같은 모양 — 700c 소문자 · 'XS 440' · '1걸' · 14인치 26대(=6줄) · 14인치가 복층에 없는 구조
+        inv121 = [
+            irow121(2, "700C 메티1", "로드", "예거", "블랙", "XS 440", 0, 0, "1걸", 2, 800000),   # 1걸→1 + 2 = 3
+            irow121(3, "700c 메티3", "로드", "예거", "블랙", "XS(440)", 1, 0, 0, 1, 920000),     # 2
+            irow121(4, "700c 메티3", "로드", "예거", "블랙", "S(470)", 0, 0, 0, 1, 820000),      # 1
+            irow121(5, "셔틀", "아동용", "로얄베이비", "펄 블루", "14", 0, 0, 1, 1, 378000),     # 2
+            irow121(6, "셔틀", "아동용", "로얄베이비", "레드", "14", 1, 0, 0, 1, 378000),        # 2
+            irow121(7, "셔틀", "아동용", "로얄베이비", "퍼플", "14", 1, 0, 4, 0, 378000),        # 5
+            irow121(8, "셔틀", "아동용", "로얄베이비", "화이트", "14", 1, 0, 0, 1, 378000),      # 2
+            irow121(9, "셔틀", "아동용", "로얄베이비", "블랙", "14", 0, 0, 12, 1, 378000),       # 13
+            irow121(10, "셔틀", "아동용", "로얄베이비", "민트", "14", 1, 0, 0, 1, 378000),       # 2  → 14인치 합 26대
+            irow121(11, "엠티비B", "MTB", "브랜드B", "블랙", "27.5(17)", 0, 2, 0, 0),            # 27.5 2대 (복층)
+            irow121(12, "어른C", "MTB", "브랜드C", "블랙", "29(40)", 0, 0, 0, 0),                 # 품절
+            irow121(13, "코디악 T20", "전기자전거", "알톤", "블랙", "20\"", 2, 0, 0, 0),           # 20인치 2대
+            irow121(14, "픽시D", "픽시", "브랜드D", "화이트", "", 1, 0, 0, 0),                 # 카테고리 픽시 → 700C 1대
+        ]
+        seed121 = {"at": 1, "fullAt": 1, "consentFull": True, "inventory": inv121, "repair": [], "sales": [], "consent": [], "tasks": []}
+        c121.eval('localStorage.setItem("ymbike.ops.sheet.v1", %s);' % json.dumps(json.dumps(seed121, ensure_ascii=False)))
+        for f in ["config.js", "data.js", "core.js"]:
+            c121.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c121.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c121.eval(r"""
+globalThis.setTimeout = function (fn) { if (typeof fn === "function") fn(); return 0; };
+function __click121(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, hidden: false, setAttribute: function (k, v) { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+function __change121(id, v) {
+  var t = document.getElementById(id);
+  t.value = v;
+  (t.__on.change || []).forEach(function (fn) { fn({ target: t }); });
+}
+""")
+
+        def js121(expr):
+            return c121.eval(expr)
+
+        def check121(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        def chips121():
+            h = js121('document.getElementById("stockInchHost").innerHTML')
+            return [(m.group(1), int(m.group(2))) for m in re.finditer(r'data-inch="([^"]+)"[^>]*>[^<]*<b>(\d+)</b>', h)], h
+
+        def shown_sum121():
+            h = js121('document.getElementById("stockList").innerHTML')
+            return sum(int(x) for x in re.findall(r'class="stc-qty num[^"]*">(\d+)<', h)), h
+
+        js121('window.__opsApp.go("stock")')
+        chips, chhtml = chips121()
+        check121("v121: 인치 칩 순서 큰 → 작은 — 700C → 27.5 → 20 → 14",
+                 [c[0] for c in chips], ["700C", "27.5", "20", "14"])
+        check121("v121: 칩 보유 대수 — 700C 7 · 27.5 2 · 20 2 · 14 26 ('1걸'도 1대)",
+                 [c[1] for c in chips], [7, 2, 2, 26])
+        check121("v121: 재고 있는 상품 기준 — 총재고 0(어른C) 제외 12종",
+                 js121('document.getElementById("stockCount").textContent'), "12종")
+
+        # 모든 인치 칩: 칩 숫자 == 클릭 후 표시되는 행들의 총재고 합 (0건 불일치 0건)
+        mismatches121 = []
+        for inch, n in chips:
+            js121('__click121("stockInchFilter", {"data-inch": "%s"})' % inch)
+            ssum, lhtml = shown_sum121()
+            if ssum != n or '조건에 맞는 재고가 없습니다' in lhtml:
+                mismatches121.append((inch, n, ssum))
+        check121("v121: 모든 인치 칩을 클릭 — 칩 숫자 = 표시된 행들의 총재고 합 (불일치 0건)", mismatches121, [])
+
+        # 상세 표시·표기 통일 — 700C 칩 클릭 뒤 첫 행(700C 메티1) 선택
+        js121('__click121("stockInchFilter", {"data-inch": "700C"})')
+        js121('__click121("openStock", {"data-key": "br2"})')
+        detail121 = js121('document.getElementById("stockDetail").innerHTML')
+        check121("v121: 상세 패널 — '700C 메티1' 선택 · sel=br2 · 사이즈 'XS 440' → 'XS(440)' 표시 · 총재고 3대",
+                 (json.loads(js121('JSON.stringify(window.__opsApp.stock())'))["sel"],
+                  '700C 메티1' in detail121, 'XS(440)' in detail121, 'XS 440' not in detail121, '총재고' in detail121), ("br2", True, True, True, True))
+        lhtml121 = js121('document.getElementById("stockList").innerHTML')
+        check121("v121: 목록 표기 통일 — '700c 메티3' → '700C 메티3' (소문자 700c 사라짐) · 사이즈 'XS(440)'·'S(470)' 그대로",
+                 ('700C 메티3' in lhtml121 and '700c' not in lhtml121 and 'XS(440)' in lhtml121 and 'S(470)' in lhtml121), True)
+
+        # 인치 칩을 바꿔 지금 목록에 없는 상품이 선택돼 있으면 상세 자동 닫기
+        js121('__click121("stockInchFilter", {"data-inch": "14"})')
+        detail121b = js121('document.getElementById("stockDetail").innerHTML')
+        check121("v121: 700C 상세를 열어둔 채 14인치 칩 클릭 → 선택 해제(sel null) · 상세 패널이 '상품을 선택해 주세요'로 닫힘",
+                 (json.loads(js121('JSON.stringify(window.__opsApp.stock())'))["sel"],
+                  '상품을 선택해 주세요' in detail121b, '700C 메티1' not in detail121b), (None, True, True))
+        check121("v121: 14인치 목록 6종 · 표시 총재고 합 26대 (= 칩의 14인치 26)",
+                 (js121('document.getElementById("stockCount").textContent'), shown_sum121()[0]), ("6종 · 14인치만", 26))
+
+        # 위치 필터(복층) — 14인치가 복층에 없으면 칩에서 14인치가 사라지고, 보이는 인치 칩은 반드시 결과가 나온다
+        js121('__click121("stockInchFilter", {"data-inch": ""})')
+        js121('__click121("openStock", {"data-key": "br3"})')   # 700C 메티3 상세 열어 두고
+        js121('__click121("stockLocFilter", {"data-loc": "복층"})')
+        chips_loc, chhtml_loc = chips121()
+        check121("v121: 위치=복층 — 이 위치에 없는 14인치·700C·20인치 칩은 사라지고 27.5인치만 남는다 (칩 2대)",
+                 [(c[0], c[1]) for c in chips_loc], [("27.5", 2)])
+        check121("v121: 위치=복층 클릭 시 목록에 없어진 선택(700C 메티3)은 자동 해제", 
+                 json.loads(js121('JSON.stringify(window.__opsApp.stock())'))["sel"], None)
+        js121('__click121("stockInchFilter", {"data-inch": "27.5"})')
+        ssum_loc, lhtml_loc = shown_sum121()
+        check121("v121: 위치=복층 + 27.5인치 클릭 → 1종 · 총재고 2대 (0건 아님 · 칩 숫자 2와 일치)",
+                 (js121('document.getElementById("stockCount").textContent'), ssum_loc, '조건에 맞는 재고가 없습니다' in lhtml_loc), ("1종 · 복층만 · 27.5인치만", 2, False))
+
+        # 검색어 필터 — 검색 결과에 있는 인치만 칩에 남는다
+        js121('__click121("stockLocFilter", {"data-loc": "복층"})')   # 위치 해제
+        js121('window.setTimeout = function (fn) { if (typeof fn === "function") fn(); return 0; };')
+        q121 = js121('document.getElementById("stockQ")')
+        js121('document.getElementById("stockQ").value = "코디악"; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+        chips_q, _ = chips121()
+        check121("v121: 검색어 '코디악' — 칩은 20인치 2대만 남는다 (700C·14 칩 사라짐)",
+                 [(c[0], c[1]) for c in chips_q], [("20", 2)])
+        check121("v121: 검색어 '코디악' + 이전 인치 선택 없음 — 목록 1종", js121('document.getElementById("stockCount").textContent'), "1종")
+        js121('document.getElementById("stockQ").value = ""; (document.getElementById("stockQ").__on.input || []).forEach(function (fn) { fn({ target: document.getElementById("stockQ") }); });')
+
+        # 품절 상태 — 품절 상품은 총재고 0이라 인치 칩에 0대가 뜨지 않는다(전체 칩만)
+        js121('__change121("stockStatus", "out")')
+        chips_out, _ = chips121()
+        check121("v121: 상태=품절 — 인치 칩 없이 '전체'만 · 목록 1종(어른C)",
+                 (chips_out, js121('document.getElementById("stockCount").textContent')), ([], "1종"))
+        js121('__change121("stockStatus", "in")')
+        check121("v121: 오류 없음", js121('JSON.stringify(window.__opsErrors || [])'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v121 스모크 실패:", e)
         traceback.print_exc()
         return 1
 
