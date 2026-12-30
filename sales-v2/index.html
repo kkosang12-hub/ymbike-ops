@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>YMBike 판매상담 V2 — 초고속 상담 추천 | 유명바이크</title>
-<meta name="description" content="유명바이크 판매상담 V2. 손님 키·예산·장르를 3초에 고르면 매장 보유와 수입사 8곳 실제 카탈로그 759개 모델을 반반 화면으로 나눠 추천합니다." />
+<meta name="description" content="유명바이크 판매상담 V2. 손님 키·예산·장르를 3초에 고르면 매장 실재고(재고관리표 ver2)와 수입사 8곳 실제 카탈로그 759개 모델을 반반 화면으로 나눠 추천합니다." />
 <meta name="theme-color" content="#F2F1EC" />
 <meta name="robots" content="noindex, nofollow" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -74,7 +74,7 @@
         <span>조건 초기화</span>
       </button>
       <button type="button" class="rail-status" id="railStatus" data-state="pending" data-action="open-settings" title="시트 연동 상태 보기">
-        <i aria-hidden="true"></i><span id="railStatusTxt">시트 연결 대기</span>
+        <i aria-hidden="true"></i><span id="railStatusTxt">매장 재고 불러오는 중…</span>
       </button>
       <p class="rail-note">메뉴는 계속 추가됩니다</p>
     </div>
@@ -94,7 +94,7 @@
         <h1>상담 홈</h1>
       </div>
       <span class="status-chip owner-only" id="dataStatus" data-state="pending" role="status" aria-live="polite">
-        <i aria-hidden="true"></i><span id="dataStatusTxt">시트 연결 대기 · 카탈로그</span>
+        <i aria-hidden="true"></i><span id="dataStatusTxt">매장 실재고 불러오는 중…</span>
       </span>
       <div class="topbar-right">
         <div class="zoom-ctrl" id="zoomCtrl" role="group" aria-label="화면 크기">

@@ -1,8 +1,9 @@
 /* =========================================================================
    YMBike 판매상담 V2 · 설정 (config.js)
    - 초고속 상담형 정적 앱. 이 파일만 고치면 연결/문구/기준이 바뀝니다.
-   - 시트 연결: sheetApiUrl 에 새 '판매 전용 시트' Apps Script 웹 앱 URL을 넣으면
-     앱이 action=list 로 재고를 받아옵니다. 비어 있으면 data.js 샘플로 동작합니다.
+   - 매장 재고: 업무일지 시트 '재고관리표 ver2' 를 판매상담 v1의 읽기 전용(토큰 없는)
+     Apps Script /exec 에서 읽습니다. data.js = 실제 매장 재고 스냅샷(즉시 표시),
+     열 때마다 백그라운드에서 /exec 라이브를 다시 읽어 최신 수량으로 자동 교체합니다.
    ========================================================================= */
 
 /* ★ 자전거 수입사 (완성차) 즐겨찾기 8곳 — YMBike OPS v122 '★ 자전거 수입사' 기준
@@ -20,10 +21,16 @@ const BIKE_IMPORTERS = [
 ];
 
 window.YMBIKE_V2_CONFIG = {
-  /* ── 시트 연결 슬롯 (비워 두면 샘플 데이터로 동작) ─────────────────── */
-  sheetApiUrl: "",
-  sheetAction: "list",
-  requestTimeoutMs: 4000,
+  /* ── 매장 재고 라이브 동기화 (읽기 전용 · 토큰 없음) ─────────────────
+     · action=summary → 갱신 시각·층별 합계·카테고리·인치 목록
+     · action=search&inch=…&limit=150 → 인치별 재고 행(위치별 수량 포함)
+     · action=search&q=…&limit=30 → 인치가 없어 인치 조회에서 빠진 행 보완
+     받은 행의 대수·층별 합계·모델 수가 summary 와 정확히 같을 때만 교체합니다. */
+  sheetApiUrl: "https://script.google.com/macros/s/AKfycbzaNAA1a_LJQ2zs5M56MmvE3Lk0VaxtQEBvepOXpcIOsb1HyPKs8yuA25xkGVJw8HRQOQ/exec",
+  sheetAction: "summary",
+  requestTimeoutMs: 9000,
+  stockTimeoutMs: 15000,        /* 인치별·분류별 조회 한 번의 타임아웃 */
+  stockSyncConcurrency: 3,      /* 동시에 보내는 /exec 요청 수 */
 
   /* ── 기본값 ──────────────────────────────────────────────────────── */
   defaultHeight: 170,

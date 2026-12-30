@@ -4,7 +4,8 @@
      · 슬림 사이드바(184px, 접기 가능) + 상단 1줄 컨트롤(키·예산·장르)
      · 결과는 50:50 두 컬럼 — 왼쪽 '매장 보유' / 오른쪽 '수입사 주문 가능'
    - 의존성 0 (순수 바닐라 JS) · GitHub Pages 정적 배포용
-   - 데이터: data.js 샘플 → config.js sheetApiUrl 연결 시 시트로 자동 교체
+   - 데이터: data.js = 실제 매장 재고 스냅샷(재고관리표 ver2) · catalog-data.js = 수입사 8곳 카탈로그
+             → 열 때마다 백그라운드에서 읽기 전용 /exec 라이브로 최신 수량 자동 갱신
    ========================================================================= */
 (function () {
   "use strict";
@@ -12,7 +13,7 @@
   /* ───────────────────────── 기본 상수 / 유틸 ───────────────────────── */
   var CFG = window.YMBIKE_V2_CONFIG;
   var IMPORTERS = window.BIKE_IMPORTERS || [];
-  var SAMPLE = window.YMBIKE_V2_SAMPLE || { bikes: [] };
+  var STOCK = window.YMBIKE_V2_STOCK || window.YMBIKE_V2_SAMPLE || { bikes: [] };
   var CATALOG = window.YMBIKE_V2_CATALOG || { rows: [], importers: [] };
   var LS_KEY = "ymbike.salesV2.settings.v1";
   var LS_DISCOUNT_KEY = "ymbike.salesV2.discounts.v1";
@@ -40,7 +41,8 @@
     "미니벨로":   { code: "MINI",   tone: "mini" },
     "전기":       { code: "E-BIKE", tone: "electric" },
     "아동":       { code: "KIDS",   tone: "kids" },
-    "프레임":     { code: "FRAME",  tone: "frame" }
+    "프레임":     { code: "FRAME",  tone: "frame" },
+    "기타":       { code: "ETC",    tone: "frame" }
   };
 
   var ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -111,8 +113,11 @@
     mobileTab: "stock",
     railCollapsed: false,
     railOpen: false,
-    dataSource: "catalog",
-    sheetState: "idle",
+    dataSource: "snapshot",           /* "snapshot"(내장 실재고) | "live"(라이브 /exec) | "catalog" */
+    sheetState: "idle",               /* 라이브 /exec 동기화: idle | loading | ready | error */
+    stockUpdated: "",                 /* 표시 중인 매장 실재고 기준 시각 */
+    stockLive: null,                  /* { state, updated, rows, units, models, byPlace, error } */
+    catalogBikes: [],
     catalogCount: 0,
     catalogByImporter: {},
     modal: null,
@@ -216,6 +221,114 @@
     };
   }
 
+  /* ───────────────────────── 매장 실재고(재고관리표 ver2) → 앱 스키마 ─────────────────────────
+     시트 카테고리 → 장르 칩 매핑. 칩에 없는 값(캐리어·기타·빈칸 등)은 '기타' — 전체 목록에는 그대로 보인다. */
+  function sheetGenre(raw) {
+    var g = str(raw);
+    if (!g) return "기타";
+    if (g.indexOf("로드") >= 0 || g.indexOf("픽시") >= 0) return "로드";
+    if (/mtb/i.test(g) || g.indexOf("산악") >= 0) return "MTB";
+    if (g.indexOf("그래블") >= 0) return "그래블";
+    if (g.indexOf("하이브리드") >= 0 || g.indexOf("여성용") >= 0 || g.indexOf("생활") >= 0 || g.indexOf("시티") >= 0) return "하이브리드";
+    if (g.indexOf("접이식") >= 0 || g.indexOf("미니") >= 0 || g.indexOf("폴딩") >= 0) return "미니벨로";
+    if (g.indexOf("전기") >= 0) return "전기";
+    if (g.indexOf("아동") >= 0 || g.indexOf("주니어") >= 0 || g.indexOf("어린이") >= 0 || g.indexOf("키즈") >= 0) return "아동";
+    if (g.indexOf("프레임") >= 0) return "프레임";
+    return "기타";
+  }
+
+  /* 시트 옵션5(권장키) 표기('165-175' · '155~170cm / ±5cm' · '약 105cm ~ 115cm' · '43 150-165 / 47 165-180')를
+     [최소, 최대] 로. 숫자 범위가 아닌 값(배터리 사양 등)은 null — 권장키 없음으로 두고 추정값을 만들지 않는다. */
+  function sheetFitRange(text) {
+    var t = str(text).replace(/\s+/g, "").replace(/cm/gi, "");
+    var re = /(\d{2,3})[~\-–—∼～](\d{2,3})/g, m, lo = null, hi = null;
+    while ((m = re.exec(t)) !== null) {
+      var a = Number(m[1]), b = Number(m[2]);
+      if (a > b) { var x = a; a = b; b = x; }
+      if (a >= 90 && b <= 210 && b > a) {
+        lo = (lo == null) ? a : Math.min(lo, a);
+        hi = (hi == null) ? b : Math.max(hi, b);
+      }
+    }
+    return (lo == null) ? null : [lo, hi];
+  }
+
+  /* 재고 행 식별자 — 시트 한 줄의 값(분류·브랜드·모델·사이즈·색상·층별 수량·가격) 해시.
+     라이브 갱신이 와도 같은 줄이면 같은 id 라서 비교함·선택이 유지된다. (똑같은 줄이 여럿이면 -2, -3) */
+  function stockPart(v) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().toLowerCase(); }
+  function stockRawKey(r) {
+    var st = r.재고 || {};
+    return [r.원본장르, r.브랜드, r.모델명, r.프레임사이즈, r.색상,
+      st["1층"] || 0, st["복층"] || 0, st["2층"] || 0, st["4층"] || 0, r.판매가 || 0].map(stockPart).join("|");
+  }
+  function stockHashId(key, n) {
+    var h = 5381;
+    for (var i = 0; i < key.length; i++) h = ((h << 5) + h + key.charCodeAt(i)) >>> 0;
+    return "S" + h.toString(36) + (n > 1 ? ("-" + n) : "");
+  }
+  function assignStockIds(raws) {
+    var counts = {}, out = [];
+    for (var i = 0; i < raws.length; i++) {
+      var k = stockRawKey(raws[i]);
+      counts[k] = (counts[k] || 0) + 1;
+      out.push(Object.assign({}, raws[i], { id: raws[i].id || stockHashId(k, counts[k]) }));
+    }
+    return out;
+  }
+
+  /* 연식(MY) 보조 — 라이브 /exec 응답에는 연식이 없어서, 내장 스냅샷(시트 원문)에서 같은 줄을 찾아 표시만 보탠다 */
+  var MY_INDEX = null;
+  function myKeyOf(brand, model, size, color, loose) {
+    var s = stockPart(size);
+    if (loose) s = s.replace(/[()\s]/g, "");
+    return stockPart(brand) + "|" + stockPart(model) + "|" + s + "|" + stockPart(color);
+  }
+  function stockMyIndex() {
+    if (MY_INDEX) return MY_INDEX;
+    MY_INDEX = {};
+    var list = STOCK.bikes || [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      var my = str(b["연식표기"] || b["연식"]);
+      if (!my) continue;
+      MY_INDEX[myKeyOf(b["브랜드"], b["모델명"], b["프레임사이즈"], b["색상"], false)] = my;
+      MY_INDEX[myKeyOf(b["브랜드"], b["모델명"], b["프레임사이즈"], b["색상"], true)] = my;
+      MY_INDEX["~" + myKeyOf("", b["모델명"], b["프레임사이즈"], b["색상"], false)] = my;
+      MY_INDEX["~" + myKeyOf("", b["모델명"], b["프레임사이즈"], b["색상"], true)] = my;
+    }
+    return MY_INDEX;
+  }
+  function lookupStockMy(brand, model, size, color) {
+    var idx = stockMyIndex();
+    return idx[myKeyOf(brand, model, size, color, false)] || idx[myKeyOf(brand, model, size, color, true)]
+      || idx["~" + myKeyOf("", model, size, color, false)] || idx["~" + myKeyOf("", model, size, color, true)] || "";
+  }
+
+  /* 라이브 /exec(search) 행 → data.js 스냅샷과 같은 스키마 */
+  function liveStockToRaw(it) {
+    it = it || {};
+    var loc = it.locations || {};
+    var fit = sheetFitRange(it.recommendedHeight);
+    var cat = str(it.category), brand = str(it.brand), model = str(it.model), size = str(it.size), color = str(it.color);
+    var raw = {
+      브랜드: brand, 모델명: model, 장르: sheetGenre(cat), 원본장르: cat,
+      프레임사이즈: size, 색상: color, 판매가: Number(it.price) || 0,
+      재고: { "1층": Math.max(0, Number(loc.f1) || 0), "복층": Math.max(0, Number(loc.loft) || 0), "2층": Math.max(0, Number(loc.f2) || 0), "4층": Math.max(0, Number(loc.box4) || 0) },
+      status: "stock"
+    };
+    var my = lookupStockMy(brand, model, size, color);
+    if (my) raw.연식표기 = my;
+    if (fit) { raw.권장키_최소 = fit[0]; raw.권장키_최대 = fit[1]; raw.권장키_근거 = "공식"; }
+    if (it.inch) raw.wheel = String(it.inch);
+    var specs = {};
+    if (str(it.frame)) specs.프레임 = str(it.frame);
+    if (str(it.drive)) specs.변속 = str(it.drive);
+    if (str(it.brake)) specs.브레이크 = str(it.brake);
+    if (str(it.weight)) specs.무게 = str(it.weight);
+    if (Object.keys(specs).length) raw.스펙 = specs;
+    return raw;
+  }
+
   function readStock(src) {
     return {
       f1: Math.max(0, num(getAny(src, ["1층", "floor1", "f1", "재고_1층"])) || 0),
@@ -300,9 +413,10 @@
 
     return {
       id: str(raw.id || raw.ID || ("B" + (idx + 1))),
-      brand: str(getAny(raw, ["브랜드", "제조사", "brand"])) || "브랜드",
+      brand: str(getAny(raw, ["브랜드", "제조사", "brand"])),
       model: str(getAny(raw, ["모델명", "모델", "model"])) || "모델",
       year: year,
+      myLabel: str(getAny(raw, ["연식표기", "myLabel"])),   /* 시트 연식(MY) 원문 — 예: 25MY · 24y */
       genre: normalizeGenre(getAny(raw, ["장르", "카테고리", "genre"])),
       genreRaw: str(getAny(raw, ["원본장르", "genreRaw", "분류"])),
       wheel: str(getAny(raw, ["wheel", "휠사이즈", "인치"])),
@@ -322,7 +436,7 @@
     };
   }
   function normalizeAll(rows) {
-    return (rows || []).map(normalizeBike).filter(function (b) { return b.brand && b.model; });
+    return (rows || []).map(normalizeBike).filter(function (b) { return !!b.model; });
   }
   function isAvailable(b) {
     if (b.status === "order") return b.orderAllowed === true;
@@ -718,7 +832,7 @@
         '<div class="card-body">' +
           '<div class="title-row">' +
             '<div class="title-main">' +
-              '<div class="brand-line"><span class="brand">' + esc(b.brand) + '</span>' + (b.year ? '<span class="year">' + esc(b.year) + '</span>' : '') + colorDotsHTML(b) + '</div>' +
+              '<div class="brand-line">' + (b.brand ? '<span class="brand">' + esc(b.brand) + '</span>' : '') + ((b.myLabel || b.year) ? '<span class="year">' + esc(b.myLabel || b.year) + '</span>' : '') + colorDotsHTML(b) + '</div>' +
               '<h3 class="model">' + esc(b.model) + '</h3>' +
             '</div>' +
             '<div class="title-side">' + statusBadgeHTML(b, state.mode) + (isOwner ? opsLinkHTML(b, "btn-ops") : '') + '</div>' +
@@ -1034,31 +1148,37 @@
   }
 
   /* ───────────────────────── 상태 배지 (탑바 + 사이드바) ───────────────────────── */
+  function stockSummary() {
+    var stockBikes = state.bikes.filter(function (b) { return b.status === "stock" && b.totalStock > 0; });
+    var units = 0;
+    stockBikes.forEach(function (b) { units += b.totalStock; });
+    return { count: stockBikes.length, units: units };
+  }
   function updateStatus() {
     var chip = $("#dataStatus"), txt = $("#dataStatusTxt");
     var rs = $("#railStatus"), rt = $("#railStatusTxt");
-    var all = state.bikes.length;
-    var avail = state.bikes.filter(isAvailable).length;
-    var stockN = state.bikes.filter(function (b) { return b.status === "stock" && b.totalStock > 0; }).length;
-    var orderN = state.bikes.filter(function (b) { return b.status === "order" && b.orderAllowed; }).length;
-    var label, shortLabel, st;
+    var ss = stockSummary();
     var catN = state.catalogCount || 0;
-    var catTxt = catN ? ("카탈로그 " + catN + "대") : ("샘플 " + avail + "대");
-    if (state.dataSource === "sheet" && state.sheetState === "ready") {
-      st = "ready"; label = "시트 연결됨 · " + avail + "대"; shortLabel = "시트 연결됨";
+    var catTxt = "카탈로그 " + catN + "대";
+    var base = "매장 실재고 " + ss.count + "종·" + ss.units + "대";
+    var when = state.stockUpdated ? String(state.stockUpdated).slice(11, 16) : "";
+    var label, shortLabel, st;
+    if (state.sheetState === "ready") {
+      st = "ready"; label = "실시간 동기화됨 · " + base + " · " + catTxt; shortLabel = "실시간 동기화됨";
     } else if (state.sheetState === "loading") {
-      st = "pending"; label = "시트 연결 중… · " + catTxt; shortLabel = "시트 연결 중…";
+      st = "pending"; label = base + " · " + catTxt + " · 실시간 확인 중…"; shortLabel = "실시간 확인 중…";
     } else if (state.sheetState === "error") {
-      st = "error"; label = "시트 연결 실패 · " + catTxt; shortLabel = "시트 연결 실패";
+      st = "error"; label = base + " · " + catTxt + " · 스냅샷" + (when ? " " + when : ""); shortLabel = "스냅샷 " + (when || "재고");
     } else {
-      st = "pending"; label = "시트 연결 대기 · " + catTxt; shortLabel = "시트 연결 대기";
+      st = "pending"; label = base + " · " + catTxt; shortLabel = base;
     }
     if (txt) txt.textContent = label;
     if (chip) {
       chip.dataset.state = st;
-      chip.title = state.dataSource === "sheet"
-        ? "새 판매 전용 시트에서 읽은 재고 " + all + "행"
-        : "config.js의 sheetApiUrl을 채우면 시트 재고가 자동으로 연결됩니다. 지금은 매장 미리보기 샘플 " + stockN + "대 + 수입사 카탈로그 " + catN + "대(완성차 " + ((CATALOG.rows || []).length ? (CATALOG.complete + " · 프레임 " + CATALOG.frames) : "-") + ")";
+      chip.title = (state.sheetState === "ready"
+        ? "재고관리표 ver2 라이브(/exec)에서 " + when + " 기준으로 받은 실제 매장 재고"
+        : "내장 스냅샷" + (when ? "(" + when + " 기준)" : "")) +
+        " · 매장 실재고 " + ss.count + "종·" + ss.units + "대 + 수입사 카탈로그 " + catN + "대";
     }
     if (rt) rt.textContent = shortLabel;
     if (rs) {
@@ -1329,6 +1449,7 @@
             (b.frameSize && b.frameSize !== "-" ? '<span class="meta-pill">프레임 ' + esc(b.frameSize) + '</span>' : '') +
             (b.wheel ? '<span class="meta-pill">' + esc(b.wheel) + '</span>' : '') +
             (b.year ? '<span class="meta-pill">' + esc(b.year) + '년식</span>' : '') +
+            (b.myLabel ? '<span class="meta-pill">연식 ' + esc(b.myLabel) + '</span>' : '') +
             (!hasColors && b.color ? '<span class="meta-pill">' + esc(b.color) + '</span>' : '') +
             (b.genreRaw && b.genreRaw !== b.genre ? '<span class="meta-pill is-soft">분류 ' + esc(b.genreRaw) + '</span>' : '') +
           '</div>' +
@@ -1361,7 +1482,7 @@
       '</div>' + accessorySetHTML(b) + '</div>';
   }
   function accessorySetHTML(b) {
-    if (b.genre === "프레임") return '';
+    if (b.genre === "프레임" || b.genre === "기타") return '';
     var set = ACCESSORY_SETS[b.genre] || ACCESSORY_SETS["하이브리드"];
     var minT = 0, maxT = 0;
     var items = set.map(function (it, i) {
@@ -1954,33 +2075,38 @@
   /* ───────────────────────── 연동 설정 모달 ───────────────────────── */
   function renderSettingsModal() {
     var modal = $("#modal");
-    var isSheet = state.dataSource === "sheet" && state.sheetState === "ready";
     var url = CFG.sheetApiUrl || "";
-    var stockN = state.bikes.filter(function (b) { return b.status === "stock" && b.totalStock > 0; }).length;
+    var ss = stockSummary();
+    var live = state.stockLive || {};
+    var stockRows = state.bikes.filter(function (b) { return b.status === "stock" && b.totalStock > 0; }).length;
     var orderN = state.bikes.filter(function (b) { return b.status === "order" && b.orderAllowed; }).length;
     var blockedN = state.bikes.filter(function (b) { return b.status === "order" && !b.orderAllowed; }).length;
-    var statusTxt = isSheet ? "시트 연결됨" : (state.sheetState === "loading" ? "시트 연결 중…" : (state.sheetState === "error" ? "시트 연결 실패 (카탈로그 유지)" : "시트 연결 대기 (미리보기 모드)"));
-    var catN = state.catalogCount || 0;
-    var dataTxt = isSheet
-      ? ("시트 " + state.bikes.length + "행 · 사용 가능 " + (stockN + orderN) + "대 (매장 " + stockN + " · 주문 " + orderN + ")")
-      : ("매장 미리보기 샘플 " + stockN + "대 + 수입사 카탈로그 " + catN + "대 (주문 " + orderN + ")");
-    var schema = ["브랜드", "모델명", "연식", "장르", "프레임사이즈", "권장키_최소", "권장키_최대", "권장키_근거(공식만 화면 표시)", "판매가", "소비자가", "재고(1층/복층/2층/4층)", "status(stock/order)", "수입사", "예상출고", "색상", "스펙", "특징", "상담메모", "사진"];
+    var statusTxt = state.sheetState === "ready" ? "실시간 동기화됨 (라이브 /exec)"
+      : (state.sheetState === "loading" ? "실시간 확인 중… (내장 스냅샷 표시 중)"
+      : (state.sheetState === "error" ? "라이브 실패 — 내장 스냅샷 유지" : "내장 스냅샷"));
+    var dataTxt = "매장 실재고 " + ss.count + "종·" + ss.units + "대 (재고관리표 ver2 · 매장 보유 " + stockRows + "행)";
+    var liveTxt = state.sheetState === "ready"
+      ? ("시트와 일치 · " + live.rows + "행 " + live.units + "대 · 1층 " + live.byPlace["1층"] + " · 복층 " + live.byPlace["복층"] + " · 2층조립 " + live.byPlace["2층"] + " · 4층박스 " + live.byPlace["4층"])
+      : (state.sheetState === "error" ? ("실패: " + (live.error || "응답 없음") + " — 내장 스냅샷 유지") : "내장 스냅샷(data.js) 먼저 표시 → 백그라운드에서 라이브 재고 확인");
+    var schema = ["카테고리→장르", "제조사→브랜드", "모델명", "연식→MY", "사이즈", "색상", "1층·복층·2층조립·4층박스", "권장소비자가격→판매가", "옵션1 프레임", "옵션2 변속", "옵션3 브레이크", "옵션4 무게", "옵션5 권장키(명시된 범위만 공식)"];
 
     modal.className = "modal modal-narrow";
     modal.innerHTML = '' +
-      modalHead("CONNECTION · 연동 설정", "시트 연동 상태") +
+      modalHead("CONNECTION · 연동 설정", "매장 재고 연동 상태") +
       '<div class="modal-scroll">' +
-        '<p class="set-lead">새 <b>판매 전용 시트</b>의 Apps Script 웹 앱을 연결하는 자리입니다. 비어 있으면 매장 미리보기 샘플과 <b>수입사 8곳 실제 카탈로그(catalog-data.js)</b>로 동작하고, URL을 넣으면 앱을 열 때마다 재고를 자동으로 불러옵니다.</p>' +
+        '<p class="set-lead">업무일지 시트의 <b>재고관리표 ver2</b>를 판매상담 v1의 <b>읽기 전용(토큰 없는) Apps Script /exec</b>에서 읽어 옵니다. 시트는 한 칸도 수정하지 않습니다. 앱을 열면 내장 스냅샷이 먼저 뜨고, 백그라운드에서 라이브를 다시 읽어 최신 수량으로 자동 교체합니다(실패 시 스냅샷 유지).</p>' +
         '<div class="set-card">' +
           '<div class="set-row"><span>현재 상태</span><b>' + esc(statusTxt) + '</b></div>' +
-          '<div class="set-row"><span>데이터</span><b>' + esc(dataTxt) + '</b></div>' +
+          '<div class="set-row"><span>매장 재고</span><b>' + esc(dataTxt) + '</b></div>' +
+          '<div class="set-row"><span>기준 시각</span><b>' + esc(state.stockUpdated || "-") + '</b></div>' +
+          '<div class="set-row"><span>라이브 결과</span><b>' + esc(liveTxt) + '</b></div>' +
           '<div class="set-row"><span>sheetApiUrl</span><b>' + (url ? esc(url) : "비어 있음 · config.js에서 입력") + '</b></div>' +
-          '<div class="set-row"><span>요청</span><b>GET · action=' + esc(CFG.sheetAction || "list") + ' · 타임아웃 ' + fmtNum(CFG.requestTimeoutMs || 4000) + 'ms</b></div>' +
-          '<div class="set-row"><span>주문 가능 수입사</span><b>' + IMPORTERS.length + '곳 기준 · ' + (blockedN ? '허용 외 order 행 ' + blockedN + '개 제외됨' : '허용 외 order 행 자동 제외') + '</b></div>' +
+          '<div class="set-row"><span>요청</span><b>GET · action=summary → action=search(inch별 150 · q별 30) · 타임아웃 ' + fmtNum(CFG.stockTimeoutMs || 15000) + 'ms</b></div>' +
+          '<div class="set-row"><span>수입사 카탈로그</span><b>' + (state.catalogCount || 0) + '대 (주문 ' + orderN + ') · ' + IMPORTERS.length + '곳 기준' + (blockedN ? ' · 허용 외 order 행 ' + blockedN + '개 제외됨' : '') + '</b></div>' +
         '</div>' +
-        '<p class="set-sub">시트에서 읽는 열 이름</p>' +
+        '<p class="set-sub">시트에서 읽는 열</p>' +
         '<div class="schema-chips">' + schema.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join("") + '</div>' +
-        '<div class="set-tip">연결 방법: config.js의 <b>sheetApiUrl</b>에 새 판매 전용 시트 Apps Script 웹 앱 URL을 넣고 저장하세요. 응답은 배열 또는 { bikes: [...] } 형태면 됩니다.</div>' +
+        '<div class="set-tip">재고 0대 행은 매장 보유에서 빠집니다. 2층조립의 ‘1걸’·‘1(연식보기)’ 같은 글자 섞인 칸은 첫 숫자를 수량으로 읽습니다(시트 총재고 열과 539행 전수 일치 확인).</div>' +
       '</div>' +
       '<div class="modal-foot"><span class="foot-note">메뉴는 추후 계속 추가됩니다</span><button type="button" class="btn-primary" data-action="close-modal">닫기</button></div>';
   }
@@ -2283,44 +2409,151 @@
     } catch (e) { /* 무시 */ }
   }
 
-  /* ───────────────────────── 시트 연결 (슬롯) ───────────────────────── */
-  function fetchSheetData(url) {
-    state.sheetState = "loading";
-    updateStatus();
-    var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, CFG.requestTimeoutMs || 4000);
+  /* ───────────────────────── 매장 실재고 라이브 동기화 (읽기 전용 /exec) ─────────────────────────
+     토큰 없는 판매상담 v1 Apps Script GET:
+       · action=summary                     → 갱신 시각·층별 합계·카테고리·인치 목록 (기준값)
+       · action=search&inch=…&limit=150     → 인치별 재고 행(위치별 수량 포함)
+       · action=search&q=…&limit=30         → 인치가 없어 인치 조회에서 빠진 행(엘파마 벤토르·전기·캐리어 등) 보완
+     받은 행의 대수·층별 합계·모델 수가 summary 와 정확히 같을 때만 교체한다.
+     다르거나 실패하면 내장 스냅샷(data.js)을 그대로 유지한다. */
+  function apiGetJson(url, params, timeoutMs) {
     var target;
-    try {
-      target = new URL(url, location.href);
-      if (!target.searchParams.has("action")) target.searchParams.set("action", CFG.sheetAction || "list");
-    } catch (e) {
-      state.sheetState = "error"; updateStatus();
-      console.warn("[YMBike V2] sheetApiUrl 형식 오류:", url);
-      return Promise.resolve();
-    }
+    try { target = new URL(url, location.href); } catch (e) { return Promise.reject(new Error("URL 형식 오류")); }
+    Object.keys(params || {}).forEach(function (k) {
+      if (params[k] !== undefined && params[k] !== null) target.searchParams.set(k, params[k]);
+    });
+    target.searchParams.set("_", String(Date.now()));   /* 캐시 방지 */
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || CFG.requestTimeoutMs || 9000);
     return fetch(target.toString(), { signal: ctrl.signal, cache: "no-store" })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json();
       })
-      .then(function (json) {
-        var rows = Array.isArray(json) ? json : (json && (json.bikes || json.rows || json.items || json.data)) || [];
-        if (!Array.isArray(rows) || !rows.length) throw new Error("빈 응답");
-        var bikes = normalizeAll(rows);
-        if (!bikes.length) throw new Error("유효한 행 없음");
-        state.bikes = bikes;
-        state.dataSource = "sheet";
+      .then(function (json) { clearTimeout(timer); return json; },
+            function (err) { clearTimeout(timer); throw err; });
+  }
+  function poolRun(tasks, limit) {
+    var out = new Array(tasks.length), i = 0;
+    function next() {
+      if (i >= tasks.length) return Promise.resolve();
+      var idx = i++;
+      return Promise.resolve().then(tasks[idx]).then(function (v) { out[idx] = v; return next(); });
+    }
+    var runners = [];
+    for (var n = 0; n < Math.min(limit || 3, tasks.length); n++) runners.push(next());
+    return Promise.all(runners).then(function () { return out; });
+  }
+  function searchAllRows(url, baseParams, limit, maxPages) {
+    var all = [], pages = 0;
+    function page(offset) {
+      var p = Object.assign({}, baseParams, { limit: limit, offset: offset });
+      return apiGetJson(url, p, CFG.stockTimeoutMs || 15000).then(function (d) {
+        if (!d || d.ok === false) throw new Error((d && (d.error || d.message)) || "search 응답 이상");
+        var items = (d && d.items) || [];
+        all = all.concat(items);
+        pages += 1;
+        if (!items.length || all.length >= (Number(d.total) || 0) || pages >= (maxPages || 6)) return all;
+        return page(offset + items.length);
+      });
+    }
+    return page(0);
+  }
+  function liveRowKey(it) {
+    var l = it.locations || {};
+    return [it.category, it.brand, it.model, it.size, it.color,
+      Number(l.f1) || 0, Number(l.loft) || 0, Number(l.f2) || 0, Number(l.box4) || 0, Number(it.price) || 0].map(stockPart).join("|");
+  }
+  /* 여러 조회(인치별·분류별)에 겹쳐 들어온 같은 행은 한 번만 — 똑같은 줄이 원래 여럿이면 그 수만큼 */
+  function mergeStockRows(lists) {
+    var reps = {}, counts = {}, order = [];
+    (lists || []).forEach(function (list) {
+      var local = {}, localRep = {};
+      (list || []).forEach(function (it) {
+        var k = liveRowKey(it);
+        if (!localRep[k]) localRep[k] = it;
+        local[k] = (local[k] || 0) + 1;
+      });
+      Object.keys(local).forEach(function (k) {
+        if (!reps[k]) { reps[k] = localRep[k]; order.push(k); counts[k] = 0; }
+        if (local[k] > counts[k]) counts[k] = local[k];
+      });
+    });
+    var out = [];
+    order.forEach(function (k) { for (var n = 1; n <= counts[k]; n++) out.push(reps[k]); });
+    return out;
+  }
+
+  function syncLiveStock(url) {
+    if (!url) { state.sheetState = "idle"; updateStatus(); return Promise.resolve(); }
+    state.sheetState = "loading";
+    updateStatus();
+    var startedAt = Date.now();
+    var summary = null;
+    return apiGetJson(url, { action: "summary" }, CFG.stockTimeoutMs || 15000)
+      .then(function (s) {
+        if (!s || s.ok !== true || !Array.isArray(s.inches)) throw new Error("summary 응답 이상");
+        summary = s;
+        var jobs = s.inches.map(function (x) {
+          return function () { return searchAllRows(url, { action: "search", inch: x.inch }, 150, 4); };
+        });
+        return poolRun(jobs, CFG.stockSyncConcurrency || 3);
+      })
+      .then(function (inchLists) {
+        var lists = inchLists.slice();
+        /* 인치 조회에서 빠진 행 = 인치를 못 정한 행. summary 카테고리별 대수와 비교해 부족한 분류만 q 검색 */
+        var rows = mergeStockRows(lists);
+        var gotUnits = {};
+        rows.forEach(function (it) {
+          var c = it.category || "기타";
+          var l = it.locations || {};
+          gotUnits[c] = (gotUnits[c] || 0) + (Number(l.f1) || 0) + (Number(l.loft) || 0) + (Number(l.f2) || 0) + (Number(l.box4) || 0);
+        });
+        var jobs = [];
+        (summary.cats || []).forEach(function (c) {
+          if ((gotUnits[c.cat] || 0) < c.units) {
+            jobs.push(function () { return searchAllRows(url, { action: "search", q: c.cat }, 30, 12); });
+          }
+        });
+        if (!jobs.length) return lists;
+        return poolRun(jobs, CFG.stockSyncConcurrency || 3).then(function (more) { return lists.concat(more); });
+      })
+      .then(function (lists) {
+        var rows = mergeStockRows(lists);
+        var units = 0, f1 = 0, loft = 0, f2 = 0, f4 = 0, models = {};
+        rows.forEach(function (it) {
+          var l = it.locations || {};
+          var a = Number(l.f1) || 0, b = Number(l.loft) || 0, c = Number(l.f2) || 0, d = Number(l.box4) || 0;
+          f1 += a; loft += b; f2 += c; f4 += d; units += a + b + c + d;
+          /* summary.models 와 같은 기준: 제조사(원문) + '|' + 모델명(공백 제거·소문자) */
+          models[String(it.brand || "") + "|" + String(it.model || "").replace(/\s+/g, "").toLowerCase()] = 1;
+        });
+        var bp = summary.byPlace || {};
+        var modelN = Object.keys(models).length;
+        var exact = Number(summary.units) === units && Number(bp.f1) === f1 && Number(bp.loft) === loft
+          && Number(bp.f2) === f2 && Number(bp.box4) === f4 && (!summary.models || Number(summary.models) === modelN);
+        if (!exact) throw new Error("시트 합계와 불일치 (받은 " + units + "대·" + modelN + "모델 / 시트 " + summary.units + "대·" + summary.models + "모델)");
+        var raws = rows.map(function (it) { return liveStockToRaw(it); });
+        var stockBikes = normalizeAll(assignStockIds(raws));
+        if (!stockBikes.length) throw new Error("받은 행 없음");
+        state.bikes = stockBikes.concat(state.catalogBikes || []);
+        state.dataSource = "live";
         state.sheetState = "ready";
-        state.expandedCols = { stock: false, order: false };
+        state.stockUpdated = str(summary.updated) || state.stockUpdated;
+        state.stockLive = { state: "ready", updated: state.stockUpdated, rows: stockBikes.length, units: units, models: modelN, byPlace: { "1층": f1, "복층": loft, "2층": f2, "4층": f4 } };
         state.compare = state.compare.filter(function (id) { return !!findBike(id); });
         renderAll();
+        if (Date.now() - startedAt > 900) {
+          toast("매장 실재고 최신 갱신 · " + stockBikes.length + "종 " + units + "대 (" + state.stockUpdated.slice(11, 16) + ")");
+        }
       })
       .catch(function (err) {
+        var msg = err && err.message ? err.message : String(err);
         state.sheetState = "error";
-        updateStatus();
-        console.warn("[YMBike V2] 시트 연결 실패 — 샘플 유지:", err && err.message ? err.message : err);
-      })
-      .then(function () { clearTimeout(timer); });
+        state.stockLive = { state: "error", updated: state.stockUpdated, error: msg };
+        renderAll();
+        console.warn("[YMBike V2] 라이브 재고 갱신 실패 — 내장 스냅샷 유지:", msg);
+      });
   }
 
   /* ───────────────────────── 이벤트 ───────────────────────── */
@@ -2643,13 +2876,18 @@
     var catalogRows = (CATALOG.rows || []);
     var catBikes = catalogRows.length ? normalizeAll(catalogRows.map(catalogToRaw)) : [];
     state.catalogCount = catBikes.length;
+    state.catalogBikes = catBikes;
     state.catalogByImporter = {};
     catBikes.forEach(function (b) { state.catalogByImporter[b.importer] = (state.catalogByImporter[b.importer] || 0) + 1; });
-    state.bikes = normalizeAll(SAMPLE.bikes).concat(catBikes);
-    state.dataSource = catBikes.length ? "catalog" : "sample";
+    /* 왼쪽 '매장 보유' = data.js 실제 매장 재고 스냅샷(재고관리표 ver2, 재고 0대 제외) */
+    var snapBikes = normalizeAll(assignStockIds((STOCK.bikes || []).slice()));
+    state.bikes = snapBikes.concat(catBikes);
+    state.dataSource = snapBikes.length ? "snapshot" : (catBikes.length ? "catalog" : "sample");
+    state.stockUpdated = str(STOCK.updated);
+    state.stockLive = null;
     state.sheetState = CFG.sheetApiUrl ? "loading" : "idle";
     renderAll();
-    if (CFG.sheetApiUrl) fetchSheetData(CFG.sheetApiUrl);
+    if (CFG.sheetApiUrl) syncLiveStock(CFG.sheetApiUrl);
     /* 오프라인 껍데기 캐시 — sales-v2 폴더 scope 로만 격리 등록 (루트 OPS 서비스워커와 캐시 분리) */
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register("./sw.js").catch(function () { /* 무시 */ });
@@ -2686,6 +2924,12 @@
     lightboxSlides: lightboxSlides,
     compareSummaryText: compareSummaryText,
     isStandaloneMode: isStandaloneMode,
-    detectInstallPlatform: detectInstallPlatform
+    detectInstallPlatform: detectInstallPlatform,
+    sheetGenre: sheetGenre,
+    sheetFitRange: sheetFitRange,
+    liveStockToRaw: liveStockToRaw,
+    mergeStockRows: mergeStockRows,
+    syncLiveStock: syncLiveStock,
+    stockSummary: stockSummary
   };
 })();
