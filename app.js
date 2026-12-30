@@ -4560,7 +4560,7 @@
       (x.canceled ? '<span class="badge grey">취소</span>' : (st ? '<span class="badge ' + statusClass(st) + '">' + h(st) + "</span>" : ""));
     var who = showWho ? ' <em class="vp-who">' + h([rec.고객명, rec.전화번호 ? K.phone(rec.전화번호) : ""].filter(Boolean).join(" · ")) + "</em>" : "";
     var rest = x.rest ? '<span class="vp-rest">미수 ' + K.won(x.rest) + "</span>" : "";
-    var fill = (brand || model) ? '<button type="button" class="vp-fill" data-act="visitBike" data-kind="' + h(formKind) + '" data-brand="' + h(brand) + '" data-model="' + h(model) + '" data-size="' + h(rec.사이즈 || "") + '" data-phone="' + h(recPhone(rec)) + '" data-name="' + h(rec.고객명 || "") + '">이 자전거 채우기</button>' : "";
+    var fill = (brand || model) && model !== SALE_GOODS_MODEL ? '<button type="button" class="vp-fill" data-act="visitBike" data-kind="' + h(formKind) + '" data-brand="' + h(brand) + '" data-model="' + h(model) + '" data-size="' + h(rec.사이즈 || "") + '" data-phone="' + h(recPhone(rec)) + '" data-name="' + h(rec.고객명 || "") + '">이 자전거 채우기</button>' : "";
     return '<div class="vp-row">' +
       '<div class="vp-row-top"><span class="vp-date num">' + h(dateTxt) + "</span>" + badges +
         '<span class="vp-amt num">' + h(x.amount ? K.won(x.amount) : "무상") + "</span></div>" +
@@ -4747,11 +4747,28 @@
   }
   function paintRequired(form) {
     if (!form || !form.querySelectorAll) return;
+    /* v128: 용품 판매가 1개 이상 있으면 판매 등록/수정의 자전거 필수(수입사·브랜드 · 모델명 · 자전거 금액)를 해제한다 */
+    var saleForm = form.id === "formSale";
+    var relax = saleForm && saleHasGoodsNow();
+    var goodsOnly = saleForm && saleGoodsOnlyNow();
+    var goodsOpt = saleForm ? el("sPriceGoodsOpt") : null;
+    if (goodsOpt) goodsOpt.hidden = !goodsOnly;
     var list = form.querySelectorAll(".field.req");
     for (var i = 0; i < list.length; i++) {
-      var ok = !!reqValueOf(list[i]);
-      list[i].classList.toggle("ok", ok);
-      list[i].classList.toggle("need", !ok);
+      var box = list[i];
+      var inp = box.querySelector ? box.querySelector("input, textarea, select") : null;
+      var fid = inp && inp.id ? inp.id : "";
+      var relaxed = relax && (fid === "s_brand" || fid === "s_model" || fid === "s_price");
+      var ok = !!reqValueOf(box);
+      if (relaxed) {
+        box.classList.remove("need");
+        box.classList.add("relaxed");
+        box.classList.toggle("ok", ok);
+      } else {
+        box.classList.remove("relaxed");
+        box.classList.toggle("ok", ok);
+        box.classList.toggle("need", !ok);
+      }
     }
   }
   function field(cfg) {
@@ -6214,8 +6231,15 @@
      금액은 core.js K.goodsParse 로 천 단위 콤마를 붙이고 'free/FREE' 는 0원으로 본다.
      유상 용품 합계는 1번 자전거 결제총액·입금 배분·#saleSumLine 에 자동 반영된다. */
   var SALE_GOODS = []; /* 지금 고른 용품 표시 문자열 (예: "헬멧 100,000" · "물병 FREE") */
+  var SALE_GOODS_MODEL = "(용품판매)"; /* v128: 용품 단독 판매 시 시트 모델명 칸에 적는 표시 */
   function saleGoodsList() { return SALE_GOODS; }
   function saleGoodsTotalNow() { return K.goodsTotal(SALE_GOODS, SET.goodsPrices); }
+  /* v128: 용품이 하나라도 있으면(무료 포함) 자전거 필수 해제 — 모델·금액까지 비면 용품 단독 판매 */
+  function saleHasGoodsNow() { return SALE_GOODS.length > 0 || saleGoodsTotalNow() > 0; }
+  function saleGoodsOnlyNow() {
+    var model = String((el("s_model") || {}).value || "").trim();
+    return saleHasGoodsNow() && !model && !numOf("s_price");
+  }
   function goodsPresetList() {
     var prices = SET.goodsPrices || {};
     return K.partOrderNames(prices, SET.goodsOrder).map(function (name) {
@@ -6858,7 +6882,10 @@
           return (i + 1) + "번 " + K.won((lines[i] ? lines[i].total : 0) - gl) + (q > 1 ? " (" + K.comma(x.price) + "×" + q + ")" : "");
         });
         if (goodsSum > 0) sumLineTxt.push("용품 " + K.won(goodsSum));
-        sumLine.textContent = sumLineTxt.join(" + ") + " = " + K.won(totalNum);
+        /* v128: 용품 단독(자전거 0원)이면 '1번 0원 + 용품 …' 대신 '용품 70,000원 = 70,000원' */
+        sumLine.textContent = (bikeSum === 0 && goodsSum > 0)
+          ? "용품 " + K.won(goodsSum) + " = " + K.won(totalNum)
+          : sumLineTxt.join(" + ") + " = " + K.won(totalNum);
         sumLine.hidden = false;
       } else {
         sumLine.textContent = "";
@@ -7120,7 +7147,7 @@
           '<div class="sale-bike-money" id="saleBikeMoney">' +
             '<div class="sale-money-grid" id="saleMoneyGrid">' +
               '<div class="money-col money-col-price" data-col="price">' +
-                field({ id: "s_price", key: "price", label: "자전거 금액", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
+                field({ id: "s_price", key: "price", label: "자전거 금액", labelExtra: '<span class="sale-main-tag" id="sPriceMainTag" hidden> · 1번 자전거</span><span class="sale-goods-only-tag" id="sPriceGoodsOpt" hidden> · 선택 (용품 단독)</span>', money: true, inputmode: "numeric", ph: "0", unit: "원", req: true }) +
                 /* v78: 위 줄 잔돈 조정(+1천~초기화) → 아래 줄 큰 금액(+30만~+100만) — v79: 기기에서 바꾼 버튼 목록(mbS) */
                 moneyQuickGroupHtml(mbS.step, "s_price", "salePriceStep", "quick-step", "자전거 금액 조정", "자전거 금액", true) +
                 moneyQuickGroupHtml(mbS.quick, "s_price", "salePriceQuick", "quick-paid", "자전거 금액 빠른 금액", "자전거 금액", false) +
@@ -7641,6 +7668,7 @@
         brand.value = cur.수입사 || "";
         var sz = String(cur.사이즈 || "").trim();
         var md = String(cur.모델명 || "");
+        if (md === SALE_GOODS_MODEL) md = ""; /* v128: 용품 단독 판매 기록은 모델명 칸을 비워서 연다 */
         if (sz && md.slice(-(sz.length + 1)) === " " + sz) md = md.slice(0, -(sz.length + 1));
         model.value = md;
         el("s_size").value = sz;
@@ -7769,8 +7797,22 @@
   }
 
   function saveSale(form, f) {
+    /* v128: 용품 입력칸에 적고 Enter/추가를 누르지 않은 글도 저장할 때 태그로 합친다 */
+    var gInp = el("s_goods");
+    if (gInp && String(gInp.value || "").trim()) { addGoodsTags(gInp.value); gInp.value = ""; }
     var model = f.model.value.trim();
-    if (!model) {
+    var brandVal = f.brand.value.trim();
+    var bikePriceNow = numOf("s_price");
+    var hasGoodsNow = saleHasGoodsNow();
+    /* v128: 자전거·용품이 둘 다 비었을 때만 막는다 — 용품 단독 판매는 자전거 칸을 비워도 저장된다 */
+    if (!hasGoodsNow && !brandVal && !model && !(bikePriceNow > 0)) {
+      toast("자전거 또는 용품 중 하나 이상 입력해 주세요.", true);
+      f.model.focus();
+      return;
+    }
+    /* v128: 용품이 있으면 모델명·자전거 금액(0원) 필수 해제. 자전거 금액 > 0 인데 모델명이 비었거나
+       용품이 없는 일반 자전거 판매는 기존처럼 모델명을 요구한다. */
+    if ((!hasGoodsNow || bikePriceNow > 0) && !model) {
       toast("모델명을 골라 주세요", true);
       f.model.focus();
       return;
@@ -7804,11 +7846,13 @@
     }
 
     /* 공통 정보 + 자전거별 금액 — 1번 자전거(기본 칸) 뒤에 추가 행을 순서대로 */
+    /* v128: 용품 단독 판매 — 수입사·브랜드와 모델명이 모두 비면 재고 차감 없이 모델명에 (용품판매) */
+    var goodsOnlyRow = hasGoodsNow && !brandVal && !model;
     var mainLoc = (el("s_deductLoc") || {}).value || NO_DEDUCT;
     var items = [{
-      key: "main", brand: f.brand.value.trim(), model: model, size: f.size.value.trim(),
+      key: "main", brand: (goodsOnlyRow ? "" : brandVal), model: (goodsOnlyRow ? SALE_GOODS_MODEL : model), size: (goodsOnlyRow ? "" : f.size.value.trim()),
       qty: qty, price: K.num(el("s_price").value), disc: K.num(el("s_disc").value),
-      deduct: saleLocActive(mainLoc), loc: mainLoc, num: 1
+      deduct: goodsOnlyRow ? false : saleLocActive(mainLoc), loc: goodsOnlyRow ? NO_DEDUCT : mainLoc, num: 1, goodsOnly: goodsOnlyRow
     }];
     extras.forEach(function (x) {
       items.push({
@@ -7818,6 +7862,8 @@
         deduct: saleLocActive(x.it.loc), loc: x.it.loc || NO_DEDUCT
       });
     });
+    /* v128: 자전거 모델이 없는 줄(용품 단독 포함)은 재고를 차감하지 않는다 */
+    items.forEach(function (it) { if (!String(it.model || "").trim() || it.model === SALE_GOODS_MODEL) { it.deduct = false; it.loc = NO_DEDUCT; } });
     var n = items.length;
     var paidTotal = numOf("s_paid");
     /* v92: 용품 판매 — 유상 용품 합계(free/FREE 는 0원)는 1번 자전거 줄의 결제총액·판매가에 더한다.
@@ -7902,7 +7948,12 @@
     var size = f.size.value.trim();
     var memo = el("s_memo").value.trim();
     var status = el("s_status").value || DEF.saleStatus || "계약완료"; /* v78: 상태 미선택(빈 값)이면 기본 상태로 저장 */
-    var fullModel = model + (size ? " " + size : "");
+    var brandVal = f.brand.value.trim();
+    var goodsNow = saleHasGoodsNow();
+    /* v128: 용품 단독 판매(수입사·모델명 모두 비움 + 용품 있음)는 모델명에 (용품판매) */
+    var goodsOnlyRow = goodsNow && !brandVal && !model;
+    var fullModel = goodsOnlyRow ? SALE_GOODS_MODEL : (model + (size ? " " + size : ""));
+    var sizeOut = goodsOnlyRow ? "" : size;
     var pay = el("s_pay").value;
     var orig = EDIT.orig || rec;
     var origMemo = String(orig.진행메모 || "").trim();
@@ -7953,9 +8004,9 @@
       계약일: el("s_date").value || rec.계약일 || K.today(),
       예정일: el("s_due").value || rec.예정일 || K.today(),
       구분: K.statusToSheet("sale", status),
-      수입사: f.brand.value.trim(),
+      수입사: brandVal,
       모델명: fullModel,
-      사이즈: size,
+      사이즈: sizeOut,
       수량: qty,
       진행메모: editMemo,
       고객명: f.cust.value.trim(),
@@ -7989,7 +8040,7 @@
     saveData();
     SALE_GOODS = []; /* v102: 수정 저장 뒤 용품 태그 초기화 */
     paintGoodsTags();
-    var msg = "판매 수정 · " + (fields.고객명 || model) + " · " + K.won(t.total);
+    var msg = "판매 수정 · " + (fields.고객명 || model || fullModel) + " · " + K.won(t.total);
     finishEdit("sale", form, msg, queued);
   }
 
@@ -13205,6 +13256,9 @@
         free: SALE_GOODS.map(function (t) { return K.goodsParse(t, SET.goodsPrices).free; }) };
     },
     goodsPresets: function () { return goodsPresetList(); },
+    /* v128: 용품 단독 판매 검증 상태 (스모크 테스트용) */
+    saleHasGoods: saleHasGoodsNow,
+    saleGoodsOnly: saleGoodsOnlyNow,
     paintGoods: function () { paintGoodsTags(); paintGoodsPresets(); },
     /* v92: 판매 등록 폼·판매 내역 접기 상태 (스모크 테스트용) */
     saleFold: function () { return { sheet: !!UI.sale.sheet, form: UI.sale.form !== false, auto: saleAutoFold() }; },

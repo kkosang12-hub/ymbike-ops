@@ -6348,7 +6348,7 @@ function __typeGoods93(v) { __e93("s_goods").value = v; __click93("tagAdd", { "d
         h93 = js93('document.getElementById("view").innerHTML')
         idx93 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check93("v93/v94: 버전 94 (config.version · index.html railMeta)",
-                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx93), ("127", True))
+                (js93('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx93), ("128", True))
         check93("v93: '자전거 판매' 카드(#saleBikeCard · .sale-bike-card) — 제목 '자전거 판매' + '1대 기본 · 여러 대는 추가'",
                 ('<div class="sale-bike-card" id="saleBikeCard">' in h93
                  and '<span class="sale-card-title">자전거 판매</span>' in h93
@@ -6455,7 +6455,7 @@ function __fireInput94(id) { (__docOn.input || []).forEach(function (fn) { fn({ 
         h94 = js94('document.getElementById("view").innerHTML')
         idx94 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check94("v94: 버전 94 (config.version · index.html railMeta)",
-                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx94), ("127", True))
+                (js94('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx94), ("128", True))
         disc94 = h94[h94.index('data-col="disc"'):h94.index('data-col="paid"')]
         check94("v94: 정비 할인 칸 — 입력칸 → repairDiscStep(원 단위 버튼 5개) · % 칩 없음 · 순서 +1천·+5천·+1만·+5만·초기화",
                 ('id="f_disc"' in disc94 and disc94.index('id="f_disc"') < disc94.index('id="repairDiscStep"')
@@ -6555,7 +6555,7 @@ function __clip97() { globalThis.navigator.clipboard = { writeText: function (v)
         js97('window.__opsApp.go("stock")')
         idx97 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check97("v98: 버전 98 (config.version · index.html railMeta)",
-                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx97), ("127", True))
+                (js97('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx97), ("128", True))
         h97 = js97('document.getElementById("view").innerHTML')
         check97("v97: 재고조정 기본은 자전거 탭 — 탭 바(자전거 on · 타이어) + 기존 자전거 화면 그대로",
                 ('class="stock-tabs"' in h97 and 'data-act="stockTab" data-v="bike"' in h97 and 'data-act="stockTab" data-v="tire"' in h97
@@ -7168,7 +7168,7 @@ function __grpCount99(html, g) {
         js99('window.__opsApp.go("stock")')
         idx99 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check99("v99: 버전 99 (config.version · index.html railMeta)",
-                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx99), ("127", True))
+                (js99('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx99), ("128", True))
         js99('__click99("stockTab", {"data-v": "tire"})')
         h99 = js99('document.getElementById("view").innerHTML')
         check99("v99: 상단 필터 바 — 검색창(브랜드 · 규격 · 메모 검색) + 전체 접기 버튼",
@@ -7363,7 +7363,7 @@ function __clip100() { globalThis.navigator.clipboard = { writeText: function (v
         js100('window.__opsApp.go("stock")')
         idx100 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check100("v100: 버전 100 (config.version · index.html railMeta)",
-                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx100), ("127", True))
+                (js100('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx100), ("128", True))
         js100('__click100("stockTab", {"data-v": "tire"})')
         h100 = js100('document.getElementById("view").innerHTML')
         check100("v100: 요약 카드 라벨 '부족 (개별 기준)' · 55행 모두 '기준 5' 버튼 · 알림 끔 0 · 초기 부족 37종",
@@ -7536,7 +7536,7 @@ function __clip101() { globalThis.navigator.clipboard = { writeText: function (v
         js101('window.__opsApp.go("stock")')
         idx101 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check101("v102: 버전 102 (config.version · index.html railMeta)",
-                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx101), ("127", True))
+                 (js101('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx101), ("128", True))
         js101('__click101("stockTab", {"data-v": "tire"})')
         h101 = js101('document.getElementById("view").innerHTML')
         check101("v101: 타이어 상단 버튼 바 — '주문 필요 목록 복사' → '기준 일괄 설정' → '+ 타이어 추가' 순서",
@@ -8272,7 +8272,7 @@ function __input106(id, val) {
         js106('window.__opsApp.go("stock")')
         idx106 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check106("v106: 버전 106 (config.version · index.html railMeta)",
-                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx106), ("127", True))
+                 (js106('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx106), ("128", True))
         js106('__click106("stockTab", {"data-v": "tire"})')
         h106 = js106('document.getElementById("view").innerHTML')
         check106("v106: 전체 목록 — 그룹 카드 11개 · 55행 · .tire-grows 11개 · .tire-half 없음(그룹 단위 2열 배치) · #tireList class='tire-rows'",
@@ -8425,7 +8425,7 @@ function __input107(id, val) {
         js107('window.__opsApp.go("stock")')
         idx107 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check107("v107: 버전 107 (config.version · index.html railMeta)",
-                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx107), ("127", True))
+                 (js107('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx107), ("128", True))
         js107('__click107("stockTab", {"data-v": "tire"})')
         h107 = js107('document.getElementById("view").innerHTML')
         check107("v107: 전체 — 11그룹 55행 · 브랜드가 바뀌는 첫 행 data-bstart 39개 · 같은 브랜드가 이어지는 행 data-bcont 16개",
@@ -8552,7 +8552,7 @@ function __resize108(w) { innerWidth = w; (__winOn.resize || []).forEach(functio
         js108('window.__opsApp.go("stock")')
         idx108 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check108("v108: 버전 108 (config.version · index.html railMeta)",
-                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx108), ("127", True))
+                 (js108('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx108), ("128", True))
         check108("v108: innerWidth 1440(auto 86% → 본문 1680px) 에서 tireWide3() true · tireSoloParts(16)=3 · (15)=3 · (5)=2 · (1)=1",
                  (js108('window.__opsApp.tireWide3()'), js108('window.__opsApp.tireSoloParts(16)'), js108('window.__opsApp.tireSoloParts(15)'),
                   js108('window.__opsApp.tireSoloParts(5)'), js108('window.__opsApp.tireSoloParts(1)')), (True, 3, 3, 2, 1))
@@ -8696,7 +8696,7 @@ function __click109(act, attrs) {
         js109('window.__opsApp.go("stock")')
         idx109 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check109("v109: 버전 109 (config.version · index.html railMeta)",
-                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx109), ("127", True))
+                 (js109('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx109), ("128", True))
         hb109 = js109('document.getElementById("view").innerHTML')
         check109("v109: 재고조정 서브 탭 — 자전거(on) | 클린쳐타이어 · 예전 '타이어' 탭 없음 · data-v 내부 값 bike/tire 그대로",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb109,
@@ -8817,7 +8817,7 @@ function __fill110(brand, size, qty, memo, min) {
         js110('window.__opsApp.go("stock")')
         idx110 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check110("v110: 버전 110 (config.version · index.html railMeta)",
-                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx110), ("127", True))
+                 (js110('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx110), ("128", True))
         check110("v110: 새 기기 초기 데이터 — 클린쳐 55종(274개) 그대로 · 폴드타이어 33종(100개) 씨앗 · foldTireInit true · S.tires 안 건드림",
                  (js110('window.__opsApp.state().tires.length'), js110('window.__opsApp.state().foldTires.length'),
                   js110('JSON.stringify(window.__opsApp.tires().summary)'), js110('JSON.stringify(window.__opsApp.foldTires().summary)'),
@@ -9189,7 +9189,7 @@ function __submit112() { var f = document.getElementById("formShoeEdit"); var hs
         js112('window.__opsApp.go("stock")')
         idx112 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check112("v112: 버전 112 (config.version · index.html railMeta)",
-                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx112), ("127", True))
+                 (js112('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx112), ("128", True))
         hb112 = js112('document.getElementById("view").innerHTML')
         check112("v112: 재고조정 서브 탭 4개 — 자전거(on) | 클린쳐타이어 | 폴드타이어 | 슈즈 (모두 data-act=stockTab · data-v bike/tire/fold/shoes)",
                  ('class="stock-tab on" data-act="stockTab" data-v="bike" aria-selected="true">자전거</button>' in hb112,
@@ -9328,7 +9328,7 @@ function __click113(act, attrs) {
         h113 = js113('document.getElementById("view").innerHTML')
         idx113 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check113("v113: 버전 113 (config.version · index.html railMeta)",
-                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx113), ("127", True))
+                 (js113('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx113), ("128", True))
         seed_dots = js113('OpsCore.shoesSeed().reduce(function(a,t){return a + OpsCore.shoeColorChips(t.\uc0c9\uc0c1).length;}, 0)')
         check113("v113: 슈즈 93행 모두 색상 도트 — .shoe-colors 93 · .shoe-dots 93 · .shoe-dot 합계가 씨앗 색상 칩 합과 같음 · 4개 서브 탭 그대로",
                  (h113.count('class="shoe-colors"'), h113.count('class="shoe-dots"'), h113.count('class="shoe-dot"'), seed_dots,
@@ -9433,7 +9433,7 @@ function __input114(id, val) {
         h114 = js114('document.getElementById("view").innerHTML')
         idx114 = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
         check114("v114: 버전 114 (config.version · index.html railMeta)",
-                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v127<' in idx114), ("127", True))
+                 (js114('window.YMBIKE_OPS_CONFIG.version'), 'id="railMeta">v128<' in idx114), ("128", True))
         rows114 = re.findall(r'<article class="shoe-row"[^>]*data-shoe-row="([^"]+)"[^>]*>(.*?)</article>', h114)
         parsed114 = []
         for k, b in rows114:
@@ -11708,6 +11708,239 @@ function __bip127(outcome, throwPrompt) {
     except Exception as e:
         import traceback
         print("  ✗ v127 스모크 실패:", e)
+        traceback.print_exc()
+        return 1
+
+
+    # ============================================================
+    # v128: 용품 단독 판매 — 자전거 수입사·모델명·금액 없이 용품만 저장·수정
+    # ============================================================
+    print()
+    print("v128: 용품 단독 판매 — 자전거 비움 + 용품만 입력해도 저장/수정 · 필수 해제 · (용품판매) · 선택 (용품 단독)")
+    try:
+        c128 = quickjs.Context()
+        c128.eval(PRELUDE)
+        c128.eval('location.hash = "#/sale";')
+        for f in ["config.js", "data.js", "core.js"]:
+            c128.eval(open(os.path.join(ROOT, f), encoding="utf-8").read())
+        c128.eval(r"""
+var __inv128 = [
+  { 제조사: "스마트", 모델명: "테트라", 색상: "블랙", 사이즈: "27.5", "1층": 3, "복층": 0, "2층조립": 0, "4층박스": 0, 권장소비자가격: 450000, _row: 5 }
+];
+var __sales128 = [
+  { _row: 150, 구분: "7.출고/인수완료", 수입사: "", 내용: "판매", 계약일: "2026-12-30", 예정일: "2026-12-30",
+    모델명: "(용품판매)", 사이즈: "", 수량: 1, 진행메모: "자전거 0\ncateye 70,000",
+    고객명: "유현근", 전화번호: "010-9998-6211", 판매가: 70000, 할인: 0, 결제총액: 70000, 입금액: 70000, 잔금: 0,
+    상태: "출고완료", 결제수단: "신한카드", 비고: "신한카드" },
+  { _row: 151, 구분: "7.출고/인수완료", 수입사: "삼천리", 내용: "판매", 계약일: "2026-12-30", 예정일: "2026-12-30",
+    모델명: "자전거", 사이즈: "", 수량: 1, 진행메모: "자전거 0\ncateye 70,000",
+    고객명: "유현근", 전화번호: "010-9998-6211", 판매가: 70000, 할인: 0, 결제총액: 70000, 입금액: 70000, 잔금: 0,
+    상태: "출고완료", 결제수단: "신한카드", 비고: "신한카드" }
+];
+localStorage.setItem("ymbike.ops.sheet.v1", JSON.stringify({ at: 1, fullAt: 1, inventory: __inv128, tasks: [], consent: [], consentFull: true, repair: [], sales: __sales128 }));
+var __posts128 = [];
+function __then128(v, err) {
+  return {
+    then: function (f) { if (err) return __then128(v, err); try { var r = f(v); return (r && r.then) ? r : __then128(r, null); } catch (e) { return __then128(null, e); } },
+    catch: function (f) { if (err) { try { return __then128(f(err), null); } catch (e) { return __then128(null, e); } } return __then128(v, null); }
+  };
+}
+function __resp128(obj) { var s = JSON.stringify(obj); return { text: function () { return __then128(s); }, json: function () { return __then128(obj); } }; }
+globalThis.fetch = function (url, opts) {
+  if (opts && opts.method === "POST") {
+    var b = {}; try { b = JSON.parse(opts.body || "{}"); } catch (e) { }
+    __posts128.push(b);
+    return __then128(__resp128({ ok: true, row: 30 + __posts128.length, record: b.record }), null);
+  }
+  return __then128(__resp128({ ok: true, repair: { cols: ["고객명", "_row"], rows: [] }, sales: { cols: ["고객명", "_row"], rows: [] }, inventory: { cols: ["모델명", "_row"], rows: [] }, tasks: { cols: ["진행업무", "_row"], rows: [] }, consent: { cols: [], rows: [] } }), null);
+};
+function __click128(act, attrs) {
+  attrs = attrs || {};
+  var btn = { textContent: attrs.__text || "", disabled: false,
+    classList: { add: function () { }, remove: function () { }, toggle: function () { }, contains: function () { return false; } },
+    style: {}, setAttribute: function () { },
+    getAttribute: function (k) { if (k === "data-act") return act; if (attrs[k] != null) return String(attrs[k]); return null; },
+    hasAttribute: function (k) { return k === "data-act" || attrs[k] != null; }, focus: function () { }, removeChild: function () { }, appendChild: function () { } };
+  btn.closest = function (sel) { return sel === "[data-act]" ? btn : null; };
+  btn.parentNode = null;
+  var ev = { target: btn, preventDefault: function () { }, stopPropagation: function () { } };
+  (__docOn.click || []).forEach(function (fn) { fn(ev); });
+  return btn;
+}
+""")
+        c128.eval(open(os.path.join(ROOT, "app.js"), encoding="utf-8").read())
+        c128.eval('document.getElementById("lock").hidden = true; document.getElementById("sheet").hidden = true;')
+        c128.eval(r"""
+var __fs128 = document.getElementById("formSale");
+function __e128(id) { return document.getElementById(id); }
+function __att128(t, eid, k) { if (eid) { t.setAttribute("data-extra-id", eid); t.setAttribute("data-extra-k", k); } t.form = __fs128; if (k === "price" || k === "disc" || t.id === "s_price" || t.id === "s_disc" || t.id === "s_paid") t.classList.add("money"); }
+function __set128(id, v, eid, k, type, checked) {
+  var t = __e128(id); __att128(t, eid, k);
+  if (checked !== undefined) t.checked = checked;
+  if (v !== undefined) t.value = v;
+  (__docOn[type || (k === "deduct" || k === "loc" ? "change" : "input")] || []).forEach(function (fn) { fn({ target: t }); });
+}
+["s_price", "s_disc", "s_paid"].forEach(function (id) { __att128(__e128(id), null, null); });
+var __mainIds128 = ["s_date", "s_due", "s_cust", "s_phone", "s_brand", "s_model", "s_size", "s_qty", "s_price", "s_disc", "s_paid", "s_status", "s_pay", "s_memo", "s_goods"];
+__fs128.reset = function () { __mainIds128.forEach(function (id) { __e128(id).value = ""; }); };
+function __submit128() { var hs = __fs128.__on.submit || []; hs[hs.length - 1]({ preventDefault: function () { } }); }
+function __typeGoods128(v) { __e128("s_goods").value = v; __click128("tagAdd", { "data-target": "s_goods" }); }
+function __clear128() {
+  __fs128.reset();
+  var guard = 0;
+  while (window.__opsApp.saleGoods().tags.length && guard++ < 20) {
+    var t = window.__opsApp.saleGoods().tags[0];
+    __click128("tagDel", { "data-target": "s_goods", "data-val": t, "data-idx": "0" });
+  }
+  var loc = document.getElementById("s_deductLoc"); if (loc) loc.value = "차감 안 함";
+}
+function __fld128(id) {
+  var box = { __cls: {}, __id: id, textContent: "",
+    classList: { add: function (c) { box.__cls[c] = 1; }, remove: function (c) { delete box.__cls[c]; },
+      toggle: function (c, on) { if (on === undefined) on = !box.__cls[c]; if (on) box.__cls[c] = 1; else delete box.__cls[c]; return !!on; },
+      contains: function (c) { return !!box.__cls[c]; } },
+    querySelector: function (sel) { if (sel === "input, textarea, select") return __e128(id); return null; } };
+  return box;
+}
+var __fPrice128 = __fld128("s_price"), __fBrand128 = __fld128("s_brand"), __fModel128 = __fld128("s_model"), __fCust128 = __fld128("s_cust");
+__fs128.querySelectorAll = function (sel) { if (sel === ".field.req") return [__fPrice128, __fBrand128, __fModel128, __fCust128]; return []; };
+""")
+
+        def js128(expr):
+            return c128.eval(expr)
+
+        def flush128():
+            while c128.execute_pending_job():
+                pass
+
+        def check128(name, got, want):
+            nonlocal ok
+            if got != want:
+                ok = False
+                print(f"  ✗ {name}  got={got!r} want={want!r}")
+            else:
+                print(f"  ✓ {name}")
+
+        def posts128(kind):
+            return json.loads(js128('JSON.stringify(__posts128.filter(function (b) { return b.action === "%s" && b.type === "sale"; }))' % kind))
+
+        def cls128(v):
+            return json.loads(js128('JSON.stringify(%s.__cls)' % v))
+
+        # 1) 새 판매 등록 — 자전거 칸 완전 비움 + 용품 cateye 70,000
+        js128('window.__opsApp.settings().sheetUrl = "https://example.test/exec"; window.__opsApp.settings().sheetToken = "abcdefghijklmnop1234"; __clear128(); window.__opsApp.go("sale");')
+        js128('__set128("s_cust", "유현근"); __set128("s_phone", "010-9998-6211"); __set128("s_status", "출고완료"); __set128("s_pay", "신한카드");')
+        check128("v128: 자전거 비움 · 용품 없음 — saleHasGoods=false · saleGoodsOnly=false", (js128('window.__opsApp.saleHasGoods()'), js128('window.__opsApp.saleGoodsOnly()')), (False, False))
+        js128('__typeGoods128("cateye 70000");')
+        check128("v128: 'cateye 70000' → 태그 'cateye 70,000' · 판매가 70,000원 · 자전거 합계 0원 · 용품 합계 70,000원",
+                 (js128('JSON.stringify(window.__opsApp.saleGoods().tags)'), js128('document.getElementById("saleTotal").textContent'),
+                  js128('document.getElementById("saleBikeSum").textContent'), js128('document.getElementById("saleGoodsSum").textContent')),
+                 ('["cateye 70,000"]', '70,000원', '0원', '70,000원'))
+        check128("v128: 하단 합산식 — '1번 0원 + …' 대신 '용품 70,000원 = 70,000원' (표시)",
+                 (js128('document.getElementById("saleSumLine").textContent'), js128('document.getElementById("saleSumLine").hidden')),
+                 ('용품 70,000원 = 70,000원', False))
+        check128("v128: 용품 단독 상태 — saleGoodsOnly=true · 자전거 금액 라벨 '#sPriceGoodsOpt · 선택 (용품 단독)' 보임(hidden=false)",
+                 (js128('window.__opsApp.saleGoodsOnly()'), js128('document.getElementById("sPriceGoodsOpt").hidden')), (True, False))
+        check128("v128: 필수 해제 — s_price·s_brand·s_model 은 relaxed(need 없음) · 값 입력한 고객명은 ok 그대로",
+                 ('relaxed' in cls128('__fPrice128') and 'need' not in cls128('__fPrice128')
+                  and 'relaxed' in cls128('__fBrand128') and 'need' not in cls128('__fBrand128')
+                  and 'relaxed' in cls128('__fModel128') and 'need' not in cls128('__fModel128')
+                  and 'ok' in cls128('__fCust128')), True)
+        js128('document.getElementById("s_deductLoc").value = "1층"; __submit128();')
+        flush128()
+        add128 = [p.get('record') for p in posts128('add')]
+        check128("v128: 저장 1건 — 수입사 '' · 모델명 '(용품판매)' · 내용 '판매' · 사이즈 '' · 진행메모 '자전거 0 / cateye 70,000' (재고 차감 없음)",
+                 (len(add128), add128[0].get('수입사'), add128[0].get('모델명'), add128[0].get('내용'), add128[0].get('사이즈'), add128[0].get('진행메모')),
+                 (1, '', '(용품판매)', '판매', '', '자전거 0\ncateye 70,000'))
+        check128("v128: 저장 1건 — 판매가·결제총액 70,000 · 입금액 0 · 잔금 70,000 · 고객·상태·결제수단 그대로",
+                 (add128[0].get('판매가'), add128[0].get('할인'), add128[0].get('결제총액'), add128[0].get('입금액'), add128[0].get('잔금'), add128[0].get('고객명'), add128[0].get('비고')),
+                 (70000, 0, 70000, 0, 70000, '유현근', '신한카드'))
+        check128("v128: 저장 토스트 — '1건 판매 저장 완료 · 70,000원 (잔금 70,000원)'", '1건 판매 저장 완료 · 70,000원 (잔금 70,000원)' in js128('document.getElementById("toast").textContent'), True)
+
+        # 2) 자전거·용품 둘 다 비면 차단 · 일반 자전거 판매 검증 유지
+        js128('__clear128(); window.__opsApp.go("sale"); __set128("s_cust", "빈고객"); __set128("s_phone", "01011112222"); __submit128();')
+        flush128()
+        check128("v128: 자전거·용품 둘 다 비면 저장 차단 — '자전거 또는 용품 중 하나 이상 입력해 주세요.' · POST 없음",
+                 (js128('document.getElementById("toast").textContent'), len(posts128('add'))), ('자전거 또는 용품 중 하나 이상 입력해 주세요.', 1))
+        js128('__clear128(); window.__opsApp.go("sale"); __set128("s_cust", "일반고객"); __set128("s_phone", "01022223333"); __set128("s_price", "450000"); __submit128();')
+        flush128()
+        check128("v128: 용품 없음 + 모델명 비움 + 금액 있음 — 기존처럼 '모델명을 골라 주세요' 로 차단",
+                 (js128('document.getElementById("toast").textContent'), len(posts128('add'))), ('모델명을 골라 주세요', 1))
+        js128('__clear128(); window.__opsApp.go("sale"); __set128("s_cust", "혼합고객"); __set128("s_phone", "01033334444"); __set128("s_price", "450000"); __typeGoods128("cateye 70000"); __submit128();')
+        flush128()
+        check128("v128: 용품 있음 + 자전거 금액 450,000 > 0 인데 모델명 비움 — 일반 자전거 판매 검증 유지('모델명을 골라 주세요')",
+                 (js128('document.getElementById("toast").textContent'), len(posts128('add'))), ('모델명을 골라 주세요', 1))
+
+        # 3) 입력칸에 적고 Enter/추가를 안 눌러도 저장 시 태그로 합쳐 저장
+        js128('__clear128(); window.__opsApp.go("sale"); __set128("s_cust", "유현근"); __set128("s_phone", "010-9998-6211"); __set128("s_status", "출고완료"); __set128("s_pay", "신한카드"); document.getElementById("s_goods").value = "cateye 70000"; __submit128();')
+        flush128()
+        addB = [p.get('record') for p in posts128('add')[1:]]
+        check128("v128: 용품 입력칸에만 적고 저장해도 저장됨 — 모델명 '(용품판매)' · 진행메모 '자전거 0 / cateye 70,000' · 결제총액 70,000",
+                 (len(addB), addB[0].get('모델명'), addB[0].get('진행메모'), addB[0].get('결제총액')), (1, '(용품판매)', '자전거 0\ncateye 70,000', 70000))
+
+        # 4) 기존 캡처 사례 호환 — 삼천리/자전거 모델명 + 자전거 금액 0원 + 용품 70,000 저장
+        js128('__clear128(); window.__opsApp.go("sale"); __set128("s_cust", "유현근"); __set128("s_phone", "010-9998-6211"); __set128("s_brand", "삼천리"); __set128("s_model", "자전거"); __set128("s_status", "출고완료"); __set128("s_pay", "신한카드"); __typeGoods128("cateye 70000"); __set128("s_paid", "70000");')
+        check128("v128: 캡처 사례(삼천리/자전거 · 자전거 금액 0) — 판매가 70,000원 · 합산식 '용품 70,000원 = 70,000원' · 자전거 금액 필수 배지 해제(relaxed)",
+                 (js128('document.getElementById("saleTotal").textContent'), js128('document.getElementById("saleSumLine").textContent'),
+                  'relaxed' in cls128('__fPrice128') and 'need' not in cls128('__fPrice128')),
+                 ('70,000원', '용품 70,000원 = 70,000원', True))
+        js128('__submit128();')
+        flush128()
+        addC = [p.get('record') for p in posts128('add')[2:]]
+        check128("v128: 캡처 사례 저장 — 모델명 '자전거' 유지 · 수입사 '삼천리' · 판매가/결제총액 70,000 · 입금 70,000 · 잔금 0 · 진행메모 '자전거 0 / cateye 70,000'",
+                 (len(addC), addC[0].get('모델명'), addC[0].get('수입사'), addC[0].get('판매가'), addC[0].get('결제총액'), addC[0].get('입금액'), addC[0].get('잔금'), addC[0].get('진행메모')),
+                 (1, '자전거', '삼천리', 70000, 70000, 70000, 0, '자전거 0\ncateye 70,000'))
+
+        # 5) 수정 모드 — (용품판매) 기록은 모델명 칸을 비워서 열고 그대로 수정 저장
+        js128('window.__opsApp.go("sale-list"); __click128("openSale", { "data-key": "br150" }); __click128("editRecord", { "data-kind": "sale", "data-key": "br150" });')
+        check128("v128: 수정 모드(150행 (용품판매)) — 모델명·수입사·자전거 금액 빈 칸 · 용품 태그 복원 · 판매가 70,000원 · 합산식 '용품 70,000원 = 70,000원' · 선택 (용품 단독) 보임",
+                 (js128('document.getElementById("s_brand").value'), js128('document.getElementById("s_model").value'),
+                  js128('document.getElementById("s_price").value'), js128('JSON.stringify(window.__opsApp.saleGoods().tags)'),
+                  js128('document.getElementById("saleTotal").textContent'), js128('document.getElementById("saleSumLine").textContent'),
+                  js128('document.getElementById("sPriceGoodsOpt").hidden')),
+                 ('', '', '', '["cateye 70,000"]', '70,000원', '용품 70,000원 = 70,000원', False))
+        check128("v128: 수정 모드(150행) — 자전거 금액 필수 해제(relaxed · need 없음)",
+                 ('relaxed' in cls128('__fPrice128') and 'need' not in cls128('__fPrice128')), True)
+        js128('__set128("s_paid", "30000"); __submit128();')
+        flush128()
+        upd128 = posts128('update')
+        check128("v128: 수정 저장(150행) — 모델명 '(용품판매)' · 진행메모 '자전거 0 / cateye 70,000' · 판매가/결제총액 70,000 · 입금 30,000 · 잔금 40,000 · expect 모델명 '(용품판매)'",
+                 (len(upd128), upd128[0].get('row'), upd128[0].get('data', {}).get('모델명'), upd128[0].get('data', {}).get('진행메모'),
+                  upd128[0].get('data', {}).get('판매가'), upd128[0].get('data', {}).get('결제총액'), upd128[0].get('data', {}).get('입금액'),
+                  (upd128[0].get('data', {}).get('결제총액', 0) - upd128[0].get('data', {}).get('입금액', 0)), upd128[0].get('expect')),
+                 (1, 150, '(용품판매)', '자전거 0\ncateye 70,000', 70000, 70000, 30000, 40000, {"고객명": "유현근", "모델명": "(용품판매)"}))
+
+        # 6) 수정 모드 — 캡처 사례(삼천리/자전거 · 0원) 다시 저장
+        js128('window.__opsApp.go("sale-list"); __click128("openSale", { "data-key": "br151" }); __click128("editRecord", { "data-kind": "sale", "data-key": "br151" });')
+        check128("v128: 수정 모드(151행 삼천리/자전거) — 모델명 '자전거'·수입사 '삼천리' 유지 · 자전거 금액 빈 칸 · 용품 태그 복원 · 판매가 70,000원 · 자전거 금액 필수 해제(relaxed)",
+                 (js128('document.getElementById("s_brand").value'), js128('document.getElementById("s_model").value'),
+                  js128('document.getElementById("s_price").value'), js128('JSON.stringify(window.__opsApp.saleGoods().tags)'),
+                  js128('document.getElementById("saleTotal").textContent'), 'relaxed' in cls128('__fPrice128') and 'need' not in cls128('__fPrice128')),
+                 ('삼천리', '자전거', '', '["cateye 70,000"]', '70,000원', True))
+        js128('__submit128();')
+        flush128()
+        updB = posts128('update')[1:]
+        check128("v128: 수정 저장(151행 캡처 사례) — 모델명 '자전거' 유지 · 수입사 '삼천리' · 판매가/결제총액 70,000 · 진행메모 '자전거 0 / cateye 70,000'",
+                 (len(updB), updB[0].get('row'), updB[0].get('data', {}).get('모델명'), updB[0].get('data', {}).get('수입사'),
+                  updB[0].get('data', {}).get('판매가'), updB[0].get('data', {}).get('결제총액'), updB[0].get('data', {}).get('진행메모')),
+                 (1, 151, '자전거', '삼천리', 70000, 70000, '자전거 0\ncateye 70,000'))
+
+        # 7) 용품 태그 삭제 → 필수 표시 원복 · 일반 자전거 판매는 그대로 저장
+        js128('__clear128(); window.__opsApp.go("sale"); __typeGoods128("cateye 70000");')
+        check128("v128: 용품 추가 → 자전거 금액 relaxed", ('relaxed' in cls128('__fPrice128') and 'need' not in cls128('__fPrice128')), True)
+        js128('__click128("tagDel", { "data-target": "s_goods", "data-val": "cateye 70,000", "data-idx": "0" });')
+        check128("v128: 용품 태그 삭제 → 필수 표시 원복(need · relaxed 없음) · 선택 (용품 단독) 숨김",
+                 ('need' in cls128('__fPrice128') and 'relaxed' not in cls128('__fPrice128') and js128('document.getElementById("sPriceGoodsOpt").hidden')), True)
+        js128('__set128("s_cust", "일반고객"); __set128("s_phone", "01055556666"); __set128("s_brand", "스마트"); __set128("s_model", "테트라"); __set128("s_price", "450000"); __set128("s_paid", "450000"); __set128("s_status", "계약완료"); __set128("s_pay", "카드"); __submit128();')
+        flush128()
+        addD = [p.get('record') for p in posts128('add')[3:]]
+        check128("v128: 일반 자전거 판매 그대로 — 모델명 '테트라' · 진행메모 '' · 판매가/결제총액 450,000 · 잔금 0",
+                 (len(addD), addD[0].get('모델명'), addD[0].get('진행메모'), addD[0].get('판매가'), addD[0].get('결제총액'), addD[0].get('잔금')),
+                 (1, '테트라', '', 450000, 450000, 0))
+        check128("v128: 오류 없음", js128('JSON.stringify(window.__opsErrors || [])'), "[]")
+    except Exception as e:
+        import traceback
+        print("  ✗ v128 스모크 실패:", e)
         traceback.print_exc()
         return 1
 

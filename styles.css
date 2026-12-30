@@ -3338,6 +3338,12 @@ textarea.inp { min-height: calc(56px * var(--ctl)); padding: 9px 11px; }
 /* --- v89: 판매 추가 자전거 합산 안내 — 1번 판매가·할인 라벨 표시 + 결제총액 아래 합산 식 --- */
 .sale-main-tag { font-size: 0.625rem; font-weight: 800; color: var(--brand-text); white-space: nowrap; }
 .sale-main-tag[hidden] { display: none; }
+/* v128: 용품 단독 판매 — 용품이 있으면 자전거 필수 배지·빨간 테두리를 해제하고 '선택 (용품 단독)' 표시 */
+.field.req.relaxed:not(.ok) .req-pill,
+.field.req.relaxed:not(.ok) .req-ok { display: none; }
+.field.req.relaxed:not(.ok) > label { color: var(--ink-2); }
+.sale-goods-only-tag { font-size: 0.625rem; font-weight: 800; color: var(--brand-text); white-space: nowrap; }
+.sale-goods-only-tag[hidden] { display: none; }
 /* v103: 판매가·할인 라벨의 '용품 별도' 표식 — 용품 태그가 1개 이상이면 켜진다 (자전거 1대만이어도) */
 .sale-goods-tag {
   display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: 999px;
