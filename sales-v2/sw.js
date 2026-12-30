@@ -5,7 +5,7 @@
    - 캐시 이름은 전부 ymbike-sales-v2-* 만 사용/정리 (다른 캐시는 건드리지 않음)
    - 외부 수입사 사진 URL 은 손대지 않고 그대로 네트워크로 보낸다.
    ============================================================ */
-var VERSION = "ymbike-sales-v2-v9";
+var VERSION = "ymbike-sales-v2-v10";
 var SHELL = [
   "./",
   "./index.html",
