@@ -105,8 +105,8 @@
     budget: CFG.defaultBudget,
     genre: CFG.defaultGenre,
     stock: CFG.defaultStock,          /* "all" | "stock" | "order" */
-    showOutOfRange: false,            /* false = 손님 키 기준(±3cm) 밖 모델 숨김(기본) · true = 범위 밖 포함(전체) */
-    heightHidden: { stock: 0, order: 0, total: 0 },   /* 키 기준 필터로 숨겨진(또는 포함된 범위 밖) 모델 수 */
+    showOutOfRange: false,            /* false = 공식 권장키 범위(±3cm 허용) 안 모델만 표시(기본) · true = 전체 보기(권장키 없음·범위 밖 포함) */
+    heightHidden: { stock: 0, order: 0, total: 0, noFitStock: 0, noFitOrder: 0, noFitTotal: 0 },   /* 키 기준 필터로 숨겨진(또는 포함된) 모델 수 · noFit* = 권장키 없음 */
     mode: CFG.defaultMode,
     compare: [],
     bikes: [],
@@ -556,18 +556,17 @@
   function yearNumShown(b) { return (!b || b.status === "stock") ? "" : (b.year || ""); }
   function myLabelShown(b) { return (!b || b.status === "stock") ? "" : (b.myLabel || ""); }
 
-  /* 손님 키 기준 필터 — 기본(showOutOfRange=false)은 손님 키에 맞는 모델만 목록에 올린다.
-     · 공식 권장키가 있는 모델: [fitMin, fitMax] 안이거나 ±3cm 이내만 포함
-     · 공식 권장키가 없는 모델: 비공개 wheelRef 참고 범위로 '명백히 안 맞는' 모델만 제외
-       (예: 170cm에 12~20인치 아동차) — 휠 정보가 없어 판단 불가면 남긴다
-     '범위 밖 포함' 토글(showOutOfRange=true)을 켜면 키 필터를 끄고 전체 목록을 그대로 보여 준다. */
+  /* 손님 키 기준 필터 — 기본(showOutOfRange=false)은 손님 키에 맞는 공식 권장키 모델만 목록에 올린다.
+     · 공식 권장키(hasRange)가 있는 모델: [fitMin, fitMax] 안이거나 ±3cm 느슨하게 허용한 범위 안만 포함
+       (예: 권장 165~170cm 모델은 168~173cm 손님까지 포함)
+     · 공식 권장키가 없는 모델(hasRange=false): 맞는지 판단할 근거가 없으므로 기본 화면에서는 숨긴다
+       '손님 피팅에 안 맞는 자전거를 띄우지 않는다' 원칙. '전체 보기(미확인 포함)' 토글(showOutOfRange=true)에서만 보인다.
+     토글을 켜면 키 필터를 끄고 전체 목록을 그대로 보여 준다. */
   var HEIGHT_TOL_CM = 3;
   function isHeightOutOfRange(b, h) {
     if (!b || b.status !== "stock" && !b.orderAllowed) return false;
-    if (hasOfficialFit(b)) return h < (b.fitMin - HEIGHT_TOL_CM) || h > (b.fitMax + HEIGHT_TOL_CM);
-    var ref = wheelRef(b);
-    if (!ref) return false;
-    return h < (ref.min - HEIGHT_TOL_CM) || h > (ref.max + HEIGHT_TOL_CM);
+    if (!hasRange(b)) return true;   /* 공식 권장키 없음 → 기본 숨김(토글 ON에서만 노출) */
+    return h < (b.fitMin - HEIGHT_TOL_CM) || h > (b.fitMax + HEIGHT_TOL_CM);
   }
 
   function isFrameSet(b) { return b.genre === "프레임"; }
@@ -719,7 +718,7 @@
   /* 조건(키·예산·장르)만 적용해 전체 후보를 점수순으로 반환 → 컬럼에서 매장/주문으로 나눔 */
   function computeResults() {
     var out = [];
-    var hidden = { stock: 0, order: 0, total: 0 };
+    var hidden = { stock: 0, order: 0, total: 0, noFitStock: 0, noFitOrder: 0, noFitTotal: 0 };
     for (var i = 0; i < state.bikes.length; i++) {
       var b = state.bikes[i];
       if (!isAvailable(b)) continue;
@@ -727,11 +726,17 @@
       if (b.genre === "프레임") { if (state.genre !== "프레임") continue; }
       else if (state.genre !== "all" && b.genre !== state.genre) continue;
       if (!budgetMatch(b, state.budget)) continue;
-      /* 손님 키 기준 필터(기본 ON) — 범위 밖 모델은 숨기고, '범위 밖 포함' 토글 시에만 보여 준다 */
+      /* 손님 키 기준 필터(기본 ON) — 권장키 없음·범위 밖 모델은 숨기고, '전체 보기(미확인 포함)' 토글 시에만 보여 준다 */
       if (isHeightOutOfRange(b, state.height)) {
         hidden.total++;
-        if (b.status === "stock" && b.totalStock > 0) hidden.stock++;
+        var isStockRow = (b.status === "stock" && b.totalStock > 0);
+        if (isStockRow) hidden.stock++;
         else if (b.status === "order" && b.orderAllowed) hidden.order++;
+        if (!hasRange(b)) {
+          hidden.noFitTotal++;
+          if (isStockRow) hidden.noFitStock++;
+          else if (b.status === "order" && b.orderAllowed) hidden.noFitOrder++;
+        }
         if (!state.showOutOfRange) continue;
       }
       out.push({ bike: b, score: scoreBike(b, state.height) });
@@ -931,12 +936,25 @@
   function basisBadgeHTML(basis) {
     return '<span class="basis basis-' + basisClass(basis) + '">' + esc(basis) + '</span>';
   }
-  function statusBadgeHTML(b, mode) {
-    if (b.status === "order") {
-      var lead = b.leadTime || "2~3일";
-      if (mode === "customer") return '<span class="badge badge-order">주문 가능 · ' + esc(lead) + '</span>';
-      return '<span class="badge badge-order">수입사 주문</span>';
+  function httpUrl(u) {
+    u = str(u);
+    return /^https?:\/\//i.test(u) ? u : "";
+  }
+  /* 파란 '수입사 주문' 배지 — 수입사 공식 제품 페이지(b.url)가 있으면(new 탭) 누를 수 있는 링크 버튼,
+     없으면 기존처럼 클릭 불가 배지로 fallback. 손님 모드는 링크 없이 '주문 가능 · …' 그대로. */
+  function orderBadgeHTML(b, mode, extraCls) {
+    var cls = "badge badge-order" + (extraCls ? " " + extraCls : "");
+    var lead = b.leadTime || "2~3일";
+    if (mode === "customer") return '<span class="' + cls + '">주문 가능 · ' + esc(lead) + '</span>';
+    var href = httpUrl(b.url);
+    if (href) {
+      return '<a class="' + cls + ' badge-link" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" data-stop="1" title="' +
+        esc((b.importer || "수입사") + " 공식 제품 페이지 열기 (새 탭)") + '">수입사 주문 ↗</a>';
     }
+    return '<span class="' + cls + '">수입사 주문</span>';
+  }
+  function statusBadgeHTML(b, mode) {
+    if (b.status === "order") return orderBadgeHTML(b, mode, "");
     return '<span class="badge badge-stock">매장 보유</span>';
   }
 
@@ -1086,8 +1104,8 @@
       el.classList.toggle("is-on", on);
       el.setAttribute("aria-pressed", on ? "true" : "false");
       el.title = on
-        ? "범위 밖 포함 ON — 다시 누르면 손님 키 기준(±3cm) 모델만 보기"
-        : "손님 키·권장키 기준(±3cm) 밖 모델까지 모두 보기 (기본 OFF)";
+        ? "전체 보기 ON — 다시 누르면 공식 권장키 ±3cm 안 모델만 보기"
+        : "공식 권장키가 없거나 손님 키 ±3cm 밖 모델까지 모두 보기 (기본 OFF)";
     });
     $$(".mode-switch button").forEach(function (el) {
       var on = el.dataset.mode === state.mode;
@@ -1151,13 +1169,14 @@
     var visible = expanded ? items : items.slice(0, PER_COL);
 
     if (!items.length) {
-      var hid = state.heightHidden || { stock: 0, order: 0, total: 0 };
+      var hid = state.heightHidden || { stock: 0, order: 0, total: 0, noFitStock: 0, noFitOrder: 0, noFitTotal: 0 };
       var hidCol = kind === "stock" ? hid.stock : hid.order;
+      var noFitCol = kind === "stock" ? (hid.noFitStock || 0) : (hid.noFitOrder || 0);
       var rangeEmptyBtn = (!state.showOutOfRange && hidCol > 0)
-        ? '<button type="button" class="col-empty-range" data-action="toggle-range">범위 밖 모델 보기 · ' + hidCol + '개</button>' : '';
+        ? '<button type="button" class="col-empty-range" data-action="toggle-range">권장키 없음·범위 밖 모델 보기 · ' + hidCol + '개</button>' : '';
       var emptyMsg;
       if (kind === "stock" && state.genre === "프레임") emptyMsg = '<b>프레임셋은 매장 재고 없이 수입사 주문만 가능합니다</b>오른쪽 <b>수입사 주문 가능</b> 컬럼에서 보세요.';
-      else if (!state.showOutOfRange && hidCol > 0) emptyMsg = '<b>손님 키 ' + state.height + 'cm 기준(±3cm)에 맞는 ' + (kind === "stock" ? "매장 보유" : "수입사 주문 가능") + ' 자전거가 없습니다</b>키 범위 밖 ' + hidCol + '개 모델이 숨겨져 있습니다 — 범위 밖 모델 보기를 눌러 보세요.';
+      else if (!state.showOutOfRange && hidCol > 0) emptyMsg = '<b>손님 키 ' + state.height + 'cm 공식 권장키(±3cm)에 맞는 ' + (kind === "stock" ? "매장 보유" : "수입사 주문 가능") + ' 자전거가 없습니다</b>권장키 없음·범위 밖 ' + hidCol + '개 모델' + (noFitCol ? ' (권장키 없음 ' + noFitCol + '개)' : '') + '이 숨겨져 있습니다 — 전체 보기(미확인 포함)를 눌러 보세요.';
       else if (kind === "stock") emptyMsg = '<b>조건에 맞는 매장 보유 자전거가 없습니다</b>예산·장르를 넓혀 보세요.';
       else emptyMsg = '<b>조건에 맞는 수입사 주문 가능 자전거가 없습니다</b>예산·장르를 넓혀 보세요.';
       list.innerHTML = '<div class="col-empty"><div>' + emptyMsg + '</div>' + rangeEmptyBtn + '<button type="button" data-action="reset">조건 초기화</button></div>';
@@ -1187,10 +1206,10 @@
     $("#split").dataset.scope = state.stock;
 
     var isOwner = state.mode === "owner";
-    var hid = state.heightHidden || { stock: 0, order: 0, total: 0 };
+    var hid = state.heightHidden || { stock: 0, order: 0, total: 0, noFitStock: 0, noFitOrder: 0, noFitTotal: 0 };
     var ssNow = stockSummary();
-    var stockRangeNote = state.showOutOfRange ? (hid.stock ? " · 범위 밖 " + hid.stock + "개 포함" : "") : (hid.stock ? " · 키밖 " + hid.stock + "개 숨김" : "");
-    var orderRangeNote = state.showOutOfRange ? (hid.order ? " · 범위 밖 " + hid.order + "개 포함" : "") : (hid.order ? " · 키밖 " + hid.order + "개 숨김" : "");
+    var stockRangeNote = state.showOutOfRange ? (hid.stock ? " · 권장키 없음·범위 밖 " + hid.stock + "개 포함" : "") : (hid.stock ? " · 권장키 없음·범위 밖 " + hid.stock + "개 숨김" : "");
+    var orderRangeNote = state.showOutOfRange ? (hid.order ? " · 권장키 없음·범위 밖 " + hid.order + "개 포함" : "") : (hid.order ? " · 권장키 없음·범위 밖 " + hid.order + "개 숨김" : "");
     $("#subStock").textContent = (isOwner ? "지금 바로 출고 · 위치별 재고" : "지금 바로 출고 가능") + " · 총 " + ssNow.units + "대" + (ssNow.count !== g.stock.length ? "·" + g.stock.length + "장" : "") + " · " + state.height + "cm 기준 정렬" + stockRangeNote;
     $("#subOrder").textContent = (isOwner ? ("주문 가능 수입사 " + IMPORTERS.length + "곳 · 실제 카탈로그") : "주문 후 입고 · 예상 출고일 안내") + " · " + state.height + "cm 기준 정렬" + orderRangeNote;
 
@@ -1199,9 +1218,10 @@
     renderColumn("order", g.order);
 
     var foot;
+    var noFitText = hid.noFitTotal ? " (권장키 없음 " + hid.noFitTotal + "개)" : "";
     var rangeFoot = state.showOutOfRange
-      ? ("범위 밖 포함 ON" + (hid.total ? " · 키 기준 밖 " + hid.total + "개 포함" : ""))
-      : (hid.total ? "손님 키 ±3cm 밖 " + hid.total + "개 숨김 — 범위 밖 포함으로 전체 보기" : "손님 키 ±3cm 필터");
+      ? ("전체 보기(미확인 포함) ON" + (hid.total ? " · 권장키 없음·범위 밖 " + hid.total + "개 포함" : ""))
+      : (hid.total ? "권장키 없음·범위 밖 " + hid.total + "개 숨김" + noFitText + " — 전체 보기(미확인 포함)로 모두 보기" : "공식 권장키 ±3cm 안만 표시");
     if (!g.stock.length && !g.order.length) {
       foot = "조건에 맞는 자전거가 없습니다 · " + condText() + " · " + rangeFoot;
     } else if (state.stock === "stock") {
@@ -1883,7 +1903,7 @@
       render: function (b) {
         if (mode === "owner") {
           if (b.status === "stock") return '<div class="cmp-locs">' + locPillsText(b) + '</div>';
-          return '<span class="badge badge-order badge-inline">수입사 주문</span><small>' + esc(b.importer) + ' · 주문 ' + esc(b.leadTime || "2~3일") + '</small>';
+          return orderBadgeHTML(b, "owner", "badge-inline") + '<small>' + esc(b.importer) + ' · 주문 ' + esc(b.leadTime || "2~3일") + '</small>';
         }
         return b.status === "stock"
           ? '<span class="badge badge-stock badge-inline">매장 보유</span>'
@@ -2561,7 +2581,7 @@
     state.expandedCols = { stock: false, order: false };
     syncControls();
     renderResults();
-    toast(state.showOutOfRange ? "범위 밖 포함 · 손님 키 기준 없이 전체 모델 표시" : "손님 키 " + state.height + "cm 기준(±3cm) 맞는 모델만 표시");
+    toast(state.showOutOfRange ? "전체 보기(미확인 포함) · 권장키 없음·범위 밖 포함 전체 모델 표시" : "손님 키 " + state.height + "cm 공식 권장키 ±3cm 안 모델만 표시");
   }
   function resetAll() {
     state.height = CFG.defaultHeight;
@@ -2976,6 +2996,9 @@
     }, true);
 
     document.addEventListener("click", function (e) {
+      /* 배지 링크(data-stop) — 새 탭 링크 이동만 일어나게 하고 카드/사진 확대·상세 열림(data-action)을 막는다 */
+      var stopEl = e.target.closest ? e.target.closest("[data-stop]") : null;
+      if (stopEl) { e.stopPropagation(); return; }
       var el = e.target.closest ? e.target.closest("[data-action]") : null;
       if (el) {
         if (el.disabled) return;

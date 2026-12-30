@@ -593,6 +593,9 @@ body.has-compare .results { padding-bottom: 60px; }
 }
 .badge-stock { background: var(--stock); color: #fff; }
 .badge-order { background: var(--order); color: #fff; }
+a.badge-link { text-decoration: none; cursor: pointer; }
+a.badge-link:hover { filter: brightness(1.08); }
+a.badge-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* 카드 본문 */
 .card-body { display: flex; flex-direction: column; gap: 5px; padding: 9px 12px 9px; min-width: 0; justify-content: center; }
